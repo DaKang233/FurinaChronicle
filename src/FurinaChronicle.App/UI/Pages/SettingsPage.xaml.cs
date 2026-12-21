@@ -14,17 +14,20 @@ public partial class SettingsPage : ContentPage
 {
     private readonly SettingsState state;
     private readonly GachaAppearanceSettings appearance;
+    private readonly IDeveloperModeSettings developerMode;
     private bool rendering;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
 
     public SettingsPage(
         SettingsState state,
         GachaAppearanceSettings appearance,
-        FurinaChronicle.Presentation.Ai.AiSettingsState aiState)
+        FurinaChronicle.Presentation.Ai.AiSettingsState aiState,
+        IDeveloperModeSettings developerMode)
     {
         this.state = state ?? throw new ArgumentNullException(nameof(state));
         this.appearance = appearance ??
             throw new ArgumentNullException(nameof(appearance));
+        this.developerMode = developerMode;
         InitializeComponent();
         this.aiState = aiState;
     }
@@ -69,6 +72,7 @@ public partial class SettingsPage : ContentPage
                 !string.IsNullOrWhiteSpace(snapshot.Error);
 
             ThemePicker.SelectedIndex = (int)snapshot.Theme;
+            DeveloperModeSwitch.IsToggled = developerMode.IsEnabled;
 
             ArchivePicker.ItemsSource = snapshot.Archives.ToList();
             ArchivePicker.SelectedIndex = snapshot.SelectedArchiveId is Guid id
@@ -179,6 +183,11 @@ public partial class SettingsPage : ContentPage
         {
             ThirdPartyLabel.Text = state.ThirdPartyNoticesText;
         }
+    }
+
+    private void OnDeveloperModeToggled(object? sender, ToggledEventArgs e)
+    {
+        if (!rendering) developerMode.IsEnabled = e.Value;
     }
 
     private void OnItemBackgroundChanged(object? sender, EventArgs e)

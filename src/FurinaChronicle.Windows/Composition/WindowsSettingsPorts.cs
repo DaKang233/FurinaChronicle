@@ -9,6 +9,27 @@ using FurinaChronicle.Windows.Shell;
 
 namespace FurinaChronicle.Windows.Composition;
 
+public sealed class WindowsDeveloperModeSettings(WindowsPaths paths) : IDeveloperModeSettings
+{
+    private readonly string filePath = Path.Combine(paths.SettingsDirectory, "developer-mode.json");
+
+    public bool IsEnabled
+    {
+        get
+        {
+            try { return JsonSerializer.Deserialize<bool>(File.ReadAllText(filePath)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return false; }
+        }
+        set
+        {
+            Directory.CreateDirectory(paths.SettingsDirectory);
+            string temporary = filePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(value));
+            File.Move(temporary, filePath, overwrite: true);
+        }
+    }
+}
+
 // Isolated-host settings persistence. Appearance is stored in the preview settings directory,
 // never in the shared MAUI Preferences keys, so the two front ends cannot silently share state.
 public sealed class JsonAppearanceSettingsStore(WindowsPaths paths) : ISettingsAppearanceStore

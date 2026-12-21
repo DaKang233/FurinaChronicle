@@ -18,6 +18,7 @@ public sealed partial class SettingsPage : UserControl
     private static readonly string[] ThemeLabels = ["跟随系统", "浅色", "深色"];
 
     private readonly SettingsState state;
+    private readonly IDeveloperModeSettings developerMode;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
     private readonly Action<SettingsTheme> applyTheme;
     private bool renderGuard;
@@ -28,12 +29,14 @@ public sealed partial class SettingsPage : UserControl
         Action<SettingsTheme> applyTheme,
         INotificationCenter notifications,
         IDiagnosticService diagnostics,
-        FurinaChronicle.Presentation.Ai.AiSettingsState aiState)
+        FurinaChronicle.Presentation.Ai.AiSettingsState aiState,
+        IDeveloperModeSettings developerMode)
     {
         this.state = state;
         this.notifications = notifications;
         this.diagnostics = diagnostics;
         this.applyTheme = applyTheme;
+        this.developerMode = developerMode;
         InitializeComponent();
         ThemePicker.ItemsSource = ThemeLabels;
         this.aiState = aiState;
@@ -81,6 +84,7 @@ public sealed partial class SettingsPage : UserControl
             SettingsSnapshot snapshot = state.Snapshot;
             ReportLoadError(snapshot.Error);
             ThemePicker.SelectedIndex = (int)snapshot.Theme;
+            DeveloperModeSwitch.IsOn = developerMode.IsEnabled;
             DataRootText.Text = snapshot.DataRootPath;
             DatabasePathText.Text = snapshot.DatabasePath;
             CachePathText.Text = snapshot.CacheDirectoryPath;
@@ -105,6 +109,17 @@ public sealed partial class SettingsPage : UserControl
         finally
         {
             renderGuard = false;
+        }
+    }
+
+    private void OnDeveloperModeToggled(object sender, RoutedEventArgs e)
+    {
+        if (renderGuard) return;
+        try { developerMode.IsEnabled = DeveloperModeSwitch.IsOn; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ReportFailure("无法保存开发者模式", "无法写入本机设置，请重试。");
+            Render();
         }
     }
 

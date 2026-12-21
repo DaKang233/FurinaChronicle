@@ -176,6 +176,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddSingleton<IArchiveHistorySource, ServiceArchiveHistorySource>();
         services.AddTransient<ArchiveHistoryState>();
         services.AddSingleton<ISettingsAppearanceStore, JsonAppearanceSettingsStore>();
+        services.AddSingleton<IDeveloperModeSettings, WindowsDeveloperModeSettings>();
         services.AddSingleton<IChallengeArtworkCache>(sp => new FileChallengeArtworkCache(
             Path.Combine(paths.ImageCacheDirectory, "challenge-artwork"),
             sp.GetRequiredService<TimeProvider>(), allowDownloads: paths.IsProduction));

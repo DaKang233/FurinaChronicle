@@ -39,6 +39,7 @@ internal static class PresentationServiceCollectionExtensions
         services.AddSingleton<OverviewPage>();
         services.AddSingleton<DataHubPage>();
         services.AddSingleton<MauiSettingsAppearanceStore>();
+        services.AddSingleton<IDeveloperModeSettings, MauiDeveloperModeSettings>();
         services.AddSingleton<ISettingsAppearanceStore>(
             provider => provider.GetRequiredService<MauiSettingsAppearanceStore>());
         services.AddSingleton<ISettingsStoragePort, MauiSettingsStoragePort>();

@@ -120,7 +120,7 @@ public sealed partial class CharacterWeaponPage
             CharacterDetailStack.Children.Add(CharacterCard("命座", constellations));
 
         var talents = new ChallengeWrapPanel();
-        foreach (var item in detail.Talents ?? [])
+        foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
             talents.Children.Add(SkillButton(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
                 CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), item.Attributes, item.Level is int level ? $"Lv.{level}" : null));
         if (talents.Children.Count > 0)

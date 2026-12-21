@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Windows.Composition;
 using Microsoft.UI.Xaml;
@@ -19,6 +20,7 @@ public sealed partial class CharacterWeaponPage : UserControl
     private readonly CharacterWeaponHistoryState state;
     private readonly WindowsHistoryCollection collection;
     private readonly IDomainMetadataService characterMetadata;
+    private readonly IDeveloperModeSettings developerMode;
     private bool rendering;
     private string? lastReportedFailure;
     private CancellationTokenSource? activeCollection;
@@ -27,11 +29,13 @@ public sealed partial class CharacterWeaponPage : UserControl
         CharacterWeaponHistoryState state,
         WindowsHistoryCollection collection,
         IDiagnosticService diagnostics,
-        IDomainMetadataService characterMetadata)
+        IDomainMetadataService characterMetadata,
+        IDeveloperModeSettings developerMode)
     {
         this.state = state ?? throw new ArgumentNullException(nameof(state));
         this.collection = collection;
         this.characterMetadata = characterMetadata;
+        this.developerMode = developerMode;
         this.diagnostics = diagnostics ??
             throw new ArgumentNullException(nameof(diagnostics));
         InitializeComponent();

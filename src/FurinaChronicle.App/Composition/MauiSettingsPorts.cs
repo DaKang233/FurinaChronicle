@@ -12,6 +12,17 @@ namespace FurinaChronicle.App.Composition;
 
 // MAUI host ports for the shared UI-4 settings state. Every path is the app-private
 // storage location of this package; no production database or credential store is touched.
+public sealed class MauiDeveloperModeSettings(IPreferences preferences) : IDeveloperModeSettings
+{
+    private const string Key = "settings.developer-mode";
+
+    public bool IsEnabled
+    {
+        get => preferences.Get(Key, false);
+        set => preferences.Set(Key, value);
+    }
+}
+
 public sealed class MauiSettingsAppearanceStore(IPreferences preferences)
     : ISettingsAppearanceStore
 {

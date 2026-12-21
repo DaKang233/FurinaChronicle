@@ -10,6 +10,7 @@ using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Passport;
 
 namespace FurinaChronicle.App.UI.Pages;
@@ -24,6 +25,7 @@ public partial class CharacterHistoryPage : ContentPage
     private readonly IPassportAccountStore passports;
     private readonly IMiHoYoAccountProfileClient profiles;
     private readonly IDomainMetadataService metadata;
+    private readonly IDeveloperModeSettings developerMode;
     private readonly ValidateCharacterWeaponCollection validation;
     private readonly CollectCharacterWeapon business;
     private CancellationTokenSource? operation;
@@ -43,7 +45,8 @@ public partial class CharacterHistoryPage : ContentPage
         IMiHoYoAccountProfileClient profiles,
         IDomainMetadataService metadata,
         ValidateCharacterWeaponCollection validation,
-        CollectCharacterWeapon business)
+        CollectCharacterWeapon business,
+        IDeveloperModeSettings developerMode)
     {
         InitializeComponent();
         this.archives = archives;
@@ -53,6 +56,7 @@ public partial class CharacterHistoryPage : ContentPage
         this.passports = passports;
         this.profiles = profiles;
         this.metadata = metadata;
+        this.developerMode = developerMode;
         this.validation = validation;
         this.business = business;
 

@@ -104,7 +104,7 @@ public partial class CharacterHistoryPage
         if (constellations.Children.Count != 0) ProfileContent.Add(ProfileCard("命座", constellations));
 
         var talents = ProfileWrap();
-        foreach (var item in detail.Talents ?? [])
+        foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
             talents.Add(ProfileSkill(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
                 item.Level is int level ? $"Lv.{level}" : "天赋", "天赋详情", CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), item.Attributes));
         if (talents.Children.Count != 0) ProfileContent.Add(ProfileCard("天赋", talents));

@@ -39,6 +39,18 @@
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <StackPanel Spacing="4">
+                    <ToggleSwitch x:Name="DeveloperModeSwitch" Header="开发者模式"
+                        OnContent="开启" OffContent="关闭" Toggled="OnDeveloperModeToggled"
+                        AutomationProperties.AutomationId="SettingsDeveloperMode" />
+                    <TextBlock Text="在角色详情显示固有天赋及其他额外天赋。仅影响本机显示。"
+                        FontSize="12" TextWrapping="Wrap"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Padding="16" CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
                     <TextBlock Text="外观" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <Grid ColumnSpacing="16" Padding="0,8">

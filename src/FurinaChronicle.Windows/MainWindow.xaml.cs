@@ -285,7 +285,8 @@ public sealed partial class MainWindow : Window
             ApplyTheme,
             notificationCenter,
             diagnostics,
-            composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiSettingsState>())
+            composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiSettingsState>(),
+            composition.Services.GetRequiredService<IDeveloperModeSettings>())
         {
             Visibility = Visibility.Collapsed
         };
@@ -319,7 +320,8 @@ public sealed partial class MainWindow : Window
             composition.Services.GetRequiredService<WindowsHistoryCollection>(),
             diagnostics,
             composition.Services.GetService<FurinaChronicle.Services.Abstractions.IDomainMetadataService>() ??
-                FurinaChronicle.Presentation.History.NullDomainMetadataService.Instance)
+                FurinaChronicle.Presentation.History.NullDomainMetadataService.Instance,
+            composition.Services.GetRequiredService<IDeveloperModeSettings>())
         {
             Visibility = Visibility.Collapsed
         };
