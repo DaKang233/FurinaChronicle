@@ -54,7 +54,7 @@ Cookie、SToken、OAuth 信息和相关设备参数，生命周期短于游戏�
 
 ## ChronicleEntry / 历程条目
 
-指向某个规范化记录或派生事实的可重建读取模型，包含稳定身份、账号归属、时间范围、来源、置信度、完整度和展示摘要。
+指向某个规范化记录或派生事实的可重建读取模型，包含稳定身份、账号归属、时间范围、来源、适用的覆盖范围、推断依据和展示摘要。见 [ADR 0032](../decisions/0032-official-api-record-completeness.md)。
 
 ## Timeline Profile / 时间线 Profile
 

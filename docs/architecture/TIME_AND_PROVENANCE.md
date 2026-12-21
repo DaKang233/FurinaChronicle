@@ -51,28 +51,28 @@ Unknown
 - `RefreshBatchId`
 - `Provider`
 - `CollectorVersion`
-- `Confidence`
+- `Confidence`（仅兼容旧值）
 - `Completeness`
 - `RawPayloadHash`
 
 不得仅凭来源类型建立全局“谁永远覆盖谁”的优先级。不同数据域通过自己的 Merge Policy 决定。
 
-## Confidence 与 Completeness
+## 覆盖范围和推断依据
 
-共享枚举为：
+已定义的兼容枚举
 
 ```text
 Confidence: Confirmed | High | Medium | Low | Unknown
 Completeness: Complete | Partial | Unknown
 ```
 
-`Confidence` 表示该记录所表达事实的可信程度，不是来源的全局优先级。
+按 [ADR 0032](../decisions/0032-official-api-record-completeness.md)，既有 `Confidence` 可读，停用通用评级与最低等级筛选。保留事实来源、可证明的时间精度和推断依据。例如同秒顺序无法分辨时省略序号，不给顺序打低分。
 
-`Completeness` 是共享基础枚举，但声明范围不全局统一。每个领域或数据类型必须定义 `Complete`、`Partial`、`Unknown` 在该类型上的具体含义。`Complete` 只相对于该类型明确声明的范围成立；不得从记录级、观察级或数据集级完整度推导更高层级的完整性，维护者于 2026-11-23 将规则扩展至所有领域：从官方 API 成功采集的记录一律为 `Complete`，成功必须包含 Response 全字段解析、校验和安全承载；仅有官方来源或 HTTP／业务码成功不足以证明已完成采集。记录的声明范围仍须明确，且不推导更高层级完整性，具体见 [ADR 0032](../decisions/0032-official-api-record-completeness.md)。
+领域须先定义 `Completeness` 判断的对象和范围、读齐的证据、已知缺口、边界无法确定时的处理及各自影响的操作。官方成功记录须按预定范围读齐并通过全字段校验与安全承载。集合与子项分别判断，枚举值不参与来源排序。
 
-任何持久化字段或公开 Portable 字段在首次使用 `Completeness` 前，必须由所属领域规范声明：被判断的对象、覆盖范围、判定证据，以及范围未知或证据不足时如何退化。共享枚举本身不提供默认判定算法。例如“一次官方响应在该接口页内完整”不等于“该期挑战历史完整”，更不等于“账号或档案完整”。聚合层只能报告自身能够证明的完整度，不能取子项最高值或仅因所有已知子项均为 `Complete` 而自动提升。
+可以从已有字段确定的限制直接计算。会影响离线结论、又无法从事实重建的证据，应由领域定义最小承载及其版本、失效和往返规则。一次采集批次 ID 只能关联请求，不能证明请求都成功、所有分页连续或跨接口快照一致。
 
-当前 Gacha 最小接入只保存 `Origin`、`FetchedAt`、`ImportedAt` 和 `AcquisitionBatchId`。现有输入没有独立 `ObservedAt`，Gacha 也尚未声明可证明的完整度范围，因此当前不持久化观察时间、置信度或完整度；不支持的非空来源字段在写入边界显式拒绝，不能静默丢失。
+抽卡记录不附加全历史完整度。精确间隔需要同一账号副本和共享保底池内的区间证据。各接口池的终止原因、游标进展及与本地记录的衔接须能解释该区间，增量遇到旧 ID 只证明遇到了该记录。导入遗漏、纠正、删除和撤销影响该区间时重新判定。
 
 ## 原始证据保留
 

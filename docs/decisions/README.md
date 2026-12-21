@@ -38,4 +38,4 @@
 
 AI 全局提示词、称呼及受限本地只读工具见 [ADR 0031](0031-ai-chat-preferences-and-read-only-tools.md)。
 
-- [0032：官方 API 成功记录完整度与全字段解析](0032-official-api-record-completeness.md)
+- [0032：以官方 API 为基准判定覆盖范围和结论依据](0032-official-api-record-completeness.md)

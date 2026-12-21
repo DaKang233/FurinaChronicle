@@ -2,7 +2,7 @@
 
 状态：Draft
 
-本文件定义首版 Chronicle 子系统的读取投影语义。ADR 0009、0010 的核心决定与产品行为继续 Accepted；EntryId、证据退化、generation／游标生命周期与深境螺旋完成规则已由 ADR 0018／0019 冻结并在 8B.6 实现。本文件仍不是已发布交换格式，也不是所有领域的共享持久化模型。
+本文件定义首版 Chronicle 子系统的读取投影语义。8B.6 实现了 ADR 0018／0019 的初版规则。2026-12-17 修订的证据判定和挑战展示条件待实施，见[实施建议](../development/OFFICIAL_API_FIELD_COVERAGE.md#从采集到读取的实施建议)。本草案只用于 Chronicle 内部读取。
 
 字段名、投影身份、Profile、序列和游标在 8B.6 Chronicle 验证前冻结；若其中某部分更早进入持久化或公开格式，则提前冻结该部分。8B.0 只冻结真正共享且影响数据解释、跨端身份、公开兼容或迁移安全的最小契约，不等待整个草案。
 
@@ -61,18 +61,17 @@ ChronicleTime
 6. 来源没有发生/完成时间时，`Occurred` 必须为空；不得把 `ObservedAt` 或 `FetchedAt` 写入 `Occurred`。
 7. `SortBasis` 必须说明排序锚点来自发生、观察还是抓取时间，UI 据此显示“发生于”“观察于”或“采集于”。
 
-## 4. 来源与可信度
+## 4. 来源与证据
 
 每个条目必须继承其事实来源：
 
 ```text
 Origin: OfficialApi | StandardImport | FurinaImport |
         LocalObservation | LocalCollector | UserEntered | Derived | Unknown
-Confidence: Confirmed | High | Medium | Low | Unknown
 Completeness: Complete | Partial | Unknown
 ```
 
-`Confidence` 描述该条目所表达事实的可信程度，不是来源的全局排名。`Completeness` 描述记录是否覆盖所属数据类型声明的范围，不表示内容真假。Chronicle 只转述或按自身规范重新判定可证明的范围，不得把领域记录、观察或数据集的 `Complete` 自动提升为时间线、账号或档案完整。
+按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 停用通用 `Confidence` 评级与阈值筛选。旧缓存字段仅作兼容。派生依据使用 `Known / Unknown / Ambiguous`、范围、原因和引用。`Completeness` 只在所属类型声明的范围内解释，不能提升为时间线、账号或档案完整。
 
 派生条目必须引用其输入事实或可重建查询范围。官方事实与派生事实即使展示相同数值，也不得合并为同一来源。
 
@@ -91,7 +90,7 @@ ChronicleEntry
   Milestone: string?
   Time: ChronicleTime
   Origin: DataOrigin
-  Confidence: Confidence
+  Evidence: ChronicleEvidence
   Completeness: Completeness
   SourceEntityType: string
   SourceEntityId: string
@@ -157,7 +156,6 @@ ChronicleFilter
   From?
   To?
   Origins?
-  MinimumConfidence?
   Importance?
   Ranks?
   ItemIds?
@@ -224,13 +222,13 @@ IChronicleContributor<TRecord>
 
 - 一次采集首先保存状态观察，不假装知道所有变化的精确发生时间；
 - 首次观察可以生成“首次记录”观察条目；
-- 两次观察之间的等级、命座、精炼、装备等变化生成 `Derived` 的 `UncertainInterval` 条目；
+- 仅比较两次都明确覆盖且数值已知的可比字段。等级、命座、精炼、装备等实际变化生成 `Derived` 的 `UncertainInterval` 条目。
 - 原始快照和规范化状态必须能支持重新计算差异。
 
 ### 挑战
 
-- 挑战结果必须带游戏模式、期次自然身份和账号归属；
-- 每次官方采集都先计算排除请求时间等传输字段后的规范化内容指纹；相同内容不形成新观察事件，有变化的内容形成不可变观察事件并保存 `ObservedAt`/`FetchedAt`；
+- 挑战结果必须带游戏模式、期次自然身份和账号归属。观察和完成候选都须先通过[整期战绩判据](CHALLENGE_HISTORY_V1.md#整期战绩判据)。
+- 通过校验后计算排除请求时间等传输字段的规范化内容指纹。相邻相同内容不形成新观察事件，有变化的内容形成不可变观察事件并保存 `ObservedAt`/`FetchedAt`。
 - 同一账号、模式、期次首次达到完成状态或首次观察到已完成时形成一个完成里程碑，并进入主时间线；后续分数等变化仍进入挑战时间线，但不重复主时间线完成节点；
 - 深境螺旋使用官方返回的最后完成 Chamber 时间，幻想真境剧诗使用最后完成剧幕时间；
 - 幽境危战使用采集时间。其他无法取得完成时间的挑战保持 `Occurred = null`，以观察/采集时间排序并明确标注；
