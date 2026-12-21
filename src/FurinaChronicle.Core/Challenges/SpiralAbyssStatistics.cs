@@ -1,7 +1,17 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Text.Json.Serialization;
+
 namespace FurinaChronicle.Core.Challenges;
+
+public sealed record SpiralAbyssFloorDetails(
+    bool? IsUnlocked,
+    long? SettleTime,
+    string? SettleDateTime,
+    IReadOnlyList<string>? LeyLineDisorder,
+    IReadOnlyList<string>? LeyLineDisorderUpper,
+    IReadOnlyList<string>? LeyLineDisorderLower);
 
 /// <summary>Official per-avatar ranking value for one Abyss observation.</summary>
 public sealed record SpiralAbyssRankEntry
@@ -35,7 +45,9 @@ public sealed record SpiralAbyssStatistics
         IReadOnlyList<SpiralAbyssRankEntry>? damageRank = null,
         IReadOnlyList<SpiralAbyssRankEntry>? takeDamageRank = null,
         IReadOnlyList<SpiralAbyssRankEntry>? normalSkillRank = null,
-        IReadOnlyList<SpiralAbyssRankEntry>? energySkillRank = null)
+        IReadOnlyList<SpiralAbyssRankEntry>? energySkillRank = null,
+        bool? isJustSkippedFloor = null,
+        string? skippedFloor = null)
     {
         if (totalBattleTimes is < 0 || totalWinTimes is < 0 || totalStars is < 0)
             throw new ArgumentOutOfRangeException(nameof(totalBattleTimes));
@@ -49,6 +61,8 @@ public sealed record SpiralAbyssStatistics
         TakeDamageRank = Copy(takeDamageRank);
         NormalSkillRank = Copy(normalSkillRank);
         EnergySkillRank = Copy(energySkillRank);
+        IsJustSkippedFloor = isJustSkippedFloor;
+        SkippedFloor = skippedFloor;
     }
 
     public int? TotalBattleTimes { get; }
@@ -61,6 +75,10 @@ public sealed record SpiralAbyssStatistics
     public IReadOnlyList<SpiralAbyssRankEntry> TakeDamageRank { get; }
     public IReadOnlyList<SpiralAbyssRankEntry> NormalSkillRank { get; }
     public IReadOnlyList<SpiralAbyssRankEntry> EnergySkillRank { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsJustSkippedFloor { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SkippedFloor { get; }
 
     private static IReadOnlyList<SpiralAbyssRankEntry> Copy(IReadOnlyList<SpiralAbyssRankEntry>? values)
     {

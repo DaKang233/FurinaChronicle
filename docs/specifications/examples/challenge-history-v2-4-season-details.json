@@ -1,0 +1,146 @@
+{
+  "format": "furina-domain-history",
+  "package": {
+    "dataset_kind": 2,
+    "format_major": 2,
+    "format_minor": 4,
+    "package_fingerprint": "69db867df2ec2a30311434d050696ab9f830c12e0ebdcb6c0570f0dabdadcf2f",
+    "source_archive_id": "00000000-0000-0000-0000-000000000101",
+    "source_archive_name": "Synthetic Theater season",
+    "exported_at": "2026-11-07T04:05:06Z",
+    "accounts": [
+      {
+        "source_account_id": "00000000-0000-0000-0000-000000000102",
+        "role_identity": {
+          "id": "3d2436bc-41eb-5cb4-85fa-364e4a08603b",
+          "natural_identity": {
+            "game_biz": "hk4e_cn",
+            "server": "cn_gf01",
+            "uid": "100000001"
+          }
+        },
+        "item_observations": [],
+        "manual_acquisitions": [],
+        "manual_revisions": [],
+        "challenge_observations": [
+          {
+            "observation_id": "00000000-0000-0000-0000-000000000103",
+            "game_account_id": "00000000-0000-0000-0000-000000000102",
+            "mode": 2,
+            "season_id": "37",
+            "period_start": "2026-11-01T00:00:00Z",
+            "period_end": "2026-12-01T00:00:00Z",
+            "completeness": 2,
+            "spiral_abyss_floors": [],
+            "provenance": {
+              "origin": 6,
+              "timestamps": {
+                "observed_at": "2026-11-07T04:00:00Z",
+                "fetched_at": null,
+                "imported_at": null
+              },
+              "source": {
+                "provider": "synthetic-theater-fixture",
+                "source_record_id": null,
+                "source_snapshot_id": null
+              },
+              "acquisition_batch_id": null
+            },
+            "stages": [
+              {
+                "stage_id": "1",
+                "score": 1,
+                "completed_at": {
+                  "kind": 1,
+                  "start": "2026-11-07T03:59:50Z",
+                  "precision": 1
+                },
+                "participants": [
+                  {
+                    "id": "10000089",
+                    "name": null,
+                    "icon_url": null,
+                    "level": 90,
+                    "rarity": 5,
+                    "element": "Hydro"
+                  }
+                ],
+                "buffs": [
+                  "Blessing"
+                ],
+                "enemies": [
+                  {
+                    "name": "Practice target",
+                    "level": 90,
+                    "icon_url": null
+                  }
+                ],
+                "theater_round": {
+                  "is_tarot": false,
+                  "tarot_serial_number": null,
+                  "buff_details": [
+                    {
+                      "kind": "splendour",
+                      "name": "Blessing",
+                      "source_id": null,
+                      "description": null,
+                      "icon_url": null,
+                      "level": 2,
+                      "is_enhanced": null,
+                      "effects": [
+                        "Level two effect"
+                      ],
+                      "effect_details": [
+                        {
+                          "name": "Bonus",
+                          "icon_url": null,
+                          "description": "Level two effect",
+                          "links": [
+                            {
+                              "id": 11,
+                              "name": "Reference",
+                              "description": "Synthetic reference"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "buff_summary": "Synthetic summary",
+                  "splendour_total_level": 2
+                }
+              }
+            ],
+            "difficulty": 4,
+            "medal_count": 1,
+            "theater_statistics": {
+              "max_round_id": 1,
+              "heraldry": null,
+              "coin_count": null,
+              "avatar_bonus_count": null,
+              "rent_count": null,
+              "tarot_finished_count": 0,
+              "total_use_time": null,
+              "show_battle_stats": null,
+              "medal_rounds": [
+                1
+              ],
+              "backup_avatars": [],
+              "max_defeat": null,
+              "max_damage": null,
+              "max_take_damage": null,
+              "total_coins_consumed": null,
+              "shortest_avatars": [],
+              "detail_counters": {
+                "medal_count": 0,
+                "coin_count": 0,
+                "avatar_bonus_count": 0,
+                "rent_count": 0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

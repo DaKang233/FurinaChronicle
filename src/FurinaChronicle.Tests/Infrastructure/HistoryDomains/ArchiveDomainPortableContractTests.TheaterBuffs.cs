@@ -25,7 +25,7 @@ public sealed partial class ArchiveDomainPortableContractTests
             Assert.False(string.IsNullOrWhiteSpace(buff.Name));
             Assert.NotNull(buff.IconUrl);
         });
-        foreach (int minor in new[] { 0, 1, 2, 4 })
+        foreach (int minor in new[] { 0, 1, 2, 5 })
             Assert.False((package with { FormatMinor = minor }).SupportsVersion());
     }
 }

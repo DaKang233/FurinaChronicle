@@ -92,9 +92,8 @@ public sealed partial class ArchiveDomainPortableFileService(
         var package = new ArchiveDomainPortablePackage(
             datasetKind,
             FormatMajor: hasDetailedChallenges || hasCharacterDetails ? 2 : 1,
-            FormatMinor: hasCharacterDetails ? (ArchiveDomainPortablePackage.ContainsCharacterEnhancements(portableAccounts) ? 1 : 0) : ArchiveDomainPortablePackage.ContainsTheaterBuffDetails(portableAccounts) ? 3 :
-                ArchiveDomainPortablePackage.ContainsStygianDetails(portableAccounts) ? 2 :
-                ArchiveDomainPortablePackage.ContainsTheaterDetails(portableAccounts) ? 1 : hasDetailedChallenges ? 0 : 1,
+            FormatMinor: hasCharacterDetails ? (ArchiveDomainPortablePackage.ContainsCharacterEnhancements(portableAccounts) ? 1 : 0) :
+                hasDetailedChallenges ? ArchiveDomainPortablePackage.MinimumChallengeMinor(portableAccounts) : 1,
             PackageFingerprint: string.Empty,
             archive.Id,
             archive.Name,
@@ -1027,7 +1026,8 @@ public sealed partial class ArchiveDomainPortableFileService(
         ChallengeParticipantWire[]? BackupAvatars,
         TheaterAvatarStatisticWire? MaxDefeat, TheaterAvatarStatisticWire? MaxDamage,
         TheaterAvatarStatisticWire? MaxTakeDamage, string? TotalCoinsConsumed,
-        TheaterAvatarStatisticWire[]? ShortestAvatars)
+        TheaterAvatarStatisticWire[]? ShortestAvatars,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TheaterDetailCounters? DetailCounters = null)
     {
         public static TheaterStatisticsWire FromDomain(TheaterStatistics value) =>
             new(value.MaxRoundId, value.Heraldry, value.CoinCount, value.AvatarBonusCount,
@@ -1036,7 +1036,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                 TheaterAvatarStatisticWire.FromDomain(value.MaxDefeat),
                 TheaterAvatarStatisticWire.FromDomain(value.MaxDamage),
                 TheaterAvatarStatisticWire.FromDomain(value.MaxTakeDamage), value.TotalCoinsConsumed,
-                value.ShortestAvatars.Select(item => TheaterAvatarStatisticWire.FromDomain(item)!).ToArray());
+                value.ShortestAvatars.Select(item => TheaterAvatarStatisticWire.FromDomain(item)!).ToArray(), value.DetailCounters);
 
         public TheaterStatistics ToDomain() =>
             new(MaxRoundId, Heraldry, CoinCount, AvatarBonusCount, RentCount, TarotFinishedCount,
@@ -1044,7 +1044,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                 (BackupAvatars ?? []).Select(ChallengeParticipantWire.ToDomainChecked).ToArray(),
                 MaxDefeat?.ToDomain(), MaxDamage?.ToDomain(), MaxTakeDamage?.ToDomain(),
                 TotalCoinsConsumed, (ShortestAvatars ?? []).Select(item => item?.ToDomain()
-                    ?? throw new InvalidDataException("A Theater statistic cannot be null.")).ToArray());
+                    ?? throw new InvalidDataException("A Theater statistic cannot be null.")).ToArray(), DetailCounters);
     }
 
     private sealed record TheaterAvatarStatisticWire(ChallengeParticipantWire Participant, string? Value)
@@ -1056,45 +1056,51 @@ public sealed partial class ArchiveDomainPortableFileService(
 
     private sealed record TheaterRoundWire(bool? IsTarot, int? TarotSerialNumber,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TheaterBuffWire[]? BuffDetails = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BuffSummary = null)
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BuffSummary = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SplendourTotalLevel = null)
     {
         public static TheaterRoundWire FromDomain(TheaterRoundDetails value) => new(
-            value.IsTarot, value.TarotSerialNumber, value.BuffDetails?.Select(TheaterBuffWire.FromDomain).ToArray(), value.BuffSummary);
+            value.IsTarot, value.TarotSerialNumber, value.BuffDetails?.Select(TheaterBuffWire.FromDomain).ToArray(), value.BuffSummary, value.SplendourTotalLevel);
         public TheaterRoundDetails ToDomain() => new(IsTarot, TarotSerialNumber,
             BuffDetails?.Select(value => value?.ToDomain() ?? throw new InvalidDataException("A Theater buff cannot be null.")).ToArray(),
-            BuffSummary);
+            BuffSummary, SplendourTotalLevel);
     }
 
     private sealed record TheaterBuffWire(string Kind, string Name, long? SourceId, string? Description,
-        string? IconUrl, int? Level, bool? IsEnhanced, IReadOnlyList<string>? Effects)
+        string? IconUrl, int? Level, bool? IsEnhanced, IReadOnlyList<string>? Effects,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TheaterBuffEffect>? EffectDetails = null)
     {
         public static TheaterBuffWire FromDomain(TheaterBuff value) => new(value.Kind switch
         {
             TheaterBuffKind.ChoiceCard => "choice_card", TheaterBuffKind.Buff => "buff",
             TheaterBuffKind.Splendour => "splendour", _ => throw new InvalidDataException("Unknown Theater buff kind."),
-        }, value.Name, value.SourceId, value.Description, value.IconUrl, value.Level, value.IsEnhanced, value.Effects);
+        }, value.Name, value.SourceId, value.Description, value.IconUrl, value.Level, value.IsEnhanced, value.Effects, value.EffectDetails);
         public TheaterBuff ToDomain() => new(Kind switch
         {
             "choice_card" => TheaterBuffKind.ChoiceCard, "buff" => TheaterBuffKind.Buff,
             "splendour" => TheaterBuffKind.Splendour, _ => throw new InvalidDataException("Unknown Theater buff kind."),
-        }, Name, SourceId, Description, IconUrl, Level, IsEnhanced, Effects);
+        }, Name, SourceId, Description, IconUrl, Level, IsEnhanced, Effects, EffectDetails);
     }
 
     private sealed record SpiralAbyssStatisticsWire(
         int? TotalBattleTimes, int? TotalWinTimes, string? MaxFloor, int? TotalStars,
         SpiralAbyssRankWire[]? RevealRank, SpiralAbyssRankWire[]? DefeatRank,
         SpiralAbyssRankWire[]? DamageRank, SpiralAbyssRankWire[]? TakeDamageRank,
-        SpiralAbyssRankWire[]? NormalSkillRank, SpiralAbyssRankWire[]? EnergySkillRank)
+        SpiralAbyssRankWire[]? NormalSkillRank, SpiralAbyssRankWire[]? EnergySkillRank,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsJustSkippedFloor = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SkippedFloor = null)
     {
         public static SpiralAbyssStatisticsWire FromDomain(SpiralAbyssStatistics value) =>
             new(value.TotalBattleTimes, value.TotalWinTimes, value.MaxFloor, value.TotalStars,
                 ToWire(value.RevealRank), ToWire(value.DefeatRank), ToWire(value.DamageRank),
-                ToWire(value.TakeDamageRank), ToWire(value.NormalSkillRank), ToWire(value.EnergySkillRank));
+                ToWire(value.TakeDamageRank), ToWire(value.NormalSkillRank), ToWire(value.EnergySkillRank),
+                value.IsJustSkippedFloor, value.SkippedFloor);
 
         public SpiralAbyssStatistics ToDomain() =>
             new(TotalBattleTimes, TotalWinTimes, MaxFloor, TotalStars,
                 ToDomain(RevealRank), ToDomain(DefeatRank), ToDomain(DamageRank),
-                ToDomain(TakeDamageRank), ToDomain(NormalSkillRank), ToDomain(EnergySkillRank));
+                ToDomain(TakeDamageRank), ToDomain(NormalSkillRank), ToDomain(EnergySkillRank),
+                IsJustSkippedFloor, SkippedFloor);
 
         private static SpiralAbyssRankWire[] ToWire(IReadOnlyList<SpiralAbyssRankEntry> values) =>
             values.Select(value => new SpiralAbyssRankWire(
@@ -1145,13 +1151,14 @@ public sealed partial class ArchiveDomainPortableFileService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         ChallengeParticipantOrigin? Origin = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        int? Constellation = null)
+        int? Constellation = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Element = null)
     {
         public static ChallengeParticipantWire FromDomain(ChallengeParticipant value) =>
-            new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation);
+            new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation, value.Element);
         public static ChallengeParticipant ToDomainChecked(ChallengeParticipantWire? value) =>
             value is null ? throw new InvalidDataException("A challenge participant cannot be null.") :
-                new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation);
+                new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation, value.Element);
     }
 
     private sealed record ChallengeEnemyWire(
@@ -1162,7 +1169,8 @@ public sealed partial class ArchiveDomainPortableFileService(
     private sealed record SpiralAbyssFloorWire(
         int Floor,
         DataCompleteness Completeness,
-        IReadOnlyList<SpiralAbyssChamberWire> Chambers);
+        IReadOnlyList<SpiralAbyssChamberWire> Chambers,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SpiralAbyssFloorDetails? Details = null);
 
     private sealed record SpiralAbyssChamberWire(
         int Chamber,
@@ -1175,20 +1183,21 @@ public sealed partial class ArchiveDomainPortableFileService(
         int Half,
         OccurrenceTime CompletedAt,
         ChallengeParticipantWire[] Participants,
-        ChallengeEnemyWire[] Enemies)
+        ChallengeEnemyWire[] Enemies,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SettleDateTime = null)
     {
         public static SpiralAbyssBattleWire FromDomain(SpiralAbyssBattleResult battle) =>
             new(battle.Half, battle.CompletedAt,
                 battle.Participants.Select(item =>
                     ChallengeParticipantWire.FromDomain(item)).ToArray(),
                 battle.Enemies.Select(item =>
-                    new ChallengeEnemyWire(item.Name, item.Level, item.IconUrl)).ToArray());
+                    new ChallengeEnemyWire(item.Name, item.Level, item.IconUrl)).ToArray(), battle.SettleDateTime);
 
         public SpiralAbyssBattleResult ToDomain() =>
             new(Half, CompletedAt,
                 Participants.Select(item =>
                     ChallengeParticipantWire.ToDomainChecked(item)),
-                Enemies.Select(item => new ChallengeEnemy(item.Name, item.Level, item.IconUrl)));
+                Enemies.Select(item => new ChallengeEnemy(item.Name, item.Level, item.IconUrl)), SettleDateTime);
     }
 
     private sealed class ItemStateObservationConverter
@@ -1259,7 +1268,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                                 chamber.Chamber,
                                 chamber.Stars,
                                 chamber.CompletedAt,
-                                chamber.Battles?.Select(battle => battle.ToDomain()))))),
+                                chamber.Battles?.Select(battle => battle.ToDomain()))), floor.Details)),
                 wire.Provenance,
                 (wire.Stages ?? []).Select(ChallengeStageWire.ToDomainChecked),
                 wire.Difficulty,
@@ -1293,7 +1302,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                                     chamber.Stars,
                                     chamber.CompletedAt,
                                     chamber.Battles.Count == 0 ? null :
-                                        chamber.Battles.Select(SpiralAbyssBattleWire.FromDomain).ToArray())).ToArray()))
+                                        chamber.Battles.Select(SpiralAbyssBattleWire.FromDomain).ToArray())).ToArray(), floor.Details))
                         .ToArray(),
                     value.Provenance,
                     value.Stages.Select(ChallengeStageWire.FromDomain).ToArray(),

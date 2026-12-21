@@ -24,7 +24,7 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         var package = await source.Files.ReadAsync(output);
         Assert.Equal(2, package.FormatMajor);
         Assert.Equal(3, package.FormatMinor);
-        foreach (int minor in new[] { 0, 1, 2, 4 })
+        foreach (int minor in new[] { 0, 1, 2, 5 })
             Assert.False((package with { FormatMinor = minor }).SupportsVersion());
         await using var target = await PortableContext.CreateAsync();
         var plan = await target.Files.PlanAsync(package);

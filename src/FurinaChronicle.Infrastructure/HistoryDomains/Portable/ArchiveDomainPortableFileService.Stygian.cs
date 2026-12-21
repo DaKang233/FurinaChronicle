@@ -29,14 +29,16 @@ public sealed partial class ArchiveDomainPortableFileService
 
     private sealed record StygianStageWire(
         string? MonsterId, IReadOnlyList<string>? MonsterDescriptions,
-        IReadOnlyList<StygianTagWire>? MonsterTags, IReadOnlyList<StygianPerformanceWire>? BestAvatars)
+        IReadOnlyList<StygianTagWire>? MonsterTags, IReadOnlyList<StygianPerformanceWire>? BestAvatars,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        string? StageName = null)
     {
         public static StygianStageWire FromDomain(StygianStageDetails value) =>
             new(value.MonsterId, value.MonsterDescriptions, value.MonsterTags.Select(StygianTagWire.FromDomain).ToArray(),
-                value.BestAvatars.Select(StygianPerformanceWire.FromDomain).ToArray());
+                value.BestAvatars.Select(StygianPerformanceWire.FromDomain).ToArray(), value.StageName);
         public StygianStageDetails ToDomain() => new(MonsterId, MonsterDescriptions,
             (MonsterTags ?? []).Select(item => item?.ToDomain() ?? throw new InvalidDataException("An enemy tag cannot be null.")).ToArray(),
-            (BestAvatars ?? []).Select(item => item?.ToDomain() ?? throw new InvalidDataException("A performance cannot be null.")).ToArray());
+            (BestAvatars ?? []).Select(item => item?.ToDomain() ?? throw new InvalidDataException("A performance cannot be null.")).ToArray(), StageName);
     }
 
     private sealed record StygianBlingWire(ChallengeParticipantWire Participant, bool? IsPlus, string? Element)

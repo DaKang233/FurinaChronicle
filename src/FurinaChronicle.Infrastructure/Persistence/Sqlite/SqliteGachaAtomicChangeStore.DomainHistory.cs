@@ -2484,7 +2484,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         ChallengeParticipantOrigin? Origin = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        int? Constellation = null)
+        int? Constellation = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        string? Element = null)
     {
         public static ChallengeParticipantPayload FromDomain(
             ChallengeParticipant participant) =>
@@ -2494,10 +2496,10 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 participant.IconUrl,
                 participant.Level,
                 participant.Rarity,
-                participant.Origin, participant.Constellation);
+                participant.Origin, participant.Constellation, participant.Element);
 
         public ChallengeParticipant ToDomain() =>
-            new(Id, Name, IconUrl, Level, Rarity, Origin, Constellation);
+            new(Id, Name, IconUrl, Level, Rarity, Origin, Constellation, Element);
     }
 
     private sealed record ChallengeEnemyPayload(
@@ -2514,7 +2516,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
     private sealed record SpiralAbyssFloorPayload(
         int Floor,
         int Completeness,
-        SpiralAbyssChamberPayload[] Chambers)
+        SpiralAbyssChamberPayload[] Chambers,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        SpiralAbyssFloorDetails? Details = null)
     {
         public static SpiralAbyssFloorPayload FromDomain(
             SpiralAbyssFloorResult floor) =>
@@ -2523,13 +2527,13 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 (int)floor.Completeness,
                 floor.Chambers
                     .Select(SpiralAbyssChamberPayload.FromDomain)
-                    .ToArray());
+                    .ToArray(), floor.Details);
 
         public SpiralAbyssFloorResult ToDomain() =>
             new(
                 Floor,
                 (DataCompleteness)Completeness,
-                Chambers.Select(chamber => chamber.ToDomain()));
+                Chambers.Select(chamber => chamber.ToDomain()), Details);
     }
 
     private sealed record SpiralAbyssChamberPayload(
@@ -2556,16 +2560,18 @@ public sealed partial class SqliteGachaAtomicChangeStore
         int Half,
         OccurrencePayload CompletedAt,
         ChallengeParticipantPayload[] Participants,
-        ChallengeEnemyPayload[] Enemies)
+        ChallengeEnemyPayload[] Enemies,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        string? SettleDateTime = null)
     {
         public static SpiralAbyssBattlePayload FromDomain(SpiralAbyssBattleResult battle) =>
             new(battle.Half, OccurrencePayload.FromDomain(battle.CompletedAt),
                 battle.Participants.Select(ChallengeParticipantPayload.FromDomain).ToArray(),
-                battle.Enemies.Select(ChallengeEnemyPayload.FromDomain).ToArray());
+                battle.Enemies.Select(ChallengeEnemyPayload.FromDomain).ToArray(), battle.SettleDateTime);
 
         public SpiralAbyssBattleResult ToDomain() =>
             new(Half, CompletedAt.ToDomain(), Participants.Select(item => item.ToDomain()),
-                Enemies.Select(item => item.ToDomain()));
+                Enemies.Select(item => item.ToDomain()), SettleDateTime);
     }
     private sealed record OccurrencePayload(
         int Kind,

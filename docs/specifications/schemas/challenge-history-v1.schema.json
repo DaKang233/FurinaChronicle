@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.dakang233.com/schemas/furina-challenge-history/1/dataset.schema.json",
-  "title": "Furina challenge history Portable 1.x / 2.0 / 2.1 / 2.2 / 2.3 (internal)",
+  "title": "Furina challenge history Portable 1.x / 2.0 / 2.1 / 2.2 / 2.3 / 2.4 (internal)",
   "type": "object",
   "required": [
     "format",
@@ -76,7 +76,8 @@
                   0,
                   1,
                   2,
-                  3
+                  3,
+                  4
                 ]
               }
             }
@@ -421,6 +422,33 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "format_major": {
+                "const": 2
+              },
+              "format_minor": {
+                "const": 4
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "accounts": {
+                "items": {
+                  "properties": {
+                    "challenge_observations": {
+                      "items": {
+                        "$ref": "#/$defs/before_2_4_observation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     }
@@ -610,6 +638,12 @@
           ],
           "minimum": 0,
           "maximum": 6
+        },
+        "element": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": true
@@ -715,6 +749,9 @@
           "items": {
             "$ref": "#/$defs/enemy"
           }
+        },
+        "settle_date_time": {
+          "$ref": "#/$defs/settle_date_time"
         }
       },
       "additionalProperties": true
@@ -773,6 +810,9 @@
           "items": {
             "$ref": "#/$defs/chamber"
           }
+        },
+        "details": {
+          "$ref": "#/$defs/abyss_floor_details"
         }
       },
       "additionalProperties": true
@@ -1096,6 +1136,18 @@
             "$ref": "#/$defs/abyss_rank"
           },
           "type": "array"
+        },
+        "is_just_skipped_floor": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "skipped_floor": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
@@ -1133,6 +1185,13 @@
             "string",
             "null"
           ]
+        },
+        "splendour_total_level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -1273,6 +1332,9 @@
           "items": {
             "$ref": "#/$defs/theater_avatar_statistic"
           }
+        },
+        "detail_counters": {
+          "$ref": "#/$defs/theater_detail_counters"
         }
       },
       "additionalProperties": false
@@ -1435,6 +1497,12 @@
           "items": {
             "$ref": "#/$defs/stygian_performance"
           }
+        },
+        "stage_name": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
@@ -1542,6 +1610,319 @@
           "items": {
             "type": "string"
           }
+        },
+        "effect_details": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/theater_buff_effect"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "before_2_4_metric": {
+      "properties": {
+        "participant": {
+          "properties": {
+            "element": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    "before_2_4_stage": {
+      "properties": {
+        "participants": {
+          "items": {
+            "properties": {
+              "element": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        "theater_round": {
+          "properties": {
+            "splendour_total_level": {
+              "type": "null"
+            },
+            "buff_details": {
+              "items": {
+                "properties": {
+                  "effect_details": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "stygian_details": {
+          "properties": {
+            "stage_name": {
+              "type": "null"
+            },
+            "best_avatars": {
+              "items": {
+                "$ref": "#/$defs/before_2_4_metric"
+              }
+            }
+          }
+        }
+      }
+    },
+    "before_2_4_observation": {
+      "properties": {
+        "spiral_abyss_statistics": {
+          "properties": {
+            "is_just_skipped_floor": {
+              "type": "null"
+            },
+            "skipped_floor": {
+              "type": "null"
+            }
+          }
+        },
+        "spiral_abyss_floors": {
+          "items": {
+            "properties": {
+              "details": {
+                "type": "null"
+              },
+              "chambers": {
+                "items": {
+                  "properties": {
+                    "battles": {
+                      "items": {
+                        "properties": {
+                          "settle_date_time": {
+                            "type": "null"
+                          },
+                          "participants": {
+                            "items": {
+                              "properties": {
+                                "element": {
+                                  "type": "null"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "theater_statistics": {
+          "properties": {
+            "backup_avatars": {
+              "items": {
+                "properties": {
+                  "element": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            "max_defeat": {
+              "$ref": "#/$defs/before_2_4_metric"
+            },
+            "max_damage": {
+              "$ref": "#/$defs/before_2_4_metric"
+            },
+            "max_take_damage": {
+              "$ref": "#/$defs/before_2_4_metric"
+            },
+            "shortest_avatars": {
+              "items": {
+                "$ref": "#/$defs/before_2_4_metric"
+              }
+            },
+            "detail_counters": {
+              "type": "null"
+            }
+          }
+        },
+        "stygian_statistics": {
+          "properties": {
+            "bling_avatars": {
+              "items": {
+                "$ref": "#/$defs/before_2_4_metric"
+              }
+            }
+          }
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/before_2_4_stage"
+          }
+        },
+        "multiplayer_stages": {
+          "items": {
+            "$ref": "#/$defs/before_2_4_stage"
+          }
+        }
+      }
+    },
+    "settle_date_time": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}$"
+    },
+    "abyss_floor_details": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "is_unlocked": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "settle_time": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 253402300799
+        },
+        "settle_date_time": {
+          "$ref": "#/$defs/settle_date_time"
+        },
+        "ley_line_disorder": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "ley_line_disorder_upper": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "ley_line_disorder_lower": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "theater_buff_effect": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "links": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/theater_buff_link"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "theater_buff_link": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "theater_detail_counters": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "medal_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "coin_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "avatar_bonus_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rent_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
         }
       },
       "additionalProperties": false

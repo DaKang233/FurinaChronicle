@@ -17,15 +17,16 @@ public sealed partial class SqliteGachaAtomicChangeStore
         {
             var value = JsonSerializer.Deserialize<EmbeddedParticipantPayload>(ref reader, options)
                 ?? throw new JsonException("A challenge participant is missing.");
-            return new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation);
+            return new(value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation, value.Element);
         }
 
         public override void Write(Utf8JsonWriter writer, ChallengeParticipant value, JsonSerializerOptions options) =>
             JsonSerializer.Serialize(writer, new EmbeddedParticipantPayload(
-                value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation), options);
+                value.Id, value.Name, value.IconUrl, value.Level, value.Rarity, value.Origin, value.Constellation, value.Element), options);
     }
 
     private sealed record EmbeddedParticipantPayload(
         string Id, string? Name, string? IconUrl, int? Level, int? Rarity, ChallengeParticipantOrigin? Origin,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Constellation);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Constellation,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Element);
 }

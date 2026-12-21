@@ -793,7 +793,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         }
         if (kind == "challenge-history")
         {
-            if (version is not ("1.0" or "1.1" or "1.2" or "1.3" or "1.4"))
+            if (version is not ("1.0" or "1.1" or "1.2" or "1.3" or "1.4" or "1.5"))
                 throw Error(ArchivePackageErrorCode.UnsupportedVersion,
                     "The challenge dataset version is not supported.", entry.FullName);
             ArchiveChallengeDataset value = await ReadJsonAsync<ArchiveChallengeDataset>(
@@ -806,6 +806,10 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                 throw Error(ArchivePackageErrorCode.UnsupportedVersion,
                     "A challenge dataset with extended details requires version 1.1.", entry.FullName);
             }
+            if (version != "1.5" &&
+                value.Accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.HasExtendedSeasonDetails))
+                throw Error(ArchivePackageErrorCode.UnsupportedVersion,
+                    "Extended challenge season details require dataset version 1.5.", entry.FullName);
             if (version is "1.0" or "1.1" or "1.2" or "1.3" &&
                 value.Accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.HasTheaterBuffDetails))
                 throw Error(ArchivePackageErrorCode.UnsupportedVersion,

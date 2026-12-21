@@ -15,15 +15,18 @@ public enum ChallengeParticipantOrigin
 public sealed record TheaterRoundDetails
 {
     public TheaterRoundDetails(bool? isTarot, int? tarotSerialNumber,
-        IReadOnlyList<TheaterBuff>? buffDetails = null, string? buffSummary = null)
+        IReadOnlyList<TheaterBuff>? buffDetails = null, string? buffSummary = null,
+        int? splendourTotalLevel = null)
     {
         if (tarotSerialNumber is < 0) throw new ArgumentOutOfRangeException(nameof(tarotSerialNumber));
+        if (splendourTotalLevel is < 0) throw new ArgumentOutOfRangeException(nameof(splendourTotalLevel));
         IsTarot = isTarot;
         TarotSerialNumber = tarotSerialNumber;
         if (buffDetails?.Any(buff => buff is null) == true)
             throw new ArgumentException("A Theater buff list cannot contain null entries.", nameof(buffDetails));
         BuffDetails = buffDetails is { Count: > 0 } ? Array.AsReadOnly(buffDetails.ToArray()) : null;
         BuffSummary = string.IsNullOrWhiteSpace(buffSummary) ? null : buffSummary.Trim();
+        SplendourTotalLevel = splendourTotalLevel;
     }
     public bool? IsTarot { get; }
     public int? TarotSerialNumber { get; }
@@ -32,6 +35,8 @@ public sealed record TheaterRoundDetails
     public IReadOnlyList<TheaterBuff>? BuffDetails { get; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BuffSummary { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SplendourTotalLevel { get; }
 }
 
 /// <summary>Source-provided display value; missing values remain unknown.</summary>
@@ -48,6 +53,9 @@ public sealed record TheaterAvatarStatistic
     public string? Value { get; }
 }
 
+/// <summary>Detail counters may differ from the season summary even when progress is identical.</summary>
+public sealed record TheaterDetailCounters(int? MedalCount, int? CoinCount, int? AvatarBonusCount, int? RentCount);
+
 /// <summary>Statistics and actual backup roster for one official Theater observation.</summary>
 public sealed record TheaterStatistics
 {
@@ -59,11 +67,14 @@ public sealed record TheaterStatistics
         IReadOnlyList<ChallengeParticipant>? backupAvatars = null,
         TheaterAvatarStatistic? maxDefeat = null, TheaterAvatarStatistic? maxDamage = null,
         TheaterAvatarStatistic? maxTakeDamage = null, string? totalCoinsConsumed = null,
-        IReadOnlyList<TheaterAvatarStatistic>? shortestAvatars = null)
+        IReadOnlyList<TheaterAvatarStatistic>? shortestAvatars = null,
+        TheaterDetailCounters? detailCounters = null)
     {
         if (maxRoundId is < 0 || heraldry is < 0 || coinCount is < 0 || avatarBonusCount is < 0 ||
             rentCount is < 0 || tarotFinishedCount is < 0 || totalUseTime is < 0)
             throw new ArgumentOutOfRangeException(nameof(maxRoundId), "Theater counters cannot be negative.");
+        if (detailCounters is { MedalCount: < 0 } or { CoinCount: < 0 } or { AvatarBonusCount: < 0 } or { RentCount: < 0 })
+            throw new ArgumentOutOfRangeException(nameof(detailCounters), "Theater detail counters cannot be negative.");
         if (medalRounds?.Any(round => round <= 0) == true)
             throw new ArgumentException("Medal round IDs must be positive.", nameof(medalRounds));
         if (backupAvatars?.Any(avatar => avatar is null) == true ||
@@ -86,6 +97,7 @@ public sealed record TheaterStatistics
         MaxTakeDamage = maxTakeDamage;
         TotalCoinsConsumed = totalCoinsConsumed;
         ShortestAvatars = Array.AsReadOnly((shortestAvatars ?? []).ToArray());
+        DetailCounters = detailCounters;
     }
     public int? MaxRoundId { get; }
     public int? Heraldry { get; }
@@ -102,4 +114,6 @@ public sealed record TheaterStatistics
     public TheaterAvatarStatistic? MaxTakeDamage { get; }
     public string? TotalCoinsConsumed { get; }
     public IReadOnlyList<TheaterAvatarStatistic> ShortestAvatars { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TheaterDetailCounters? DetailCounters { get; }
 }

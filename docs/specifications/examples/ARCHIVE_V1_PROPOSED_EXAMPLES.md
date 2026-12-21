@@ -55,6 +55,27 @@ checksums.sha256
 - Revision 保留，但源 Undo／ChangeSet／Receipt／Tombstone／Chronicle 均不存在于包内；
 - 删除 Chronicle 表或禁用网络不影响 Writer/Reader 语义比较。
 
+## C02 挑战子数据集 1.5
+
+以[分类挑战 2.4 合成样例](challenge-history-v2-4-season-details.json)中的单账号、单期剧诗为例。Archive 的 `manifest.json` 中，该子数据集的描述符包含以下字段。其余字段、条目长度和校验和由 Writer 生成。
+
+```json
+{
+  "kind": "challenge-history",
+  "format": "furina-domain-history",
+  "format_version": "1.5",
+  "required": true,
+  "paths": ["datasets/domain/00000000-0000-0000-0000-000000000101/challenge-history.v1.json"],
+  "record_counts": { "facts": 1, "revisions": 0 }
+}
+```
+
+挑战条目本身使用 `format_version = "1.5"`、`archive_reference` 和 `accounts[].account_reference`。观察位于 `accounts[].challenge_observations[]`，其中 `mode` 为 `"imaginarium_theater"`，`completeness` 为 `"complete"`。分类文件的数字枚举和 `package` 外层不能直接复制到 Archive。
+
+恢复后应同时保留赛季奖章数 1 和详情计数中的 0，首幕角色元素为 `Hydro`、祝福总等级为 2，效果引用 ID 为 11。若将描述符和条目同时降为 1.4 并重算校验和，Reader 仍须在写入前拒绝。仅含旧字段的文件继续按原最低版本导出。
+
+三种模式的自动化往返样例见 [PlanArchiveRestoreTests.ChallengeCoverage.cs](../../../src/FurinaChronicle.Tests/Services/Archives/Portable/PlanArchiveRestoreTests.ChallengeCoverage.cs)，覆盖深渊结算与地脉异常、剧诗祝福与详情计数、危战关卡名称和阵容元素。
+
 ## N01：漏 Revision
 
 从 C01 删除一条 Gacha Revision，同时保持 Manifest 计数和 checksum 自洽。

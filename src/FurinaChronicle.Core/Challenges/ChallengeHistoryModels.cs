@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Records;
+using System.Text.Json.Serialization;
 
 namespace FurinaChronicle.Core.Challenges;
 
@@ -76,7 +77,8 @@ public sealed record SpiralAbyssBattleResult
         int half,
         OccurrenceTime completedAt,
         IEnumerable<ChallengeParticipant>? participants = null,
-        IEnumerable<ChallengeEnemy>? enemies = null)
+        IEnumerable<ChallengeEnemy>? enemies = null,
+        string? settleDateTime = null)
     {
         if (half is not (1 or 2))
         {
@@ -87,12 +89,15 @@ public sealed record SpiralAbyssBattleResult
         CompletedAt = completedAt;
         Participants = (participants ?? []).ToArray();
         Enemies = (enemies ?? []).ToArray();
+        SettleDateTime = settleDateTime;
     }
 
     public int Half { get; }
     public OccurrenceTime CompletedAt { get; }
     public IReadOnlyList<ChallengeParticipant> Participants { get; }
     public IReadOnlyList<ChallengeEnemy> Enemies { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SettleDateTime { get; }
 }
 
 public sealed record SpiralAbyssFloorResult
@@ -100,7 +105,8 @@ public sealed record SpiralAbyssFloorResult
     public SpiralAbyssFloorResult(
         int floor,
         DataCompleteness completeness,
-        IEnumerable<SpiralAbyssChamberResult> chambers)
+        IEnumerable<SpiralAbyssChamberResult> chambers,
+        SpiralAbyssFloorDetails? details = null)
     {
         if (floor <= 0)
         {
@@ -124,6 +130,7 @@ public sealed record SpiralAbyssFloorResult
         Floor = floor;
         Completeness = completeness;
         Chambers = normalized;
+        Details = details;
     }
 
     public int Floor { get; }
@@ -131,6 +138,9 @@ public sealed record SpiralAbyssFloorResult
     public DataCompleteness Completeness { get; }
 
     public IReadOnlyList<SpiralAbyssChamberResult> Chambers { get; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SpiralAbyssFloorDetails? Details { get; }
 
     public int Stars => Chambers.Sum(chamber => chamber.Stars);
 }
@@ -144,7 +154,8 @@ public sealed record ChallengeParticipant
         int? level,
         int? rarity,
         ChallengeParticipantOrigin? origin = null,
-        int? constellation = null)
+        int? constellation = null,
+        string? element = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         if (origin.HasValue && !Enum.IsDefined(origin.Value))
@@ -163,6 +174,7 @@ public sealed record ChallengeParticipant
         Rarity = rarity;
         Origin = origin;
         Constellation = constellation;
+        Element = string.IsNullOrWhiteSpace(element) ? null : element.Trim();
     }
 
     public string Id { get; }
@@ -176,6 +188,8 @@ public sealed record ChallengeParticipant
     public int? Rarity { get; }
     public ChallengeParticipantOrigin? Origin { get; }
     public int? Constellation { get; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Element { get; }
 }
 
 public sealed record ChallengeEnemy
@@ -238,7 +252,7 @@ public sealed record ChallengeStageResult
     public TheaterRoundDetails? TheaterRound { get; }
     public StygianStageDetails? StygianDetails { get; }
 
-    /// <summary>Official round id or a stable challenge name.</summary>
+    /// <summary>Source round or monster identifier. Legacy stage keys are preserved.</summary>
     public string StageId { get; }
 
     /// <summary>Medal flag for the theater or challenge seconds otherwise.</summary>
@@ -418,7 +432,11 @@ public sealed record ChallengeObservation
     private IEnumerable<ChallengeParticipant> ParticipantsForVersioning()
     {
         foreach (var stage in Stages.Concat(MultiplayerStages))
+        {
             foreach (var participant in stage.Participants) yield return participant;
+            foreach (var performance in stage.StygianDetails?.BestAvatars ?? []) yield return performance.Participant;
+        }
+        foreach (var bling in StygianStatistics?.BlingAvatars ?? []) yield return bling.Participant;
         foreach (var battle in SpiralAbyssFloors.SelectMany(floor => floor.Chambers).SelectMany(chamber => chamber.Battles))
             foreach (var participant in battle.Participants) yield return participant;
         if (TheaterStatistics is not { } theater) yield break;
@@ -427,6 +445,17 @@ public sealed record ChallengeObservation
             if (metric is not null) yield return metric.Participant;
         foreach (var metric in theater.ShortestAvatars) yield return metric.Participant;
     }
+    public bool HasExtendedSeasonDetails =>
+        SpiralAbyssStatistics is { IsJustSkippedFloor: not null } or { SkippedFloor: not null } ||
+        SpiralAbyssFloors.Any(floor => floor.Details is not null ||
+            floor.Chambers.Any(chamber => chamber.Battles.Any(battle => battle.SettleDateTime is not null))) ||
+        TheaterStatistics?.DetailCounters is not null ||
+        ParticipantsForVersioning().Any(participant => participant.Element is not null) ||
+        Stages.Concat(MultiplayerStages).Any(stage =>
+            stage.StygianDetails?.StageName is not null ||
+            stage.TheaterRound?.SplendourTotalLevel is not null ||
+            stage.TheaterRound?.BuffDetails?.Any(buff => buff.EffectDetails is not null) == true);
+
     public bool HasTheaterBuffDetails => Stages.Any(stage =>
         stage.TheaterRound is { } round && (round.BuffDetails is { Count: > 0 } || round.BuffSummary is not null));
     public bool HasTheaterDetails => TheaterStatistics is not null || Stages.Any(stage => stage.TheaterRound is not null);
@@ -434,7 +463,7 @@ public sealed record ChallengeObservation
         SpiralAbyssFloors.Any(floor => floor.Chambers.Any(chamber => chamber.Battles.Any(battle =>
             battle.Participants.Any(participant => participant.Origin.HasValue))));
     public bool RequiresDetailedPortableFormat => HasSpiralAbyssBattleDetails || SpiralAbyssStatistics is not null ||
-        HasTheaterDetails || HasParticipantOrigins || HasStygianDetails || HasConstellations;
+        HasTheaterDetails || HasParticipantOrigins || HasStygianDetails || HasConstellations || HasExtendedSeasonDetails;
 
     public RecordProvenance Provenance { get; }
 }

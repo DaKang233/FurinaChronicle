@@ -445,6 +445,8 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                 observations));
         }
         string version = accounts.SelectMany(account => account.ChallengeObservations)
+            .Any(observation => observation.HasExtendedSeasonDetails) ? "1.5" :
+            accounts.SelectMany(account => account.ChallengeObservations)
             .Any(observation => observation.HasTheaterBuffDetails) ? "1.4" :
             accounts.SelectMany(account => account.ChallengeObservations)
             .Any(observation => observation.HasStygianDetails || observation.HasConstellations) ? "1.3" :

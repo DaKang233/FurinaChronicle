@@ -49,9 +49,7 @@ public sealed record ArchiveDomainPortablePackage(
             FormatMinor is 0 or 1 && ContainsCharacterDetails(Accounts) &&
             (FormatMinor == 1 || !ContainsCharacterEnhancements(Accounts)),
         2 => DatasetKind == ArchiveDomainDatasetKind.ChallengeHistory &&
-            (FormatMinor == 3 || FormatMinor is 0 or 1 or 2 && !ContainsTheaterBuffDetails(Accounts) &&
-                (FormatMinor == 2 || !ContainsStygianDetails(Accounts) &&
-                    (FormatMinor == 1 || !ContainsTheaterDetails(Accounts)))),
+            FormatMinor is >= 0 and <= 4 && FormatMinor >= MinimumChallengeMinor(Accounts),
         _ => false,
     };
 
@@ -62,6 +60,10 @@ public sealed record ArchiveDomainPortablePackage(
     public static bool ContainsCharacterEnhancements(IEnumerable<ArchiveDomainPortableAccount> accounts) =>
         accounts.SelectMany(account => account.ItemObservations).SelectMany(observation => observation.Entries)
             .Any(entry => entry.CharacterDetail?.HasEnhancementData == true);
+
+    public static int MinimumChallengeMinor(IEnumerable<ArchiveDomainPortableAccount> accounts) =>
+        accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.HasExtendedSeasonDetails) ? 4 :
+        ContainsTheaterBuffDetails(accounts) ? 3 : ContainsStygianDetails(accounts) ? 2 : ContainsTheaterDetails(accounts) ? 1 : 0;
 
     public static bool ContainsTheaterBuffDetails(IEnumerable<ArchiveDomainPortableAccount> accounts) =>
         accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.HasTheaterBuffDetails);

@@ -55,7 +55,7 @@ public sealed record StygianStageDetails
 {
     public StygianStageDetails(string? monsterId = null, IReadOnlyList<string>? monsterDescriptions = null,
         IReadOnlyList<StygianMonsterTag>? monsterTags = null,
-        IReadOnlyList<StygianAvatarPerformance>? bestAvatars = null)
+        IReadOnlyList<StygianAvatarPerformance>? bestAvatars = null, string? stageName = null)
     {
         if (monsterDescriptions?.Any(item => item is null) == true || monsterTags?.Any(item => item is null) == true ||
             bestAvatars?.Any(item => item is null) == true) throw new ArgumentException("Stage details cannot contain null entries.");
@@ -63,11 +63,14 @@ public sealed record StygianStageDetails
         MonsterDescriptions = Array.AsReadOnly((monsterDescriptions ?? []).ToArray());
         MonsterTags = Array.AsReadOnly((monsterTags ?? []).ToArray());
         BestAvatars = Array.AsReadOnly((bestAvatars ?? []).ToArray());
+        StageName = string.IsNullOrWhiteSpace(stageName) ? null : stageName.Trim();
     }
     public string? MonsterId { get; }
     public IReadOnlyList<string> MonsterDescriptions { get; }
     public IReadOnlyList<StygianMonsterTag> MonsterTags { get; }
     public IReadOnlyList<StygianAvatarPerformance> BestAvatars { get; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? StageName { get; }
 }
 
 public sealed record StygianBlingAvatar

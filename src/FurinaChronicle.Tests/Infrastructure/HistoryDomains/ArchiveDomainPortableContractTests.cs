@@ -116,7 +116,7 @@ public sealed partial class ArchiveDomainPortableContractTests
         Assert.False((package with { FormatMinor = 0 }).SupportsVersion());
         Assert.True((package with { FormatMinor = 2 }).SupportsVersion());
         Assert.True((package with { FormatMinor = 3 }).SupportsVersion());
-        Assert.False((package with { FormatMinor = 4 }).SupportsVersion());
+        Assert.False((package with { FormatMinor = 5 }).SupportsVersion());
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed partial class ArchiveDomainPortableContractTests
         Assert.Equal(9_000_000_000, observation.MultiplayerStages[0].StygianDetails!.BestAvatars[0].Value);
         Assert.False((package with { FormatMinor = 1 }).SupportsVersion());
         Assert.True((package with { FormatMinor = 3 }).SupportsVersion());
-        Assert.False((package with { FormatMinor = 4 }).SupportsVersion());
+        Assert.False((package with { FormatMinor = 5 }).SupportsVersion());
     }
 
     private static async Task<ArchiveDomainPortablePackage> ReadAsync(
