@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
@@ -39,7 +39,14 @@ public sealed partial class ChallengePage
         }
         if (FloorTabs.SelectedItem is not ChallengeDetailSection floor)
         {
-            DetailContent.Children.Add(Text("本次快照没有已保存的楼层记录。")); return;
+            foreach (var summary in view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.Summary))
+            {
+                var body = Stack();
+                body.Children.Add(Text(summary.Title, 17, true));
+                AddLines(body, summary.DisplayLines);
+                DetailContent.Children.Add(Card(body));
+            }
+            return;
         }
         var floorContent = Stack(); floorContent.Children.Add(Text(floor.Title, 17, true));
         // Shared effects and configuration provenance remain visible; per-half effects belong in their columns.
@@ -118,6 +125,8 @@ public sealed partial class ChallengePage
             var teams = stage.Battles.SelectMany(battle => battle.Groups).ToArray();
             round.Children.Add(Columns(GroupColumn(teams.Where(group => group.Title == "敌人")), GroupColumn(teams.Where(group => group.Title != "敌人"))));
             var blessing = Stack(); blessing.Children.Add(Text("辉彩祝福", 13, true));
+            if (stage.SplendourTotalLevel is int totalLevel)
+                blessing.Children.Add(Text($"总等级 {totalLevel}", 12));
             if (!string.IsNullOrWhiteSpace(stage.BlessingText)) blessing.Children.Add(Rich(stage.BlessingText));
             else if (stage.Buffs.Count == 0) AddLines(blessing, stage.DisplayLines);
             blessing.Children.Add(BuffIcons(stage.Buffs.Where(buff => buff.IsSplendour)));
@@ -171,6 +180,7 @@ public sealed partial class ChallengePage
             var body = Stack();
             var enemyGroups = stage.Battles.SelectMany(battle => battle.Groups).Where(group => group.Title == "敌人").ToArray();
             var title = Stack(); title.Children.Add(Text(stage.Heading ?? stage.Title, 17, true));
+            if (stage.Heading != stage.Title) title.Children.Add(Text(stage.Title, 12));
             foreach (var enemyDetail in enemyGroups.SelectMany(group => group.Portraits).Select(item => item.Label))
                 if (enemyDetail != stage.Heading) title.Children.Add(Text(enemyDetail, 12));
             title.Children.Add(Text("战斗用时 · " + stage.TimeText, 12));

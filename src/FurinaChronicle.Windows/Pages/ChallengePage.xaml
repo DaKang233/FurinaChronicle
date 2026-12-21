@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   Copyright (c) 2026 DaKang233.
   SPDX-License-Identifier: MIT
@@ -56,7 +56,6 @@
                     AutomationProperties.Name="采集快照" AutomationProperties.AutomationId="Ui5ChallengeObservationList">
                     <ListView.ItemTemplate><DataTemplate><StackPanel Padding="2,8" Spacing="4">
                         <TextBlock Text="{Binding CollectionTimeText}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding CompletenessText}" FontSize="11" TextWrapping="Wrap" />
                     </StackPanel></DataTemplate></ListView.ItemTemplate>
                 </ListView>
                 <TextBlock x:Name="PageText" Grid.Row="2" FontSize="11" TextWrapping="Wrap" AutomationProperties.AutomationId="Ui5ChallengePaging" />

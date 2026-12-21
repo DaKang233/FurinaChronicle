@@ -220,7 +220,8 @@ public sealed partial class ChallengePage : UserControl
         PeriodText.Text = view?.PeriodText ?? string.Empty;
         bool abyss = state.Snapshot.Mode == ChallengeMode.SpiralAbyss;
         StatisticsButton.Visibility = abyss && view is not null ? Visibility.Visible : Visibility.Collapsed;
-        FloorTabs.Visibility = abyss && view is not null ? Visibility.Visible : Visibility.Collapsed;
+        FloorTabs.Visibility = abyss && view?.DetailSections.Any(section => section.Kind == ChallengeSectionKind.AbyssFloor) == true
+            ? Visibility.Visible : Visibility.Collapsed;
         RunPicker.Visibility = state.Snapshot.Mode == ChallengeMode.StygianOnslaught && view is not null ? Visibility.Visible : Visibility.Collapsed;
         bool wasRendering = rendering; rendering = true;
         try
@@ -230,7 +231,9 @@ public sealed partial class ChallengePage : UserControl
             FloorTabs.ItemsSource = floors;
             FloorTabs.SelectedItem = floors.FirstOrDefault(item => item.Number == selectedFloor) ?? floors.FirstOrDefault();
             selectedFloor = (FloorTabs.SelectedItem as ChallengeDetailSection)?.Number;
-            if (changed || RunPicker.SelectedIndex < 0) RunPicker.SelectedIndex = 0;
+            if (changed || RunPicker.SelectedIndex < 0)
+                RunPicker.SelectedIndex = view?.DetailSections.FirstOrDefault(section =>
+                    section.Kind == ChallengeSectionKind.StygianStage)?.Run == "联机挑战" ? 1 : 0;
         }
         finally { rendering = wasRendering; }
         RenderSelectedDetails();

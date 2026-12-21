@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -32,6 +32,7 @@ public partial class ChallengeHistoryPage : ContentPage
     private readonly CollectChallengeMode businessModes;
     private CancellationTokenSource? operation;
     private bool presentingVerification;
+    private CancellationTokenSource? detailRequest;
     private int offset;
     private int total;
     private IReadOnlyList<ChallengeObservation> loadedObservations =
@@ -97,6 +98,7 @@ public partial class ChallengeHistoryPage : ContentPage
         if (!presentingVerification)
         {
             operation?.Cancel();
+            detailRequest?.Cancel();
         }
         base.OnDisappearing();
     }
@@ -221,7 +223,10 @@ public partial class ChallengeHistoryPage : ContentPage
             SpiralAbyssCollectionStatus.AuthenticationRequired => "通行证登录状态无效",
             SpiralAbyssCollectionStatus.RoleNotBound => "所选通行证未绑定此角色",
             SpiralAbyssCollectionStatus.UnsupportedRealm => "所选通行证与角色的区服不匹配",
+            SpiralAbyssCollectionStatus.NotUnlocked => "该挑战尚未解锁",
             SpiralAbyssCollectionStatus.Empty => "该模式暂无挑战数据",
+            SpiralAbyssCollectionStatus.IncompleteSeason => "本期或上期战绩明细不足，本次未保存，请稍后重新采集",
+            SpiralAbyssCollectionStatus.InvalidResponse => "无法校验官方战绩，本次未保存，请检查应用更新",
             SpiralAbyssCollectionStatus.RateLimited => "请求过于频繁",
             SpiralAbyssCollectionStatus.Unavailable => "挑战服务暂不可用",
             SpiralAbyssCollectionStatus.Received =>
@@ -320,12 +325,13 @@ public partial class ChallengeHistoryPage : ContentPage
             return;
         }
 
+        ClearHistory();
         var page = await history.GetChallengeObservationPageAsync(
-            new(account.Id, SelectedMode(), Offset: requestedOffset, Limit: PageSize), ct);
+            new(account.Id, SelectedMode(), Offset: requestedOffset, Limit: PageSize, CompleteSeasonsOnly: true), ct);
         if (requestedOffset > 0 && page.Items.Count == 0)
         {
             page = await history.GetChallengeObservationPageAsync(
-                new(account.Id, SelectedMode(), Limit: PageSize), ct);
+                new(account.Id, SelectedMode(), Limit: PageSize, CompleteSeasonsOnly: true), ct);
         }
         offset = page.Offset;
         total = page.TotalCount;
@@ -334,24 +340,15 @@ public partial class ChallengeHistoryPage : ContentPage
             .Select(DescribeObservationChoice)
             .ToList();
         ObservationPicker.SelectedIndex = page.Items.Count > 0 ? 0 : -1;
-        var cards = new List<ChallengeObservationCard>();
-        foreach (ChallengeObservation observation in page.Items)
-        {
-            ChallengeScheduleMetadata? schedule = await metadata.ResolveScheduleAsync(
-                observation.Mode, observation.SeasonId, ct);
-            cards.Add(ChallengeObservationCard.FromObservation(
-                observation, schedule?.Name));
-        }
-        HistoryList.ItemsSource = cards;
-        RenderObservationDetail();
+        await RenderObservationDetailAsync(ct);
     }
 
     private void ClearHistory()
     {
-        HistoryList.ItemsSource = Array.Empty<ChallengeObservationCard>();
+        detailRequest?.Cancel();
+        HistoryList.ItemsSource = Array.Empty<ChallengeDetailSection>();
         loadedObservations = Array.Empty<ChallengeObservation>();
         ObservationPicker.ItemsSource = null;
-        ObservationDetailLabel.Text = string.Empty;
         offset = total = 0;
     }
 
@@ -408,27 +405,47 @@ public partial class ChallengeHistoryPage : ContentPage
             }
             await LoadHistoryAsync(0, ct);
         });
-    private void OnObservationChanged(object? sender, EventArgs e) =>
-        RenderObservationDetail();
-
-    private void RenderObservationDetail()
+    private async void OnObservationChanged(object? sender, EventArgs e)
     {
-        if (loadedObservations.Count == 0)
-        {
-            ObservationDetailLabel.Text = string.Empty;
-            return;
-        }
-
-        int index = ObservationPicker.SelectedIndex >= 0 &&
-            ObservationPicker.SelectedIndex < loadedObservations.Count
-            ? ObservationPicker.SelectedIndex
-            : 0;
-        ChallengeObservation observation = loadedObservations[index];
-        ObservationDetailLabel.Text = string.Join(
-            "\n",
-            observation.Stages.Select(stage => ChallengeObservationCard.DescribeStage(stage, observation.Mode)));
+        if (operation is null) await RenderObservationDetailAsync(CancellationToken.None);
     }
 
+    private async Task RenderObservationDetailAsync(CancellationToken cancellationToken)
+    {
+        detailRequest?.Cancel();
+        HistoryList.ItemsSource = Array.Empty<ChallengeDetailSection>();
+        int index = ObservationPicker.SelectedIndex;
+        if (index < 0 || index >= loadedObservations.Count) return;
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        detailRequest = request;
+        try
+        {
+            ChallengeObservation observation = loadedObservations[index];
+            var view = await HistoryObservationViewBuilder.ChallengeAsync(
+                observation, metadata, string.Empty, request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            // The summary must scroll and refresh with the same snapshot as its details.
+            ChallengeDetailSection[] sections =
+            [
+                new(view.Title, [view.Evidence, view.PeriodText], []),
+                .. view.DetailSections,
+            ];
+            HistoryList.ItemsSource = sections;
+            HistoryList.ScrollTo(0, animate: false);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) StatusLabel.Text = "无法显示这份战绩，已保存的数据未改变。";
+        }
+        finally
+        {
+            if (ReferenceEquals(detailRequest, request)) detailRequest = null;
+        }
+    }
 
     private static string DescribeObservationChoice(
         ChallengeObservation observation)
@@ -488,6 +505,8 @@ public partial class ChallengeHistoryPage : ContentPage
             SpiralAbyssCollectionStatus.UnsupportedRealm => "所选通行证与角色的区服不匹配",
             SpiralAbyssCollectionStatus.NotUnlocked => "本期深境螺旋未解锁",
             SpiralAbyssCollectionStatus.Empty => "该期暂无挑战结果",
+            SpiralAbyssCollectionStatus.IncompleteSeason => "本期或上期战绩明细不足，本次未保存，请稍后重新采集",
+            SpiralAbyssCollectionStatus.InvalidResponse => "无法校验官方战绩，本次未保存，请检查应用更新",
             SpiralAbyssCollectionStatus.RateLimited => "请求过于频繁",
             SpiralAbyssCollectionStatus.Unavailable => "战绩服务暂不可用",
             SpiralAbyssCollectionStatus.Received => $"数据库提交结果 {result.Commit?.Status}",
