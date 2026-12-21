@@ -57,3 +57,7 @@ AI 首版只读、去标识化、逐次发送确认与设备安全配置见 [ADR
 三种 AI 服务协议及旧配置兼容见 [ADR 0030](0030-ai-chat-responses-and-messages.md)。
 
 AI 全局提示词、称呼及受限本地只读工具见 [ADR 0031](0031-ai-chat-preferences-and-read-only-tools.md)。
+
+成就记录、UIAF 交换与可选本地采集见 [ADR 0035](0035-achievement-records.md)。
+
+Archive 1.2 对成就记录的保真备份和旧包保护见 [ADR 0036](0036-achievement-archive.md)。

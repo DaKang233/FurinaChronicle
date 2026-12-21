@@ -4,7 +4,7 @@
 
 格式标识：`furina-archive`
 
-当前写入 `1.1`，可读取 `1.0` 和 `1.1`。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
+当前写入 1.2，可读取 1.0、1.1 和 1.2。成就扩展见 [ADR 0036](../decisions/0036-achievement-archive.md)。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
 ## 用途
 
@@ -20,7 +20,7 @@ Archive v1 在 Windows 与 Android 之间迁移已支持领域的逻辑事实和
 - `checksums.sha256` 按路径 Ordinal 升序列出除自身外的每个条目，格式为小写十六进制 SHA-256、两个空格和路径，以 LF 结尾。
 - 校验和只用于损坏检测，不证明作者、可信来源或文件新旧。
 
-1.1 布局
+1.2 布局
 
 ```text
 manifest.json
@@ -30,20 +30,21 @@ datasets/gacha/history.v1.ndjson
 datasets/domain/<archive_ref>/character-weapon-history.v1.json
 datasets/domain/<archive_ref>/challenge-history.v1.json
 datasets/travelers-diary.v1.ndjson
+datasets/achievements.v1.ndjson
 settings/portable.v1.json
 checksums.sha256
 ```
 
-Manifest 声明实际存在的条目。1.1 必须声明并写入札记条目，零个月份时条目长度为零。空档案和空账号仍由 catalog 表达。
+Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目，1.2 起还必须声明并写入成就条目。没有对应记录时条目长度为零。空档案和空账号仍由 catalog 表达。
 
 ## manifest.json
 
-以下节选演示数据集描述符和空札记，正式清单还包含设置和其他领域的描述符。各条目真实长度由 Writer 计算。
+以下节选演示数据集描述符和空札记、成就，正式清单还包含设置和其他领域的描述符。各条目真实长度由 Writer 计算。
 
 ```json
 {
   "format": "furina-archive",
-  "format_version": "1.1",
+  "format_version": "1.2",
   "generated_at": "2026-10-23T12:00:00+00:00",
   "generator": {
     "app": "FurinaChronicle",
@@ -86,6 +87,16 @@ Manifest 声明实际存在的条目。1.1 必须声明并写入札记条目，�
         "revisions": 1
       },
       "uncompressed_length": 2048
+    },
+    {
+      "dataset_reference": "achievements",
+      "kind": "achievements",
+      "format": "furina-achievements",
+      "format_version": "1.0",
+      "required": true,
+      "paths": ["datasets/achievements.v1.ndjson"],
+      "record_counts": { "records": 0 },
+      "uncompressed_length": 0
     },
     {
       "dataset_reference": "travelers-diary",
@@ -190,6 +201,16 @@ before／after 使用完整版本化 Gacha fact DTO；示例为便于阅读而�
 
 如复用现有 JSON 字节会产生重复父对象真相，8C.1 Codec 应在逻辑模型层归一化并验证两处内容完全一致；后续 major 可以消除冗余，但 v1 不允许冲突时任选一份。
 
+## 成就记录
+
+Archive 1.2 的成就数据集覆盖所选档案中的全部已保存记录。每行一条记录，使用 UTF-8 和 LF 结尾，包括最后一行。[单行 Schema](schemas/archive-achievements-v1.schema.json) 与[合成示例](examples/archive-achievements-history-v1.json)定义字段。跨应用交换仍使用 [UIAF](https://uigf.org/zh/standards/uiaf.html)。
+
+- archive_reference、account_reference、role_identity_reference 必须共同指向目录内已解析的原神账号，按账号引用和成就 ID 唯一。编号尚未收入本机目录时仍保留。
+- current 保留原始进度，status 使用 0 至 3 表达无效、未完成、已完成和已领取。completed_at 未知时为 null，已知时仅允许完成态及整秒时间。recorded_at 是该记录的实际记录时间。二者以带偏移的往返格式保存，保留七位小数。
+- origin 2 表示标准导入，6 表示[手动记录](examples/archive-achievements-manual-history-v1.json)。两者的 collector_version 和 game_version 均为 null。origin 5 表示本地采集，必须同时保存两个版本号。记录时间、来源和版本均参与合并比较。
+- 手动记录的状态限 1、2、3，已知的完成时间不得晚于记录时间。只导出当前值。本地更正日志、操作历史及更正前的快照不随包迁移。恢复时实际覆盖或删除的成就同时清除其本地更正日志，跳过的记录保留原日志。
+- 必须核对 records 数量、长度和校验和。拒绝未知属性、重复键、非法引用和无效记录。1.0 和 1.1 均不能附带本数据集，缺省不能生成清空本地成就的计划。
+
 ## 旅行者札记
 
 整个容器使用一个必需数据集。每个非空行恰好一份月报，使用 UTF-8 和 LF 结尾，包括最后一行。见[单行 Schema](schemas/archive-travelers-diary-v1.schema.json)和[合成示例](examples/archive-travelers-diary-history-v1.json)。条目长度、校验和、月份数与明细笔数均须核对。
@@ -197,7 +218,7 @@ before／after 使用完整版本化 Gacha fact DTO；示例为便于阅读而�
 - 通过 `archive_reference`、`account_reference`、`role_identity_reference` 核对目录中的归属关系和已解析角色。账号和年月组合唯一。同一 UID 位于不同档案时独立保存。
 - 业务范围包括所有本地保存月份。`as_of` 为官方统计日，`fetched_at` 保留七位小数及偏移，`entries[].time` 为未转换时区的当地时间，精度到秒。金额、上月比较、当日与前日、环比及等级逐项保留。
 - `sources` 保留原石官方来源。两种币种的 `entries` 按原顺序和出现次数保存，明细逐币种加总及原石分类加总须分别与月报一致。摩拉分布按来源编号与描述重算。同秒同额奖励不去重。
-- 1.0 包不得出现该数据集。读取旧版时保留“未覆盖札记”的信息，不能生成清空本地札记的操作。1.1 缺失必需条目时直接拒绝。覆盖范围内的替换遵循[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
+- 1.0 包不得出现该数据集。读取旧版时保留“未覆盖札记”的信息，不能生成清空本地札记的操作。1.1 起缺失必需条目时直接拒绝。覆盖范围内的替换遵循[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
 
 ## portable settings v1
 
@@ -262,6 +283,7 @@ Validate requested scope
 | Checksums | 4 MiB |
 | 单个 JSON／NDJSON 条目 | 512 MiB |
 | 单份札记月报 NDJSON 行 | 64 MiB |
+| 单条成就 NDJSON 行 | 16 KiB |
 | 总展开字节 | 2 GiB |
 | JSON 深度 | 32 |
 | 档案数 | 1024 |
@@ -274,10 +296,10 @@ Validate requested scope
 
 ## 版本派发
 
-- Archive Reader 仅接受精确版本 `1.0` 和 `1.1`，未知版本在载荷读取和数据库写入前拒绝。
+- Archive Reader 仅接受精确版本 1.0、1.1 和 1.2，未知版本在载荷读取和数据库写入前拒绝。
 - Dataset 各自派发版本；未知必需 Dataset 拒绝。
 - 未知可选 Dataset 经完整路径／长度／哈希检查后报告 `UnsupportedOptionalDataset`，默认不进入恢复。
-- `ArchiveVersionDispatcher.IncludesTravelersDiary` 与 `ArchiveDiaryCodec.ResolveDataset` 将 1.0 派发到无札记覆盖的暂存视图。已支持的其他数据集仍按原子版本读取，旧包不作原地改写。
+- `ArchiveVersionDispatcher.IncludesTravelersDiary` 与 `ArchiveDiaryCodec.ResolveDataset` 将 1.0 派发到无札记覆盖的暂存视图。ArchiveVersionDispatcher.IncludesAchievements 与 ArchiveAchievementCodec.ResolveDataset 将 1.0 和 1.1 派发到无成就覆盖的暂存视图。已支持的其他数据集仍按原子版本读取，旧包不作原地改写。
 
 ## 8C.0／8C.1 支持范围
 

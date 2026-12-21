@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Furina Archive achievement record 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "archive_reference", "account_reference", "role_identity_reference", "id",
+    "current", "status", "completed_at", "recorded_at", "origin", "collector_version", "game_version"
+  ],
+  "properties": {
+    "archive_reference": { "$ref": "#/$defs/reference" },
+    "account_reference": { "$ref": "#/$defs/reference" },
+    "role_identity_reference": { "$ref": "#/$defs/reference" },
+    "id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "current": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "status": { "enum": [0, 1, 2, 3] },
+    "completed_at": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/time", "pattern": "\\.0000000[+-]" }
+      ]
+    },
+    "recorded_at": { "$ref": "#/$defs/time" },
+    "origin": { "enum": [2, 5, 6] },
+    "collector_version": { "type": ["string", "null"] },
+    "game_version": { "type": ["string", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "enum": [0, 1] } } },
+      "then": { "properties": { "completed_at": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "origin": { "const": 6 } } },
+      "then": { "properties": { "status": { "enum": [1, 2, 3] } } }
+    },
+    {
+      "if": { "properties": { "origin": { "enum": [2, 6] } } },
+      "then": {
+        "properties": {
+          "collector_version": { "type": "null" },
+          "game_version": { "type": "null" }
+        }
+      },
+      "else": {
+        "properties": {
+          "collector_version": { "$ref": "#/$defs/version" },
+          "game_version": { "$ref": "#/$defs/version" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{7}[+-][0-9]{2}:[0-9]{2}$"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+    }
+  }
+}
