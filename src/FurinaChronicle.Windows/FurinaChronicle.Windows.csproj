@@ -114,6 +114,10 @@
       <Link>Assets\Challenge\Abyss\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <Content Include="..\FurinaChronicle.App\Resources\Images\AchievementSeries\*.png">
+      <Link>Assets\AchievementSeries\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\FurinaChronicle.App\Resources\Images\Navigation\*.png">
       <Link>Assets\Challenge\Navigation\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
