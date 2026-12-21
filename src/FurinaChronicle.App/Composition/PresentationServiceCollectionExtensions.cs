@@ -6,6 +6,7 @@ using FurinaChronicle.App.Startup;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.App.UI.Pages;
 using FurinaChronicle.App.ViewModels;
+using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Presentation.Management;
@@ -73,9 +74,11 @@ internal static class PresentationServiceCollectionExtensions
                 "SnapMetadata")));
         services.AddSingleton(serviceProvider => new SnapMetadataClient(
             serviceProvider.GetRequiredService<SnapMetadataOptions>()));
-        services.AddSingleton<
-            IDomainMetadataService,
-            CompositeDomainMetadataService>();
+        // Avoid retrying a failed catalog download for each member of a saved team.
+        services.AddSingleton<CachedGachaItemMetadataProvider>();
+        services.AddSingleton<IDomainMetadataService>(provider => new CompositeDomainMetadataService(
+            provider.GetRequiredService<SnapMetadataClient>(),
+            provider.GetRequiredService<CachedGachaItemMetadataProvider>()));
         services.AddSingleton<Ui1GachaPage>();
         services.AddSingleton<GachaAppearanceSettings>();
         services.AddTransient<SettingsPage>();

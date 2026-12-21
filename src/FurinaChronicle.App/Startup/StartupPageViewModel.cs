@@ -3,6 +3,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using FurinaChronicle.App.Startup;
+using FurinaChronicle.Services.Gacha.Metadata;
 using Microsoft.Extensions.Logging;
 
 namespace FurinaChronicle.App.ViewModels;
@@ -54,6 +55,14 @@ public partial class StartupPageViewModel(ApplicationStartupService startupServi
             cancellationToken.IsCancellationRequested)
         {
             return false;
+        }
+        catch (GachaMetadataUnavailableException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Saved observations can be read using their own names and identifiers.
+            // Operations that require the public catalog still validate it independently.
+            logger.LogWarning("Public item metadata is unavailable. Opening local history.");
+            StatusMessage = "公共资料暂不可用，可继续查看本地记录。";
+            return true;
         }
         catch (Exception exception)
         {
