@@ -9,9 +9,12 @@ using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
+using FurinaChronicle.Infrastructure.TravelersDiary;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
+using FurinaChronicle.Services.TravelersDiary;
 
 namespace FurinaChronicle.App.Composition;
 
@@ -54,6 +57,11 @@ internal static class PresentationServiceCollectionExtensions
         services.AddTransient<ChroniclePage>();
         services.AddTransient<ChallengeHistoryPage>();
         services.AddTransient<CharacterHistoryPage>();
+        services.AddTransient<TravelersDiaryPage>();
+        services.AddTransient<TravelersDiaryState>();
+        services.AddSingleton<ITravelersDiarySource, HoYoTravelersDiarySource>();
+        services.AddSingleton<ITravelersDiaryStore, SqliteTravelersDiaryStore>();
+        services.AddSingleton<CollectTravelersDiary>();
         services.AddSingleton<ISpiralAbyssSource, HoYoGameRecordSpiralAbyssSource>();
         services.AddSingleton<ValidateSpiralAbyssCollection>();
         services.AddSingleton<

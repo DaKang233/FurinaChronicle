@@ -29,6 +29,11 @@ public partial class DataHubPage : ContentPage
         await NavigateAsync("challenge-history");
     }
 
+    private async void OnOpenTravelersDiaryClicked(object? sender, EventArgs e)
+    {
+        await NavigateAsync("travelers-diary");
+    }
+
     private async void OnOpenChronicleClicked(object? sender, EventArgs e)
     {
         await NavigateAsync("//main/chronicle");

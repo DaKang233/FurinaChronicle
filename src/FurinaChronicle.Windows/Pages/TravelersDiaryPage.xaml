@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<UserControl
+    x:Class="FurinaChronicle.Windows.Pages.TravelersDiaryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.Name="旅行者札记"
+    AutomationProperties.AutomationId="TravelersDiaryPage">
+    <UserControl.Resources>
+        <Style x:Key="DiaryCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="DiaryCard" TargetType="Border">
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Padding="20,12" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Image Source="ms-appx:///Assets/Challenge/Navigation/TravelersDiary.png" Width="30" Height="30" />
+                <TextBlock Text="旅行者札记" FontSize="26" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ProgressRing x:Name="BusyRing" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
+                <Button x:Name="ReloadButton" Click="OnReload" AutomationProperties.Name="重新载入本地札记"
+                    ToolTipService.ToolTip="重新载入本地札记" AutomationProperties.AutomationId="DiaryReload">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+                <Button x:Name="ExportButton" Content="导出 Markdown" Click="OnExport"
+                    ToolTipService.ToolTip="导出档案名称、账号及所选月份的全部明细和汇总" AutomationProperties.AutomationId="DiaryExport" />
+                <Button x:Name="CollectButton" Content="采集札记" Click="OnCollect" Style="{StaticResource AccentButtonStyle}"
+                    AutomationProperties.AutomationId="DiaryCollect" />
+                <Button x:Name="CancelButton" Content="取消采集" Click="OnCancel" Visibility="Collapsed"
+                    AutomationProperties.AutomationId="DiaryCancel" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="170" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="ArchivePicker" Header="档案" DisplayMemberPath="Label" HorizontalAlignment="Stretch"
+                SelectionChanged="OnArchiveChanged" AutomationProperties.AutomationId="DiaryArchivePicker" />
+            <ComboBox x:Name="AccountPicker" Grid.Column="1" Header="账号" DisplayMemberPath="Label" HorizontalAlignment="Stretch"
+                SelectionChanged="OnAccountChanged" AutomationProperties.AutomationId="DiaryAccountPicker" />
+            <ComboBox x:Name="MonthPicker" Grid.Column="2" Header="月份" HorizontalAlignment="Stretch" PlaceholderText="暂无札记"
+                SelectionChanged="OnMonthChanged" AutomationProperties.AutomationId="DiaryMonthPicker" />
+        </Grid>
+
+        <TextBlock x:Name="OriginText" Grid.Row="2" Style="{StaticResource DiaryCaption}"
+            AutomationProperties.AutomationId="DiaryOrigin" />
+        <StackPanel x:Name="EmptyPanel" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center"
+            Spacing="10" MaxWidth="440">
+            <Image Source="ms-appx:///Assets/Challenge/Navigation/TravelersDiary.png" Width="64" Height="64" />
+            <TextBlock x:Name="EmptyText" TextAlignment="Center" TextWrapping="Wrap" FontSize="16"
+                AutomationProperties.AutomationId="DiaryEmpty" />
+            <TextBlock x:Name="EmptyHint" Style="{StaticResource DiaryCaption}" TextAlignment="Center"
+                Text="采集后可离线查看每月获得的原石和摩拉，以及各项收入的时间与来源。" />
+        </StackPanel>
+
+        <Grid x:Name="DiaryPanel" Grid.Row="3" RowSpacing="10" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="1" ColumnSpacing="12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource DiaryCard}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="原石" FontWeight="SemiBold" />
+                            <TextBlock x:Name="PrimogemsTotal" FontSize="26" FontWeight="SemiBold" IsTextSelectionEnabled="True"
+                                AutomationProperties.AutomationId="DiaryPrimogems" />
+                            <TextBlock x:Name="PrimogemsComparison" Style="{StaticResource DiaryCaption}" />
+                        </StackPanel>
+                        <StackPanel x:Name="PrimogemsDay" Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                            <TextBlock x:Name="PrimogemsToday" TextAlignment="Right" FontWeight="SemiBold" />
+                            <TextBlock x:Name="PrimogemsYesterday" TextAlignment="Right" Style="{StaticResource DiaryCaption}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource DiaryCard}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="摩拉" FontWeight="SemiBold" />
+                            <TextBlock x:Name="MoraTotal" FontSize="26" FontWeight="SemiBold" IsTextSelectionEnabled="True"
+                                AutomationProperties.AutomationId="DiaryMora" />
+                            <TextBlock x:Name="MoraComparison" Style="{StaticResource DiaryCaption}" />
+                        </StackPanel>
+                        <StackPanel x:Name="MoraDay" Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                            <TextBlock x:Name="MoraToday" TextAlignment="Right" FontWeight="SemiBold" />
+                            <TextBlock x:Name="MoraYesterday" TextAlignment="Right" Style="{StaticResource DiaryCaption}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <SelectorBar x:Name="ViewPicker" AutomationProperties.AutomationId="DiaryView">
+                    <SelectorBarItem x:Name="DetailsTab" Text="获取明细" AutomationProperties.AutomationId="DiaryDetailsTab" />
+                    <SelectorBarItem x:Name="DistributionTab" Text="来源分布" AutomationProperties.AutomationId="DiarySourcesTab" />
+                </SelectorBar>
+                <ComboBox x:Name="CurrencyPicker" Grid.Column="1" VerticalAlignment="Center" MinWidth="116" SelectionChanged="OnCurrencyChanged"
+                    AutomationProperties.Name="资源类型" AutomationProperties.AutomationId="DiaryCurrency">
+                    <x:String>全部资源</x:String><x:String>原石</x:String><x:String>摩拉</x:String>
+                </ComboBox>
+                <TextBox x:Name="SearchBox" Grid.Column="2" Width="190" VerticalAlignment="Center" PlaceholderText="搜索收入来源" TextChanged="OnSearchChanged"
+                    AutomationProperties.Name="搜索收入来源" AutomationProperties.AutomationId="DiarySearch" />
+            </Grid>
+            <Grid x:Name="DetailPanel" Grid.Row="2" RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="10" Padding="16,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="164" /><ColumnDefinition Width="86" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="146" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="获取时间（官方当地）" Style="{StaticResource DiaryCaption}" />
+                    <TextBlock Grid.Column="1" Text="资源" Style="{StaticResource DiaryCaption}" />
+                    <TextBlock Grid.Column="2" Text="来源" Style="{StaticResource DiaryCaption}" />
+                    <TextBlock Grid.Column="3" Text="获取量" Style="{StaticResource DiaryCaption}" TextAlignment="Right" />
+                </Grid>
+                <ListView x:Name="EntryList" Grid.Row="1" SelectionMode="None" AutomationProperties.Name="收入明细"
+                    AutomationProperties.AutomationId="DiaryEntryList">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="16,6" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="164" /><ColumnDefinition Width="86" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="146" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Time}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Resource}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="{Binding Source}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="3" Text="{Binding Amount}" FontWeight="SemiBold" TextAlignment="Right" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Name="NoEntries" Grid.Row="1" Text="没有符合条件的收入明细" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Visibility="Collapsed" />
+                <Grid Grid.Row="2" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PageText" VerticalAlignment="Center" Style="{StaticResource DiaryCaption}"
+                        AutomationProperties.AutomationId="DiaryPageText" />
+                    <Button x:Name="PreviousButton" Grid.Column="1" Content="上一页" Click="OnPrevious"
+                        AutomationProperties.AutomationId="DiaryPrevious" />
+                    <Button x:Name="NextButton" Grid.Column="2" Content="下一页" Click="OnNext"
+                        AutomationProperties.AutomationId="DiaryNext" />
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Row="2" x:Name="DistributionPanel" Visibility="Collapsed" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="PrimogemsColumn" Width="*" /><ColumnDefinition x:Name="MoraColumn" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PrimogemsPanel" Style="{StaticResource DiaryCard}">
+                    <Grid RowSpacing="10">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="原石来源 · 官方统计" FontWeight="SemiBold" />
+                        <Grid Grid.Row="1" x:Name="PrimogemsChart" AutomationProperties.AutomationId="DiaryPrimogemsChart" />
+                    </Grid>
+                </Border>
+                <Border x:Name="MoraPanel" Grid.Column="1" Style="{StaticResource DiaryCard}">
+                    <Grid RowSpacing="10">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="摩拉来源 · 本地按明细统计" FontWeight="SemiBold" />
+                        <Grid Grid.Row="1" x:Name="MoraChart" AutomationProperties.AutomationId="DiaryMoraChart" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

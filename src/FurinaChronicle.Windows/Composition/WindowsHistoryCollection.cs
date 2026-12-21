@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -15,29 +15,27 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace FurinaChronicle.Windows.Composition;
 
-public sealed class WindowsHistoryCollection(
+public sealed class WindowsCollectionPassport(
     IGameAccountRepository accounts,
-    DpapiPassportCredentialStore credentials,
-    CollectCharacterWeapon characterWeapon,
-    CollectSpiralAbyss abyss,
-    CollectChallengeMode challenge,
-    INotificationCenter notifications)
+    IPassportAccountStore credentials)
 {
-    public async Task<string?> RunAsync(
-        XamlRoot root, Guid archiveId, Guid accountId, ChallengeMode? mode, CancellationToken token)
+    public async Task<(PassportAccount? Selected, string? Error)> ChooseAsync(
+        XamlRoot root, Guid archiveId, Guid accountId, string description, CancellationToken token,
+        bool acceptsCookieToken = false)
     {
         GameAccount? account = await accounts.GetByIdAsync(accountId, token);
         if (account?.PlayerArchiveId != archiveId || account.RoleIdentity is null)
-            return "请选择身份已确认的档案账号。";
+            return (null, "请选择身份已确认的档案账号。");
 
         string gameBiz = account.RoleIdentity.NaturalIdentity.GameBiz;
         PassportRealm realm = gameBiz == GenshinGameRoleIdentity.GlobalGameBiz
             ? PassportRealm.Oversea : PassportRealm.MainlandChina;
         PassportAccount[] available = (await credentials.GetAllAsync(token))
-            .Where(item => item.Realm == realm && item.Credentials.LToken is not null)
+            .Where(item => item.Realm == realm &&
+                (item.Credentials.LToken is not null || acceptsCookieToken && item.Credentials.CookieToken is not null))
             .ToArray();
         if (available.Length == 0)
-            return "请在“登录账号”中登录与当前角色区服匹配的通行证。";
+            return (null, "请在“登录账号”中登录与当前角色区服匹配的通行证。");
 
         var picker = new ComboBox { Header = "通行证", HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (PassportAccount item in available)
@@ -48,8 +46,7 @@ public sealed class WindowsHistoryCollection(
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock
         {
-            Text = mode is null ? $"将查询官方服务，并保存到当前档案的角色 {account.Uid}。"
-                : $"将检查本期和上期的官方记录，并保存到当前档案的角色 {account.Uid}。",
+            Text = $"{description}，并保存到当前档案的角色 {account.Uid}。",
             TextWrapping = TextWrapping.Wrap
         });
         content.Children.Add(picker);
@@ -62,9 +59,27 @@ public sealed class WindowsHistoryCollection(
             DefaultButton = ContentDialogButton.Close,
             Content = content
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
         token.ThrowIfCancellationRequested();
-        PassportAccount selected = available[picker.SelectedIndex];
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return (null, null);
+        token.ThrowIfCancellationRequested();
+        return (available[picker.SelectedIndex], null);
+    }
+}
+
+public sealed class WindowsHistoryCollection(
+    WindowsCollectionPassport passports,
+    CollectCharacterWeapon characterWeapon,
+    CollectSpiralAbyss abyss,
+    CollectChallengeMode challenge,
+    INotificationCenter notifications)
+{
+    public async Task<string?> RunAsync(
+        XamlRoot root, Guid archiveId, Guid accountId, ChallengeMode? mode, CancellationToken token)
+    {
+        var (selected, error) = await passports.ChooseAsync(
+            root, archiveId, accountId,
+            mode is null ? "将查询官方服务" : "将检查本期和上期的官方记录", token);
+        if (selected is null) return error;
         string subject = mode switch
         {
             null => "角色与武器",

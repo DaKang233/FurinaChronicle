@@ -199,7 +199,7 @@ public partial class OverviewPageViewModel(
             CoverageNotes.Add(
                 "游戏历程：从底部“游戏历程”进入，按时间回顾领域事件。");
             CoverageNotes.Add(
-                "角色与武器、周期挑战：从底部“数据”进入。");
+                "从底部“数据”查看角色与武器、周期挑战和旅行者札记。");
 
             StatusMessage = archives.Count == 0
                 ? "本地尚未创建档案；请前往“档案”页创建或导入。"

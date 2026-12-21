@@ -14,6 +14,7 @@ using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.Passport;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Presentation.History;
@@ -36,7 +37,9 @@ using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Portable;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Services.TravelersDiary;
 using FurinaChronicle.Windows.Diagnostics;
+using FurinaChronicle.Windows.Pages;
 using FurinaChronicle.Windows.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
@@ -214,7 +217,14 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddSingleton<CollectSpiralAbyss>();
         services.AddSingleton<CollectChallengeMode>();
         services.AddSingleton<CollectCharacterWeapon>();
+        services.AddTransient<WindowsCollectionPassport>();
         services.AddTransient<WindowsHistoryCollection>();
+        services.AddSingleton<ITravelersDiarySource, HoYoTravelersDiarySource>();
+        services.AddSingleton<ITravelersDiaryStore>(sp =>
+            new SqliteTravelersDiaryStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
+        services.AddSingleton<CollectTravelersDiary>();
+        services.AddTransient<TravelersDiaryState>();
+        services.AddTransient<TravelersDiaryPage>();
         services.AddTransient<PassportCredentialState>();
         services.AddSingleton(sp => new STokenRefreshComposition(
             sp.GetRequiredService<WindowsHostEnvironment>(),

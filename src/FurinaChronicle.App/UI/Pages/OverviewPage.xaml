@@ -209,7 +209,7 @@
                     <Button Clicked="OnOpenChronicleClicked" MinimumHeightRequest="44"
                             Text="游戏历程（Chronicle）" AutomationId="OverviewOpenChronicle" />
                     <Button Clicked="OnOpenDataHubClicked" MinimumHeightRequest="44"
-                            Text="数据（抽卡 / 角色与武器 / 周期挑战）" AutomationId="OverviewOpenData" />
+                            Text="数据（抽卡 / 角色与武器 / 周期挑战 / 札记）" AutomationId="OverviewOpenData" />
                     <Button Clicked="OnOpenArchiveClicked" MinimumHeightRequest="44"
                             Text="档案（含操作历史、备份恢复、用户与设置）" AutomationId="OverviewOpenArchive" />
                 </VerticalStackLayout>

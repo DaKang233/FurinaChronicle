@@ -44,6 +44,7 @@ public static class NotificationTaskKeys
     public const string HistoryCollectCharacter = "history.collect.character";
     public const string HistoryCollectAbyss = "history.collect.abyss";
     public const string HistoryCollectChallenge = "history.collect.challenge";
+    public const string HistoryCollectDiary = "history.collect.diary";
     public const string PassportSave = "passport.save";
     public const string PassportDelete = "passport.delete";
     public const string PassportClear = "passport.clear";

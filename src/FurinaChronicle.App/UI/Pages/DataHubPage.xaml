@@ -25,7 +25,7 @@
                     FontSize="12"
                     LineBreakMode="WordWrap"
                     Opacity="0.72"
-                    Text="本地业务的三个领域入口。每个页面保留自己的档案与账号选择；本页不设置全局当前账号。" />
+                    Text="各页面独立保留档案与账号选择。" />
             </VerticalStackLayout>
 
             <Border Padding="14">
@@ -76,6 +76,23 @@
                         MinimumHeightRequest="44"
                         Text="打开周期挑战"
                         AutomationId="DataOpenChallenge" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="14">
+                <VerticalStackLayout Spacing="8">
+                    <Label FontAttributes="Bold" FontSize="18" Text="旅行者札记" />
+                    <Label
+                        FontSize="12"
+                        LineBreakMode="WordWrap"
+                        Opacity="0.72"
+                        Text="按月查看原石和摩拉的获取量、原石来源与逐笔明细，保存后可离线查阅。" />
+                    <Button
+                        Clicked="OnOpenTravelersDiaryClicked"
+                        HorizontalOptions="Start"
+                        MinimumHeightRequest="44"
+                        Text="打开旅行者札记"
+                        AutomationId="DataOpenTravelersDiary" />
                 </VerticalStackLayout>
             </Border>
 

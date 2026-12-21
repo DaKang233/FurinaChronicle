@@ -56,7 +56,7 @@
 ## Phase 12：背包与经济数据
 
 - 背包快照和差异。
-- 原石、摩拉等官方可见范围内的收支记录。
+- [旅行者札记](../decisions/0033-travelers-diary.md)已支持原石、摩拉收入的逐月采集、离线明细、来源分布、月度对比、Markdown 导出及 [Archive 1.1 备份恢复](../decisions/0034-travelers-diary-archive.md)。官方未提供的支出与余额不作推算。
 - 独立查询、统计、历史比较和开放导出；不要求全部快照或流水进入 Chronicle。
 
 ## Phase 13：便签与游玩会话

@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
     private ChroniclePage? chroniclePage;
     private CharacterWeaponPage? characterWeaponPage;
     private ChallengePage? challengePage;
+    private TravelersDiaryPage? diaryPage;
     private AiPage? aiPage;
     private PassportPage? passportPage;
     private NotificationCenterPanel? notificationCenterPanel;
@@ -337,6 +338,10 @@ public sealed partial class MainWindow : Window
         };
         PageHost.Children.Add(challengePage);
 
+        diaryPage = composition.Services.GetRequiredService<TravelersDiaryPage>();
+        diaryPage.Visibility = Visibility.Collapsed;
+        PageHost.Children.Add(diaryPage);
+
         aiPage = new AiPage(composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiWorkspaceState>(),
             notificationCenter, composition.Services.GetRequiredService<IFilePickerService>(),
             composition.Services.GetRequiredService<FurinaChronicle.Infrastructure.Ai.AiAttachmentReader>(),
@@ -381,6 +386,7 @@ public sealed partial class MainWindow : Window
         chroniclePage?.Leave();
         characterWeaponPage?.Leave();
         challengePage?.Leave();
+        diaryPage?.Leave();
         aiPage?.Leave();
         if (overviewPage is not null) overviewPage.Visibility = Visibility.Collapsed;
         if (archivePage is not null) archivePage.Visibility = Visibility.Collapsed;
@@ -390,6 +396,7 @@ public sealed partial class MainWindow : Window
         if (chroniclePage is not null) chroniclePage.Visibility = Visibility.Collapsed;
         if (characterWeaponPage is not null) characterWeaponPage.Visibility = Visibility.Collapsed;
         if (challengePage is not null) challengePage.Visibility = Visibility.Collapsed;
+        if (diaryPage is not null) diaryPage.Visibility = Visibility.Collapsed;
         if (aiPage is not null) aiPage.Visibility = Visibility.Collapsed;
         if (passportPage is not null) passportPage.Visibility = Visibility.Collapsed;
     }
@@ -509,6 +516,11 @@ public sealed partial class MainWindow : Window
                     challengePage!.Visibility = Visibility.Visible;
                     await challengePage.EnterAsync();
                     break;
+                case "travelers-diary":
+                    currentPageTag = tag;
+                    diaryPage!.Visibility = Visibility.Visible;
+                    await diaryPage.EnterAsync();
+                    break;
                 case "ai":
                     currentPageTag = tag;
                     aiPage!.Visibility = Visibility.Visible;
@@ -540,6 +552,7 @@ public sealed partial class MainWindow : Window
         disposed = true;
         DetachWindowSizing();
         challengePage?.Leave();
+        diaryPage?.Leave();
         if (aiPage is not null) await aiPage.LeaveAsync();
         await GachaView.CloseAsync();
         await composition.DisposeAsync();
