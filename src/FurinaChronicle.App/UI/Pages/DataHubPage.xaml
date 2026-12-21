@@ -81,6 +81,16 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
+                    <Label FontAttributes="Bold" FontSize="18" Text="成就记录" />
+                    <Label FontSize="12" LineBreakMode="WordWrap" Opacity="0.72"
+                        Text="按系列查看成就进度、原石奖励与完成日期。可从文件或剪贴板导入 UIAF，也可导出为 UIAF 或 Markdown。" />
+                    <Button Clicked="OnOpenAchievementsClicked" HorizontalOptions="Start"
+                        MinimumHeightRequest="44" Text="打开成就记录" AutomationId="DataOpenAchievements" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="14">
+                <VerticalStackLayout Spacing="8">
                     <Label FontAttributes="Bold" FontSize="18" Text="旅行者札记" />
                     <Label
                         FontSize="12"

@@ -78,6 +78,7 @@ public partial class AppShell : Shell
             typeof(ArchiveTransferPage));
         Routing.RegisterRoute(ChronicleRoute, typeof(ChroniclePage));
         Routing.RegisterRoute("challenge-history", typeof(ChallengeHistoryPage));
+        Routing.RegisterRoute("achievements", typeof(AchievementPage));
         Routing.RegisterRoute("travelers-diary", typeof(TravelersDiaryPage));
         Routing.RegisterRoute("character-history", typeof(CharacterHistoryPage));
         // Android pushes the shared MAUI pages from the overview / data / archive

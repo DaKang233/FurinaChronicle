@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.AchievementPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
+    SafeAreaEdges="All"
+    Title="成就记录">
+    <ContentPage.Resources>
+        <Style x:Key="Caption" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid Padding="16,4,16,8" RowDefinitions="Auto,*" RowSpacing="6">
+        <VerticalStackLayout x:Name="SelectorPanel" Spacing="6">
+            <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10">
+                <Picker x:Name="ArchivePicker" Title="档案" SelectedIndexChanged="OnArchiveChanged"
+                        AutomationId="AchievementArchivePicker" />
+                <Picker x:Name="AccountPicker" Grid.Column="1" Title="游戏账号" SelectedIndexChanged="OnAccountChanged"
+                        AutomationId="AchievementAccountPicker" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                <Button x:Name="ImportButton" Text="导入 UIAF" Padding="6,8" IsEnabled="False"
+                        Clicked="OnImportClicked" AutomationId="AchievementImport" />
+                <Button x:Name="ExportButton" Grid.Column="1" Text="导出" Padding="6,8" IsEnabled="False"
+                        Clicked="OnExportClicked" AutomationId="AchievementExport" />
+                <Button Grid.Column="2" Text="UIAF 标准 ↗" Padding="6,8" BackgroundColor="Transparent"
+                        TextColor="{AppThemeBinding Light=#1E5B9C, Dark=#A1C7FF}"
+                        Clicked="OnStandardClicked" AutomationId="AchievementStandard" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <ActivityIndicator x:Name="Busy" WidthRequest="20" HeightRequest="20" IsVisible="False" />
+                <Label x:Name="StatusLabel" Grid.Column="1" Style="{StaticResource Caption}"
+                       VerticalTextAlignment="Center" AutomationId="AchievementStatus" />
+                <Button x:Name="RetryButton" Grid.Column="2" Text="重试" IsVisible="False"
+                        Clicked="OnRetryClicked" AutomationId="AchievementRetry" />
+            </Grid>
+            <VerticalStackLayout x:Name="Filters" IsVisible="False" Spacing="2">
+                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="10">
+                    <Picker x:Name="GroupPicker" Title="成就系列" FontSize="14"
+                            SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementGroup" />
+                    <Picker x:Name="StatusPicker" Grid.Column="1" Title="完成状态" FontSize="14"
+                            SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementStatusFilter" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <SearchBar x:Name="Search" Placeholder="搜索成就名称、描述或 ID" FontSize="14"
+                               TextChanged="OnSearchChanged" AutomationId="AchievementSearch" />
+                    <Label x:Name="ResultCount" Grid.Column="1" Style="{StaticResource Caption}"
+                           VerticalTextAlignment="Center" AutomationId="AchievementCount" />
+                </Grid>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+
+        <CollectionView x:Name="Records" Grid.Row="1" SelectionMode="None" AutomationId="AchievementRecords">
+            <CollectionView.Header>
+                <VerticalStackLayout x:Name="Overview" IsVisible="False" Spacing="10" Padding="0,0,0,10">
+                    <Border Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{AppThemeBinding Light=#FFF1D6, Dark=#423117}">
+                        <Grid ColumnDefinitions="42,*" ColumnSpacing="12">
+                            <Image x:Name="GroupIcon" Source="nav_achievement.png" HeightRequest="42" WidthRequest="42"
+                                   AutomationId="AchievementGroupIcon" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label x:Name="Summary" FontAttributes="Bold" FontSize="15" AutomationId="AchievementSummary" />
+                                <ProgressBar x:Name="GroupProgress" HeightRequest="6"
+                                             ProgressColor="{AppThemeBinding Light=#9B6614, Dark=#FFD27F}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                    <Label x:Name="EmptyMessage" IsVisible="False" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="history:AchievementRow">
+                    <Border Padding="12" StrokeShape="RoundRectangle 12" Margin="0,0,0,8">
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                <Label Text="{Binding Name}" FontSize="17" FontAttributes="Bold" />
+                                <Image Grid.Column="1" Source="item_primogem.png" WidthRequest="22" HeightRequest="22" />
+                                <Label Grid.Column="2" Text="{Binding RewardText}" VerticalTextAlignment="Center"
+                                       TextColor="{AppThemeBinding Light=#8A5702, Dark=#FFD27F}" />
+                            </Grid>
+                            <Label Text="{Binding Description}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding SeriesName}" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="1" Text="{Binding Id, StringFormat='ID {0}'}" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <HorizontalStackLayout Spacing="4">
+                                    <Label Text="✓" IsVisible="{Binding IsCompleted}"
+                                           TextColor="{AppThemeBinding Light=#087360, Dark=#75E3CA}" />
+                                    <Label Text="{Binding StatusText}" FontAttributes="Bold" />
+                                </HorizontalStackLayout>
+                                <Label Grid.Column="1" Text="{Binding ProgressText}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                                    <Label Text="{Binding TimeText}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding SourceText}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="编辑" Clicked="OnEditClicked" Padding="16,6"
+                                        SemanticProperties.Description="{Binding Name, StringFormat='编辑成就 {0}'}"
+                                        AutomationId="AchievementEdit" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
