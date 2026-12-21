@@ -39,3 +39,5 @@ dotnet build src/FurinaChronicle.App/FurinaChronicle.App.csproj -f net10.0-andro
 ```
 
 Windows 默认入口、生产库迁移、回退与已知功能差距见 [WinUI 发布与默认入口](docs/project/UI6_RELEASE_PACKAGING.md)。默认直接使用与旧 MAUI Windows 宿主相同的生产数据库；首次接管已有库须完成校验、强制备份与确认。显式设置 `FURINA_UI1_DIRECTORY` 时使用隔离测试目录。
+
+Windows 主窗口就绪后，单击系统托盘图标可恢复窗口，右键可隐藏窗口、打开常用页面或退出。默认关闭窗口即退出。需要常驻时在「设置」开启「关闭窗口时收起到系统托盘」。再次启动同一数据目录的程序会唤醒已有窗口。

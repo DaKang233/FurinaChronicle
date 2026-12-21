@@ -13,10 +13,30 @@
             <StackPanel Spacing="4">
                 <TextBlock Text="设置" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="管理外观、AI 服务、存储与诊断。"
+                    Text="管理窗口行为、外观、AI 服务、存储与诊断。"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
             </StackPanel>
+
+            <Border Padding="16" CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="关闭窗口时收起到系统托盘" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="单击托盘图标恢复窗口。右键单击可切换页面或退出程序。"
+                            FontSize="12" TextWrapping="Wrap"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="CloseToTraySwitch" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="开启" OffContent="关闭" Toggled="OnCloseToTrayToggled"
+                        AutomationProperties.Name="关闭窗口时收起到系统托盘"
+                        AutomationProperties.AutomationId="SettingsCloseToTray" />
+                </Grid>
+            </Border>
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">

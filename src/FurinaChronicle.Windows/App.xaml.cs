@@ -13,7 +13,7 @@ namespace FurinaChronicle.Windows;
 
 public partial class App : Application
 {
-    private Window? window;
+    private MainWindow? window;
     private Window? fatalWindow;
     private SingleInstanceGuard? singleInstance;
     private WindowsComposition? composition;
@@ -39,7 +39,7 @@ public partial class App : Application
         {
         }
 
-        // Same-data-directory instances are refused before any environment/database is opened.
+        // Redirect a second launch before creating any environment or opening SQLite.
         var paths = new WindowsPaths();
         singleInstance = SingleInstanceGuard.TryAcquire(paths.DataRoot);
         if (singleInstance is null)
@@ -50,6 +50,12 @@ public partial class App : Application
 
         composition = WindowsComposition.Create();
         window = new MainWindow(composition);
+        var dispatcher = window.DispatcherQueue;
+        singleInstance.Listen(() => dispatcher.TryEnqueue(() =>
+        {
+            if (!fatalShown) window.RestoreFromTray();
+        }));
+        window.Closed += (_, _) => singleInstance.Dispose();
         window.Activate();
     }
 
@@ -102,7 +108,7 @@ public partial class App : Application
             }
             fatalWindow.Content = new FatalErrorPage(report, exporter);
             fatalWindow.Activate();
-            window?.Close();
+            window?.CloseForFatalError();
         }
         catch (Exception)
         {

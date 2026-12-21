@@ -28,6 +28,7 @@ public sealed partial class ArchiveTransferPage : UserControl
     private readonly IArchiveDomainPortableApplier portableApplier;
     private readonly INotificationCenter notifications;
     private bool rendering;
+    internal bool IsBusy => portableBusy || state.Snapshot.IsBusy;
     private static readonly string[] ModeLabels =
         ["Merge（补充/合并）", "Scoped Replace（明确范围替换）"];
     private static readonly string[] KindLabels =

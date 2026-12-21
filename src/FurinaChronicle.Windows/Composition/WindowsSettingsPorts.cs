@@ -11,13 +11,27 @@ namespace FurinaChronicle.Windows.Composition;
 
 public sealed class WindowsDeveloperModeSettings(WindowsPaths paths) : IDeveloperModeSettings
 {
-    private readonly string filePath = Path.Combine(paths.SettingsDirectory, "developer-mode.json");
+    private readonly WindowsBooleanPreference preference = new(paths, "developer-mode.json");
 
-    public bool IsEnabled
+    public bool IsEnabled { get => preference.Value; set => preference.Value = value; }
+}
+
+public sealed class WindowsTraySettings(WindowsPaths paths)
+{
+    private readonly WindowsBooleanPreference preference = new(paths, "close-to-tray.json");
+
+    public bool CloseToTray { get => preference.Value; set => preference.Value = value; }
+}
+
+internal sealed class WindowsBooleanPreference(WindowsPaths paths, string name)
+{
+    private readonly string filePath = Path.Combine(paths.SettingsDirectory, name);
+
+    internal bool Value
     {
         get
         {
-            try { return JsonSerializer.Deserialize<bool>(File.ReadAllText(filePath)); }
+            try { return File.Exists(filePath) && JsonSerializer.Deserialize<bool>(File.ReadAllText(filePath)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return false; }
         }
         set

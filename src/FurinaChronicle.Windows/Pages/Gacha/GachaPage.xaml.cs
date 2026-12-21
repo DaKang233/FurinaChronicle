@@ -103,6 +103,10 @@ public sealed partial class GachaPage : UserControl
         Artwork.CancelPending();
     }
 
+    // These flows may still open a picker or ask for confirmation after an asynchronous step.
+    internal bool HasPendingOperation => dataOperationTask is { IsCompleted: false } ||
+        importFlowTask is { IsCompleted: false } || exportTask is { IsCompleted: false };
+
     public async Task CloseAsync()
     {
         CloseRefreshForShutdown();

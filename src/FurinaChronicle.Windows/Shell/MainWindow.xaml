@@ -54,7 +54,7 @@
                     AutomationProperties.AutomationId="Ui4NavigationChallenges">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Flag" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="数据 · 旅行者札记" Tag="travelers-diary"
+                <NavigationViewItem x:Name="DiaryDestination" Content="数据 · 旅行者札记" Tag="travelers-diary"
                     AutomationProperties.AutomationId="NavigationTravelersDiary">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Calendar" /></NavigationViewItem.Icon>
                 </NavigationViewItem>

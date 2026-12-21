@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
+using FurinaChronicle.Windows.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -19,6 +20,7 @@ public sealed partial class SettingsPage : UserControl
 
     private readonly SettingsState state;
     private readonly IDeveloperModeSettings developerMode;
+    private readonly WindowsTraySettings traySettings;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
     private readonly Action<SettingsTheme> applyTheme;
     private bool renderGuard;
@@ -30,13 +32,15 @@ public sealed partial class SettingsPage : UserControl
         INotificationCenter notifications,
         IDiagnosticService diagnostics,
         FurinaChronicle.Presentation.Ai.AiSettingsState aiState,
-        IDeveloperModeSettings developerMode)
+        IDeveloperModeSettings developerMode,
+        WindowsTraySettings traySettings)
     {
         this.state = state;
         this.notifications = notifications;
         this.diagnostics = diagnostics;
         this.applyTheme = applyTheme;
         this.developerMode = developerMode;
+        this.traySettings = traySettings;
         InitializeComponent();
         ThemePicker.ItemsSource = ThemeLabels;
         this.aiState = aiState;
@@ -85,6 +89,7 @@ public sealed partial class SettingsPage : UserControl
             ReportLoadError(snapshot.Error);
             ThemePicker.SelectedIndex = (int)snapshot.Theme;
             DeveloperModeSwitch.IsOn = developerMode.IsEnabled;
+            CloseToTraySwitch.IsOn = traySettings.CloseToTray;
             DataRootText.Text = snapshot.DataRootPath;
             DatabasePathText.Text = snapshot.DatabasePath;
             CachePathText.Text = snapshot.CacheDirectoryPath;
@@ -109,6 +114,17 @@ public sealed partial class SettingsPage : UserControl
         finally
         {
             renderGuard = false;
+        }
+    }
+
+    private void OnCloseToTrayToggled(object sender, RoutedEventArgs e)
+    {
+        if (renderGuard) return;
+        try { traySettings.CloseToTray = CloseToTraySwitch.IsOn; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ReportFailure("无法保存窗口关闭方式", "无法写入本机设置，请重试。");
+            Render();
         }
     }
 

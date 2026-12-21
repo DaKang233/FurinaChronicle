@@ -1,0 +1,141 @@
+// Copyright (c) 2026 DaKang233.
+// SPDX-License-Identifier: MIT
+
+using FurinaChronicle.Presentation.Notifications;
+using FurinaChronicle.Windows.Composition;
+using FurinaChronicle.Windows.Interop;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml.Media;
+using WinRT.Interop;
+
+namespace FurinaChronicle.Windows.Shell;
+
+public sealed partial class MainWindow
+{
+    private static readonly string IconPath = Path.Combine(
+        AppContext.BaseDirectory, "Assets", "AppIcon", "FurinaChronicle.ico");
+
+    private TrayIcon? tray;
+    private bool exiting;
+
+    private void InitializeTray()
+    {
+        tray ??= new TrayIcon(WindowNative.GetWindowHandle(this), IconPath, DispatcherQueue,
+            () => AppWindow.IsVisible && !IsMinimized, OnTrayCommand);
+        if (!tray.EnsureVisible())
+        {
+            notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.System,
+                "系统托盘暂不可用", "关闭窗口将退出程序。任务栏恢复后可重新使用托盘。"));
+        }
+    }
+
+    private bool IsMinimized => AppWindow.Presenter is OverlappedPresenter
+        { State: OverlappedPresenterState.Minimized };
+
+    internal void RestoreFromTray()
+    {
+        if (exiting || disposed) return;
+        if (!AppWindow.IsVisible) AppWindow.Show();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+            presenter.Restore();
+        Activate();
+        TrayNative.SetForegroundWindow(WindowNative.GetWindowHandle(this));
+    }
+
+    private bool TryHideToTray()
+    {
+        // An import may be about to show its confirmation dialog on this window.
+        if (HasPendingOperation || GachaView.IsRefreshRunning) return false;
+        if (tray?.EnsureVisible() != true) return false;
+        AppWindow.Hide();
+        return true;
+    }
+
+    private bool HasModalWindow() =>
+        !TrayNative.IsWindowEnabled(WindowNative.GetWindowHandle(this)) ||
+        VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(popup => popup.IsOpen);
+
+    private void OnTrayCommand(TrayCommand command)
+    {
+        if (exiting || disposed) return;
+        if (command == TrayCommand.Show || !shellReady || HasModalWindow())
+        {
+            RestoreFromTray();
+            return;
+        }
+
+        if (command == TrayCommand.Exit)
+        {
+            RequestExit();
+            return;
+        }
+        if (command == TrayCommand.Hide)
+        {
+            TryHideToTray();
+            return;
+        }
+
+        RestoreFromTray();
+        if (switching || GachaView.IsRefreshInteractionLocked || HasPendingOperation) return;
+        Navigation.SelectedItem = command switch
+        {
+            TrayCommand.Gacha => GachaDestination,
+            TrayCommand.Challenges => ChallengesDestination,
+            TrayCommand.Diary => DiaryDestination,
+            TrayCommand.Settings => SettingsDestination,
+            _ => Navigation.SelectedItem,
+        };
+    }
+
+    private void OnWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (!shellReady) return;
+        args.Cancel = true;
+        if (exiting || GachaView.IsRefreshRunning || HasModalWindow()) return;
+        if (composition.Services.GetRequiredService<WindowsTraySettings>().CloseToTray && TryHideToTray())
+            return;
+        RequestExit();
+    }
+
+    private bool HasPendingOperation =>
+        GachaView.HasPendingOperation || archiveTransferPage?.IsBusy == true;
+
+    private void RequestExit()
+    {
+        if (exiting || disposed) return;
+        if (GachaView.IsRefreshRunning || HasPendingOperation)
+        {
+            RestoreFromTray();
+            notificationCenter.Publish(new(NotificationSeverity.Information, NotificationCategory.System,
+                "暂时无法退出", "请先完成或取消当前操作，再退出程序。"));
+            return;
+        }
+
+        // Keep the dispatcher and session lock alive until pending commits and saves finish.
+        // Leave the native closing callback before calling Window.Close().
+        exiting = true;
+        Navigation.IsEnabled = false;
+        if (!DispatcherQueue.TryEnqueue(ExitAfterCleanup))
+        {
+            exiting = false;
+            Navigation.IsEnabled = true;
+            RestoreFromTray();
+        }
+    }
+
+    private async void ExitAfterCleanup()
+    {
+        await ReleaseWindowAsync();
+        AppWindow.Closing -= OnWindowClosing;
+        Close();
+    }
+
+    internal void CloseForFatalError()
+    {
+        shellReady = false;
+        exiting = true;
+        tray?.Dispose();
+        Close();
+    }
+}

@@ -51,8 +51,7 @@ public sealed partial class MainWindow : Window
         this.composition = composition;
         InitializeComponent();
         Title = composition.Version.UserVisibleName;
-        AppWindow.SetIcon(Path.Combine(
-            AppContext.BaseDirectory, "Assets", "AppIcon", "FurinaChronicle.ico"));
+        AppWindow.SetIcon(IconPath);
 
         // Only platform services that cannot touch the data directory are resolved here. Page
         // states, the gacha coordinators and the isolated environment are built after the startup
@@ -96,7 +95,7 @@ public sealed partial class MainWindow : Window
 
         RootGrid.Loaded += OnRootLoaded;
         Closed += OnClosed;
-        AppWindow.Closing += (_, args) => { if (GachaView.IsRefreshRunning) args.Cancel = true; };
+        AppWindow.Closing += OnWindowClosing;
         ApplyBackdrop();
         ResizeInitialWindow();
     }
@@ -194,6 +193,7 @@ public sealed partial class MainWindow : Window
             Navigation.SelectedItem = OverviewDestination;
             switching = false;
             await ShowPageAsync("overview");
+            if (!disposed) InitializeTray();
         }
         catch (Exception exception)
         {
@@ -286,7 +286,8 @@ public sealed partial class MainWindow : Window
             notificationCenter,
             diagnostics,
             composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiSettingsState>(),
-            composition.Services.GetRequiredService<IDeveloperModeSettings>())
+            composition.Services.GetRequiredService<IDeveloperModeSettings>(),
+            composition.Services.GetRequiredService<WindowsTraySettings>())
         {
             Visibility = Visibility.Collapsed
         };
@@ -378,7 +379,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void hideCurrentPages()
+    private void HideCurrentPages()
     {
         GachaView.Leave();
         GachaView.Visibility = Visibility.Collapsed;
@@ -467,7 +468,7 @@ public sealed partial class MainWindow : Window
         Navigation.IsEnabled = false;
         try
         {
-            hideCurrentPages();
+            HideCurrentPages();
             switch (tag)
             {
                 case "overview":
@@ -547,14 +548,28 @@ public sealed partial class MainWindow : Window
 
     private async void OnClosed(object sender, WindowEventArgs args)
     {
+        await ReleaseWindowAsync();
+    }
+
+    private async Task ReleaseWindowAsync()
+    {
         if (disposed) return;
         disposed = true;
+        tray?.Dispose();
         DetachWindowSizing();
-        challengePage?.Leave();
-        diaryPage?.Leave();
-        if (aiPage is not null) await aiPage.LeaveAsync();
-        await GachaView.CloseAsync();
-        await composition.DisposeAsync();
+        try
+        {
+            chroniclePage?.Leave();
+            characterWeaponPage?.Leave();
+            challengePage?.Leave();
+            diaryPage?.Leave();
+            if (aiPage is not null) await aiPage.LeaveAsync();
+            await GachaView.CloseAsync();
+        }
+        finally
+        {
+            await composition.DisposeAsync();
+        }
     }
 
     private void ResizeInitialWindow()
