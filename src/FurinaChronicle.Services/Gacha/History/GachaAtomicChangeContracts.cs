@@ -26,6 +26,8 @@ public sealed record GachaCommitCounts(int Inserted, int Updated, int Duplicates
 
 public sealed class GachaAtomicChangeRequest
 {
+    public GameAccount? ExpectedTarget { get; init; }
+
     public GachaAtomicChangeRequest(
         OperationId operationId,
         DataChangeOperationKind operationKind,

@@ -123,7 +123,8 @@ public sealed class SqliteAchievementStore(FurinaDatabase database) : IAchieveme
         string id = Guid.NewGuid().ToString("D");
         bool manual = plan.Origin == DataOrigin.UserEntered;
         var kind = manual ? DataChangeOperationKind.Correction : DataChangeOperationKind.Import;
-        string source = plan.Origin == DataOrigin.LocalCollector ? "本地采集" : "UIAF 导入";
+        string source = plan.ImportProvider is { } provider ? $"第三方导入（{provider}）" :
+            plan.Origin == DataOrigin.LocalCollector ? "本地采集" : "UIAF 导入";
         string summary = manual
             ? CorrectionSummary(plan.Changes.Single())
             : $"成就记录 · {source}，新增 {plan.Added} 项，更新 {plan.Updated} 项";

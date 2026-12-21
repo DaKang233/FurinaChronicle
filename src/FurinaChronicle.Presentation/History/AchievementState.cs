@@ -51,7 +51,7 @@ public sealed record AchievementRow(AchievementDefinition Definition, Achievemen
     public string SourceText => Record?.Origin switch
     {
         DataOrigin.LocalCollector => $"Yae {Record.CollectorVersion} · 原神 {Record.GameVersion}",
-        DataOrigin.StandardImport => "UIAF 导入",
+        DataOrigin.StandardImport => "外部导入",
         DataOrigin.UserEntered => "手动记录",
         _ => "",
     };

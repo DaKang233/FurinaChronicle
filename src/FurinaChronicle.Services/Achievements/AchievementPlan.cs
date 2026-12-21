@@ -82,6 +82,18 @@ public sealed class AchievementPlan
     public int Unchanged { get; }
     public bool CanApply => Changes.Count != 0;
     public string Confirmation { get; }
+    public string? ImportProvider { get; private set; }
+
+    public static async Task<AchievementPlan> PrepareExternalAsync(IAchievementStore store, GameAccount account,
+        string provider, IReadOnlyList<AchievementRecord> records, CancellationToken token)
+    {
+        if (provider is not ("胡桃" or "FufuLauncher" or "Starward") ||
+            records.Any(row => row.Origin != DataOrigin.StandardImport || !row.IsValid()) ||
+            records.DistinctBy(row => row.Id).Count() != records.Count)
+            throw new InvalidDataException("外部成就记录无效。");
+        var existing = await store.ReadAsync(account.Id, token);
+        return new(account, provider, existing, records.ToArray()) { ImportProvider = provider };
+    }
 
     public AchievementPlan ReplaceManualConflicts() =>
         ManualConflicts.Count == 0 ? this : new(target, targetLabel, Baseline, observations, replaceManual: true);

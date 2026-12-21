@@ -947,6 +947,17 @@ public sealed partial class SqliteGachaAtomicChangeStore
                             proposal.TypeKey,
                             proposal.EntityId)
                         .ToArray();
+                    // A third-party preview only proposes missing complete seasons. A concurrent
+                    // refresh can fill the gap with a different source ID or observation time.
+                    if (envelope is { OperationKind: DataChangeOperationKind.Import,
+                            Origin: DataOrigin.StandardImport, ExpectedTarget: not null } &&
+                        related.Any(row => ChallengeSeasonCoverage.IsComplete(
+                            DeserializeChallengeObservation(row.SnapshotJson))))
+                    {
+                        result = DomainConflict(
+                            "A complete challenge season was added after the import preview.");
+                        return;
+                    }
                     string? sourceRecordId =
                         challenge.Provenance.SourceRecordId;
                     if (payload.Length != 0 &&

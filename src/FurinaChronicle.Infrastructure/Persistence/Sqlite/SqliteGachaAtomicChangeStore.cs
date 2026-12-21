@@ -160,6 +160,20 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 return;
             }
 
+            if (request.ExpectedTarget is { } target &&
+                (request.Mutations.Any(m => m.Reference.GameAccountId != target.Id) ||
+                 target.RoleIdentity is not { NaturalIdentity: var role } ||
+                 connection.ExecuteScalar<int>("""
+                     SELECT count(*) FROM GameAccounts a JOIN GameRoleIdentities r ON a.GameRoleIdentityId = r.Id
+                     WHERE a.Id = ? AND a.PlayerArchiveId = ? AND r.GameBiz = ? AND r.Server = ? AND r.Uid = ?
+                     """, target.Id.ToString("D"), target.PlayerArchiveId.ToString("D"),
+                     role.GameBiz, role.Server, role.Uid) != 1))
+            {
+                result = new GachaAtomicChangeResult(ChangeExecutionStatus.Conflict, null, 0,
+                    "The target account changed after preview.");
+                return;
+            }
+
             if (!TryValidateProposedParents(
                     connection,
                     request,

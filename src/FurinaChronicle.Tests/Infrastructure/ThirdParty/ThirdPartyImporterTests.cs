@@ -1,0 +1,372 @@
+// Copyright (c) 2026 DaKang233.
+// SPDX-License-Identifier: MIT
+
+using System.Text.Json;
+using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Challenges;
+using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.Records;
+using FurinaChronicle.Infrastructure.Achievements;
+using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Infrastructure.ThirdParty;
+using FurinaChronicle.Services.Achievements;
+using FurinaChronicle.Services.Gacha.History;
+using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Tests.TestDoubles;
+using SQLite;
+
+namespace FurinaChronicle.Tests.Infrastructure.ThirdParty;
+
+public sealed class ThirdPartyImporterTests
+{
+    private const string Uid = "800000001";
+    private const string PullId = "900000000000000001";
+
+    [Fact]
+    public async Task ScanIncludesCommittedWalAndPreservesAllSourceFiles()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var file = Source(db);
+        using var writer = new SQLiteConnection(file.Path);
+        Assert.Equal("wal", writer.ExecuteScalar<string>("PRAGMA journal_mode=WAL"));
+        writer.ExecuteScalar<int>("PRAGMA wal_autocheckpoint=0");
+        Populate(writer);
+        string[] paths = [file.Path, file.Path + "-wal", file.Path + "-shm"];
+        var before = paths.Select(ReadShared).ToArray();
+        Assert.NotEmpty(before[1]);
+
+        var scan = await ThirdPartyDatabase.ScanAsync(file);
+        Assert.Empty(scan.Skipped);
+        Assert.Single(scan.Groups.Single(g => g.Uid == Uid).Gacha);
+        Assert.Single(scan.Groups.Single(g => g.Uid is null).Achievements);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ThirdPartyDatabase.ScanAsync(file with { Source = ThirdPartySource.Starward }));
+        for (int i = 0; i < paths.Length; i++)
+            Assert.Equal(before[i], ReadShared(paths[i]));
+
+        static byte[] ReadShared(string path)
+        {
+            using var input = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var output = new MemoryStream();
+            input.CopyTo(output);
+            return output.ToArray();
+        }
+    }
+
+    [Fact]
+    public async Task PreviewRequiresExplicitSelectionAndMatchingAccountAndScan()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var other = await AddTargetAsync(db, "B", "800000002");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var mappings = Map(scan, target);
+        Assert.Empty(await importer.PreviewAsync(scan, []));
+        await Assert.ThrowsAsync<InvalidDataException>(() => importer.PreviewAsync(scan, Map(scan, other)));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            importer.PreviewAsync(scan, [mappings[2], mappings[2] with { Target = other }]));
+        var refreshed = await ThirdPartyDatabase.ScanAsync(scan.File);
+        await Assert.ThrowsAsync<InvalidDataException>(() => importer.PreviewAsync(refreshed, mappings));
+        Assert.Single(await importer.PreviewAsync(scan, [mappings[0]]));
+        Assert.Empty(await new SqliteAchievementStore(db.Database).ReadAsync(target.Id));
+        Assert.Null(await db.AtomicGacha.GetCurrentAsync(new(target.Id, PullId)));
+    }
+
+    [Fact]
+    public async Task ReopeningAndRescanningPreservesDataAndSkipsDuplicates()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var plans = await importer.PreviewAsync(scan, Map(scan, target));
+        Assert.Equal(3, plans.Count);
+        foreach (var plan in plans)
+        {
+            Assert.Equal(1, plan.Changes);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => plan.ApplyAsync(new CancellationToken(true)));
+            Assert.Equal(new ThirdPartyResult(1), await plan.ApplyAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => plan.ApplyAsync());
+        }
+
+        await db.Database.DisposeAsync();
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(db.DatabasePath));
+        var history = new SqliteGachaAtomicChangeStore(reopened);
+        var saved = Assert.IsType<GachaFactState>(await history.GetCurrentAsync(new(target.Id, PullId))).Record;
+        Assert.Equal("芙宁娜", saved.ItemName);
+        Assert.Equal(5, saved.RankType);
+        Assert.Equal(DataOrigin.StandardImport, saved.Provenance.Origin);
+        var challenge = Assert.Single(await history.GetChallengeObservationsAsync(target.Id, cancellationToken: default));
+        Assert.True(ChallengeSeasonCoverage.IsComplete(challenge));
+        Assert.Equal(DataOrigin.StandardImport, challenge.Provenance.Origin);
+        Assert.Null(challenge.Provenance.Timestamps.ObservedAt);
+        var achievement = Assert.Single(await new SqliteAchievementStore(reopened).ReadAsync(target.Id));
+        Assert.Equal(7, achievement.Current);
+        Assert.Equal(DataOrigin.StandardImport, achievement.Origin);
+
+        var repeat = await ThirdPartyDatabase.ScanAsync(scan.File);
+        var next = new ThirdPartyImporter(reopened, history);
+        foreach (var plan in await next.PreviewAsync(repeat, Map(repeat, target)))
+        {
+            Assert.Equal(0, plan.Changes);
+            Assert.Equal(1, plan.Duplicates);
+            Assert.Equal(0, plan.Conflicts);
+            Assert.Equal(new ThirdPartyResult(0), await plan.ApplyAsync());
+        }
+    }
+
+    [Fact]
+    public async Task AnonymousAchievementsRespectSeparateCopiesOfSameUidAndManualCorrections()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var first = await AddTargetAsync(db, "A");
+        var second = await AddTargetAsync(db, "B");
+        var scan = await ScanAsync(db);
+        var group = scan.Groups.Single(g => g.Uid is null);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var achievements = new SqliteAchievementStore(db.Database);
+        async Task<ThirdPartyPlan> Prepare(GameAccount target) =>
+            Assert.Single(await importer.PreviewAsync(scan, [new(group, target, ThirdPartyDomain.Achievements)]));
+
+        Assert.Equal(new ThirdPartyResult(1), await (await Prepare(first)).ApplyAsync());
+        Assert.Empty(await achievements.ReadAsync(second.Id));
+        Assert.Equal(new ThirdPartyResult(1), await (await Prepare(second)).ApplyAsync());
+        var saved = Assert.Single(await achievements.ReadAsync(first.Id));
+        var edit = saved with { Current = 5, Origin = DataOrigin.UserEntered, RecordedAt = DateTimeOffset.UtcNow };
+        await achievements.ApplyAsync(AchievementPlan.PrepareEdit(first, "A", [saved], edit));
+        var protectedPlan = await Prepare(first);
+        Assert.Equal(1, protectedPlan.Conflicts);
+        Assert.Equal(0, protectedPlan.Changes);
+        Assert.Equal(new ThirdPartyResult(0), await protectedPlan.ApplyAsync());
+        var kept = Assert.Single(await achievements.ReadAsync(first.Id));
+        Assert.Equal(5, kept.Current);
+        Assert.Equal(DataOrigin.UserEntered, kept.Origin);
+        Assert.Equal(7, Assert.Single(await achievements.ReadAsync(second.Id)).Current);
+        Assert.Equal(1, (await Prepare(second)).Duplicates);
+    }
+
+    [Fact]
+    public async Task LocalDeletionIsNotReintroducedByFreshOrAlreadyPreparedImport()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var gacha = Map(scan, target)[0];
+        async Task<ThirdPartyPlan> Prepare() => Assert.Single(await importer.PreviewAsync(scan, [gacha]));
+        var stale = await Prepare();
+        Assert.Equal(new ThirdPartyResult(1), await (await Prepare()).ApplyAsync());
+        var reference = new GachaFactReference(target.Id, PullId);
+        var state = Assert.IsType<GachaFactState>(await db.AtomicGacha.GetCurrentAsync(reference));
+        var now = DateTimeOffset.UtcNow;
+        var deleted = await db.AtomicGacha.IrreversiblyDeleteAsync(new(OperationId.New(), reference, state.Version, now, now));
+        Assert.Equal(ChangeExecutionStatus.Applied, deleted.Status);
+        Assert.Equal(0, (await stale.ApplyAsync()).Written);
+        var fresh = await Prepare();
+        Assert.Equal(0, fresh.Changes);
+        Assert.Contains("删除", fresh.Note);
+        Assert.Equal(0, (await fresh.ApplyAsync()).Written);
+        Assert.Null(await db.AtomicGacha.GetCurrentAsync(reference));
+    }
+
+    [Fact]
+    public async Task ReassignedAccountRejectsAllPendingWrites()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var plans = await importer.PreviewAsync(scan, Map(scan, target));
+        await db.Accounts.UpdateAsync(SqliteRepositoryTestContext.CreateAccount(
+            target.PlayerArchiveId, "800000002", id: target.Id));
+        foreach (var plan in plans)
+        {
+            var result = await plan.ApplyAsync();
+            Assert.Equal(0, result.Written);
+            Assert.NotNull(result.Error);
+        }
+        Assert.Null(await db.AtomicGacha.GetCurrentAsync(new(target.Id, PullId)));
+        Assert.Empty(await db.AtomicGacha.GetChallengeObservationsAsync(target.Id, cancellationToken: default));
+        Assert.Empty(await new SqliteAchievementStore(db.Database).ReadAsync(target.Id));
+    }
+
+    [Fact]
+    public async Task ReusingScanAcrossArchivesAssignsIndependentChallengeIds()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var first = await AddTargetAsync(db, "A");
+        var second = await AddTargetAsync(db, "B");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        foreach (var target in new[] { first, second })
+        {
+            var plans = await importer.PreviewAsync(scan, Map(scan, target));
+            foreach (var plan in plans)
+                Assert.Equal(new ThirdPartyResult(1), await plan.ApplyAsync());
+        }
+        var a = Assert.Single(await db.AtomicGacha.GetChallengeObservationsAsync(first.Id, cancellationToken: default));
+        var b = Assert.Single(await db.AtomicGacha.GetChallengeObservationsAsync(second.Id, cancellationToken: default));
+        Assert.NotEqual(a.ObservationId, b.ObservationId);
+    }
+
+    [Fact]
+    public async Task OfficialRefreshAfterPreviewBlocksImportForSameSeason()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var scan = await ScanAsync(db);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var challenge = Map(scan, target)[1];
+        var pending = Assert.Single(await importer.PreviewAsync(scan, [challenge]));
+        var now = DateTimeOffset.UtcNow;
+        var official = CompleteChallengeFixture.Observation(ChallengeMode.SpiralAbyss, target.Id, "901",
+            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: now, FetchedAt: now)));
+        Assert.True(ChallengeSeasonCoverage.IsComplete(official));
+        var refresh = await db.AtomicGacha.CommitChallengeObservationsAsync(
+            new(OperationId.New(), DataChangeOperationKind.Refresh, DataOrigin.OfficialApi, "官方刷新",
+                now, now, [official], expectedTarget: target));
+        Assert.Equal(ChangeExecutionStatus.Applied, refresh.Status);
+
+        var result = await pending.ApplyAsync();
+        Assert.Equal(0, result.Written);
+        Assert.NotNull(result.Error);
+        var saved = Assert.Single(await db.AtomicGacha.GetChallengeObservationsAsync(target.Id, cancellationToken: default));
+        Assert.Equal(official.ObservationId, saved.ObservationId);
+    }
+
+    [Theory]
+    [InlineData("11501")]
+    [InlineData("99999999")]
+    public async Task MissingRankCannotConcealConflictingStarsInAnyOrder(string itemId)
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        int?[][] orders = [[null, 3, 5], [3, null, 5], [5, 3, null]];
+        foreach (var order in orders)
+        {
+            var plan = await PreviewPullsAsync(db, target, itemId, order);
+            Assert.Equal(3, plan.Conflicts);
+            Assert.Equal(0, plan.Duplicates);
+            Assert.Equal(0, plan.Changes);
+            Assert.Equal(new ThirdPartyResult(0), await plan.ApplyAsync());
+        }
+        Assert.Null(await db.AtomicGacha.GetCurrentAsync(new(target.Id, PullId)));
+    }
+
+    [Fact]
+    public async Task CatalogRankIsAppliedBeforeComparingIncomingDuplicates()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var conflict = await PreviewPullsAsync(db, target, "11501", null, 3);
+        Assert.Equal(2, conflict.Conflicts);
+        Assert.Equal(0, conflict.Changes);
+        var match = await PreviewPullsAsync(db, target, "11501", null, 5);
+        Assert.Equal(1, match.Duplicates);
+        Assert.Equal(1, match.Changes);
+    }
+
+    [Fact]
+    public async Task DuplicatePullsKeepExplicitStarsWhenCatalogHasNoEntry()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var plan = await PreviewPullsAsync(db, target, "99999999", null, 4, null);
+        Assert.Equal(2, plan.Duplicates);
+        Assert.Equal(0, plan.Conflicts);
+        Assert.Equal(new ThirdPartyResult(1), await plan.ApplyAsync());
+        var saved = Assert.IsType<GachaFactState>(await db.AtomicGacha.GetCurrentAsync(new(target.Id, PullId)));
+        Assert.Equal(4, saved.Record.RankType);
+    }
+
+    [Theory]
+    [InlineData(null, 3, 1)]
+    [InlineData(3, null, 1)]
+    [InlineData(null, 5, 0)]
+    public async Task ComparesCatalogRankOnBothSidesWithoutModifyingLocalPull(
+        int? localRank, int? incomingRank, int conflicts)
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        var local = Pull("11501", localRank) with { GameAccountId = target.Id };
+        var reference = new GachaFactReference(target.Id, PullId);
+        var now = DateTimeOffset.UtcNow;
+        var seeded = await db.AtomicGacha.CommitAsync(new(OperationId.New(), DataChangeOperationKind.Import,
+            DataOrigin.StandardImport, "历史抽卡", now, now, [new(reference, local)]));
+        Assert.Equal(ChangeExecutionStatus.Applied, seeded.Status);
+
+        var plan = await PreviewPullsAsync(db, target, "11501", incomingRank);
+        Assert.Equal(conflicts, plan.Conflicts);
+        Assert.Equal(1 - conflicts, plan.Duplicates);
+        Assert.Equal(new ThirdPartyResult(0), await plan.ApplyAsync());
+        var saved = Assert.IsType<GachaFactState>(await db.AtomicGacha.GetCurrentAsync(reference));
+        Assert.Equal(localRank, saved.Record.RankType);
+    }
+
+    private static GachaRecord Pull(string itemId, int? rank) =>
+        new(Guid.Empty, PullId, null, rank, DateTimeOffset.FromUnixTimeSeconds(1740000000))
+        {
+            ItemId = itemId, GachaType = "302", UigfGachaType = "302"
+        };
+
+    private static async Task<ThirdPartyPlan> PreviewPullsAsync(
+        SqliteRepositoryTestContext db, GameAccount target, string itemId, params int?[] ranks)
+    {
+        using var source = new SQLiteConnection(":memory:");
+        var buffer = new ThirdPartyBuffer(source, ThirdPartySource.Hutao, DateTimeOffset.UtcNow);
+        foreach (var rank in ranks) buffer.Gacha(Uid, Pull(itemId, rank));
+        var scan = new ThirdPartyScan(Source(db), buffer.Groups, buffer.Skipped);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        return Assert.Single(await importer.PreviewAsync(scan,
+            [new(Assert.Single(scan.Groups), target, ThirdPartyDomain.Gacha)]));
+    }
+
+    private static ThirdPartyMapping[] Map(ThirdPartyScan scan, GameAccount target)
+    {
+        var identified = scan.Groups.Single(g => g.Uid == Uid);
+        var unassigned = scan.Groups.Single(g => g.Uid is null);
+        return
+        [
+            new(identified, target, ThirdPartyDomain.Gacha),
+            new(identified, target, ThirdPartyDomain.Challenges),
+            new(unassigned, target, ThirdPartyDomain.Achievements)
+        ];
+    }
+
+    private static async Task<GameAccount> AddTargetAsync(SqliteRepositoryTestContext db, string name, string uid = Uid)
+    {
+        var archive = SqliteRepositoryTestContext.CreateArchive(name);
+        await db.Archives.AddAsync(archive);
+        var target = SqliteRepositoryTestContext.CreateAccount(archive.Id, uid);
+        await db.Accounts.AddAsync(target);
+        return target;
+    }
+
+    private static ThirdPartyFile Source(SqliteRepositoryTestContext db) =>
+        new(ThirdPartySource.Hutao, Path.Combine(Path.GetDirectoryName(db.DatabasePath)!, "Userdata.db"));
+
+    private static Task<ThirdPartyScan> ScanAsync(SqliteRepositoryTestContext db)
+    {
+        var file = Source(db);
+        using (var source = new SQLiteConnection(file.Path)) Populate(source);
+        return ThirdPartyDatabase.ScanAsync(file);
+    }
+
+    private static void Populate(SQLiteConnection source)
+    {
+        source.Execute("CREATE TABLE gacha_archives (InnerId TEXT PRIMARY KEY, Uid TEXT)");
+        source.Execute("CREATE TABLE gacha_items (ArchiveId, GachaType, QueryType, Id, ItemId, Time)");
+        source.Execute("INSERT INTO gacha_archives VALUES ('a', ?)", Uid);
+        source.Execute("INSERT INTO gacha_items VALUES ('a',400,301,?,10000089,'2025-01-01 03:04:05+08:00')", PullId);
+        source.Execute("CREATE TABLE achievement_archives (InnerId TEXT PRIMARY KEY, Name TEXT)");
+        source.Execute("CREATE TABLE achievements (ArchiveId, Id, Current, Status, Time)");
+        string key = Guid.NewGuid().ToString();
+        source.Execute("INSERT INTO achievement_archives VALUES (?, ?)", key, Uid);
+        source.Execute("INSERT INTO achievements VALUES (?,80008,7,1,'1970-01-01 08:00:00+08:00')", key);
+        source.Execute("CREATE TABLE spiral_abysses (Uid, ScheduleId, SpiralAbyss)");
+        using var abyss = JsonDocument.Parse(CompleteChallengeFixture.AbyssResponse);
+        source.Execute("INSERT INTO spiral_abysses VALUES (?,901,?)", Uid, abyss.RootElement.GetProperty("data").GetRawText());
+    }
+}
