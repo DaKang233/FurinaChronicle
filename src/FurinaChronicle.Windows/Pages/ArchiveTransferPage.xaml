@@ -31,13 +31,13 @@
                 AutomationProperties.AutomationId="Ui4ArchiveTransferFormatHelp">
                 <TextBlock TextWrapping="Wrap" FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text=".fca 是完整逻辑档案，包含档案、账号与当前事实/修订，可合并或按范围替换恢复，不是 SQLite 原始拷贝。分类 Portable 与 Markdown 只含所选类别的历史数据；恢复时仍需确定目标与处理映射、冲突。Markdown 仅供阅读。备份与恢复不包含凭据。" />
+                    Text=".fca 包含档案、账号、当前记录和修订，可合并或按范围替换恢复。1.1 版还包含旅行者札记的所有已保存月报和逐笔收入。恢复 1.0 版备份时保留本地札记。分类 Portable 只覆盖所选类别，Markdown 仅供阅读。备份不包含凭据。" />
             </Expander>
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="导出完整备份（.fca）" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="导出档案备份（.fca）" FontSize="18" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
                         <RadioButton x:Name="ExportAllRadio" Content="全部档案"
                             GroupName="ArchiveExportScope"
@@ -142,7 +142,7 @@
                                         DisplayMemberPath="Label" SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceAccount" />
                                     <ComboBox x:Name="ReplaceDomainPicker" Grid.Column="1" Header="领域"
-                                        SelectionChanged="OnReplaceScopeInputChanged"
+                                        DisplayMemberPath="Label" SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceDomain" />
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="8">

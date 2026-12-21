@@ -15,7 +15,8 @@ public static class ArchiveReplaceScopeValidator
 
     public static string? Validate(
         ArchiveCatalog catalog,
-        IReadOnlyList<ArchiveReplaceSelection> selections)
+        IReadOnlyList<ArchiveReplaceSelection> selections,
+        bool includesDiary = true)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(selections);
@@ -69,6 +70,10 @@ public static class ArchiveReplaceScopeValidator
                     when selection.SourceAccountReference is Guid accountId &&
                          selection.Domain is ArchiveReplaceDomain domain &&
                          Enum.IsDefined(domain):
+                    if (domain == ArchiveReplaceDomain.TravelersDiary && !includesDiary)
+                    {
+                        return ArchiveDiaryPresentation.LegacyScope;
+                    }
                     if (archive.Accounts.All(item => item.AccountReference != accountId))
                     {
                         return "Replace 范围引用了该档案中不存在的账号；未写入任何数据。";
@@ -114,7 +119,7 @@ public static class ArchiveReplaceScopeValidator
                 ?.LegacyUid ?? accountId.ToString("N")[..8]
             : "未指定账号";
         return selection.Kind == ArchiveReplaceScopeKind.Account
-            ? $"档案 {archiveName} / 账号 {account}（全部领域）"
+            ? $"档案 {archiveName} / 账号 {account}（备份覆盖的领域）"
             : $"档案 {archiveName} / 账号 {account} / 领域 {DomainLabel(selection.Domain)}";
     }
 
@@ -124,6 +129,7 @@ public static class ArchiveReplaceScopeValidator
         ArchiveReplaceDomain.ItemObservation => "角色/武器观察",
         ArchiveReplaceDomain.ManualAcquisition => "手工获取",
         ArchiveReplaceDomain.ChallengeObservation => "挑战观察",
+        ArchiveReplaceDomain.TravelersDiary => "旅行者札记",
         _ => "未指定"
     };
 }

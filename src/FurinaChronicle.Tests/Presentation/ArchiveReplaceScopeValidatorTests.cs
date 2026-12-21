@@ -15,6 +15,37 @@ public sealed class ArchiveReplaceScopeValidatorTests
     private static readonly Guid AccountB = Guid.NewGuid();
 
     [Fact]
+    public void DiarySelectionRequiresCoverageAndDoesNotOverlapAccount()
+    {
+        var catalog = Catalog();
+        var diary = new ArchiveReplaceSelection(ArchiveA, ArchiveReplaceScopeKind.Domain,
+            AccountA, ArchiveReplaceDomain.TravelersDiary);
+        var account = new ArchiveReplaceSelection(ArchiveA, ArchiveReplaceScopeKind.Account, AccountA);
+        Assert.Null(ArchiveReplaceScopeValidator.Validate(catalog, [diary], includesDiary: true));
+        Assert.Contains("旅行者札记", ArchiveReplaceScopeValidator.Describe(catalog, diary));
+        Assert.Contains("重叠", ArchiveReplaceScopeValidator.Validate(catalog, [account, diary]));
+        Assert.Equal(ArchiveDiaryPresentation.LegacyScope,
+            ArchiveReplaceScopeValidator.Validate(catalog, [diary], includesDiary: false));
+        Assert.Null(ArchiveReplaceScopeValidator.Validate(catalog, [account], includesDiary: false));
+    }
+
+    [Fact]
+    public void OldPackageIsDescribedAsExcludedAndDiaryConflictIncludesMonth()
+    {
+        var legacy = new ArchiveManifest("furina-archive", "1.0", DateTimeOffset.UnixEpoch,
+            new("FurinaChronicle", "0.10", "10", "tests", "windows"),
+            new(ArchiveExportScopeKind.AllArchives, [], "supported_logical_scope"), [],
+            "settings/portable.v1.json", "checksums.sha256");
+        Assert.False(ArchiveDiaryPresentation.IncludesDiary(legacy));
+        Assert.Equal(ArchiveDiaryPresentation.LegacyScope, ArchiveDiaryPresentation.DescribePackage(legacy));
+        var conflict = new ArchiveRestoreConflict(ArchiveRestoreConflictCode.CurrentFactDifference,
+            "different", ArchiveA, AccountA, ArchiveRestoreFactKind.DiaryMonth, "202601");
+        Assert.Contains("2026-01", ArchiveDiaryPresentation.DescribeConflict(conflict));
+        Assert.Contains("缩小替换范围", ArchiveDiaryPresentation.DescribeConflict(
+            new(ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval, "blocked")));
+    }
+
+    [Fact]
     public void ValidScopesPassAndAreDescribed()
     {
         ArchiveCatalog catalog = Catalog();

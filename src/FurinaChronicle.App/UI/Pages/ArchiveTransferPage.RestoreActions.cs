@@ -3,6 +3,7 @@
 
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.History;
 
@@ -82,6 +83,8 @@ public partial class ArchiveTransferPage
             string warnings = string.Join(
                 Environment.NewLine,
                 pending.Select(item => $"• {item.Message}"));
+            string removals = ArchiveDiaryPresentation.DescribeRemovals(plan);
+            if (removals.Length > 0) warnings += Environment.NewLine + removals;
             bool confirmed = await DisplayAlertAsync(
                 plan.Mode == ArchiveRestoreMode.Replace
                     ? "确认破坏性 Scoped Replace"

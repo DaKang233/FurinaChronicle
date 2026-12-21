@@ -32,15 +32,10 @@ public sealed partial class ArchiveTransferPage : UserControl
         ["Merge（补充/合并）", "Scoped Replace（明确范围替换）"];
     private static readonly string[] KindLabels =
         ["整个档案", "单个账号", "单一领域"];
-    private static readonly string[] DomainLabels =
-        ["抽卡", "角色/武器观察", "手工获取", "挑战观察"];
-    private static readonly ArchiveReplaceDomain[] Domains =
-    [
-        ArchiveReplaceDomain.Gacha,
-        ArchiveReplaceDomain.ItemObservation,
-        ArchiveReplaceDomain.ManualAcquisition,
-        ArchiveReplaceDomain.ChallengeObservation
-    ];
+    private static readonly DomainOption[] Domains = Enum.GetValues<ArchiveReplaceDomain>()
+        .Select(domain => new DomainOption(domain)).ToArray();
+    private static readonly DomainOption[] LegacyDomains = Domains
+        .Where(option => option.Domain != ArchiveReplaceDomain.TravelersDiary).ToArray();
     private Guid? replaceArchiveId;
     private Guid? replaceAccountId;
     private int replaceKindIndex;
@@ -68,7 +63,7 @@ public sealed partial class ArchiveTransferPage : UserControl
         RecoveryModePicker.SelectedIndex = 0;
         ReplaceKindPicker.ItemsSource = KindLabels;
         ReplaceKindPicker.SelectedIndex = 0;
-        ReplaceDomainPicker.ItemsSource = DomainLabels;
+        ReplaceDomainPicker.ItemsSource = LegacyDomains;
         ReplaceDomainPicker.SelectedIndex = 0;
         PortableKindPicker.SelectedIndex = 0;
         rendering = false;
@@ -130,6 +125,7 @@ public sealed partial class ArchiveTransferPage : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (!snapshot.IsReplaceMode) ReplaceScopeExpander.IsExpanded = false;
+            ReplaceDomainPicker.ItemsSource = snapshot.IncludesDiary ? Domains : LegacyDomains;
             RenderReplaceScopeEditor(snapshot);
             ReplaceScopeList.ItemsSource = snapshot.ReplaceSelections
                 .Select(selection => new ReplaceScopeRow(
@@ -211,7 +207,9 @@ public sealed partial class ArchiveTransferPage : UserControl
         }
 
         replaceKindIndex = Math.Max(0, ReplaceKindPicker.SelectedIndex);
-        RenderReplaceScopeEditor(state.Snapshot);
+        rendering = true;
+        try { RenderReplaceScopeEditor(state.Snapshot); }
+        finally { rendering = false; }
     }
 
     private async void OnRecoveryModeChanged(object sender, SelectionChangedEventArgs e)
@@ -254,9 +252,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             : ReplaceAccountPicker.SelectedItem is AccountOption account
                 ? account.Account.AccountReference
                 : null;
-        ArchiveReplaceDomain? domain = kind == ArchiveReplaceScopeKind.Domain &&
-            ReplaceDomainPicker.SelectedIndex >= 0
-            ? Domains[ReplaceDomainPicker.SelectedIndex]
+        ArchiveReplaceDomain? domain = kind == ArchiveReplaceScopeKind.Domain
+            ? (ReplaceDomainPicker.SelectedItem as DomainOption)?.Domain
             : null;
         if (kind != ArchiveReplaceScopeKind.Archive && accountId is null)
         {
@@ -334,15 +331,25 @@ public sealed partial class ArchiveTransferPage : UserControl
 
     private async void OnExport(object sender, RoutedEventArgs e)
     {
-        StorageFile? destination = await filePicker.PickSaveFileAsync(
-            $"FurinaChronicle_Archive_{DateTime.Now:yyyyMMdd_HHmmss}",
-            "Furina Archive（完整逻辑档案）",
-            ".fca");
+        StorageFile? destination;
+        try
+        {
+            destination = await filePicker.PickSaveFileAsync(
+                $"FurinaChronicle_Archive_{DateTime.Now:yyyyMMdd_HHmmss}",
+                "Furina Archive（档案备份）",
+                ".fca");
+        }
+        catch (Exception)
+        {
+            ReportFailure(NotificationTaskKeys.ArchiveExportFca, "archive.export.picker",
+                "无法选择保存位置", "请检查目录权限并重试。");
+            return;
+        }
         if (destination is null) return;
 
         PublishProgress(
             NotificationTaskKeys.ArchiveExportFca,
-            "导出完整备份",
+            "导出档案备份",
             "正在生成并校验 .fca 文件…");
         var generator = new ArchiveGeneratorInfo(
             "FurinaChronicle",
@@ -359,7 +366,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchiveExportFca,
                 "archive.export.fca",
-                "导出完整备份失败",
+                "导出档案备份失败",
                 result.Message);
             return;
         }
@@ -367,7 +374,7 @@ public sealed partial class ArchiveTransferPage : UserControl
         Action? openFolder = CreateOpenFolderAction(destination.Path);
         PublishSuccess(
             NotificationTaskKeys.ArchiveExportFca,
-            "完整备份已导出",
+            "档案备份已导出",
             $"已保存到 {DescribeSavedLocation(destination.Path, destination.Name)}。" +
             Environment.NewLine + result.Message,
             openFolder is null ? null : "打开文件夹",
@@ -391,11 +398,21 @@ public sealed partial class ArchiveTransferPage : UserControl
 
     private async void OnOpen(object sender, RoutedEventArgs e)
     {
-        StorageFile? file = await filePicker.PickOpenFileAsync(".fca");
+        StorageFile? file;
+        try
+        {
+            file = await filePicker.PickOpenFileAsync(".fca");
+        }
+        catch (Exception)
+        {
+            ReportFailure(NotificationTaskKeys.ArchiveOpenPackage, "archive.open.picker",
+                "无法选择备份", "请检查文件是否仍可读取，然后重试。");
+            return;
+        }
         if (file is null) return;
         PublishProgress(
             NotificationTaskKeys.ArchiveOpenPackage,
-            "打开完整备份",
+            "打开档案备份",
             "正在读取并校验 .fca 包…");
         ArchiveTransferActionResult result = await state.OpenPackageAsync(file.Path);
         Render();
@@ -414,7 +431,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             : string.Empty;
         PublishSuccess(
             NotificationTaskKeys.ArchiveOpenPackage,
-            "完整备份已打开",
+            "档案备份已打开",
             state.Snapshot.PackageSummary + mappingHint);
     }
 
@@ -1003,6 +1020,11 @@ public sealed partial class ArchiveTransferPage : UserControl
     public sealed record ReplaceScopeRow(
         ArchiveReplaceSelection Selection,
         string Label);
+
+    public sealed record DomainOption(ArchiveReplaceDomain Domain)
+    {
+        public string Label => ArchiveReplaceScopeValidator.DomainLabel(Domain);
+    }
 
     private sealed record MappingChoice(string Label, Guid? TargetArchiveId);
 }

@@ -10,6 +10,8 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Diagnostics;
+using FurinaChronicle.Infrastructure.TravelersDiary;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Archives.Portable;
@@ -36,6 +38,12 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             string sourceDirectory = Path.Combine(root, "source");
             await using var sourceEnvironment = new Ui1PreviewEnvironment(sourceDirectory, "WinUI");
             await sourceEnvironment.InitializeAsync();
+            var archiveWithDiary = Assert.Single(await sourceEnvironment.Archives.GetAllAsync(default),
+                a => a.Name == "01 合成档案");
+            var accountWithDiary = Assert.Single(await sourceEnvironment.Accounts.GetByArchiveIdAsync(archiveWithDiary.Id),
+                a => a.Uid == "100000001");
+            await new SqliteTravelersDiaryStore(sourceEnvironment.Database)
+                .SaveAsync(archiveWithDiary.Id, accountWithDiary.Id, [DiarySample.Create()]);
             sourceState = CreateState(sourceEnvironment, root);
             await sourceState.EnterAsync();
             string exportPath = Path.Combine(root, "source.fca");
@@ -45,7 +53,8 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Assert.True(export.Succeeded, export.Message);
             Assert.True(File.Exists(exportPath));
             Assert.Contains("3 个档案", export.Message);
-            Assert.Contains("71 条当前事实", export.Message);
+            Assert.Contains("72 条当前事实", export.Message);
+            Assert.Contains("1 份月报、74 笔收入", export.Message);
 
             string targetDirectory = Path.Combine(root, "target");
             await using var targetEnvironment = new Ui1PreviewEnvironment(targetDirectory, "WinUI");
@@ -63,7 +72,10 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             ArchiveTransferActionResult open = await targetState.OpenPackageAsync(exportPath);
             Assert.True(open.Succeeded, open.Message);
             Assert.NotNull(targetState.Snapshot.Plan);
+            Assert.True(targetState.Snapshot.IncludesDiary);
             Assert.Contains("Archive v1.1", targetState.Snapshot.PackageSummary);
+            Assert.Contains("1 份月报、74 笔收入", targetState.Snapshot.PackageSummary);
+            Assert.Contains("旅行者札记（月报）：新增 1", targetState.Snapshot.PlanSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);
             Assert.All(
                 targetState.Snapshot.Plan!.Archives,
@@ -86,6 +98,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             ArchiveTransferActionResult reexport = await targetState.ExportAsync(
                 reexportPath, Generator());
             Assert.True(reexport.Succeeded, reexport.Message);
+            Assert.Contains("1 份月报、74 笔收入", reexport.Message);
             await using var stream = new FileStream(
                 reexportPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             ArchivePackageSummary summary =
@@ -327,6 +340,8 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             GameAccount targetAccount = Assert.Single(
                 await targetEnvironment.Accounts.GetByArchiveIdAsync(targetArchive.Id),
                 item => item.Uid == "100000001");
+            var targetDiary = new SqliteTravelersDiaryStore(targetEnvironment.Database);
+            await targetDiary.SaveAsync(targetArchive.Id, targetAccount.Id, [DiarySample.Create()]);
             DateTimeOffset now = DateTimeOffset.Now;
             var commit = new CommitGachaRecords(targetEnvironment.Changes);
             CommitGachaRecordsResult seeded = await commit.ExecuteAsync(
@@ -367,6 +382,10 @@ public sealed class Ui4ArchiveTransferIntegrationTests
                         ArchiveReplaceScopeKind.Account,
                         sourceAccount.AccountReference));
             Assert.True(targetState.Snapshot.Plan is not null);
+            Assert.Contains("0 份月报、0 笔收入", targetState.Snapshot.PackageSummary);
+            Assert.Contains("2026-10", targetState.Snapshot.PlanSummary);
+            Assert.Contains("账号 100000001 的旅行者札记（2026-10）", targetState.BuildApplyConfirmationText());
+            Assert.Single(await targetDiary.ReadAsync(targetAccount.Id));
 
             ArchiveTransferActionResult overlap =
                 await targetState.AddReplaceSelectionAsync(
@@ -401,6 +420,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
                     ["ui4-target-only"]);
             Assert.Empty(targetOnly);
             Assert.Equal(61, await CountRecordsAsync(targetEnvironment, targetAccount.Id));
+            Assert.Empty(await targetDiary.ReadAsync(targetAccount.Id));
             _ = accountScope;
         }
         finally

@@ -62,6 +62,10 @@ public partial class ArchiveTransferPage
             ["手工获取与修订"] = ArchiveReplaceDomain.ManualAcquisition,
             ["挑战观察"] = ArchiveReplaceDomain.ChallengeObservation
         };
+        if (ViewModel.IncludesDiary)
+        {
+            domains.Add("旅行者札记（月报与明细）", ArchiveReplaceDomain.TravelersDiary);
+        }
         string? selected = await DisplayActionSheetAsync(
             "选择 Replace 领域",
             CancelOption,
