@@ -156,3 +156,15 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 - 证明单条／单页／装备范围的 Complete 不提升为全仓库、所有分页或历年历史完整；保留旧不可变观察的完整度／指纹。真实来源样例须去敏，不用合成最小样例代替全部字段覆盖证据。
 
 当前核查结果与未完成项见[字段覆盖实施差距](OFFICIAL_API_FIELD_COVERAGE.md)。
+
+## Windows 托盘与单实例
+
+在有资源管理器和交互桌面的 Windows 环境，用 PowerShell 7.4 或以上版本运行发布产物。
+
+```powershell
+./eng/windows/Test-WindowsTray.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
+```
+
+脚本为子进程设置独立的 `FURINA_UI1_DIRECTORY`，使用合成档案。验证抽卡页加载、连续关闭、设置重开、隐藏时会话锁保持、最小化恢复、同目录二次启动、原生菜单快捷导航和退出后图标与锁清理。验证任务栏重建时只移除测试进程的图标并向该窗口模拟 `TaskbarCreated`。鼠标和键盘激活使用托盘回调消息，不能替代物理点击或重启资源管理器的实测。
+
+另用虚构 UIGF 文件打开导入确认框，确认托盘操作不会绕过用户选择或隐藏对话框。取消导入后应可正常退出。
