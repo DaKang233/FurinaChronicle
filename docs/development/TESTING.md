@@ -168,3 +168,13 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 脚本为子进程设置独立的 `FURINA_UI1_DIRECTORY`，使用合成档案。验证抽卡页加载、连续关闭、设置重开、隐藏时会话锁保持、最小化恢复、同目录二次启动、原生菜单快捷导航和退出后图标与锁清理。验证任务栏重建时只移除测试进程的图标并向该窗口模拟 `TaskbarCreated`。鼠标和键盘激活使用托盘回调消息，不能替代物理点击或重启资源管理器的实测。
 
 另用虚构 UIGF 文件打开导入确认框，确认托盘操作不会绕过用户选择或隐藏对话框。取消导入后应可正常退出。
+
+## 成就记录
+
+使用独立档案运行 Windows 界面回归。脚本只对测试进程的文件选择器操作，不接触系统剪贴板或实际游戏。
+
+~~~powershell
+./eng/windows/Test-WindowsAchievements.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
+~~~
+
+重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.2 的兼容性。Android 另用隔离模拟器验证成就列表和编辑。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。

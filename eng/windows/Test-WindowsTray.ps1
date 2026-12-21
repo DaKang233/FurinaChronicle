@@ -311,6 +311,7 @@ foreach ($scenario in 'Default', 'Enable', 'Reopen', 'TrayLaunch', 'Recovery') {
                 '抽卡记录' = 'Ui1Archive'
                 '周期挑战' = 'Ui5ChallengeModePicker'
                 '旅行者札记' = 'DiaryArchivePicker'
+                '成就记录' = 'AchievementAccountPicker'
                 '设置' = 'SettingsCloseToTray'
             }
             foreach ($page in $pages.GetEnumerator()) {
