@@ -7,7 +7,7 @@ namespace FurinaChronicle.Services.Archives.Portable;
 
 public readonly record struct ArchiveFormatVersion(int Major, int Minor)
 {
-    public static ArchiveFormatVersion Current { get; } = new(1, 1);
+    public static ArchiveFormatVersion Current { get; } = new(1, 2);
 
     public static ArchiveFormatVersion Parse(string value)
     {

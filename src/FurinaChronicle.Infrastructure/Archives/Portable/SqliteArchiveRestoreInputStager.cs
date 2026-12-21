@@ -12,6 +12,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -332,6 +333,13 @@ public sealed class SqliteArchiveRestoreInputStager(
             month,
             ArchiveRestoreSemanticDigest.ForDiaryMonth(month));
 
+        public void AddAchievement(Guid accountReference, AchievementRecord record) => AddFact(
+            ArchiveRestoreFactKind.Achievement,
+            accountReference,
+            record.Id.ToString(CultureInfo.InvariantCulture),
+            record,
+            ArchiveRestoreSemanticDigest.ForAchievement(record));
+
         public void Commit()
         {
             connection.Commit();
@@ -488,6 +496,24 @@ public sealed class SqliteArchiveRestoreInputStager(
                 ArchiveRestoreFactKind.DiaryMonth,
                 accountReference,
                 yearMonth.ToString(CultureInfo.InvariantCulture),
+                cancellationToken);
+
+        public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            ReadFactsAsync<AchievementRecord>(
+                ArchiveRestoreFactKind.Achievement,
+                accountReference,
+                cancellationToken);
+
+        public Task<ArchiveIndexedFact<AchievementRecord>?> FindAchievementAsync(
+            Guid accountReference,
+            int achievementId,
+            CancellationToken cancellationToken = default) =>
+            FindOneAsync<AchievementRecord>(
+                ArchiveRestoreFactKind.Achievement,
+                accountReference,
+                achievementId.ToString(CultureInfo.InvariantCulture),
                 cancellationToken);
 
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>

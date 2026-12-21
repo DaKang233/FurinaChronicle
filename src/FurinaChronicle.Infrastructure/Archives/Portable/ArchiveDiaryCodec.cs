@@ -4,7 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using FurinaChronicle.Core.Archives;
+using static FurinaChronicle.Infrastructure.Archives.Portable.ArchiveAccountLines;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
 
@@ -34,7 +34,7 @@ internal static class ArchiveDiaryCodec
             return null;
         }
         if (candidates.Length != 1)
-            throw Invalid("Archive 1.1 must declare exactly one diary dataset.");
+            throw Invalid("This Archive must declare exactly one diary dataset.");
         ArchiveDatasetDescriptor dataset = candidates[0];
         if (dataset.FormatVersion != "1.0")
             throw Error(ArchivePackageErrorCode.UnsupportedVersion, "The diary dataset version is unsupported.");
@@ -88,42 +88,23 @@ internal static class ArchiveDiaryCodec
         var seen = new HashSet<(Guid Account, int YearMonth)>();
         var json = CreateContext(limits);
         long entries = 0;
-        // Bound the bytes before parsing, including malformed input without a newline.
-        using var line = new MemoryStream();
-        byte[] buffer = new byte[64 * 1024];
-        int length;
-        while ((length = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        await foreach (var bytes in ArchiveAccountLines.ReadAsync(input, Path, MaximumMonthBytes, cancellationToken))
         {
-            int offset = 0;
-            while (offset < length)
-            {
-                int end = Array.IndexOf(buffer, (byte)'\n', offset, length - offset);
-                int count = (end < 0 ? length : end) - offset;
-                if (line.Length + count > MaximumMonthBytes)
-                    throw Limit();
-                line.Write(buffer, offset, count);
-                if (end < 0) break;
-                cancellationToken.ThrowIfCancellationRequested();
-                if (seen.Count >= limits.MaximumDomainRecordCount)
-                    throw Limit();
-                var wire = ParseLine(line.GetBuffer().AsSpan(0, (int)line.Length), json);
-                if (!Guid.TryParseExact(wire.AccountReference, "D", out Guid account) ||
-                    wire.AccountReference != account.ToString("D") ||
-                    !owners.TryGetValue(account, out Owner owner) ||
-                    wire.ArchiveReference != owner.Archive.ToString("D") ||
-                    wire.RoleIdentityReference != owner.Role.ToString("D"))
-                    throw Error(ArchivePackageErrorCode.InvalidReference, "A diary owner does not match the catalog.");
-                DiaryMonth month = wire.ToMonth();
-                if (!seen.Add((account, month.YearMonth)))
-                    throw Invalid("The diary contains duplicate account months.");
-                sink?.AddDiaryMonth(account, month);
-                entries += month.Entries.Count;
-                line.SetLength(0);
-                offset = end + 1;
-            }
+            if (seen.Count >= limits.MaximumDomainRecordCount)
+                throw Limit();
+            var wire = ParseLine(bytes.Span, json);
+            if (!Guid.TryParseExact(wire.AccountReference, "D", out Guid account) ||
+                wire.AccountReference != account.ToString("D") ||
+                !owners.TryGetValue(account, out Owner owner) ||
+                wire.ArchiveReference != owner.Archive.ToString("D") ||
+                wire.RoleIdentityReference != owner.Role.ToString("D"))
+                throw Error(ArchivePackageErrorCode.InvalidReference, "A diary owner does not match the catalog.");
+            DiaryMonth month = wire.ToMonth();
+            if (!seen.Add((account, month.YearMonth)))
+                throw Invalid("The diary contains duplicate account months.");
+            sink?.AddDiaryMonth(account, month);
+            entries += month.Entries.Count;
         }
-        if (line.Length != 0)
-            throw Invalid("Each diary month must end with LF.");
         return (seen.Count, entries);
     }
 
@@ -149,25 +130,6 @@ internal static class ArchiveDiaryCodec
         {
             throw Invalid("A diary line is invalid.");
         }
-    }
-
-    private readonly record struct Owner(Guid Archive, Guid Role);
-
-    private static Dictionary<Guid, Owner> Owners(ArchiveCatalog catalog)
-    {
-        var roles = catalog.RoleIdentities.ToDictionary(x => x.RoleIdentityReference);
-        var owners = new Dictionary<Guid, Owner>();
-        foreach (var archive in catalog.Archives)
-        foreach (var account in archive.Accounts)
-        {
-            if (account.IsPlaceholder || account.RoleIdentityReference is not Guid role ||
-                !roles.TryGetValue(role, out var identity) || identity.IdentityId == Guid.Empty ||
-                !GenshinGameRoleIdentity.TryCreate(account.LegacyUid, account.LegacyServer, out var natural) ||
-                natural != identity.NaturalIdentity)
-                continue;
-            owners.Add(account.AccountReference, new Owner(archive.ArchiveReference, role));
-        }
-        return owners;
     }
 
     private static ArchivePackageException Limit() => Error(

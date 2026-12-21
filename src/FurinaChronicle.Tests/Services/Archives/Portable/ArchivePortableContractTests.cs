@@ -57,10 +57,15 @@ public sealed class ArchivePortableContractTests
     [Fact]
     public void KnownDatasetVersionsAreExplicit()
     {
-        Assert.Equal("1.1", ArchiveFormatVersion.Current.ToString());
+        Assert.Equal("1.2", ArchiveFormatVersion.Current.ToString());
         Assert.False(ArchiveVersionDispatcher.IncludesTravelersDiary("1.0"));
         Assert.True(ArchiveVersionDispatcher.IncludesTravelersDiary("1.1"));
-        Assert.Throws<ArchivePackageException>(() => ArchiveVersionDispatcher.IncludesTravelersDiary("1.2"));
+        Assert.True(ArchiveVersionDispatcher.IncludesTravelersDiary("1.2"));
+        Assert.False(ArchiveVersionDispatcher.IncludesAchievements("1.0"));
+        Assert.False(ArchiveVersionDispatcher.IncludesAchievements("1.1"));
+        Assert.True(ArchiveVersionDispatcher.IncludesAchievements("1.2"));
+        Assert.True(ArchiveVersionDispatcher.IsKnownDataset("furina-achievements", "1.0"));
+        Assert.Throws<ArchivePackageException>(() => ArchiveVersionDispatcher.IncludesAchievements("1.3"));
         Assert.Throws<ArchivePackageException>(() => ArchiveVersionDispatcher.IncludesTravelersDiary("1.01"));
         Assert.True(ArchiveVersionDispatcher.IsKnownDataset("furina-travelers-diary", "1.0"));
         Assert.False(ArchiveVersionDispatcher.IsKnownDataset("furina-travelers-diary", "1.1"));

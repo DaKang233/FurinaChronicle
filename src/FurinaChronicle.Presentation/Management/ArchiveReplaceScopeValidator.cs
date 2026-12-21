@@ -16,7 +16,8 @@ public static class ArchiveReplaceScopeValidator
     public static string? Validate(
         ArchiveCatalog catalog,
         IReadOnlyList<ArchiveReplaceSelection> selections,
-        bool includesDiary = true)
+        bool includesDiary = true,
+        bool includesAchievements = true)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(selections);
@@ -70,6 +71,10 @@ public static class ArchiveReplaceScopeValidator
                     when selection.SourceAccountReference is Guid accountId &&
                          selection.Domain is ArchiveReplaceDomain domain &&
                          Enum.IsDefined(domain):
+                    if (domain == ArchiveReplaceDomain.Achievements && !includesAchievements)
+                    {
+                        return ArchiveDomainPresentation.LegacyAchievements;
+                    }
                     if (domain == ArchiveReplaceDomain.TravelersDiary && !includesDiary)
                     {
                         return ArchiveDiaryPresentation.LegacyScope;
@@ -130,6 +135,7 @@ public static class ArchiveReplaceScopeValidator
         ArchiveReplaceDomain.ManualAcquisition => "手工获取",
         ArchiveReplaceDomain.ChallengeObservation => "挑战观察",
         ArchiveReplaceDomain.TravelersDiary => "旅行者札记",
+        ArchiveReplaceDomain.Achievements => "成就记录",
         _ => "未指定"
     };
 }

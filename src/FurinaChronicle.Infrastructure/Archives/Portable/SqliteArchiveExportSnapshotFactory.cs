@@ -9,7 +9,9 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Infrastructure.TravelersDiary;
+using FurinaChronicle.Infrastructure.Achievements;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives.Portable;
@@ -288,6 +290,67 @@ public sealed class SqliteArchiveExportSnapshotFactory(
             EnsureAccount(accountReference);
             return await database.Connection.ExecuteScalarAsync<int>(
                 SqliteGachaAtomicChangeStore.HasTravelersDiarySql,
+                accountReference.ToString("D")) != 0;
+        }
+
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> verifiedAchievementAccounts = new();
+
+        private async Task ValidateAchievementRoleAsync(Guid accountReference, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            if (verifiedAchievementAccounts.ContainsKey(accountReference)) return;
+            if (await database.Connection.ExecuteScalarAsync<int>(
+                """
+                SELECT EXISTS(SELECT 1 FROM AchievementRecords r
+                    JOIN GameAccounts a ON a.Id = r.GameAccountId
+                    WHERE r.GameAccountId = ? AND
+                        (r.RoleIdentityId IS NOT a.GameRoleIdentityId OR
+                         typeof(r.AchievementId) <> 'integer' OR r.AchievementId NOT BETWEEN 1 AND 2147483647))
+                """, accountReference.ToString("D")) != 0)
+                throw new InvalidDataException("成就编号或所属角色无效，无法安全迁移。");
+            verifiedAchievementAccounts.TryAdd(accountReference, 0);
+        }
+
+        public async IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await ValidateAchievementRoleAsync(accountReference, cancellationToken);
+            int after = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var rows = await database.Connection.QueryAsync<SqliteAchievementStore.RecordRow>(
+                    """
+                    SELECT AchievementId, Payload FROM AchievementRecords
+                    WHERE GameAccountId = ? AND AchievementId > ? ORDER BY AchievementId LIMIT ?;
+                    """, accountReference.ToString("D"), after, PageSize);
+                foreach (var row in rows) yield return row.ToRecord();
+                if (rows.Count < PageSize) yield break;
+                after = rows[^1].AchievementId;
+            }
+        }
+
+        public async Task<ArchiveIndexedFact<AchievementRecord>?> FindAchievementAsync(
+            Guid accountReference, int achievementId, CancellationToken cancellationToken = default)
+        {
+            await ValidateAchievementRoleAsync(accountReference, cancellationToken);
+            var rows = await database.Connection.QueryAsync<SqliteAchievementStore.RecordRow>(
+                """
+                SELECT AchievementId, Payload FROM AchievementRecords
+                WHERE GameAccountId = ? AND AchievementId = ?;
+                """, accountReference.ToString("D"), achievementId);
+            var record = rows.SingleOrDefault()?.ToRecord();
+            return record is null ? null : new(record, ArchiveRestoreSemanticDigest.ForAchievement(record));
+        }
+
+        public async Task<bool> HasAchievementsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            return await database.Connection.ExecuteScalarAsync<int>(
+                "SELECT EXISTS(SELECT 1 FROM AchievementRecords WHERE GameAccountId = ?);",
                 accountReference.ToString("D")) != 0;
         }
 

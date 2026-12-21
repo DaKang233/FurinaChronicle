@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -30,6 +31,10 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 ArchiveRestoreFactKind.DiaryMonth =>
                     (await request.Package.FindDiaryMonthAsync(
                         fact.SourceAccountReference, ParseDiaryMonth(fact.StableReference),
+                        cancellationToken))?.Value,
+                ArchiveRestoreFactKind.Achievement =>
+                    (await request.Package.FindAchievementAsync(
+                        fact.SourceAccountReference, ParseAchievement(fact.StableReference),
                         cancellationToken))?.Value,
                 ArchiveRestoreFactKind.GachaCurrent =>
                     (await request.Package.FindGachaRecordsAsync(
@@ -84,6 +89,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
         {
             ArchiveRestoreFactKind.DiaryMonth =>
                 ArchiveRestoreSemanticDigest.ForDiaryMonth((DiaryMonth)value),
+            ArchiveRestoreFactKind.Achievement =>
+                ArchiveRestoreSemanticDigest.ForAchievement((AchievementRecord)value),
             ArchiveRestoreFactKind.GachaCurrent =>
                 ArchiveRestoreSemanticDigest.ForGacha((GachaRecord)value),
             ArchiveRestoreFactKind.GachaRevision =>

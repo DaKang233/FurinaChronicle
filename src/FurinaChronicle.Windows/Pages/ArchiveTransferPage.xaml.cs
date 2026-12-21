@@ -35,7 +35,9 @@ public sealed partial class ArchiveTransferPage : UserControl
         ["整个档案", "单个账号", "单一领域"];
     private static readonly DomainOption[] Domains = Enum.GetValues<ArchiveReplaceDomain>()
         .Select(domain => new DomainOption(domain)).ToArray();
-    private static readonly DomainOption[] LegacyDomains = Domains
+    private static readonly DomainOption[] Version11Domains = Domains
+        .Where(option => option.Domain != ArchiveReplaceDomain.Achievements).ToArray();
+    private static readonly DomainOption[] LegacyDomains = Version11Domains
         .Where(option => option.Domain != ArchiveReplaceDomain.TravelersDiary).ToArray();
     private Guid? replaceArchiveId;
     private Guid? replaceAccountId;
@@ -126,7 +128,8 @@ public sealed partial class ArchiveTransferPage : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (!snapshot.IsReplaceMode) ReplaceScopeExpander.IsExpanded = false;
-            ReplaceDomainPicker.ItemsSource = snapshot.IncludesDiary ? Domains : LegacyDomains;
+            ReplaceDomainPicker.ItemsSource = snapshot.IncludesAchievements ? Domains :
+                snapshot.IncludesDiary ? Version11Domains : LegacyDomains;
             RenderReplaceScopeEditor(snapshot);
             ReplaceScopeList.ItemsSource = snapshot.ReplaceSelections
                 .Select(selection => new ReplaceScopeRow(

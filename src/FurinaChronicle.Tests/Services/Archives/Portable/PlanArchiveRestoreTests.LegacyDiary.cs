@@ -23,6 +23,7 @@ public sealed partial class PlanArchiveRestoreTests
     {
         await using var target = SqliteRepositoryTestContext.Create();
         Guid other = await CreateDiaryRestoreAccountsAsync(target);
+        SeedAchievements(target, TargetAccountId, AchievementFixture());
         await target.Gacha.SaveBatchAsync([Record(TargetAccountId, "10000002", "Neuvillette")]);
         var reward = new DiaryEntry(DiaryCurrency.Mora, 5, "活动", 100, new DateTime(2026, 1, 1, 10, 0, 0));
         var original = DiaryFixture();
@@ -83,6 +84,9 @@ public sealed partial class PlanArchiveRestoreTests
 
         await target.Database.DisposeAsync();
         await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(target.DatabasePath));
+        var achievements = await new FurinaChronicle.Infrastructure.Achievements.SqliteAchievementStore(reopened)
+            .ReadAsync(TargetAccountId);
+        Assert.Equal(AchievementFixture(), Assert.Single(achievements));
         var records = await new SqliteGachaRecordRepository(reopened).GetRecentAsync(TargetAccountId, 10);
         Assert.Contains(records, r => r.ExternalRecordId == "10000001");
         Assert.Equal(mode == ArchiveRestoreMode.Merge, records.Any(r => r.ExternalRecordId == "10000002"));

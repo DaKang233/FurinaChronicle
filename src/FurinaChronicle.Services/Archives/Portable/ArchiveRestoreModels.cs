@@ -4,6 +4,7 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.History;
@@ -33,6 +34,7 @@ public enum ArchiveReplaceDomain
     ManualAcquisition = 3,
     ChallengeObservation = 4,
     TravelersDiary = 5,
+    Achievements = 6,
 }
 
 public sealed record ArchiveReplaceSelection(
@@ -151,6 +153,7 @@ public enum ArchiveRestoreFactKind
     ManualAcquisitionRevision = 5,
     ChallengeObservation = 6,
     DiaryMonth = 7,
+    Achievement = 8,
 }
 
 public enum ArchiveRestoreFactAction
@@ -196,6 +199,7 @@ public enum ArchiveRestoreConflictCode
     SettingsConflict = 7,
     UnsupportedPartialRestore = 8,
     TravelersDiaryAccountRemoval = 9,
+    AchievementAccountRemoval = 10,
 }
 
 public sealed record ArchiveRestoreConflict(
@@ -382,6 +386,11 @@ public interface IArchiveRestoreDataSource : IArchiveExportSnapshot
         int yearMonth,
         CancellationToken cancellationToken = default);
 
+    Task<ArchiveIndexedFact<AchievementRecord>?> FindAchievementAsync(
+        Guid accountReference,
+        int achievementId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
         FindGachaRecordsAsync(
             Guid accountReference,
@@ -435,6 +444,10 @@ public interface IArchiveRestoreTargetSnapshot : IArchiveRestoreDataSource
     long SnapshotLength { get; }
 
     Task<bool> HasTravelersDiaryAsync(
+        Guid accountReference,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> HasAchievementsAsync(
         Guid accountReference,
         CancellationToken cancellationToken = default);
 

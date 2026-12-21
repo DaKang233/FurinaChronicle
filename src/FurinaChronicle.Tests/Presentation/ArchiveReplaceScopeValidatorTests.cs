@@ -15,6 +15,22 @@ public sealed class ArchiveReplaceScopeValidatorTests
     private static readonly Guid AccountB = Guid.NewGuid();
 
     [Fact]
+    public void AchievementScopeRequiresDeclaredCoverageAndLabelsConflicts()
+    {
+        var scope = new ArchiveReplaceSelection(ArchiveA, ArchiveReplaceScopeKind.Domain,
+            AccountA, ArchiveReplaceDomain.Achievements);
+        Assert.Null(ArchiveReplaceScopeValidator.Validate(Catalog(), [scope]));
+        Assert.Contains("成就记录", ArchiveReplaceScopeValidator.Describe(Catalog(), scope));
+        Assert.Equal(ArchiveDomainPresentation.LegacyAchievements,
+            ArchiveReplaceScopeValidator.Validate(Catalog(), [scope], includesAchievements: false));
+        var conflict = new ArchiveRestoreConflict(ArchiveRestoreConflictCode.CurrentFactDifference,
+            "different", ArchiveA, AccountA, ArchiveRestoreFactKind.Achievement, "84575");
+        Assert.Contains("84575", ArchiveDomainPresentation.DescribeConflict(conflict));
+        Assert.Contains("缩小替换范围", ArchiveDomainPresentation.DescribeConflict(
+            new(ArchiveRestoreConflictCode.AchievementAccountRemoval, "blocked")));
+    }
+
+    [Fact]
     public void DiarySelectionRequiresCoverageAndDoesNotOverlapAccount()
     {
         var catalog = Catalog();

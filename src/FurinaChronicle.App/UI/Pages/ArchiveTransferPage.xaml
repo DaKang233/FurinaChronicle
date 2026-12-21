@@ -37,7 +37,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label FontAttributes="Bold" FontSize="18" Text="格式说明" />
                     <Label Text="完整逻辑 Archive（.fca）：可重新导入；保留当前事实、来源、历史观察、已保留修订、空档案/账号和声明的设置。" />
-                    <Label Text=".fca 1.1 版还包含旅行者札记的所有已保存月报和逐笔收入。恢复 1.0 版备份时保留本地札记。" />
+                    <Label Text=".fca 1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。" />
                     <Label Text="分类 Portable：只覆盖所选领域；当前属于 internal / unpublished，可重新导入。" />
                     <Label Text="UIGF 4.2：抽卡社区标准；只表达标准及其兼容扩展允许的数据。" />
                     <Label Text="Markdown：供人阅读和归档，不能重新导入，也不替代逻辑 Archive。" />

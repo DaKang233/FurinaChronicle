@@ -7,6 +7,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Portable;
@@ -111,4 +112,5 @@ internal interface IArchivePackageContentSink
     void AddChallengeDataset(ArchiveChallengeDataset dataset);
 
     void AddDiaryMonth(Guid accountReference, DiaryMonth month);
+    void AddAchievement(Guid accountReference, AchievementRecord record);
 }

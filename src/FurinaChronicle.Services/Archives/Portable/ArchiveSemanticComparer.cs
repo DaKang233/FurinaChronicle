@@ -257,6 +257,14 @@ public sealed class ArchiveSemanticComparer
                     value => value.YearMonth.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ArchiveRestoreSemanticDigest.ForDiaryMonth,
                     cancellationToken);
+                await AddFactsAsync(
+                    entries,
+                    accountPath,
+                    "achievements",
+                    source.ReadAchievementsAsync(account.AccountReference, cancellationToken),
+                    value => value.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ArchiveRestoreSemanticDigest.ForAchievement,
+                    cancellationToken);
             }
         }
 

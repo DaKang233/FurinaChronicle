@@ -46,6 +46,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             limits.MaximumManifestBytes,
             cancellationToken);
         ValidateManifest(manifest, entries);
+        ArchiveDatasetDescriptor? achievements = ArchiveAchievementCodec.ResolveDataset(manifest);
         ArchiveDatasetDescriptor? diary = ArchiveDiaryCodec.ResolveDataset(manifest);
 
         var diagnostics = new List<ArchiveDiagnostic>();
@@ -161,6 +162,15 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             RequireCount(diary, "months", counts.Months);
             RequireCount(diary, "entries", counts.Entries);
             domainFacts += counts.Months;
+        }
+
+        if (achievements is not null)
+        {
+            await using Stream input = Require(entries, ArchiveAchievementCodec.Path).Open();
+            long count = await ArchiveAchievementCodec.ReadAsync(
+                input, catalog, contentSink, limits, cancellationToken);
+            RequireCount(achievements, "records", count);
+            domainFacts += count;
         }
 
         ArchiveDatasetDescriptor history = manifest.Datasets.Single(item =>

@@ -170,6 +170,20 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                 },
                 diary.Length));
 
+            long achievementCount = 0;
+            EntryDescriptor achievements = await WriteEntryAsync(
+                zip,
+                ArchiveAchievementCodec.Path,
+                async stream => achievementCount = await ArchiveAchievementCodec.WriteAsync(
+                    stream, snapshot, limits, cancellationToken),
+                cancellationToken);
+            AddEntry(entries, achievements);
+            domainFacts += achievementCount;
+            datasets.Add(new ArchiveDatasetDescriptor(
+                ArchiveAchievementCodec.Kind, ArchiveAchievementCodec.Kind, ArchiveAchievementCodec.Format, "1.0", true,
+                [achievements.Path], new Dictionary<string, long> { ["records"] = achievementCount },
+                achievements.Length));
+
             EntryDescriptor settings = await WriteJsonEntryAsync(
                 zip,
                 SettingsPath,

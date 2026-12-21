@@ -7,6 +7,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 
@@ -17,17 +18,21 @@ public sealed partial class PlanArchiveRestore
     private static readonly IReadOnlySet<ArchiveReplaceDomain> AllReplaceDomains =
         Enum.GetValues<ArchiveReplaceDomain>().ToHashSet();
 
-    private static readonly IReadOnlySet<ArchiveReplaceDomain> LegacyReplaceDomains =
-        AllReplaceDomains.Where(domain => domain != ArchiveReplaceDomain.TravelersDiary)
-            .ToHashSet();
+    private static readonly IReadOnlySet<ArchiveReplaceDomain> Version11Domains =
+        AllReplaceDomains.Where(domain => domain != ArchiveReplaceDomain.Achievements).ToHashSet();
 
-    // Archive 1.0 makes no assertion about diary months. An implicit archive or
-    // account selection covers only the domains its format could have contained.
+    private static readonly IReadOnlySet<ArchiveReplaceDomain> Version10Domains =
+        Version11Domains.Where(domain => domain != ArchiveReplaceDomain.TravelersDiary).ToHashSet();
+
+    // An implicit archive or account selection covers only domains declared by its format.
     private static IReadOnlySet<ArchiveReplaceDomain> GetCoveredDomains(
         ArchiveRestorePlanRequest request) =>
-        ArchiveVersionDispatcher.IncludesTravelersDiary(request.Package.Summary.Manifest.FormatVersion)
-            ? AllReplaceDomains
-            : LegacyReplaceDomains;
+        ArchiveVersionDispatcher.RequireSupportedArchive(request.Package.Summary.Manifest.FormatVersion).Minor switch
+        {
+            0 => Version10Domains,
+            1 => Version11Domains,
+            _ => AllReplaceDomains,
+        };
 
     private static void ValidateReplaceSelections(ArchiveRestorePlanRequest request)
     {
@@ -196,6 +201,13 @@ public sealed partial class PlanArchiveRestore
                     item is { DatasetReference: "travelers-diary", Kind: "travelers-diary",
                         Format: "furina-travelers-diary", FormatVersion: "1.0", Required: true });
         }
+        if (domain == ArchiveReplaceDomain.Achievements)
+        {
+            return GetCoveredDomains(request).Contains(domain) &&
+                request.Package.Summary.Manifest.Datasets.Any(item =>
+                    item is { DatasetReference: "achievements", Kind: "achievements",
+                        Format: "furina-achievements", FormatVersion: "1.0", Required: true });
+        }
         if (request.Mode == ArchiveRestoreMode.Merge)
         {
             return true;
@@ -352,6 +364,18 @@ public sealed partial class PlanArchiveRestore
                     continue;
                 }
 
+                if (!coveredDomains.Contains(ArchiveReplaceDomain.Achievements) &&
+                    await target.HasAchievementsAsync(
+                        targetAccount.AccountReference,
+                        cancellationToken))
+                {
+                    conflicts.Add(new ArchiveRestoreConflict(
+                        ArchiveRestoreConflictCode.AchievementAccountRemoval,
+                        "Archive 1.0 or 1.1 cannot remove a target-only account containing achievements.",
+                        archiveMapping.SourceArchiveReference));
+                    continue;
+                }
+
                 accountRemovals.Add(new ArchiveRestoreAccountRemoval(
                     targetArchiveId,
                     targetAccount.AccountReference));
@@ -462,6 +486,16 @@ public sealed partial class PlanArchiveRestore
                         ArchiveRestoreFactKind.DiaryMonth,
                         value.YearMonth.ToString("D6", CultureInfo.InvariantCulture),
                         ArchiveRestoreSemanticDigest.ForDiaryMonth(value));
+                }
+                break;
+            case ArchiveReplaceDomain.Achievements:
+                await foreach (AchievementRecord value in target
+                    .ReadAchievementsAsync(targetAccountId, cancellationToken))
+                {
+                    Add(
+                        ArchiveRestoreFactKind.Achievement,
+                        value.Id.ToString(CultureInfo.InvariantCulture),
+                        ArchiveRestoreSemanticDigest.ForAchievement(value));
                 }
                 break;
             default:

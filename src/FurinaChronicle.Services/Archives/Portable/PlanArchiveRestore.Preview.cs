@@ -13,11 +13,12 @@ public sealed partial class PlanArchiveRestore
         IReadOnlyList<ArchiveRestoreAccountRemoval> accountRemovals,
         IReadOnlyList<ArchiveRestoreConflict> conflicts,
         IReadOnlyList<ArchiveRestoreTombstoneHit> tombstones,
-        bool includesDiary)
+        IReadOnlySet<ArchiveReplaceDomain> coveredDomains)
     {
         ArchiveRestoreDatasetPreview[] datasets = Enum
             .GetValues<ArchiveRestoreFactKind>()
-            .Where(kind => includesDiary || kind != ArchiveRestoreFactKind.DiaryMonth)
+            .Where(kind => kind != ArchiveRestoreFactKind.DiaryMonth || coveredDomains.Contains(ArchiveReplaceDomain.TravelersDiary))
+            .Where(kind => kind != ArchiveRestoreFactKind.Achievement || coveredDomains.Contains(ArchiveReplaceDomain.Achievements))
             .Select(kind => new ArchiveRestoreDatasetPreview(
                 kind,
                 facts.LongCount(item => item.Kind == kind && item.Action is

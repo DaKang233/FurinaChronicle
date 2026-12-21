@@ -72,6 +72,7 @@ public sealed record ArchiveTransferSnapshot
     public bool ExportAllArchives { get; init; } = true;
     public bool HasPackage { get; init; }
     public bool IncludesDiary { get; init; }
+    public bool IncludesAchievements { get; init; }
     public bool HasPlan { get; init; }
     public bool CanApply { get; init; }
     public ArchiveRestorePlan? Plan { get; init; }
@@ -224,7 +225,7 @@ public sealed class ArchiveTransferState(
                 $"{summary.Catalog.AccountCount} 个账号、" +
                 $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
                 $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
-                ArchiveDiaryPresentation.DescribePackage(summary.Manifest);
+                ArchiveDomainPresentation.DescribePackage(summary.Manifest);
             Set(Snapshot with { Status = message, Error = null });
             return new(true, message);
         }
@@ -275,6 +276,7 @@ public sealed class ArchiveTransferState(
                 ApplyPortableSettings = false,
                 Plan = null,
                 HasPackage = true,
+                IncludesAchievements = ArchiveDomainPresentation.IncludesAchievements(package.Summary.Manifest),
                 IncludesDiary = ArchiveDiaryPresentation.IncludesDiary(package.Summary.Manifest),
                 HasPlan = false,
                 CanApply = false,
@@ -426,7 +428,8 @@ public sealed class ArchiveTransferState(
         string? validation = ArchiveReplaceScopeValidator.Validate(
             package.Catalog,
             next,
-            Snapshot.IncludesDiary);
+            Snapshot.IncludesDiary,
+            Snapshot.IncludesAchievements);
         if (validation is not null)
         {
             Set(Snapshot with
@@ -513,6 +516,10 @@ public sealed class ArchiveTransferState(
                 (Snapshot.IncludesDiary
                     ? "替换旅行者札记时，将删除所选范围内仅本机存有的月份和明细。"
                     : ArchiveDiaryPresentation.LegacyScope) +
+                Environment.NewLine +
+                (Snapshot.IncludesAchievements
+                    ? "替换成就时，将删除所选范围内仅本机存有的成就记录。"
+                    : ArchiveDomainPresentation.LegacyAchievements) +
                 Environment.NewLine +
                 "Tombstone 需独立确认；提交失败不改变原数据；本页不提供热回切。"
             : "Merge 不静默删除目标数据；缺失 Dataset 不等于清空；Tombstone 需独立确认。";
@@ -737,7 +744,7 @@ public sealed class ArchiveTransferState(
 
     private void UpdatePlan(ArchiveRestorePlan plan)
     {
-        string diaryRemovals = ArchiveDiaryPresentation.DescribeRemovals(plan);
+        string domainRemovals = ArchiveDomainPresentation.DescribeRemovals(plan);
         string settings = plan.Settings.Differences.Count == 0
             ? "设置：无差异。"
             : "设置差异：" + string.Join(
@@ -759,7 +766,7 @@ public sealed class ArchiveTransferState(
                     $"{FactKindName(item.Kind)}：新增 {item.AddCount}，保留 {item.SkipCount}，" +
                     $"替换 {item.ReplaceCount}，移除 {item.RemoveCount}，" +
                     $"冲突 {item.ConflictCount}，重引入 {item.TombstoneCount}。")) +
-            (diaryRemovals.Length == 0 ? "" : Environment.NewLine + diaryRemovals) +
+            (domainRemovals.Length == 0 ? "" : Environment.NewLine + domainRemovals) +
             Environment.NewLine + settings +
             Environment.NewLine +
             (plan.Mode == ArchiveRestoreMode.Replace
@@ -768,6 +775,7 @@ public sealed class ArchiveTransferState(
                     plan.ReplaceSelections.Select(item =>
                         "• " + ArchiveReplaceScopeValidator.Describe(package?.Catalog, item))) +
                     Environment.NewLine +
+                    (Snapshot.IncludesAchievements ? "" : ArchiveDomainPresentation.LegacyAchievements) +
                     (Snapshot.IncludesDiary ? "" : ArchiveDiaryPresentation.LegacyScope) +
                     "替换范围外的数据保留，缺少必需数据集时会阻止替换。" +
                     "Tombstone 独立确认；提交失败不改变原数据；" +
@@ -782,7 +790,7 @@ public sealed class ArchiveTransferState(
                     $"账号 {SourceAccountLabel(item.SourceAccountReference)} → {AccountMappingLabel(item)}")));
         List<string> diagnostics = [];
         diagnostics.AddRange(plan.Conflicts.Select(item =>
-            $"[冲突/{ConflictLabel(item.Code)}] {ArchiveDiaryPresentation.DescribeConflict(item) ?? item.Message}"));
+            $"[冲突/{ConflictLabel(item.Code)}] {ArchiveDomainPresentation.DescribeConflict(item) ?? item.Message}"));
         diagnostics.AddRange(plan.Confirmations.Where(item => !item.Satisfied)
             .Select(item => $"[待确认/{ConfirmationLabel(item.Kind)}] {item.Message}"));
         diagnostics.AddRange(plan.Undo.IneligibleReasons.Select(item =>
@@ -836,6 +844,7 @@ public sealed class ArchiveTransferState(
         {
             HasPackage = false,
             IncludesDiary = false,
+            IncludesAchievements = false,
             HasPlan = false,
             CanApply = false,
             Plan = null,
@@ -859,7 +868,7 @@ public sealed class ArchiveTransferState(
             $"{summary.Catalog.AccountCount} 个账号；" +
             $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
             $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
-            ArchiveDiaryPresentation.DescribePackage(summary.Manifest);
+            ArchiveDomainPresentation.DescribePackage(summary.Manifest);
     }
 
     private string ArchiveMappingLabel(ArchiveRestoreArchiveMapping mapping) =>
@@ -904,6 +913,7 @@ public sealed class ArchiveTransferState(
         ArchiveRestoreFactKind.ManualAcquisitionRevision => "手工获取修订",
         ArchiveRestoreFactKind.ChallengeObservation => "挑战观察",
         ArchiveRestoreFactKind.DiaryMonth => "旅行者札记（月报）",
+        ArchiveRestoreFactKind.Achievement => "成就记录",
         _ => kind.ToString()
     };
 
@@ -917,6 +927,7 @@ public sealed class ArchiveTransferState(
         ArchiveRestoreConflictCode.RevisionDifference => "修订差异",
         ArchiveRestoreConflictCode.SettingsConflict => "设置冲突",
         ArchiveRestoreConflictCode.UnsupportedPartialRestore => "不支持的部分恢复",
+        ArchiveRestoreConflictCode.AchievementAccountRemoval => "成就记录保护",
         ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval => "旅行者札记保护",
         _ => code.ToString()
     };

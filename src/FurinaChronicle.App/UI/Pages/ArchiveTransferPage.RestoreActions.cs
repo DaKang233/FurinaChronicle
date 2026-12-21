@@ -83,7 +83,7 @@ public partial class ArchiveTransferPage
             string warnings = string.Join(
                 Environment.NewLine,
                 pending.Select(item => $"• {item.Message}"));
-            string removals = ArchiveDiaryPresentation.DescribeRemovals(plan);
+            string removals = ArchiveDomainPresentation.DescribeRemovals(plan);
             if (removals.Length > 0) warnings += Environment.NewLine + removals;
             bool confirmed = await DisplayAlertAsync(
                 plan.Mode == ArchiveRestoreMode.Replace

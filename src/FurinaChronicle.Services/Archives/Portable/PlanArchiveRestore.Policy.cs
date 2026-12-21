@@ -141,6 +141,9 @@ public sealed partial class PlanArchiveRestore
         if (facts.Any(item => item.Kind == ArchiveRestoreFactKind.DiaryMonth &&
             item.Action is ArchiveRestoreFactAction.Add or ArchiveRestoreFactAction.Replace))
             reasons.Add("Traveler's Diary changes have no ordinary Undo material.");
+        if (facts.Any(item => item.Kind == ArchiveRestoreFactKind.Achievement &&
+            item.Action is ArchiveRestoreFactAction.Add or ArchiveRestoreFactAction.Replace))
+            reasons.Add("Achievement changes have no ordinary Undo material.");
         if (facts.Any(item => item.Action == ArchiveRestoreFactAction.Conflict))
             reasons.Add("The plan contains fact conflicts.");
         if (tombstones.Count > 0)

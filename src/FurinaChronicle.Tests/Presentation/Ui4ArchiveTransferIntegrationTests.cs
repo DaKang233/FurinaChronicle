@@ -8,6 +8,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.TravelersDiary;
@@ -73,7 +74,9 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Assert.True(open.Succeeded, open.Message);
             Assert.NotNull(targetState.Snapshot.Plan);
             Assert.True(targetState.Snapshot.IncludesDiary);
-            Assert.Contains("Archive v1.1", targetState.Snapshot.PackageSummary);
+            Assert.True(targetState.Snapshot.IncludesAchievements);
+            Assert.Contains("成就记录共 0 条", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Archive v1.2", targetState.Snapshot.PackageSummary);
             Assert.Contains("1 份月报、74 笔收入", targetState.Snapshot.PackageSummary);
             Assert.Contains("旅行者札记（月报）：新增 1", targetState.Snapshot.PlanSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);
@@ -909,6 +912,17 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             int yearMonth,
             CancellationToken cancellationToken = default) =>
             inner.FindDiaryMonthAsync(accountReference, yearMonth, cancellationToken);
+
+        public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            inner.ReadAchievementsAsync(accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<AchievementRecord>?> FindAchievementAsync(
+            Guid accountReference,
+            int achievementId,
+            CancellationToken cancellationToken = default) =>
+            inner.FindAchievementAsync(accountReference, achievementId, cancellationToken);
 
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
             FindGachaRecordsAsync(

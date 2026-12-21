@@ -8,6 +8,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 
@@ -124,6 +125,12 @@ public static class ArchiveRestoreSemanticDigest
         value.StygianStatistics,
         value.MultiplayerStages,
         value.Provenance,
+    });
+
+    public static string ForAchievement(AchievementRecord value) => Compute(new
+    {
+        value.Id, value.Current, value.Status, value.CompletedAt, value.RecordedAt,
+        value.Origin, value.CollectorVersion, value.GameVersion,
     });
 
     public static string ForDiaryMonth(DiaryMonth value) => Compute(new

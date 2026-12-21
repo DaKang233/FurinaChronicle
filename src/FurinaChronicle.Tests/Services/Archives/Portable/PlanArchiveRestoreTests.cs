@@ -190,7 +190,8 @@ public sealed partial class PlanArchiveRestoreTests
             [Record(SourceAccountId, "1", "Furina")]);
         source.AddDomainFixture(SourceArchiveId, SourceAccountId);
         source.DiaryMonths[SourceAccountId] = [DiaryFixture()];
-        source.DeclareDiary();
+        source.Achievements[SourceAccountId] = [AchievementFixture()];
+        source.DeclareAchievements();
         MemoryArchiveData emptyTarget = MemoryArchiveData.Target(
             new ArchiveCatalog([], []),
             new ArchivePortableSettings(true, []),

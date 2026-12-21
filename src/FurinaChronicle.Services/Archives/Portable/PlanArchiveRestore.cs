@@ -100,7 +100,7 @@ public sealed partial class PlanArchiveRestore(
         ArchiveRestorePreview preview = BuildPreview(
             archiveMappings, accountMappings, facts, removals, accountRemovals,
             conflicts, tombstones,
-            GetCoveredDomains(request).Contains(ArchiveReplaceDomain.TravelersDiary));
+            GetCoveredDomains(request));
         var resources = new ArchiveRestoreResourceEstimate(
             request.Package.ContainerLength,
             request.Package.StagingLength,

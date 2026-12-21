@@ -7,6 +7,7 @@ using System.Text;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
@@ -472,7 +473,8 @@ public sealed partial class ArchivePackageCodecTests
         IReadOnlyDictionary<Guid, IReadOnlyList<ManualAcquisitionRevisionItem>>?
             acquisitionRevisions = null,
         IReadOnlyDictionary<Guid, IReadOnlyList<ChallengeObservation>>? challenges = null,
-        IReadOnlyDictionary<Guid, IReadOnlyList<DiaryMonth>>? diary = null)
+        IReadOnlyDictionary<Guid, IReadOnlyList<DiaryMonth>>? diary = null,
+        IReadOnlyDictionary<Guid, IReadOnlyList<AchievementRecord>>? achievements = null)
         : IArchiveExportSnapshot
     {
         public DateTimeOffset GeneratedAt { get; } = generatedAt;
@@ -518,6 +520,11 @@ public sealed partial class ArchivePackageCodecTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             Enumerate(diary, accountReference, cancellationToken);
+
+        public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Enumerate(achievements, accountReference, cancellationToken);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 

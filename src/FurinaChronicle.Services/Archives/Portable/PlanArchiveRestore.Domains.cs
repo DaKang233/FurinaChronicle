@@ -5,6 +5,7 @@ using System.Globalization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.HistoryDomains;
 
 namespace FurinaChronicle.Services.Archives.Portable;
@@ -138,6 +139,35 @@ public sealed partial class PlanArchiveRestore
                 ArchiveRestoreSemanticDigest.ForDiaryMonth(value),
                 existing?.SemanticDigest, mode, facts, probes, conflicts);
         }
+
+        if (domains.Contains(ArchiveReplaceDomain.Achievements))
+        await foreach (AchievementRecord value in source.ReadAchievementsAsync(
+            account.SourceAccountReference, cancellationToken))
+        {
+            string stable = value.Id.ToString(CultureInfo.InvariantCulture);
+            if (account.NaturalIdentity is null || account.SourceRoleIdentityId is null ||
+                account.TargetRoleIdentityId is null)
+            {
+                conflicts.Add(new ArchiveRestoreConflict(
+                    ArchiveRestoreConflictCode.AccountMapping,
+                    "An achievement requires a resolved game role.",
+                    account.SourceArchiveReference,
+                    account.SourceAccountReference,
+                    ArchiveRestoreFactKind.Achievement,
+                    stable));
+                continue;
+            }
+            ArchiveIndexedFact<AchievementRecord>? existing = targetExists
+                ? await target.FindAchievementAsync(
+                    targetAccountId, value.Id, cancellationToken)
+                : null;
+            AddComparison(
+                account, targetArchiveId, targetAccountId,
+                ArchiveRestoreFactKind.Achievement,
+                stable, stable,
+                ArchiveRestoreSemanticDigest.ForAchievement(value),
+                existing?.SemanticDigest, mode, facts, probes, conflicts);
+        }
     }
 
     private static void AddComparison(
@@ -172,8 +202,9 @@ public sealed partial class PlanArchiveRestore
             sourceDigest,
             targetDigest,
             action));
-        // Diary months have no independent purge operation or local tombstone kind.
-        if (action != ArchiveRestoreFactAction.Skip && kind != ArchiveRestoreFactKind.DiaryMonth)
+        // Diary months and achievements have no independent purge operation or local tombstone kind.
+        if (action != ArchiveRestoreFactAction.Skip &&
+            kind is not (ArchiveRestoreFactKind.DiaryMonth or ArchiveRestoreFactKind.Achievement))
         {
             probes.Add(new ArchiveRestoreTombstoneProbe(
                 kind,

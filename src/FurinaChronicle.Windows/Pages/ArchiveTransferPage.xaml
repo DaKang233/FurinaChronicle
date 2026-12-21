@@ -31,7 +31,7 @@
                 AutomationProperties.AutomationId="Ui4ArchiveTransferFormatHelp">
                 <TextBlock TextWrapping="Wrap" FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text=".fca 包含档案、账号、当前记录和修订，可合并或按范围替换恢复。1.1 版还包含旅行者札记的所有已保存月报和逐笔收入。恢复 1.0 版备份时保留本地札记。分类 Portable 只覆盖所选类别，Markdown 仅供阅读。备份不包含凭据。" />
+                    Text=".fca 包含档案、账号、当前记录和修订，可合并或按范围替换恢复。1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。分类 Portable 只覆盖所选类别，Markdown 仅供阅读。备份不包含凭据。" />
             </Expander>
 
             <Border Padding="16" CornerRadius="8"

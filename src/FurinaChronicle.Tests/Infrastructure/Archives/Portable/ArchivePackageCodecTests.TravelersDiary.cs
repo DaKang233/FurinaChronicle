@@ -56,7 +56,7 @@ public sealed partial class ArchivePackageCodecTests
     {
         using var stream = await WriteDiaryAsync(DiaryFixture());
         ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
-        Assert.Equal("1.1", summary.Manifest.FormatVersion);
+        Assert.Equal("1.2", summary.Manifest.FormatVersion);
         ArchiveDatasetDescriptor descriptor = Assert.Single(summary.Manifest.Datasets,
             dataset => dataset.Format == "furina-travelers-diary");
         Assert.True(descriptor.Required);
@@ -191,23 +191,18 @@ public sealed partial class ArchivePackageCodecTests
 
     private static MemoryStream RewriteDiary(MemoryStream input, string damage)
     {
-        var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
-        using (var zip = new ZipArchive(input, ZipArchiveMode.Read, true))
-        {
-            foreach (var item in zip.Entries.Where(i => i.FullName != "checksums.sha256"))
-            {
-                using var buffer = new MemoryStream();
-                using Stream content = item.Open();
-                content.CopyTo(buffer);
-                files.Add(item.FullName, buffer.ToArray());
-            }
-        }
+        var files = ReadFixtureEntries(input);
         var manifest = JsonNode.Parse(files["manifest.json"])!;
         var datasets = manifest["datasets"]!.AsArray();
         JsonNode descriptor = datasets.Single(d => d!["kind"]!.GetValue<string>() == "travelers-diary")!;
         if (damage is "legacy" or "missing")
         {
-            if (damage == "legacy") manifest["format_version"] = "1.0";
+            if (damage == "legacy")
+            {
+                manifest["format_version"] = "1.0";
+                datasets.Remove(datasets.Single(d => d!["kind"]!.GetValue<string>() == "achievements"));
+                files.Remove("datasets/achievements.v1.ndjson");
+            }
             datasets.Remove(descriptor);
             files.Remove(DiaryPath);
         }
@@ -218,7 +213,7 @@ public sealed partial class ArchivePackageCodecTests
             switch (damage)
             {
                 case "old-with-diary": manifest["format_version"] = "1.0"; break;
-                case "future-format": manifest["format_version"] = "1.2"; break;
+                case "future-format": manifest["format_version"] = "1.3"; break;
                 case "future-dataset": descriptor["format_version"] = "2.0"; break;
                 case "optional": descriptor["required"] = false; break;
                 case "wrong-kind": descriptor["kind"] = "other"; break;
@@ -262,6 +257,27 @@ public sealed partial class ArchivePackageCodecTests
             metadata = metadata.Replace("\"required\":true", "\"required\":false,\"required\":true");
         if (damage == "duplicate-count")
             metadata = metadata.Replace("\"entries\":4", "\"entries\":1,\"entries\":4");
+        return RepackageFixture(files, metadata);
+    }
+
+    private static SortedDictionary<string, byte[]> ReadFixtureEntries(MemoryStream input)
+    {
+        var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        using (var zip = new ZipArchive(input, ZipArchiveMode.Read, true))
+        {
+            foreach (var item in zip.Entries.Where(i => i.FullName != "checksums.sha256"))
+            {
+                using var buffer = new MemoryStream();
+                using Stream content = item.Open();
+                content.CopyTo(buffer);
+                files.Add(item.FullName, buffer.ToArray());
+            }
+        }
+        return files;
+    }
+
+    private static MemoryStream RepackageFixture(SortedDictionary<string, byte[]> files, string metadata)
+    {
         files["manifest.json"] = Encoding.UTF8.GetBytes(metadata);
         files["checksums.sha256"] = Encoding.UTF8.GetBytes(string.Concat(files.Select(pair =>
             Convert.ToHexStringLower(SHA256.HashData(pair.Value)) + "  " + pair.Key + "\n")));

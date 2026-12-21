@@ -158,6 +158,9 @@ public partial class ArchiveTransferPageViewModel(
 
     public ArchiveCatalog? StagedCatalog => stagedPackage?.Catalog;
 
+    public bool IncludesAchievements => stagedPackage is not null &&
+        ArchiveDomainPresentation.IncludesAchievements(stagedPackage.Summary.Manifest);
+
     public bool IncludesDiary => stagedPackage is not null &&
         ArchiveDiaryPresentation.IncludesDiary(stagedPackage.Summary.Manifest);
 
@@ -245,7 +248,7 @@ public partial class ArchiveTransferPageViewModel(
                 $"{summary.Catalog.AccountCount} 个账号、" +
                 $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
                 $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
-                ArchiveDiaryPresentation.DescribePackage(summary.Manifest));
+                ArchiveDomainPresentation.DescribePackage(summary.Manifest));
         }
         catch
         {
@@ -385,7 +388,7 @@ public partial class ArchiveTransferPageViewModel(
             $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订；" +
             $"容器 {stagedPackage.ContainerLength} 字节，" +
             $"staging {stagedPackage.StagingLength} 字节。" +
-            Environment.NewLine + ArchiveDiaryPresentation.DescribePackage(summary.Manifest);
+            Environment.NewLine + ArchiveDomainPresentation.DescribePackage(summary.Manifest);
         StatusMessage = "文件已在应用私有目录完成校验；请选择恢复方式并生成预览。";
     }
 
@@ -395,6 +398,11 @@ public partial class ArchiveTransferPageViewModel(
         CancellationToken cancellationToken = default)
     {
         RequireStagedPackage();
+        if (mode == ArchiveRestoreMode.Replace &&
+            replaceSelection?.Domain == ArchiveReplaceDomain.Achievements && !IncludesAchievements)
+        {
+            throw new InvalidOperationException(ArchiveDomainPresentation.LegacyAchievements);
+        }
         if (mode == ArchiveRestoreMode.Replace &&
             replaceSelection?.Domain == ArchiveReplaceDomain.TravelersDiary && !IncludesDiary)
         {
@@ -611,7 +619,7 @@ public partial class ArchiveTransferPageViewModel(
 
     private void UpdatePlanPresentation(ArchiveRestorePlan plan)
     {
-        string diaryRemovals = ArchiveDiaryPresentation.DescribeRemovals(plan);
+        string domainRemovals = ArchiveDomainPresentation.DescribeRemovals(plan);
         PlanSummary =
             $"模式：{(plan.Mode == ArchiveRestoreMode.Merge ? "Merge（补充／合并）" : "Scoped Replace（明确范围替换）")}；" +
             $"档案 新建 {plan.Preview.ArchiveCreateCount} / 复用 {plan.Preview.ArchiveReuseCount}；" +
@@ -624,7 +632,7 @@ public partial class ArchiveTransferPageViewModel(
                     $"{FactKindName(item.Kind)}：新增 {item.AddCount}，保留 {item.SkipCount}，" +
                     $"替换 {item.ReplaceCount}，移除 {item.RemoveCount}，" +
                     $"冲突 {item.ConflictCount}，重引入 {item.TombstoneCount}。")) +
-            (diaryRemovals.Length == 0 ? "" : Environment.NewLine + diaryRemovals) +
+            (domainRemovals.Length == 0 ? "" : Environment.NewLine + domainRemovals) +
             Environment.NewLine +
             $"预计额外数据库 {plan.Resources.EstimatedAdditionalDatabaseBytes} 字节；" +
             $"Undo {plan.Resources.EstimatedUndoBytes} 字节；" +
@@ -643,8 +651,8 @@ public partial class ArchiveTransferPageViewModel(
 
         var diagnostics = new List<string>();
         diagnostics.AddRange(plan.Conflicts.Select(item =>
-            ArchiveDiaryPresentation.DescribeConflict(item) is { } diaryMessage
-                ? $"[冲突] {diaryMessage}"
+            ArchiveDomainPresentation.DescribeConflict(item) is { } domainMessage
+                ? $"[冲突] {domainMessage}"
                 : $"[冲突/{item.Code}] {item.Message}"));
         diagnostics.AddRange(plan.Confirmations.Where(item => !item.Satisfied)
             .Select(item => $"[待确认/{item.Kind}] {item.Message}"));
@@ -733,6 +741,7 @@ public partial class ArchiveTransferPageViewModel(
             ArchiveRestoreFactKind.ManualAcquisitionRevision => "手工获取修订",
             ArchiveRestoreFactKind.ChallengeObservation => "挑战观察",
             ArchiveRestoreFactKind.DiaryMonth => "旅行者札记（月报）",
+            ArchiveRestoreFactKind.Achievement => "成就记录",
             _ => kind.ToString()
         };
 

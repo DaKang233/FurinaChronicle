@@ -9,6 +9,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Archives.Portable;
@@ -331,6 +332,10 @@ public sealed class SqliteArchiveRestoreInputStagerTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             One(Diary, accountReference, cancellationToken);
+
+        public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<AchievementRecord>();
 
         private async IAsyncEnumerable<T> One<T>(
             T value,

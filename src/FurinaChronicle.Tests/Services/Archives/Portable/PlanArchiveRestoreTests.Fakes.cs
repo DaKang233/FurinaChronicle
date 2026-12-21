@@ -8,6 +8,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -107,6 +108,12 @@ public sealed partial class PlanArchiveRestoreTests
             Task.FromResult(Values(DiaryMonths, accountReference).Count != 0);
 
         public Dictionary<Guid, IReadOnlyList<DiaryMonth>> DiaryMonths { get; } = [];
+        public Task<bool> HasAchievementsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values(Achievements, accountReference).Count != 0);
+
+        public Dictionary<Guid, IReadOnlyList<AchievementRecord>> Achievements { get; } = [];
         public Dictionary<Guid, IReadOnlyList<GachaRecord>> Gacha { get; } = [];
         public Dictionary<Guid, IReadOnlyList<GachaRevisionItem>> GachaRevisions
             { get; } = [];
@@ -135,6 +142,25 @@ public sealed partial class PlanArchiveRestoreTests
                     Datasets = [.. Summary.Manifest.Datasets, descriptor],
                 },
                 DomainFactCount = Summary.DomainFactCount + months,
+            };
+        }
+
+        public void DeclareAchievements()
+        {
+            if (Summary.Manifest.FormatVersion == "1.0") DeclareDiary();
+            long count = Achievements.Values.Sum(values => (long)values.Count);
+            var descriptor = new ArchiveDatasetDescriptor(
+                "achievements", "achievements", "furina-achievements", "1.0", true,
+                ["datasets/achievements.v1.ndjson"],
+                new Dictionary<string, long> { ["records"] = count }, 0);
+            Summary = Summary with
+            {
+                Manifest = Summary.Manifest with
+                {
+                    FormatVersion = "1.2",
+                    Datasets = [.. Summary.Manifest.Datasets, descriptor],
+                },
+                DomainFactCount = Summary.DomainFactCount + count,
             };
         }
 
@@ -268,6 +294,22 @@ public sealed partial class PlanArchiveRestoreTests
                 accountReference,
                 item => item.YearMonth == yearMonth,
                 ArchiveRestoreSemanticDigest.ForDiaryMonth,
+                cancellationToken);
+
+        public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Read(Achievements, accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<AchievementRecord>?> FindAchievementAsync(
+            Guid accountReference,
+            int achievementId,
+            CancellationToken cancellationToken = default) =>
+            Find(
+                Achievements,
+                accountReference,
+                item => item.Id == achievementId,
+                ArchiveRestoreSemanticDigest.ForAchievement,
                 cancellationToken);
 
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>

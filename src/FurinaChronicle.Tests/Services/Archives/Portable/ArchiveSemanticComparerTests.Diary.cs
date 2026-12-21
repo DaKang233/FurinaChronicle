@@ -55,7 +55,7 @@ public sealed partial class ArchiveSemanticComparerTests
             var exporter = new ArchiveLogicalExporter(snapshots, new ArchivePackageWriter(), new ArchivePackageReader());
             var result = await exporter.ExportAsync(output, ArchiveExportScope.Selected([primary.Id]),
                 new ArchiveGeneratorInfo("FurinaChronicle", "0.10.0", "10.0", "fixture", "windows"));
-            Assert.Equal("1.1", result.Summary.Manifest.FormatVersion);
+            Assert.Equal("1.2", result.Summary.Manifest.FormatVersion);
             Assert.Equal(1, result.Summary.Catalog.AccountCount);
             var dataset = Assert.Single(result.Summary.Manifest.Datasets, d => d.Kind == "travelers-diary");
             Assert.Equal(2, dataset.RecordCounts["months"]);

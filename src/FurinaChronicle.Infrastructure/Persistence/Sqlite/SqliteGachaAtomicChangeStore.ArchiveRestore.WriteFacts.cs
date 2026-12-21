@@ -109,6 +109,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
             changeSetId,
             prepared.UndoEligible,
             ArchiveRestoreFailurePoint.AfterChallenges);
+        WriteArchiveAchievements(connection, changeSetId, prepared.AchievementMutations);
         WriteArchiveDiary(connection, changeSetId, prepared.DiaryMutations);
         return materialBytes;
     }
