@@ -169,6 +169,19 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 
 另用虚构 UIGF 文件打开导入确认框，确认托盘操作不会绕过用户选择或隐藏对话框。取消导入后应可正常退出。
 
+## Windows 第三方导入
+
+在有交互桌面的 Windows 环境中使用 PowerShell 7.4 及带 sqlite3 模块的 Python 3。两个程序及其同名 PRI 资源索引需在同一发布目录。
+
+```powershell
+dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --filter "FullyQualifiedName~ThirdParty"
+./eng/windows/Test-WindowsThirdParty.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
+```
+
+界面脚本使用独立测试目录和合成胡桃库，在读取前核对所选文件。覆盖侧栏、文件选择器、取消零写入、确认写入、同 UID 多副本隔离、默认跳过无 UID 成就、重复导入、独立入口唤起现有实例及冷启动手动分配。核对来源文件哈希和目标库重开结果。
+
+真实库测试需授权，仅向隔离目标导入。复核来源库和 WAL、SHM 未被修改，重新读取后不应有新增。跨来源按同一账号重放时单独核对重复、冲突和未分配档案。对 Starward 札记同时检查来源分布、同秒重复流水、未知字段、官方刷新和 .fca 恢复。
+
 ## 成就记录
 
 使用独立档案运行 Windows 界面回归。脚本只对测试进程的文件选择器操作，不接触系统剪贴板或实际游戏。
