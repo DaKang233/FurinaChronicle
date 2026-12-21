@@ -175,6 +175,8 @@ public sealed class TravelersDiaryHistoryTests
         Assert.Equal(1, source.Calls);
         Assert.Equal(202610, state.Snapshot.SelectedMonth);
         Assert.Equal(74, state.Snapshot.TotalCount);
+        Assert.Equal(50, state.Snapshot.Calendar!.CoveredDays);
+        Assert.Equal(4000m, state.Snapshot.Calendar.Primogems.TotalAmount);
         Assert.True(state.Snapshot.HasNext);
         state.NextPage();
         Assert.True(state.Snapshot.HasPrevious);
@@ -194,6 +196,20 @@ public sealed class TravelersDiaryHistoryTests
         await state.CollectAsync(login);
         Assert.NotNull(state.Snapshot.Error);
         Assert.Equal(202609, state.Snapshot.SelectedMonth);
+        var oldCalendar = state.Snapshot.Calendar;
+        var october = DiarySample.Create();
+        var refreshed = october with
+        {
+            AsOf = october.AsOf.AddDays(1),
+            Today = new(0, 0), Yesterday = october.Today,
+            FetchedAt = october.FetchedAt.AddDays(1),
+        };
+        await store.SaveAsync(a.PlayerArchiveId, a.Id, [refreshed]);
+        await state.ReloadAsync();
+        Assert.Equal(202609, state.Snapshot.SelectedMonth);
+        Assert.NotSame(oldCalendar, state.Snapshot.Calendar);
+        Assert.Equal(51, state.Snapshot.Calendar!.CoveredDays);
+        Assert.Equal(4000m, state.Snapshot.Calendar.Primogems.TotalAmount);
         await state.SelectArchiveAsync(b.PlayerArchiveId);
         Assert.Equal(b.Id, state.Snapshot.SelectedAccountId);
         Assert.Null(state.Snapshot.Current);
@@ -202,6 +218,93 @@ public sealed class TravelersDiaryHistoryTests
         await state.SelectArchiveAsync(a.PlayerArchiveId);
         Assert.Equal(2, state.Snapshot.Months.Count);
         Assert.Equal(2, source.Calls);
+    }
+
+    [Fact]
+    public async Task ReopenedCalendarDrillsIntoPagedDaysAndStaysScopedToOneAccountCopy()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var a = await AddAsync(db, "calendar");
+        var b = await AddAsync(db, "independent copy");
+        var sample = DiarySample.Create();
+        var reward = sample.Entries.Last(e => e.Action == "地脉之花");
+        var october = sample with
+        {
+            Total = sample.Total with { Mora = sample.Total.Mora + reward.Amount * 34 },
+            Today = sample.Today with { Mora = sample.Today.Mora + reward.Amount * 34 },
+            Entries = [..sample.Entries, ..Enumerable.Repeat(reward, 34)],
+        };
+        var december = sample with
+        {
+            Year = 2025, Month = 12, AsOf = new(2026, 1, 2),
+            Entries = sample.Entries.Select(e => e with { Time = e.Time.AddMonths(-10) }).ToArray(),
+        };
+        await new SqliteTravelersDiaryStore(db.Database).SaveAsync(a.PlayerArchiveId, a.Id,
+            [Previous(sample), december, october]);
+        await db.Database.DisposeAsync();
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(db.DatabasePath));
+        var archives = new SqlitePlayerArchiveRepository(reopened);
+        var accounts = new SqliteGameAccountRepository(reopened);
+        var store = new SqliteTravelersDiaryStore(reopened);
+        var api = new FakeApi();
+        using var auth = new MiHoYoPassportClient();
+        var collect = new CollectTravelersDiary(accounts, api, api, store,
+            new MainlandPassportClient(auth), new HoYoLabPassportClient(auth), TimeProvider.System);
+        var state = new TravelersDiaryState(new GetPlayerArchives(archives),
+            new GetGameAccounts(archives, accounts), store, collect);
+        await state.SelectArchiveAsync(a.PlayerArchiveId);
+        Assert.Equal([2026, 2025], state.Snapshot.CalendarYears);
+        var calendar = Assert.IsType<DiaryCalendarYear>(state.Snapshot.Calendar);
+        Assert.Equal(50, calendar.CoveredDays);
+        Assert.Equal(4000m, calendar.Primogems.TotalAmount);
+        Assert.Equal(5240000m, calendar.Mora.TotalAmount);
+        state.SetFilter(DiaryCurrency.Primogems, "活动");
+        Assert.False(state.OpenCalendarDay(new(2026, 9, 21), DiaryCurrency.Primogems));
+        Assert.False(state.OpenCalendarDay(new(2026, 10, 21), DiaryCurrency.Mora));
+        Assert.False(state.OpenCalendarDay(new(2025, 12, 20), DiaryCurrency.Mora));
+        Assert.False(state.OpenCalendarDay(new(2026, 10, 20), (DiaryCurrency)0));
+        Assert.Equal("活动", state.Snapshot.Search);
+        Assert.True(state.OpenCalendarDay(new(2026, 10, 20), DiaryCurrency.Mora));
+        Assert.Equal("", state.Snapshot.Search);
+        Assert.Equal(36, state.Snapshot.TotalCount);
+        Assert.Equal(2120000, calendar.Mora.Days[new DateOnly(2026, 10, 20).DayOfYear - 1].Amount);
+        Assert.Equal(108, state.ExportMarkdown().Split('\n').Count(l => l.StartsWith("| 2026-10-", StringComparison.Ordinal)));
+        state.NextPage();
+        Assert.Equal(6, state.Snapshot.Entries.Count);
+        state.SetFilter(DiaryCurrency.Mora, "地脉");
+        Assert.Equal(35, state.Snapshot.TotalCount);
+        Assert.False(state.Snapshot.HasPrevious);
+        Assert.All(state.Snapshot.Entries, entry => Assert.Equal(reward, entry));
+        state.ClearCalendarDay();
+        Assert.Null(state.Snapshot.SelectedDay);
+        Assert.Equal("地脉", state.Snapshot.Search);
+        Assert.Equal(54, state.Snapshot.TotalCount);
+        state.NextPage();
+        Assert.True(state.OpenCalendarDay(new(2026, 9, 20), DiaryCurrency.Primogems));
+        Assert.Equal(202609, state.Snapshot.SelectedMonth);
+        Assert.Equal(new DateOnly(2026, 9, 20), state.Snapshot.SelectedDay);
+        Assert.Equal(0, state.Snapshot.Offset);
+        Assert.Equal(170, state.Snapshot.Entries.Sum(e => e.Amount));
+        state.SetFilter(DiaryCurrency.Mora, null);
+        Assert.Equal(80000, state.Snapshot.Entries.Sum(e => e.Amount));
+        state.SelectMonth(202610);
+        Assert.Null(state.Snapshot.SelectedDay);
+        Assert.Same(calendar, state.Snapshot.Calendar);
+        state.SelectCalendarYear(2025);
+        Assert.Equal(202512, state.Snapshot.SelectedMonth);
+        Assert.Equal(31, state.Snapshot.Calendar!.CoveredDays);
+        state.SelectCalendarYear(2020);
+        Assert.True(state.OpenCalendarDay(new(2025, 12, 20), DiaryCurrency.Primogems));
+        state.SelectCalendarYear(2026);
+        Assert.Null(state.Snapshot.SelectedDay);
+        Assert.Equal(202610, state.Snapshot.SelectedMonth);
+        Assert.True(state.OpenCalendarDay(new(2026, 10, 20), DiaryCurrency.Mora));
+        await state.SelectArchiveAsync(b.PlayerArchiveId);
+        Assert.Null(state.Snapshot.Calendar);
+        Assert.Empty(state.Snapshot.CalendarYears);
+        Assert.Null(state.Snapshot.SelectedDay);
+        Assert.Empty(state.Snapshot.Entries);
+        Assert.Equal(0, api.Calls);
     }
 
     [Fact]

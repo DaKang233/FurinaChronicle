@@ -129,6 +129,15 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 
 回归入口包括 `ChallengeModeCollectionTests`、`ChallengeCollectionCompletenessTests`、`RecentChallengeResponseTests`、`DomainChronicleContributorTests` 和 `ChallengeHistoryStateTests`。三模式全链路见 `PlanArchiveRestoreTests.CollectedSeasonsRemainCompleteAfterReopenPortableAndArchiveRestore`，真实验证边界见[挑战 P0 验收](CHALLENGE_SEASON_ACCEPTANCE.md)。
 
+## 旅行者札记收入日历
+
+- 为同一账号准备跨年、闰日、未采集月、采集时未结束的月份和整月零收入样本。逐项核对原石和摩拉的覆盖范围、合计、收入天数、笔数和单日最高金额。确认两图各自分级，未覆盖和零收入可区分。
+- 在官方当地时间午夜前后分别放入明细，同一秒放入多笔相同奖励。切换设备时区后仍按原日期分组。按日查看超过一页的记录，核对翻页、切换币种、来源筛选和清除日期。整月 Markdown 应保留筛选之外的明细。
+- 依次切换年份、月份和同 UID 的其他档案，检查图表及日期条件。重采后检查月报替换，数据库重开及 Archive 1.1 往返后逐日比较两种货币的金额、笔数和覆盖状态。
+- Windows 验证悬停提示、点击、窄窗口和深浅主题。Android 验证横向滑动、点按和按日期选择，确认两端图标和币种对应。
+
+回归入口包括 `DiaryCalendarTests`、`TravelersDiaryHistoryTests` 和 `ArchiveSemanticComparerTests.SelectedArchivePreservesEachRewardAndDistributionAcrossTwoReopenedDatabases`。
+
 ## 其他领域的证据边界
 
 - 给相同记录安排长时间空档或同秒十条两组样例。仅凭时间不得标为漏抽或已证实十连，连续性要有独立证据。明确缺少某期本地战绩时，不推断账号未参战。历史是否齐全由玩家判断。

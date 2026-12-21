@@ -19,6 +19,9 @@ public sealed record TravelersDiarySnapshot
     public IReadOnlyList<int> Months { get; init; } = [];
     public int? SelectedMonth => Current?.YearMonth;
     public DiaryMonth? Current { get; init; }
+    public IReadOnlyList<int> CalendarYears { get; init; } = [];
+    public DiaryCalendarYear? Calendar { get; init; }
+    public DateOnly? SelectedDay { get; init; }
     public DiaryCurrency? Currency { get; init; }
     public string Search { get; init; } = "";
     public IReadOnlyList<DiaryEntry> Entries { get; init; } = [];
@@ -89,6 +92,7 @@ public sealed class TravelersDiaryState(
                 SelectedAccountId = copy?.Id,
                 Realm = realm,
                 Months = months.Select(m => m.YearMonth).ToArray(),
+                CalendarYears = months.Select(m => m.Year).Distinct().ToArray(),
                 Currency = old.Currency,
                 Status = copy is null ? "请先在档案中添加游戏账号。" :
                     realm is null ? "请先补全账号的 UID 和服务器。" :
@@ -114,13 +118,51 @@ public sealed class TravelersDiaryState(
     public void SelectMonth(int yearMonth)
     {
         if (Snapshot.IsBusy || months.FirstOrDefault(m => m.YearMonth == yearMonth) is not { } m) return;
+        ShowMonth(m, null, Snapshot.Currency);
+    }
+
+    public void SelectCalendarYear(int year)
+    {
+        if (Snapshot.IsBusy || Snapshot.Calendar?.Year == year) return;
+        if (months.FirstOrDefault(m => m.Year == year) is { } latest)
+            ShowMonth(latest, null, Snapshot.Currency);
+    }
+
+    public bool OpenCalendarDay(DateOnly date, DiaryCurrency currency)
+    {
+        if (Snapshot.IsBusy || Snapshot.Calendar is not { } calendar || calendar.Year != date.Year) return false;
+        var map = currency switch
+        {
+            DiaryCurrency.Primogems => calendar.Primogems,
+            DiaryCurrency.Mora => calendar.Mora,
+            _ => null,
+        };
+        if (map is null || map.Days[date.DayOfYear - 1] is not { IsCovered: true, Count: > 0 } ||
+            months.FirstOrDefault(m => m.Year == date.Year && m.Month == date.Month) is not { } month)
+            return false;
+        ShowMonth(month, date, currency);
+        return true;
+    }
+
+    public void ClearCalendarDay()
+    {
+        if (Snapshot.IsBusy || Snapshot.SelectedDay is null) return;
+        Snapshot = Snapshot with { SelectedDay = null };
+        SetFilter(Snapshot.Currency, Snapshot.Search);
+    }
+
+    private void ShowMonth(DiaryMonth m, DateOnly? day, DiaryCurrency? currency)
+    {
         Snapshot = Snapshot with
         {
             Current = m,
+            Calendar = Snapshot.Calendar is { } calendar && calendar.Year == m.Year
+                ? calendar : DiaryCalendarYear.FromMonths(m.Year, months),
+            SelectedDay = day,
             PrimogemSources = m.Sources.OrderByDescending(s => s.Amount).ToArray(),
             MoraSources = DiaryReport.GetMoraSources(m),
         };
-        SetFilter(Snapshot.Currency, "");
+        SetFilter(currency, "");
     }
 
     public void SetFilter(DiaryCurrency? currency, string? search)
@@ -129,6 +171,7 @@ public sealed class TravelersDiaryState(
         string term = search?.Trim() ?? "";
         filtered = (Snapshot.Current?.Entries ?? [])
             .Where(item => (currency is null || item.Currency == currency) &&
+                (Snapshot.SelectedDay is not DateOnly selected || DateOnly.FromDateTime(item.Time) == selected) &&
                 item.Action.Contains(term, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(item => item.Time).ToArray();
         Snapshot = Snapshot with { Currency = currency, Search = term, TotalCount = filtered.Length };

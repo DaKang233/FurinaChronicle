@@ -139,6 +139,7 @@ public sealed partial class TravelersDiaryPage
 
     private void ShowSource(DiaryCurrency currency, string action)
     {
+        state.ClearCalendarDay();
         state.SetFilter(currency, action);
         Render(openDetails: true);
     }

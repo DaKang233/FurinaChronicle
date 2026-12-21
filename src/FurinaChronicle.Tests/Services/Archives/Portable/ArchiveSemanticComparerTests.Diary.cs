@@ -6,6 +6,7 @@ using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.TravelersDiary;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.TravelersDiary;
 using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
@@ -76,6 +77,12 @@ public sealed partial class ArchiveSemanticComparerTests
                     Assert.Equal([202601, 202512], restored.Select(m => m.YearMonth));
                     foreach (var (expected, actual) in new[] { month, december }.Zip(restored))
                     {
+                        var before = DiaryCalendarYear.FromMonths(expected.Year, [month, december]);
+                        var after = DiaryCalendarYear.FromMonths(expected.Year, restored);
+                        Assert.Equal(before.Primogems.Days.ToArray(), after.Primogems.Days.ToArray());
+                        Assert.Equal(before.Mora.Days.ToArray(), after.Mora.Days.ToArray());
+                        Assert.Equal(2001, after.Mora.TotalEntries);
+                        Assert.Equal(120005000m, after.Mora.TotalAmount);
                         Assert.True(expected.FetchedAt.EqualsExact(actual.FetchedAt));
                         Assert.Equal(expected.Entries.ToArray(), actual.Entries.ToArray());
                         Assert.Equal(expected.Sources.ToArray(), actual.Sources.ToArray());

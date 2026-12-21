@@ -8,6 +8,7 @@ using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Windows.Composition;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
 
@@ -42,8 +43,10 @@ public sealed partial class TravelersDiaryPage : UserControl
         ViewPicker.SelectionChanged += (_, _) =>
         {
             if (rendering) return;
+            if (ViewPicker.SelectedItem == DistributionTab) state.ClearCalendarDay();
             RenderView();
         };
+        ActualThemeChanged += (_, _) => RefreshCalendarTheme();
         rendering = false;
     }
 
@@ -60,6 +63,7 @@ public sealed partial class TravelersDiaryPage : UserControl
         EntryList.ItemsSource = null;
         PrimogemsChart.Children.Clear();
         MoraChart.Children.Clear();
+        ClearCalendar();
     }
 
     private async Task ReadAsync(Func<CancellationToken, Task> read)
@@ -224,9 +228,9 @@ public sealed partial class TravelersDiaryPage : UserControl
         // Keep native scope pickers open across cancellable reads.
         ArchivePicker.IsEnabled = AccountPicker.IsEnabled = !collecting;
         DiaryPanel.IsHitTestVisible = !collecting;
-        ViewPicker.IsEnabled = CurrencyPicker.IsEnabled = SearchBox.IsEnabled = !busy;
+        ViewPicker.IsEnabled = ClearDayButton.IsEnabled = CurrencyPicker.IsEnabled = SearchBox.IsEnabled = !busy;
         ReloadButton.IsEnabled = !busy;
-        MonthPicker.IsEnabled = ExportButton.IsEnabled = !busy && state.Snapshot.Current is not null;
+        YearPicker.IsEnabled = MonthPicker.IsEnabled = ExportButton.IsEnabled = !busy && state.Snapshot.Current is not null;
         CollectButton.IsEnabled = !busy && state.Snapshot.SelectedAccountId is not null && state.Snapshot.Realm is not null;
     }
 
@@ -245,6 +249,7 @@ public sealed partial class TravelersDiaryPage : UserControl
             }
             MonthPicker.SelectedIndex = snapshot.SelectedMonth is int id
                 ? snapshot.Months.ToList().IndexOf(id) : -1;
+            UpdateYearPicker(snapshot);
             DiaryMonth? month = snapshot.Current;
             DiaryPanel.Visibility = month is null ? Visibility.Collapsed : Visibility.Visible;
             EmptyPanel.Visibility = month is null ? Visibility.Visible : Visibility.Collapsed;
@@ -256,6 +261,7 @@ public sealed partial class TravelersDiaryPage : UserControl
                     ? Visibility.Visible : Visibility.Collapsed;
                 displayedMonth = null;
                 EntryList.ItemsSource = null;
+                ClearCalendar();
                 return;
             }
             if (openDetails) ViewPicker.SelectedItem = DetailsTab;
@@ -302,14 +308,32 @@ public sealed partial class TravelersDiaryPage : UserControl
     {
         TravelersDiarySnapshot snapshot = state.Snapshot;
         if (rendering || snapshot.Current is not { } month) return;
+        bool calendar = ViewPicker.SelectedItem == CalendarTab;
         bool distribution = ViewPicker.SelectedItem == DistributionTab;
-        bool details = !distribution;
+        bool details = !calendar && !distribution;
         string provider = isolated ? "隔离预览" : snapshot.Realm == PassportRealm.Oversea ? "HoYoLAB" : "米游社";
-        OriginText.Text = $"{provider}   ·   数据日期 {month.AsOf:yyyy-MM-dd}   ·   采集于 {month.FetchedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+        OriginText.Text = calendar
+            ? $"{provider}   ·   按官方当地日期汇总   ·   已覆盖 {snapshot.Calendar?.CoveredDays} 天   ·   点击有收入的日期查看明细"
+            : $"{provider}   ·   数据日期 {month.AsOf:yyyy-MM-dd}   ·   采集于 {month.FetchedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+        ExportButton.Content = calendar ? $"导出 {month.Month} 月 Markdown" : "导出 Markdown";
+        YearPicker.Visibility = CalendarPanel.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
+        MonthPicker.Visibility = MonthlySummary.Visibility = CurrencyPicker.Visibility =
+            calendar ? Visibility.Collapsed : Visibility.Visible;
         DetailPanel.Visibility = SearchBox.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
         DistributionPanel.Visibility = distribution ? Visibility.Visible : Visibility.Collapsed;
+        ClearDayButton.Visibility = details && snapshot.SelectedDay.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if (calendar)
+        {
+            RenderCalendar(snapshot.Calendar);
+            return;
+        }
         if (details)
         {
+            if (snapshot.SelectedDay is { } day)
+            {
+                DayFilterText.Text = $"{day:M 月 d 日}";
+                AutomationProperties.SetName(ClearDayButton, $"清除 {day:yyyy-MM-dd} 日期筛选");
+            }
             RenderEntries();
             return;
         }

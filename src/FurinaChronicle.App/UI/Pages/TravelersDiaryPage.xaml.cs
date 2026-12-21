@@ -15,7 +15,7 @@ public sealed record DiaryEntryRow(string Action, string Time, string Amount);
 
 public partial class TravelersDiaryPage : ContentPage
 {
-    private enum Section { Sources, Details }
+    private enum Section { Sources, Details, Calendar }
 
     private readonly TravelersDiaryState state;
     private readonly IPassportAccountStore passports;
@@ -86,6 +86,15 @@ public partial class TravelersDiaryPage : ContentPage
         int month = state.Snapshot.Months[MonthPicker.SelectedIndex];
         if (month == state.Snapshot.SelectedMonth) return;
         state.SelectMonth(month);
+        Render();
+    }
+
+    private void OnYearChanged(object? sender, EventArgs e)
+    {
+        if (rendering || operation is not null || YearPicker.SelectedIndex < 0) return;
+        int year = state.Snapshot.CalendarYears[YearPicker.SelectedIndex];
+        if (year == state.Snapshot.Calendar?.Year) return;
+        state.SelectCalendarYear(year);
         Render();
     }
 
@@ -202,6 +211,9 @@ public partial class TravelersDiaryPage : ContentPage
             MonthPicker.ItemsSource = snapshot.Months.Select(m => $"{m / 100} 年 {m % 100} 月").ToArray();
             MonthPicker.SelectedIndex = snapshot.SelectedMonth is int selected
                 ? snapshot.Months.ToList().IndexOf(selected) : -1;
+            YearPicker.ItemsSource = snapshot.CalendarYears.Select(year => $"{year} 年").ToArray();
+            YearPicker.SelectedIndex = snapshot.Calendar is { } calendar
+                ? snapshot.CalendarYears.ToList().IndexOf(calendar.Year) : -1;
             CurrencyPicker.SelectedIndex = (int?)snapshot.Currency ?? 0;
             Search.Text = snapshot.Search;
             ShowSection();
@@ -254,7 +266,9 @@ public partial class TravelersDiaryPage : ContentPage
     private void OnSourcesClicked(object? sender, EventArgs e)
     {
         section = Section.Sources;
+        state.ClearCalendarDay();
         ShowSection();
+        RenderEntries();
     }
 
     private async void OnDetailsClicked(object? sender, EventArgs e)
@@ -264,16 +278,47 @@ public partial class TravelersDiaryPage : ContentPage
         await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, true);
     }
 
+    private async void OnCalendarClicked(object? sender, EventArgs e)
+    {
+        section = Section.Calendar;
+        ShowSection();
+        await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, true);
+    }
+
+    private async void OnCalendarDayRequested(object? sender, DiaryCalendarDay day)
+    {
+        if (operation is not null || !state.OpenCalendarDay(day.Date, day.Currency)) return;
+        section = Section.Details;
+        Render();
+        await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, false);
+    }
+
+    private void OnClearDayClicked(object? sender, EventArgs e)
+    {
+        state.ClearCalendarDay();
+        RenderEntries();
+    }
+
     private void ShowSection()
     {
         var snapshot = state.Snapshot;
         Distribution.IsVisible = section == Section.Sources;
         Details.IsVisible = section == Section.Details;
         Paging.IsVisible = Details.IsVisible && snapshot.Current is not null;
+        EntryFilters.IsVisible = section != Section.Calendar;
+        DayFilter.IsVisible = Details.IsVisible && snapshot.SelectedDay is not null;
         GemDistribution.IsVisible = snapshot.Currency != DiaryCurrency.Mora;
         MoraDistribution.IsVisible = snapshot.Currency != DiaryCurrency.Primogems;
+        CalendarSection.IsVisible = section == Section.Calendar && snapshot.Calendar is not null;
+        if (CalendarSection.IsVisible && snapshot.Calendar is { } year && snapshot.Current is { } month)
+        {
+            Coverage.Text = $"本地札记已覆盖 {year.CoveredDays} 天";
+            GemCalendar.Show(year.Primogems, year.Weeks, month.Month, snapshot.SelectedDay);
+            MoraCalendar.Show(year.Mora, year.Weeks, month.Month, snapshot.SelectedDay);
+        }
         Highlight(SourcesButton, Distribution.IsVisible);
         Highlight(DetailsButton, Details.IsVisible);
+        Highlight(CalendarButton, CalendarSection.IsVisible);
     }
 
     private static void Highlight(Button button, bool selected)
@@ -325,6 +370,8 @@ public partial class TravelersDiaryPage : ContentPage
     private void RenderEntries()
     {
         var snapshot = state.Snapshot;
+        DayFilter.IsVisible = Details.IsVisible && snapshot.SelectedDay is not null;
+        DayFilter.Text = $"{snapshot.SelectedDay:yyyy-MM-dd} · 清除";
         BindableLayout.SetItemsSource(Entries, snapshot.Entries.Select(row => new DiaryEntryRow(
             row.Action, row.Time.ToString("MM-dd HH:mm:ss"),
             $"+{row.Amount:N0} {(row.Currency == DiaryCurrency.Primogems ? "原石" : "摩拉")}")).ToArray());

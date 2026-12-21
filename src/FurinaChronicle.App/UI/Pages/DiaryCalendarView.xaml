@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Pages.DiaryCalendarView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    <VerticalStackLayout Spacing="6">
+        <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="4">
+            <Image x:Name="Icon" />
+            <Label x:Name="Total" Grid.Column="1" FontAttributes="Bold" FontSize="18" VerticalTextAlignment="Center" />
+            <Picker x:Name="DatePicker" Grid.Column="2" Title="按日期查看" FontSize="13"
+                    WidthRequest="105" SelectedIndexChanged="OnDateChanged" />
+        </Grid>
+        <Label x:Name="Summary" FontSize="13" />
+        <Grid x:Name="ChartRow" ColumnDefinitions="Auto,*" SizeChanged="OnChartRowResized">
+            <VerticalStackLayout x:Name="Weekdays" WidthRequest="22" />
+            <ScrollView x:Name="Viewport" Grid.Column="1" Orientation="Horizontal" SizeChanged="OnResized">
+                <GraphicsView x:Name="Chart" SizeChanged="OnResized">
+                    <GraphicsView.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnTapped" />
+                    </GraphicsView.GestureRecognizers>
+                </GraphicsView>
+            </ScrollView>
+        </Grid>
+        <HorizontalStackLayout Spacing="5" HorizontalOptions="Center">
+            <HorizontalStackLayout.Resources>
+                <Style TargetType="Label">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#454545, Dark=#E0E0E0}" />
+                    <Setter Property="VerticalOptions" Value="Center" />
+                </Style>
+                <Style TargetType="BoxView">
+                    <Setter Property="BackgroundColor" Value="Transparent" />
+                </Style>
+            </HorizontalStackLayout.Resources>
+            <BoxView x:Name="Unknown" WidthRequest="13" HeightRequest="13" CornerRadius="2" VerticalOptions="Center" />
+            <Label Text="未覆盖" Margin="0,0,8,0" />
+            <BoxView x:Name="Zero" WidthRequest="13" HeightRequest="13" CornerRadius="2" VerticalOptions="Center" />
+            <Label Text="零收入" Margin="0,0,8,0" />
+            <Label Text="少" />
+            <HorizontalStackLayout x:Name="ColorScale" Spacing="3" VerticalOptions="Center" />
+            <Label Text="多" />
+        </HorizontalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

@@ -79,6 +79,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\FurinaChronicle.App\Resources\Images\Item\UI_ItemIcon_201.png;..\FurinaChronicle.App\Resources\Images\Item\Icon_Mora.png">
+      <Link>Assets\Item\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <Content Include="..\FurinaChronicle.App\Resources\Images\ui_imgsign_itemicon.png">
       <Link>Assets\ItemRarity\ui_imgsign_itemicon.png</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
