@@ -15,6 +15,7 @@ using FurinaChronicle.Services.Chronicle;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.Chronicle;
 
@@ -244,12 +245,8 @@ public sealed class SqliteChronicleQueryServiceTests
                     DataChangeOperationKind.Refresh, DataOrigin.OfficialApi,
                     "synthetic item observations", Time(31), Time(31),
                     [first, second]))).Status);
-        ChallengeObservation challenge = new(
-            ChallengeObservationId.New(), account.Id, ChallengeMode.SpiralAbyss,
-            "synthetic-season", null, null, DataCompleteness.Partial,
-            [new SpiralAbyssFloorResult(12, DataCompleteness.Partial,
-                [new SpiralAbyssChamberResult(3, 0,
-                    OccurrenceTime.At(Time(40), TimePrecision.Second))])],
+        ChallengeObservation challenge = CompletedAbyssFixture.Create(
+            account.Id, "synthetic-season", Time(40),
             new RecordProvenance(DataOrigin.OfficialApi,
                 new RecordTimestamps(ObservedAt: Time(41))));
         Assert.Equal(ChangeExecutionStatus.Applied,
@@ -278,7 +275,32 @@ public sealed class SqliteChronicleQueryServiceTests
         await service.ExportMarkdownAsync(Query(scope, 50), writer);
         Assert.Contains("chronicle.gacha.acquisition", writer.ToString());
         Assert.Contains("chronicle.challenge.completed", writer.ToString());
-        Assert.Contains("Projection rule: 1", writer.ToString());
+        Assert.Contains($"Projection rule: {ChronicleVersions.Projection}", writer.ToString());
+    }
+
+    [Fact]
+    public async Task CachedGenerationFromBeforeSeasonValidationIsRebuilt()
+    {
+        await using SqliteRepositoryTestContext context =
+            SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await Commit(context, account.Id, "1", Time(10));
+        var service = Service(context);
+        ChronicleScope scope = new(ChronicleScopeKind.Account, account.Id);
+        await service.RebuildAsync(scope, Catalog());
+        ChronicleQuery query = Query(scope, 50);
+        ChroniclePage cached = await service.QueryAsync(query);
+        using (var raw = context.OpenRawConnection())
+        {
+            Assert.Equal(1, raw.Execute(
+                "UPDATE ChronicleGenerations SET ProjectionVersion = 1 WHERE GenerationId = ?;",
+                cached.GenerationId));
+        }
+
+        ChroniclePage rebuilt = await service.QueryAsync(query);
+        Assert.Equal(ChronicleQueryError.None, rebuilt.Error);
+        Assert.NotEqual(cached.GenerationId, rebuilt.GenerationId);
+        Assert.All(rebuilt.Entries, entry => Assert.Equal(ChronicleVersions.Projection, entry.ProjectionVersion));
     }
 
     [Fact]

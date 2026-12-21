@@ -30,7 +30,7 @@ public sealed class ReadAiEvidence(IGachaRecordRepository gacha, IArchiveDomainH
             }
             else if (source.EntityKind.Contains("challenge", StringComparison.OrdinalIgnoreCase) || source.EntityKind.Contains("abyss", StringComparison.OrdinalIgnoreCase))
             {
-                var page = await history.GetChallengeObservationPageAsync(new(source.AccountId, Offset: offset, Limit: 200), cancellationToken);
+                var page = await history.GetChallengeObservationPageAsync(new(source.AccountId, CompleteSeasonsOnly: true, Offset: offset, Limit: 200), cancellationToken);
                 total = page.TotalCount; found = page.Items.Any(item => item.ObservationId.ToString() == source.EntityId);
             }
             else if (source.EntityKind.Contains("manual", StringComparison.OrdinalIgnoreCase))

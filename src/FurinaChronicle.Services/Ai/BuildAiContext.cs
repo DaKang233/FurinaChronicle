@@ -122,7 +122,7 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
             }
             if (scope.Datasets.HasFlag(AiDatasets.Challenges))
             {
-                var page = await history.GetChallengeObservationPageAsync(new(account.Id, ObservedFrom: scope.FromUtc,
+                var page = await history.GetChallengeObservationPageAsync(new(account.Id, CompleteSeasonsOnly: true, ObservedFrom: scope.FromUtc,
                     ObservedTo: scope.ToUtcExclusive, Limit: Math.Min(500, quota)), cancellationToken);
                 foreach (var item in page.Items)
                 {
@@ -147,14 +147,16 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
                         teamIndex++;
                     }
                     description += $" 队伍仅展示前 {teamIndex} 组，未发送敌方机制、自由文本和联机队友身份。";
+                    if (item.SpiralAbyssStatistics?.SkippedFloor is "9" or "9-3" or "10" or "10-3")
+                        description += $" 官方免打至 {item.SpiralAbyssStatistics.SkippedFloor}。";
                     if (item.SpiralAbyssStatistics is { } abyss)
                         description += $" 官方战斗次数 {abyss.TotalBattleTimes?.ToString(CultureInfo.InvariantCulture) ?? "未知"}；胜利次数 {abyss.TotalWinTimes?.ToString(CultureInfo.InvariantCulture) ?? "未知"}。";
                     if (item.TheaterStatistics is { } theater)
                         description += $" 已到达幕数 {theater.MaxRoundId?.ToString(CultureInfo.InvariantCulture) ?? "未知"}；演出总秒数 {theater.TotalUseTime?.ToString(CultureInfo.InvariantCulture) ?? "未知"}；助演次数 {theater.RentCount?.ToString(CultureInfo.InvariantCulture) ?? "未知"}。";
                     Add(alias, "challenge", description, account.Id, "challenge_observation", item.ObservationId.ToString(), null,
-                        item.Provenance, item.Completeness.ToString());
+                        item.Provenance, "仅覆盖该期采集时的战绩");
                 }
-                notes.Add($"{alias}：挑战按观察日期筛选，范围内 {page.TotalCount} 次，发送最近 {page.Items.Count} 次。官方未给出的发生时刻不从期次或用时推断。");
+                notes.Add($"{alias} 的挑战按观察日期筛选。范围内有 {page.TotalCount} 份可核实的整期快照，发送最近 {page.Items.Count} 份。缺期不代表未挑战，全部历史由玩家判断。官方未给出的发生时刻不从期次或用时推断。");
             }
             if (scope.Datasets.HasFlag(AiDatasets.Chronicle))
             {

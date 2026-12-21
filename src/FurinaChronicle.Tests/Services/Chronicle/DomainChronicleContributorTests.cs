@@ -6,6 +6,7 @@ using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Chronicle;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Services.Chronicle;
 
@@ -54,8 +55,8 @@ public sealed class DomainChronicleContributorTests
     [Fact]
     public void SpiralAbyss_TargetPresenceCreatesOneStableCompletionPerSeason()
     {
-        ChallengeObservation laterEvidence = Challenge(2, "season-1", 3, 20);
-        ChallengeObservation earlierEvidence = Challenge(1, "season-1", 2, 10);
+        ChallengeObservation laterEvidence = CompletedAbyssFixture.Create(AccountId, "season-1", Time(3), Provenance(20));
+        ChallengeObservation earlierEvidence = CompletedAbyssFixture.Create(AccountId, "season-1", Time(2), Provenance(10));
 
         IReadOnlyList<ChronicleEntry> result =
             new ChallengeChronicleContributor().Project(
@@ -69,41 +70,74 @@ public sealed class DomainChronicleContributorTests
     }
 
     [Fact]
+    public void UndatedCompletionUsesObservationTimeOnlyWhenNoReliableCompletionTimeExists()
+    {
+        var undated = CompletedAbyssFixture.Create(AccountId, "season-1", Time(3), Provenance(10),
+            hasCompletionTime: false);
+        var dated = CompletedAbyssFixture.Create(AccountId, "season-1", Time(2), Provenance(20));
+        var contributor = new ChallengeChronicleContributor();
+        var fallback = Assert.Single(contributor.Project(AccountId, [undated]),
+            entry => entry.Kind == ChronicleEntryKind.ChallengeCompleted);
+        Assert.Null(fallback.Time.Occurred);
+        Assert.Equal(ChronicleSortBasis.Observed, fallback.Time.SortBasis);
+        Assert.Equal(Time(10), fallback.Time.SortAtUtc);
+
+        var known = Assert.Single(contributor.Project(AccountId, [undated, dated]),
+            entry => entry.Kind == ChronicleEntryKind.ChallengeCompleted);
+        Assert.Equal(fallback.EntryId, known.EntryId);
+        Assert.Equal(Time(2), known.Time.Occurred!.UtcStart);
+    }
+
+    [Fact]
     public void CompleteObservationWithoutTarget_DoesNotInventCompletion()
     {
-        ChallengeObservation value = new(
-            new ChallengeObservationId(Guid.Parse("00000000-0000-4000-8000-000000000001")),
-            AccountId, ChallengeMode.SpiralAbyss, "season-1", null, null,
-            DataCompleteness.Complete, [], Provenance(1));
+        ChallengeObservation value = CompleteChallengeFixture.Observation(
+            ChallengeMode.SpiralAbyss, AccountId, "season-1", Provenance(1));
 
         IReadOnlyList<ChronicleEntry> result =
             new ChallengeChronicleContributor().Project(AccountId, [value]);
 
-        Assert.DoesNotContain(result, item =>
-            item.Kind == ChronicleEntryKind.ChallengeCompleted);
+        Assert.Equal(ChronicleEntryKind.ChallengeObservation, Assert.Single(result).Kind);
+    }
+
+    [Theory]
+    [InlineData(DataCompleteness.Complete)]
+    [InlineData(DataCompleteness.Partial)]
+    [InlineData(DataCompleteness.Unknown)]
+    public void MissingFloorsCannotCreateAnObservationOrPreemptAValidCompletion(DataCompleteness label)
+    {
+        ChallengeObservation complete = CompletedAbyssFixture.Create(AccountId, "season-1", Time(3), Provenance(20));
+        ChallengeObservation earlier = CompletedAbyssFixture.Create(AccountId, "season-1", Time(1), Provenance(10));
+        ChallengeObservation truncated = new(
+            earlier.ObservationId, AccountId, earlier.Mode, earlier.SeasonId, null, null,
+            label, [earlier.SpiralAbyssFloors.Single(floor => floor.Floor == 12)], earlier.Provenance,
+            spiralAbyssStatistics: earlier.SpiralAbyssStatistics);
+
+        var contributor = new ChallengeChronicleContributor();
+        Assert.Empty(contributor.Project(AccountId, [truncated]));
+        var result = contributor.Project(AccountId, [truncated, complete]);
+        Assert.Equal(2, result.Count);
+        var completion = Assert.Single(result, item => item.Kind == ChronicleEntryKind.ChallengeCompleted);
+        Assert.Equal(Time(3), completion.Time.Occurred!.UtcStart);
+    }
+
+    [Fact]
+    public void CompleteLabelAloneCannotPublishASeasonSummary()
+    {
+        var summary = new ChallengeObservation(
+            ChallengeObservationId.New(), AccountId, ChallengeMode.SpiralAbyss, "season-1", null, null,
+            DataCompleteness.Complete, [], Provenance(1),
+            spiralAbyssStatistics: new(12, 12, "12-3", 36));
+        Assert.Empty(new ChallengeChronicleContributor().Project(AccountId, [summary]));
     }
 
     [Fact]
     public void TheaterAndStygian_DoNotCreateCompletionNodes()
     {
-        ChallengeObservation theater = new(
-            new ChallengeObservationId(
-                Guid.Parse("00000000-0000-4000-8000-000000000031")),
-            AccountId, ChallengeMode.ImaginariumTheater, "31", null, null,
-            DataCompleteness.Partial, [],
-            Provenance(31),
-            [new ChallengeStageResult("1", 1, OccurrenceTime.Unknown)],
-            difficulty: 4,
-            medalCount: 9);
-        ChallengeObservation stygian = new(
-            new ChallengeObservationId(
-                Guid.Parse("00000000-0000-4000-8000-000000000032")),
-            AccountId, ChallengeMode.StygianOnslaught, "5269013", null, null,
-            DataCompleteness.Partial, [],
-            Provenance(32),
-            [new ChallengeStageResult("怪物A", 60, OccurrenceTime.Unknown)],
-            difficulty: 6,
-            medalCount: null);
+        ChallengeObservation theater = CompleteChallengeFixture.Observation(
+            ChallengeMode.ImaginariumTheater, AccountId, "31", Provenance(31));
+        ChallengeObservation stygian = CompleteChallengeFixture.Observation(
+            ChallengeMode.StygianOnslaught, AccountId, "5269013", Provenance(32));
 
         IReadOnlyList<ChronicleEntry> result =
             new ChallengeChronicleContributor().Project(
@@ -155,19 +189,6 @@ public sealed class DomainChronicleContributorTests
         InventoryFieldCoverage coverage) => new(
             InventoryItemKind.Character, id, null, null, level, null,
             coverage, DataCompleteness.Partial);
-
-    private static ChallengeObservation Challenge(
-        int suffix,
-        string season,
-        int completedSecond,
-        int observedSecond) => new(
-            new ChallengeObservationId(Guid.Parse($"00000000-0000-4000-8000-{suffix:D12}")),
-            AccountId, ChallengeMode.SpiralAbyss, season, null, null,
-            DataCompleteness.Partial,
-            [new SpiralAbyssFloorResult(12, DataCompleteness.Partial,
-                [new SpiralAbyssChamberResult(3, 0,
-                    OccurrenceTime.At(Time(completedSecond), TimePrecision.Second))])],
-            Provenance(observedSecond));
 
     private static RecordProvenance Provenance(int second) => new(
         DataOrigin.OfficialApi,

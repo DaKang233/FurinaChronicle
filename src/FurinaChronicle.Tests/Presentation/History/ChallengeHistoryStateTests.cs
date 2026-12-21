@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -11,6 +11,7 @@ using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Presentation.History;
 
@@ -125,6 +126,51 @@ public sealed class ChallengeHistoryStateTests
         Assert.Equal(0, state.Snapshot.Offset);
     }
 
+    [Theory]
+    [InlineData(ChallengeMode.SpiralAbyss)]
+    [InlineData(ChallengeMode.ImaginariumTheater)]
+    [InlineData(ChallengeMode.StygianOnslaught)]
+    public async Task ArchiveKeepsUnsupportedObservationsButEveryVisiblePageUsesTheLastQualifiedSnapshot(ChallengeMode mode)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, var account) = await Parents(context);
+        RecordProvenance At(int minutes) => new(DataOrigin.OfficialApi,
+            new RecordTimestamps(ObservedAt: Time.AddMinutes(minutes)));
+        var good = CompleteChallengeFixture.Observation(mode, account.Id, "current", At(0));
+        await CommitChallengeAsync(context, good);
+        await CommitChallengeAsync(context, new ChallengeObservation(ChallengeObservationId.New(), account.Id, mode,
+            "current", good.PeriodStart, good.PeriodEnd, DataCompleteness.Partial, good.SpiralAbyssFloors, At(1),
+            good.Stages, good.Difficulty, good.MedalCount, good.SpiralAbyssStatistics,
+            good.TheaterStatistics, good.StygianStatistics, good.MultiplayerStages));
+        foreach (string season in new[] { "current", "summary-only" })
+            await CommitChallengeAsync(context, new ChallengeObservation(ChallengeObservationId.New(), account.Id,
+                mode, season, null, null, DataCompleteness.Complete, [], At(2),
+                difficulty: good.Difficulty, medalCount: good.MedalCount,
+                spiralAbyssStatistics: good.SpiralAbyssStatistics, theaterStatistics: good.TheaterStatistics,
+                stygianStatistics: good.StygianStatistics));
+
+        var store = context.AtomicGacha;
+        var raw = await store.GetChallengeObservationPageAsync(new(account.Id, mode, Limit: 1));
+        Assert.Equal(4, raw.TotalCount);
+        var visible = await store.GetChallengeObservationPageAsync(new(account.Id, mode, Limit: 1, CompleteSeasonsOnly: true));
+        Assert.Equal(1, visible.TotalCount);
+        Assert.Equal(good.ObservationId, Assert.Single(visible.Items).ObservationId);
+        Assert.Empty((await store.GetChallengeObservationPageAsync(
+            new(account.Id, mode, Offset: 1, Limit: 1, CompleteSeasonsOnly: true))).Items);
+        Assert.Equal(good.ObservationId, (await store.GetCurrentChallengeEvidenceAsync(account.Id, mode, "current"))?.ObservationId);
+        Assert.Null(await store.GetCurrentChallengeEvidenceAsync(account.Id, mode, "summary-only"));
+
+        var state = CreateState(context);
+        await state.EnterAsync();
+        await state.SetModeAsync(mode);
+        Assert.Equal("current", Assert.Single(state.Snapshot.Seasons));
+        Assert.Equal(1, state.Snapshot.TotalCount);
+        var view = Assert.Single(state.Snapshot.Observations);
+        Assert.Equal(good.ObservationId.Value, view.ObservationId);
+        Assert.Contains(Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), view.CollectionTimeText);
+        Assert.Contains(view.DetailSections, section => section.PlainText.Length > 0);
+    }
+
     [Fact]
     public async Task NewSelection_CancelsPreviousQueryAndKeepsLatestSelection()
     {
@@ -161,8 +207,9 @@ public sealed class ChallengeHistoryStateTests
         (_, var account) = await Parents(context);
         ChallengeObservation ForPeriod(string id, DateTimeOffset start, DateTimeOffset fetched) => new(
             ChallengeObservationId.New(), account.Id, ChallengeMode.SpiralAbyss, id, start, start.AddDays(30),
-            DataCompleteness.Partial, Abyss(account.Id, id, Time, 3).SpiralAbyssFloors,
-            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: fetched, FetchedAt: fetched)));
+            DataCompleteness.Complete, Abyss(account.Id, id, start.AddDays(1), 3).SpiralAbyssFloors,
+            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: fetched, FetchedAt: fetched)),
+            spiralAbyssStatistics: new(1, 1, "9-1", 3));
         await CommitChallengeAsync(context, ForPeriod("current", Time.AddDays(-5), Time));
         await CommitChallengeAsync(context, ForPeriod("previous", Time.AddDays(-35), sameTime ? Time : Time.AddSeconds(2)));
         var state = CreateState(context);
@@ -212,55 +259,22 @@ public sealed class ChallengeHistoryStateTests
     }
 
     private static ChallengeObservation Abyss(
-        Guid accountId,
-        string seasonId,
-        DateTimeOffset occurredAt,
-        int stars) => new(
-        ChallengeObservationId.New(),
-        accountId,
-        ChallengeMode.SpiralAbyss,
-        seasonId,
-        null,
-        null,
-        DataCompleteness.Partial,
-        [
-            new SpiralAbyssFloorResult(
-                12,
-                DataCompleteness.Partial,
-                [
-                    new SpiralAbyssChamberResult(
-                        3,
-                        stars,
-                        OccurrenceTime.At(occurredAt, TimePrecision.Second)),
-                ]),
-        ],
-        new RecordProvenance(
-            DataOrigin.OfficialApi,
-            new RecordTimestamps(ObservedAt: occurredAt.AddMinutes(5))));
+        Guid accountId, string seasonId, DateTimeOffset occurredAt, int stars)
+    {
+        var time = OccurrenceTime.At(occurredAt, TimePrecision.Second);
+        SpiralAbyssBattleResult Half(int index) => new(index, time,
+            [new ChallengeParticipant(index.ToString(), "角色", null, 90, 5)], []);
+        return new(ChallengeObservationId.New(), accountId, ChallengeMode.SpiralAbyss, seasonId, null, null,
+            DataCompleteness.Complete, [new SpiralAbyssFloorResult(9, DataCompleteness.Complete,
+                [new SpiralAbyssChamberResult(1, stars, time, [Half(1), Half(2)])])],
+            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: occurredAt.AddMinutes(5))),
+            spiralAbyssStatistics: new(1, 1, "9-1", stars));
+    }
 
     private static ChallengeObservation Theater(
-        Guid accountId,
-        string seasonId,
-        DateTimeOffset occurredAt) => new(
-        ChallengeObservationId.New(),
-        accountId,
-        ChallengeMode.ImaginariumTheater,
-        seasonId,
-        null,
-        null,
-        DataCompleteness.Partial,
-        [],
-        new RecordProvenance(
-            DataOrigin.OfficialApi,
-            new RecordTimestamps(ObservedAt: occurredAt.AddMinutes(5))),
-        [
-            new ChallengeStageResult(
-                "第一幕",
-                score: 1,
-                OccurrenceTime.At(occurredAt, TimePrecision.Second)),
-        ],
-        difficulty: 4,
-        medalCount: 9);
+        Guid accountId, string seasonId, DateTimeOffset occurredAt) =>
+        CompleteChallengeFixture.Observation(ChallengeMode.ImaginariumTheater, accountId, seasonId,
+            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: occurredAt.AddMinutes(5))));
 
     private sealed class FirstPageSlowChallengeStore(
         IArchiveDomainHistoryStore inner) : IArchiveDomainHistoryStore

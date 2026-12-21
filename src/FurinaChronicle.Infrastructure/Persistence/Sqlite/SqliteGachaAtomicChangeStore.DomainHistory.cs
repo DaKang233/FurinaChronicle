@@ -449,6 +449,26 @@ public sealed partial class SqliteGachaAtomicChangeStore
             query.ObservedTo,
             typeKeyPrefix: query.SeasonId is null && query.Mode is not null);
         await database.InitializeAsync(cancellationToken);
+        if (query.CompleteSeasonsOnly)
+        {
+            // Eligibility depends on the entire immutable payload. Count and page in one
+            // ordered scan, keeping only the requested page. Machine exports use raw rows.
+            var items = new List<ChallengeObservation>(query.Limit);
+            int eligible = 0;
+            await database.Connection.RunInTransactionAsync(connection =>
+            {
+                foreach (var row in connection.DeferredQuery<ArchiveDomainFactRow>(
+                    $"SELECT SnapshotJson FROM ArchiveDomainFacts WHERE {where} " +
+                    "ORDER BY SequenceUtcTicks IS NULL, SequenceUtcTicks DESC, EntityId;", arguments))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var observation = DeserializeChallengeObservation(row.SnapshotJson);
+                    if (!ChallengeSeasonCoverage.IsComplete(observation)) continue;
+                    if (eligible++ >= query.Offset && items.Count < query.Limit) items.Add(observation);
+                }
+            });
+            return new(items, query.Offset, query.Limit, eligible);
+        }
         int total = await database.Connection.ExecuteScalarAsync<int>(
             $"SELECT COUNT(*) FROM ArchiveDomainFacts WHERE {where};",
             arguments);
@@ -519,9 +539,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 mode,
                 cancellationToken);
         return observations
-            .Where(item => item.SeasonId == seasonId)
-            .OrderByDescending(item => item.Completeness)
-            .ThenByDescending(item =>
+            .Where(item => item.SeasonId == seasonId && ChallengeSeasonCoverage.IsComplete(item))
+            .OrderByDescending(item =>
                 item.Provenance.Timestamps.ObservedAt?.UtcDateTime.Ticks ??
                 long.MinValue)
             .ThenByDescending(item => item.ObservationId.Value)

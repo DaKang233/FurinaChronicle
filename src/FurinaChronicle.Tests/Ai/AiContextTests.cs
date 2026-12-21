@@ -88,12 +88,15 @@ public sealed class AiContextTests
         await db.AtomicGacha.CommitItemObservationsAsync(new(OperationId.New(), DataChangeOperationKind.Refresh, DataOrigin.OfficialApi,
             "synthetic", time, time, snapshots, captureUndo: false));
         var challenge = new ChallengeObservation(ChallengeObservationId.New(), first.Id, ChallengeMode.ImaginariumTheater,
-            "PRIVATE_SEASON", null, null, DataCompleteness.Partial, [], provenance,
-            [new("PRIVATE_STAGE", 1, OccurrenceTime.Unknown,
+            "PRIVATE_SEASON", null, null, DataCompleteness.Complete, [], provenance,
+            [new("1", 1, OccurrenceTime.Unknown,
                 [new("10000089", "PRIVATE_PARTICIPANT", "https://private.example/icon", 90, 5, ChallengeParticipantOrigin.Trial, 2)],
-                ["PRIVATE_BUFF"])], 3, 7, theaterStatistics: new(maxRoundId: 10, totalUseTime: 900));
+                ["PRIVATE_BUFF"])], 3, 1, theaterStatistics: new(maxRoundId: 1, totalUseTime: 900, tarotFinishedCount: 0));
+        var summaryOnly = new ChallengeObservation(ChallengeObservationId.New(), first.Id, ChallengeMode.ImaginariumTheater,
+            "PRIVATE_STAGE", null, null, DataCompleteness.Complete, [], provenance, difficulty: 4, medalCount: 9,
+            theaterStatistics: new(maxRoundId: 10));
         await db.AtomicGacha.CommitChallengeObservationsAsync(new(OperationId.New(), DataChangeOperationKind.Refresh, DataOrigin.OfficialApi,
-            "synthetic", time, time, [challenge], captureUndo: false));
+            "synthetic", time, time, [challenge, summaryOnly], captureUndo: false));
         var result = await Builder(db).ExecuteAsync(new(archive.Id, first.Id, Datasets: AiDatasets.Items | AiDatasets.Challenges));
         var items = result.Evidence.Where(e => e.Fact.Dataset == "inventory").ToArray();
         Assert.Equal(2, items.Length);

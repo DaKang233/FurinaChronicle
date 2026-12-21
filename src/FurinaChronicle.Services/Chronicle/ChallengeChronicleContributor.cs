@@ -20,15 +20,18 @@ public sealed class ChallengeChronicleContributor
             throw new ArgumentException("Challenge observations must belong to the projected account.");
         }
 
-        var result = observations.Select(ObservationEntry).ToList();
-        foreach (IGrouping<string, ChallengeObservation> season in observations
+        ChallengeObservation[] eligible = observations.Where(ChallengeSeasonCoverage.IsComplete).ToArray();
+        var result = eligible.Select(ObservationEntry).ToList();
+        foreach (IGrouping<string, ChallengeObservation> season in eligible
                      .Where(item => item.Mode == ChallengeMode.SpiralAbyss)
                      .GroupBy(item => item.SeasonId, StringComparer.Ordinal))
         {
             var candidates = season.Select(item => (Item: item, Target: Target(item)))
                 .Where(item => item.Target is not null)
-                .OrderBy(item => item.Target!.CompletedAt.UtcStart)
-                .ThenBy(item => item.Item.Provenance.Timestamps.ObservedAt)
+                .OrderBy(item => item.Target!.CompletedAt.UtcStart is null)
+                .ThenBy(item => item.Target!.CompletedAt.UtcStart)
+                .ThenBy(item => item.Item.Provenance.Timestamps.ObservedAt ??
+                    item.Item.Provenance.Timestamps.FetchedAt ?? DateTimeOffset.MaxValue)
                 .ThenBy(item => item.Item.ObservationId.Value)
                 .ToArray();
             if (candidates.Length > 0)

@@ -9,7 +9,7 @@ namespace FurinaChronicle.Services.Chronicle;
 
 public static class ChronicleVersions
 {
-    public const int Projection = 1;
+    public const int Projection = 2;
     public const int Profile = 1;
     public const int Cursor = 1;
     public const string SpiralAbyssCompletionRule =

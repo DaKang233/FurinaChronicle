@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -182,8 +182,18 @@ public sealed class ChallengeHistoryState
         CancelActive();
         var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         active = linked;
+        bool switching = Snapshot.Mode != mode || Snapshot.SelectedArchiveId != preferredArchiveId ||
+            Snapshot.SelectedAccountId != preferredAccountId || Snapshot.SelectedSeasonId != selectedSeasonId;
         Set(Snapshot with
         {
+            Mode = mode,
+            Observations = switching ? [] : Snapshot.Observations,
+            SelectedObservationId = switching ? null : Snapshot.SelectedObservationId,
+            SelectedSeasonId = selectedSeasonId,
+            SeasonChoices = switching && selectedSeasonId is null ? [] : Snapshot.SeasonChoices,
+            Seasons = switching && selectedSeasonId is null ? [] : Snapshot.Seasons,
+            TotalCount = switching ? 0 : Snapshot.TotalCount,
+            EmptyMessage = string.Empty,
             IsBusy = true,
             Error = null,
             Status = "正在读取挑战观察…",
@@ -225,6 +235,7 @@ public sealed class ChallengeHistoryState
             var seasonChoices = new List<ChallengeSeasonChoice>();
             IReadOnlyList<Core.Challenges.ChallengeObservation> items = [];
             int total = 0;
+            bool hasOnlyUnqualified = false;
             if (accountId is Guid selectedAccount)
             {
                 IReadOnlyList<Core.Challenges.ChallengeObservation> all =
@@ -236,6 +247,9 @@ public sealed class ChallengeHistoryState
                 {
                     return;
                 }
+                bool hasSaved = all.Count > 0;
+                all = all.Where(Core.Challenges.ChallengeSeasonCoverage.IsComplete).ToArray();
+                hasOnlyUnqualified = hasSaved && all.Count == 0;
                 seasons = all
                     .GroupBy(item => item.SeasonId, StringComparer.Ordinal)
                     .Select(group => new
@@ -278,7 +292,7 @@ public sealed class ChallengeHistoryState
                                 mode,
                                 selected,
                                 Offset: offset,
-                                Limit: DefaultPageSize),
+                                Limit: DefaultPageSize, CompleteSeasonsOnly: true),
                             linked.Token);
                     items = page.Items;
                     total = page.TotalCount;
@@ -291,7 +305,7 @@ public sealed class ChallengeHistoryState
                                 mode,
                                 selected,
                                 Offset: offset,
-                                Limit: DefaultPageSize),
+                                Limit: DefaultPageSize, CompleteSeasonsOnly: true),
                             linked.Token);
                         items = page.Items;
                         total = page.TotalCount;
@@ -332,7 +346,8 @@ public sealed class ChallengeHistoryState
                 : accountChoices.Count == 0
                     ? "当前档案还没有游戏账号。请先在“档案与账号管理”中添加账号。"
                     : seasons.Length == 0
-                        ? $"该账号还没有{HistoryLabels.Mode(mode)}挑战观察。"
+                        ? hasOnlyUnqualified ? "已保存的观察缺少整期明细，请重新采集。原记录仍保留在备份中。"
+                            : $"该账号还没有{HistoryLabels.Mode(mode)}挑战观察。"
                         : views.Count == 0
                             ? "该期次没有可显示的历史观察。"
                             : string.Empty;

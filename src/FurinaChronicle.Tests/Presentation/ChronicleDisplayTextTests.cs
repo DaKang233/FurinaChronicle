@@ -1,7 +1,6 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
@@ -10,6 +9,7 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Chronicle;
 using FurinaChronicle.Services.HistoryDomains;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Presentation;
 
@@ -357,7 +357,7 @@ public sealed class ChronicleDisplayTextTests
     private static IReadOnlyList<ChronicleEntry> ChallengeEntries() =>
         new ChallengeChronicleContributor().Project(
             AccountId,
-            [Challenge(1, "season-1", 3, 20)]);
+            [CompletedAbyssFixture.Create(AccountId, "season-1", Time(3), Provenance(20))]);
 
     private static IReadOnlyList<ChronicleEntry> AchievementEntries() =>
         new AchievementChronicleContributor().Project(
@@ -411,34 +411,6 @@ public sealed class ChronicleDisplayTextTests
         null,
         coverage,
         DataCompleteness.Partial);
-
-    private static ChallengeObservation Challenge(
-        int suffix,
-        string season,
-        int completedSecond,
-        int observedSecond) => new(
-        new ChallengeObservationId(
-            Guid.Parse($"00000000-0000-4000-8000-{suffix:D12}")),
-        AccountId,
-        ChallengeMode.SpiralAbyss,
-        season,
-        null,
-        null,
-        DataCompleteness.Partial,
-        [
-            new SpiralAbyssFloorResult(
-                12,
-                DataCompleteness.Partial,
-                [
-                    new SpiralAbyssChamberResult(
-                        3,
-                        0,
-                        OccurrenceTime.At(
-                            Time(completedSecond),
-                            TimePrecision.Second)),
-                ]),
-        ],
-        Provenance(observedSecond));
 
     private static RecordProvenance Provenance(int second) => new(
         DataOrigin.OfficialApi,

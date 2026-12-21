@@ -273,7 +273,8 @@ public sealed record ChallengeObservationPageQuery(
     DateTimeOffset? ObservedFrom = null,
     DateTimeOffset? ObservedTo = null,
     int Offset = 0,
-    int Limit = 100);
+    int Limit = 100,
+    bool CompleteSeasonsOnly = false);
 
 public interface IArchiveDomainHistoryStore
 {
