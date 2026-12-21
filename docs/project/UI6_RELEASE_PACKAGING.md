@@ -6,7 +6,7 @@
 
 Windows 的默认产品入口是独立 WinUI 3 宿主 `FurinaChronicle.Windows`：
 
-- 发布形态：`win-x64`、self-contained、**unpackaged**（解压即用，无安装器）；
+- 发布形态：`win-x64`、self-contained、**unpackaged**，支持独立解压和按用户安装。两种方式使用同一个 WinUI 宿主。
 - 数据目录：默认直接使用与旧 MAUI Windows 宿主相同的生产数据库（就地读写）；首次启动只读校验、强制备份并确认接管；显式 `FURINA_UI1_DIRECTORY` 时进入隔离/测试模式；
 - 旧 MAUI Windows 宿主（`FurinaChronicle.App` 的 Windows 目标）**长期保留**，仅用于兼容性、基本功能查看与验证，不进入 CI 产物、没有专门 UI 优化；
 - 不改变应用标识 / `PublisherDisplayName` / `ApplicationId` / 打包身份，避免数据路径漂移。
@@ -30,7 +30,36 @@ pwsh -File .\eng\Publish-WinUI.ps1 -OutputDirectory .\artifacts\windows-winui\wi
 
 Windows CI 只产出一个 artifact：`FurinaChronicle-windows-win-x64-<commit>`（WinUI）；旧 MAUI 宿主仅保留源码供本地兼容性构建。
 
+## 签名安装包
+
+从可信的发布渠道取得安装程序。首次使用前，通过独立渠道核对安装程序的 SHA-256 和根证书指纹。未信任此私有根的 Windows 可能在启动安装程序前显示未知发布者。安装包内附的证书本身不能证明下载来源。
+
+| 项目 | 行为 |
+|---|---|
+| 证书链 | `Dakang233 Root CA` → `Dakang233 Code Signing Issuing CA 01` → `Dakang233`（FurinaChronicle Windows） |
+| 根证书 SHA-256 | `94135C0CF2716E9F7371C9CAFCF9DE242E1267B293E25F58AB6C28F8787A900D` |
+| 已有根证书 | 识别当前用户信任库及继承的计算机根证书，跳过授权提示，保留原有信任设置。 |
+| 缺少根证书 | 在安装程序文件前显示指纹和影响范围。用户同意后才写入当前用户的受信任根证书库。新记录的本地用途限定为代码签名，其他由该根签发的代码签名也会受到信任。 |
+| 取消或失败 | 拒绝、缺少根证书时使用静默安装、系统拒绝导入、证书指纹或 Windows 签名验证失败时均退出安装。 |
+| 安装与卸载 | 默认装到 `%LOCALAPPDATA%\Programs\FurinaChronicle\<四段版本号>`，添加开始菜单快捷方式和当前用户的卸载入口。卸载保留档案、备份、额外文件和共享证书信任。 |
+
+发布者在受信任的 Windows 构建机上使用 PowerShell 7.3+ 和 NSIS 3.13。先用 `Publish-WinUI.ps1 -NoArchive` 发布，再执行以下命令。输出目录须为新目录。
+
+```powershell
+./eng/New-WinUIInstaller.ps1 -PublishDirectory ./artifacts/windows-winui/win-x64 `
+    -ReleaseDirectory ./artifacts/windows-signed `
+    -PublicCertificates $publicDirectory -Signer $signCommand -MakeNsis $makeNsis
+```
+
+`$publicDirectory` 需要包含 `Dakang233-Root-CA.cer`、`Dakang233-Code-Signing-Issuing-CA-01.cer` 和 `Dakang233-FurinaChronicle-Windows.cer`。外部签名命令接受一个 PE 文件路径（包括 NSIS 生成的临时卸载程序），用 Windows 终端证书原地签名，嵌入中间证书，验证成功后返回 0。私钥由本机签名服务或命令管理，不能放进发布目录或仓库。
+
+脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途，随后签名入口程序、五个项目 DLL、安装程序及卸载程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
+
 ## 安装与升级
+
+安装版按版本并存。同一版本重新安装前先卸载该版本，选择新的空目录。Windows 的应用标识和数据目录保持不变。
+
+解压版使用以下流程。
 
 1. 将 zip 解压到独立版本目录（例如 `FurinaChronicle\0.10.0\`），不要覆盖正在运行的目录；
 2. 运行 `FurinaChronicle.Windows.exe`；
