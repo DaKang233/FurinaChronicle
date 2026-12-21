@@ -84,12 +84,21 @@ $executable = Get-ChildItem $outputPath -File -Filter "FurinaChronicle.Windows.e
 if (-not $executable) {
     throw "FurinaChronicle.Windows.exe was not produced under $outputPath."
 }
+foreach ($extension in 'exe', 'pri') {
+    $hostPath = Join-Path $outputPath "FurinaChronicle.Windows.$extension"
+    $importPath = Join-Path $outputPath "FurinaChronicle.Importer.$extension"
+    if (!(Test-Path -LiteralPath $importPath -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $hostPath).Hash -ne (Get-FileHash -LiteralPath $importPath).Hash) {
+        throw "Missing or inconsistent third-party import entry: $importPath"
+    }
+}
 
 $buildInfo = @(
     "Product: FurinaChronicle"
     "Host: FurinaChronicle.Windows (WinUI 3, default Windows host)"
     "Version: $versionPrefix (Phase $phaseLabel)"
     "Commit: $commit"
+    "Third-party import: FurinaChronicle.Importer.exe"
     "Configuration: $Configuration"
     "Runtime: $Runtime"
     "Packaging: unpackaged, self-contained"

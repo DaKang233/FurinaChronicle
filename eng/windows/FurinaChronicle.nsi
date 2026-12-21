@@ -16,6 +16,7 @@ SetCompressorDictSize 32
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FurinaChronicle-${VERSION}-x64"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define SHORTCUT "$SMPROGRAMS\${TITLE}.lnk"
+!define IMPORT_SHORTCUT "$SMPROGRAMS\${TITLE} - 第三方导入.lnk"
 Name "${TITLE}"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\FurinaChronicle\${VERSION}"
@@ -126,6 +127,7 @@ Section "FurinaChronicle"
   File /r "${PAYLOAD}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "${SHORTCUT}" "$INSTDIR\${APP}"
+  CreateShortcut "${IMPORT_SHORTCUT}" "$INSTDIR\FurinaChronicle.Importer.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${TITLE} (x64)"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Dakang233"
@@ -136,12 +138,26 @@ Section "FurinaChronicle"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
 
+; Opening an executable for writing fails while its image is mapped. Do not truncate it.
+!macro CheckHostAvailable Host
+  ${If} ${FileExists} "$INSTDIR\${Host}"
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\${Host}", i 0x40000000, i 7, p 0, i 3, i 0, p 0) p.r2'
+    ${If} $2 == -1
+      MessageBox MB_ICONSTOP "请退出 FurinaChronicle 和第三方导入程序后重试。" /SD IDOK
+      Abort
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p r2)'
+  ${EndIf}
+!macroend
+
 Section "Uninstall"
   SetRegView 64
   SetShellVarContext current
   ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
   StrCmp $0 "$INSTDIR" +2
     Abort
+  !insertmacro CheckHostAvailable "${APP}"
+  !insertmacro CheckHostAvailable "FurinaChronicle.Importer.exe"
   Delete "$INSTDIR\${APP}"
   IfFileExists "$INSTDIR\${APP}" 0 +3
     MessageBox MB_ICONSTOP "请退出 FurinaChronicle 后重试。" /SD IDOK
@@ -153,6 +169,7 @@ Section "Uninstall"
   ; Build-generated exact paths. Do not remove arbitrary files or user data.
   !include "${REMOVE_LIST}"
   Delete "${SHORTCUT}"
+  Delete "${IMPORT_SHORTCUT}"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

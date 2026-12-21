@@ -83,10 +83,17 @@ try {
     $certificates = New-Item -ItemType Directory -Path (Join-Path $payload 'Certificates')
     Copy-Item -LiteralPath $root, $issuer, $leaf -Destination $certificates.FullName
     Copy-Item -LiteralPath $root -Destination $release
+    $importer = Join-Path $payload 'FurinaChronicle.Importer.exe'
+    if ((Get-FileHash $importer).Hash -ne (Get-FileHash (Join-Path $payload $entry)).Hash -or
+        (Get-FileHash (Join-Path $payload 'FurinaChronicle.Importer.pri')).Hash -ne
+        (Get-FileHash (Join-Path $payload 'FurinaChronicle.Windows.pri')).Hash) {
+        throw 'Importer entry must use the same verified WinUI host.'
+    }
     foreach ($file in @($entry, 'FurinaChronicle.Windows.dll', 'FurinaChronicle.Core.dll',
         'FurinaChronicle.Infrastructure.dll', 'FurinaChronicle.Services.dll', 'FurinaChronicle.Presentation.dll')) {
         Invoke-PackageSigner (Join-Path $payload $file)
     }
+    Copy-Item -LiteralPath (Join-Path $payload $entry) -Destination $importer -Force
     Add-Content -LiteralPath (Join-Path $payload 'BUILD-INFO.txt') -Value @(
         "ProductVersion: $versionText"
         "Signer SHA-256: $leafHash"
