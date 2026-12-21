@@ -62,6 +62,19 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE."
 }
 
+# An installed font can hide a missing or stale app-local copy on the build machine.
+$fontAssets = @{
+    'NotoSansSC-Variable.ttf' = 'Assets/Fonts/NotoSansSC-Variable.ttf'
+    'OFL.txt'                 = 'Licenses/NotoSansSC-OFL.txt'
+}
+foreach ($asset in $fontAssets.GetEnumerator()) {
+    $original = Join-Path $repositoryRoot "assets/fonts/NotoSansSC/$($asset.Key)"
+    $published = Join-Path $outputPath $asset.Value
+    if ((Get-FileHash -LiteralPath $original).Hash -ne (Get-FileHash -LiteralPath $published).Hash) {
+        throw "Unexpected font or license in the Windows publish output: $($asset.Value)"
+    }
+}
+
 Copy-Item (Join-Path $repositoryRoot "README.md") $outputPath -Force
 Copy-Item (Join-Path $repositoryRoot "LICENSE.txt") $outputPath -Force
 Copy-Item (Join-Path $repositoryRoot "THIRD-PARTY-NOTICES.txt") $outputPath -Force

@@ -125,7 +125,16 @@ public sealed partial class AiPage : UserControl
         {
             if(block.Code){var code=Preview(block.Text);code.Height=double.NaN;code.MaxHeight=360;body.Children.Add(code);body.Children.Add(Button("复制代码",()=>{Copy(block.Text);return Task.CompletedTask;}));continue;}
             var text=new RichTextBlock{IsTextSelectionEnabled=true,TextWrapping=TextWrapping.Wrap,FontSize=block.Heading is >0 and <=6?20:14};var paragraph=new Paragraph();
-            foreach(var token in AiMarkdown.Inline(block.Text))paragraph.Inlines.Add(new Run{Text=token.Text,FontWeight=token.Bold||block.Heading>0?FontWeights.SemiBold:FontWeights.Normal,FontFamily=token.Code?new FontFamily("Consolas"):FontFamily});
+            foreach (var token in AiMarkdown.Inline(block.Text))
+            {
+                var run = new Run
+                {
+                    Text = token.Text,
+                    FontWeight = token.Bold || block.Heading > 0 ? FontWeights.SemiBold : FontWeights.Normal,
+                };
+                if (token.Code) run.FontFamily = new FontFamily("Consolas");
+                paragraph.Inlines.Add(run);
+            }
             text.Blocks.Add(paragraph);body.Children.Add(text);
         }
     }

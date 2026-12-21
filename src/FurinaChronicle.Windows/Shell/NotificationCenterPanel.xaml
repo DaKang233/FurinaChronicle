@@ -45,13 +45,13 @@
                     </StackPanel>
                     <Button
                         Grid.Column="1"
-                        Content="&#xE70E;"
-                        FontFamily="Segoe Fluent Icons"
                         Click="OnCollapseClicked"
                         Padding="6"
                         ToolTipService.ToolTip="收起通知中心"
                         AutomationProperties.Name="收起通知中心"
-                        AutomationProperties.AutomationId="Ui7CollapseNotifications" />
+                        AutomationProperties.AutomationId="Ui7CollapseNotifications">
+                        <FontIcon Glyph="&#xE70E;" FontSize="14" />
+                    </Button>
                 </Grid>
 
                 <ScrollViewer
@@ -135,12 +135,12 @@
                                             FontSize="11"
                                             AutomationProperties.Name="执行通知操作" />
                                         <Button
-                                            Content="&#xE711;"
-                                            FontFamily="Segoe Fluent Icons"
                                             Tag="{Binding Id}"
                                             Click="OnDismissClicked"
                                             Padding="6"
-                                            AutomationProperties.Name="移除通知" />
+                                            AutomationProperties.Name="移除通知">
+                                            <FontIcon Glyph="&#xE711;" FontSize="14" />
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>

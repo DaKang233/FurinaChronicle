@@ -1,5 +1,11 @@
 FurinaChronicle includes data derived from Snap.Metadata.
 
+Noto Sans SC (Windows only)
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+Distributed unmodified under the SIL Open Font License, Version 1.1.
+The complete license is included in Licenses/NotoSansSC-OFL.txt.
+Source: https://github.com/google/fonts/tree/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc
+
 The UI-0 Windows technical preview uses Microsoft Windows App SDK 2.5.1.
 Copyright (c) Microsoft Corporation. All rights reserved.
 Source: https://github.com/microsoft/WindowsAppSDK

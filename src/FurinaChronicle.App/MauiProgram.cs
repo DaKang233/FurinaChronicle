@@ -28,7 +28,11 @@ public static class MauiProgram
             })
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+#if WINDOWS
+                fonts.AddFont("NotoSansSC-Variable.ttf", "AppBody");
+#else
+                fonts.AddFont("OpenSans-Regular.ttf", "AppBody");
+#endif
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
 

@@ -9,5 +9,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:maui="using:Microsoft.Maui"
     xmlns:local="using:FurinaChronicle.App.WinUI">
-
+    <maui:MauiWinUIApplication.Resources>
+        <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///NotoSansSC-Variable.ttf#Noto Sans SC</FontFamily>
+    </maui:MauiWinUIApplication.Resources>
 </maui:MauiWinUIApplication>

@@ -33,6 +33,14 @@
     <Content Include="Assets\AppIcon\FurinaChronicle.ico"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\fonts\NotoSansSC\NotoSansSC-Variable.ttf"
+             Link="Assets\Fonts\NotoSansSC-Variable.ttf"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\fonts\NotoSansSC\OFL.txt"
+             Link="Licenses\NotoSansSC-OFL.txt"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

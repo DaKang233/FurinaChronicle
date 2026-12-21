@@ -2,6 +2,9 @@
 # Set default behavior to automatically normalize line endings.
 ###############################################################################
 * text=auto
+assets/fonts/**/*.ttf binary
+# Keep the upstream license byte-for-byte, including its original spacing.
+assets/fonts/NotoSansSC/OFL.txt text eol=lf whitespace=-blank-at-eol
 
 # Portable format fixtures and schemas have byte-sensitive examples.
 docs/specifications/schemas/*.json text eol=lf

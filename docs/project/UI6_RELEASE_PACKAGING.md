@@ -11,6 +11,8 @@ Windows 的默认产品入口是独立 WinUI 3 宿主 `FurinaChronicle.Windows`�
 - 旧 MAUI Windows 宿主（`FurinaChronicle.App` 的 Windows 目标）**长期保留**，仅用于兼容性、基本功能查看与验证，不进入 CI 产物、没有专门 UI 优化；
 - 不改变应用标识 / `PublisherDisplayName` / `ApplicationId` / 打包身份，避免数据路径漂移。
 
+Windows 界面的默认字体是 [Noto Sans SC](https://github.com/google/fonts/tree/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc)。仓库在 `assets/fonts/NotoSansSC/` 保留 Google Fonts 的可变字重字体和 SIL OFL 1.1 许可证，仅将文件名改为 `NotoSansSC-Variable.ttf`。WinUI 从 `Assets/Fonts/` 加载字体，许可证位于 `Licenses/NotoSansSC-OFL.txt`。安装版与便携版均不注册系统字体。发布脚本校验两个文件与源文件一致。兼容宿主只在 Windows 目标打包该字体，Android 沿用 Open Sans。
+
 决定与约束见 [UI-6 生产切换评审](UI6_PRODUCTION_SWITCH_REVIEW.md)；生产库就地使用、凭据重新授权、
 单实例与旧宿主检测、备份与回退验收完成前，不得把默认行为切换到生产目录。
 
