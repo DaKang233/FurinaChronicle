@@ -30,14 +30,16 @@ public sealed class WindowsFilePickerService : IFilePickerService
     public async Task<StorageFile?> PickOpenFileAsync(string extension)
     {
         if (owner is null) return null;
-        var picker = new FileOpenPicker
+        // Keep both file pickers usable when the desktop host is elevated.
+        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(owner.AppWindow.Id)
         {
-            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-            ViewMode = PickerViewMode.List
+            SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
+            ViewMode = Microsoft.Windows.Storage.Pickers.PickerViewMode.List
         };
         picker.FileTypeFilter.Add(extension);
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(owner));
-        return await picker.PickSingleFileAsync();
+        var result = await picker.PickSingleFileAsync();
+        if (string.IsNullOrEmpty(result?.Path)) return null;
+        return await StorageFile.GetFileFromPathAsync(result.Path);
     }
 
     public async Task<StorageFile?> PickSaveFileAsync(
@@ -46,10 +48,20 @@ public sealed class WindowsFilePickerService : IFilePickerService
         string extension)
     {
         if (owner is null) return null;
-        var picker = new FileSavePicker { SuggestedFileName = suggestedName };
+        // The Windows App SDK picker also works when the desktop host is elevated.
+        var picker = new Microsoft.Windows.Storage.Pickers.FileSavePicker(owner.AppWindow.Id)
+        {
+            SuggestedFileName = suggestedName,
+            DefaultFileExtension = extension,
+            ShowOverwritePrompt = true
+        };
         picker.FileTypeChoices.Add(typeLabel, new List<string> { extension });
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(owner));
-        return await picker.PickSaveFileAsync();
+        var result = await picker.PickSaveFileAsync();
+        if (string.IsNullOrEmpty(result?.Path)) return null;
+        // This picker only supplies a destination path. Leave any existing contents
+        // intact until the caller is ready to write its completed export.
+        var folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(result.Path)!);
+        return await folder.CreateFileAsync(Path.GetFileName(result.Path), CreationCollisionOption.OpenIfExists);
     }
 
     public async Task<StorageFolder?> PickFolderAsync()
