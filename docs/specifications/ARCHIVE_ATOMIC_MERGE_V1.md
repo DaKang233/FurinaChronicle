@@ -16,7 +16,7 @@ Tombstone marker/version、容量确认和唯一名称约束。staging 的包指
 逻辑提交，但任一步失败都整体回滚：
 
 1. 新父实体和必要的目标本地身份别名；
-2. Gacha、物品观察、手工获取和挑战当前事实；
+2. Gacha、物品观察、手工获取、挑战当前事实及 Archive 1.1 的旅行者札记月份；
 3. Archive 中保留的 Gacha／手工获取来源 Revision；
 4. 经确认的 Tombstone 重引入、白名单设置和适用的 Undo 材料；
 5. OperationHistory、OperationCommitResult 和 Archive Restore Receipt／映射。
@@ -26,6 +26,8 @@ Tombstone marker/version、容量确认和唯一名称约束。staging 的包指
 本地版本令牌。
 
 ## Undo 和 NoOp
+
+札记按目标账号和年月比较完整观察，包含采集时间、全部明细的顺序和重复次数。完全相同跳过，内容不同报告冲突。新增札记月份不支持 Undo，实际写入时按整次不可撤销确认，重复合并不会新增记录。旧版 Archive 1.0 不生成札记写入或移除计划。
 
 只有 Plan 已判定为纯既有父实体上的当前事实新增，且实时容量允许完整捕获材料时，整个
 跨档案操作才可撤销。任何不可撤销子项使整个操作不可撤销，不能拆成多个伪操作。

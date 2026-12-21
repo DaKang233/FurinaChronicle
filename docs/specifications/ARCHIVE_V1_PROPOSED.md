@@ -4,7 +4,7 @@
 
 格式标识：`furina-archive`
 
-内部格式版本：`1.0`
+当前写入 `1.1`，可读取 `1.0` 和 `1.1`。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
 ## 用途
 
@@ -20,7 +20,7 @@ Archive v1 在 Windows 与 Android 之间迁移已支持领域的逻辑事实和
 - `checksums.sha256` 按路径 Ordinal 升序列出除自身外的每个条目，格式为小写十六进制 SHA-256、两个空格和路径，以 LF 结尾。
 - 校验和只用于损坏检测，不证明作者、可信来源或文件新旧。
 
-首版布局：
+1.1 布局
 
 ```text
 manifest.json
@@ -29,18 +29,21 @@ datasets/gacha/<account_ref>/gacha.uigf.json
 datasets/gacha/history.v1.ndjson
 datasets/domain/<archive_ref>/character-weapon-history.v1.json
 datasets/domain/<archive_ref>/challenge-history.v1.json
+datasets/travelers-diary.v1.ndjson
 settings/portable.v1.json
 checksums.sha256
 ```
 
-Manifest 声明实际存在的条目；没有对应事实时不要求空领域文件。空档案和空账号仍由 catalog 表达。
+Manifest 声明实际存在的条目。1.1 必须声明并写入札记条目，零个月份时条目长度为零。空档案和空账号仍由 catalog 表达。
 
 ## manifest.json
+
+以下节选演示数据集描述符和空札记，正式清单还包含设置和其他领域的描述符。各条目真实长度由 Writer 计算。
 
 ```json
 {
   "format": "furina-archive",
-  "format_version": "1.0",
+  "format_version": "1.1",
   "generated_at": "2026-10-23T12:00:00+00:00",
   "generator": {
     "app": "FurinaChronicle",
@@ -51,14 +54,14 @@ Manifest 声明实际存在的条目；没有对应事实时不要求空领域�
   },
   "declared_scope": {
     "kind": "all_archives",
-    "archive_refs": [
+    "archive_references": [
       "00000000-0000-0000-0000-000000000101"
     ],
     "completeness_assertion": "supported_logical_scope"
   },
   "datasets": [
     {
-      "dataset_ref": "catalog",
+      "dataset_reference": "catalog",
       "kind": "archive-catalog",
       "format": "furina-archive-catalog",
       "format_version": "1.0",
@@ -72,7 +75,7 @@ Manifest 声明实际存在的条目；没有对应事实时不要求空领域�
       "uncompressed_length": 1024
     },
     {
-      "dataset_ref": "gacha-history",
+      "dataset_reference": "gacha-history",
       "kind": "gacha-history",
       "format": "furina-archive-gacha-history",
       "format_version": "1.0",
@@ -83,6 +86,16 @@ Manifest 声明实际存在的条目；没有对应事实时不要求空领域�
         "revisions": 1
       },
       "uncompressed_length": 2048
+    },
+    {
+      "dataset_reference": "travelers-diary",
+      "kind": "travelers-diary",
+      "format": "furina-travelers-diary",
+      "format_version": "1.0",
+      "required": true,
+      "paths": ["datasets/travelers-diary.v1.ndjson"],
+      "record_counts": { "months": 0, "entries": 0 },
+      "uncompressed_length": 0
     }
   ],
   "portable_settings_path": "settings/portable.v1.json",
@@ -177,6 +190,15 @@ before／after 使用完整版本化 Gacha fact DTO；示例为便于阅读而�
 
 如复用现有 JSON 字节会产生重复父对象真相，8C.1 Codec 应在逻辑模型层归一化并验证两处内容完全一致；后续 major 可以消除冗余，但 v1 不允许冲突时任选一份。
 
+## 旅行者札记
+
+整个容器使用一个必需数据集。每个非空行恰好一份月报，使用 UTF-8 和 LF 结尾，包括最后一行。见[单行 Schema](schemas/archive-travelers-diary-v1.schema.json)和[合成示例](examples/archive-travelers-diary-history-v1.json)。条目长度、校验和、月份数与明细笔数均须核对。
+
+- 通过 `archive_reference`、`account_reference`、`role_identity_reference` 核对目录中的归属关系和已解析角色。账号和年月组合唯一。同一 UID 位于不同档案时独立保存。
+- 业务范围包括所有本地保存月份。`as_of` 为官方统计日，`fetched_at` 保留七位小数及偏移，`entries[].time` 为未转换时区的当地时间，精度到秒。金额、上月比较、当日与前日、环比及等级逐项保留。
+- `sources` 保留原石官方来源。两种币种的 `entries` 按原顺序和出现次数保存，明细逐币种加总及原石分类加总须分别与月报一致。摩拉分布按来源编号与描述重算。同秒同额奖励不去重。
+- 1.0 包不得出现该数据集。读取旧版时保留“未覆盖札记”的信息，不能生成清空本地札记的操作。1.1 缺失必需条目时直接拒绝。覆盖范围内的替换遵循[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
+
 ## portable settings v1
 
 ```json
@@ -239,6 +261,7 @@ Validate requested scope
 | Manifest | 2 MiB |
 | Checksums | 4 MiB |
 | 单个 JSON／NDJSON 条目 | 512 MiB |
+| 单份札记月报 NDJSON 行 | 64 MiB |
 | 总展开字节 | 2 GiB |
 | JSON 深度 | 32 |
 | 档案数 | 1024 |
@@ -251,10 +274,10 @@ Validate requested scope
 
 ## 版本派发
 
-- Archive Reader 只支持 major 1；future major 在载荷读取和数据库写入前拒绝。
+- Archive Reader 仅接受精确版本 `1.0` 和 `1.1`，未知版本在载荷读取和数据库写入前拒绝。
 - Dataset 各自派发版本；未知必需 Dataset 拒绝。
 - 未知可选 Dataset 经完整路径／长度／哈希检查后报告 `UnsupportedOptionalDataset`，默认不进入恢复。
-- v1 没有 v0 Migrator；未来旧版迁移是确定性的显式步骤。
+- `ArchiveVersionDispatcher.IncludesTravelersDiary` 与 `ArchiveDiaryCodec.ResolveDataset` 将 1.0 派发到无札记覆盖的暂存视图。已支持的其他数据集仍按原子版本读取，旧包不作原地改写。
 
 ## 8C.0／8C.1 支持范围
 

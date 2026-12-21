@@ -44,6 +44,7 @@
 | D37 | 挑战 Portable 1.1 接受三类模式并携带阶段级阵容／增益／敌人与难度／奖章；旧 1.0 可读、无 Migrator；Chronicle 完成节点仍只由深境螺旋 12-3 规则产生 | Accepted | ADR 0024 |
 | D38 | 匿名化应用遥测可默认开启并可关闭；涉及用户本身的数据由用户逐次主动上传 | Accepted | [ADR 0025](0025-anonymous-telemetry-and-user-upload.md)，维护者确认 |
 | D39 | 旅行者札记保留原石、摩拉逐笔收入，按官方月份核验和保存，区分官方分类与本地统计 | Accepted | [ADR 0033](0033-travelers-diary.md) |
+| D40 | Archive 1.1 对旅行者札记按月无损备份与恢复，1.0 的缺省领域保留本地记录 | Accepted | [ADR 0034](0034-travelers-diary-archive.md) |
 
 当前工作包契约和后期服务决策集中记录在 [OPEN_QUESTIONS.md](../project/OPEN_QUESTIONS.md)，按实施时点闭合，不得由 Agent 静默改变语义。D19、D20 的核心决定及既有产品行为继续 Accepted；D21 收敛依赖关系，不冻结 Chronicle Draft 的字段或未来同步协议。
 

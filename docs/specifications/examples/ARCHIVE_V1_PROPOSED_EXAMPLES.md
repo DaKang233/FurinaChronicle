@@ -2,7 +2,9 @@
 
 状态：Accepted review fixture；不是可导入生产库的已发布样本
 
-这些示例固定审查语义，不固定 ZIP 字节顺序。8C.1 自动化由正式 Writer 在测试期间生成机器 fixture，并由正式 Reader 重新读取；仓库不手工维护可能与实现分叉的“黄金 ZIP”。
+这些示例固定审查语义，不固定 ZIP 字节顺序。当前版本由正式 Writer 在测试期间生成并由正式 Reader 重新读取。兼容性测试另保留由旧签名版本的 Writer 生成的 [1.0 合成备份](archive-1.0-legacy.fca)，含一条抽卡记录。合并、账号替换和整档替换均须保留目标札记。
+
+Archive 1.1 增加[札记单行示例](archive-travelers-diary-history-v1.json)，由[札记 Schema](../schemas/archive-travelers-diary-v1.schema.json)约束。示例含两笔同秒相同的原石奖励及两笔来源编号相同而描述不同的摩拉奖励。
 
 ## M01：最小完整逻辑 Archive
 
@@ -19,6 +21,7 @@
 manifest.json
 datasets/catalog.v1.json
 datasets/gacha/history.v1.ndjson
+datasets/travelers-diary.v1.ndjson
 settings/portable.v1.json
 checksums.sha256
 ```

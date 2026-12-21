@@ -18,6 +18,8 @@ Accepted [ADR 0021](../decisions/0021-logical-archive-v1-fidelity.md) 为避免�
 
 全量备份使用逻辑数据，不把 SQLite 文件作为跨平台公开契约。可重建缓存和设备设置默认不进入备份。
 
+默认导出 Archive 1.1，包含范围内每个账号的全部旅行者札记月报和逐笔收入，离线恢复后可按原明细重算摩拉分布。合并时同月内容不同会报告冲突。选择札记领域替换会按备份重建该账号的所有月份，预览列明将移除的本地月份。旧版 1.0 没有札记覆盖，保留已有记录，并阻止会连带删除札记的账号移除。独立 Portable 仍不含札记，Markdown 月报仅供阅读。见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
+
 ## 设置分类
 
 - Portable：语言、统计偏好、数据保留策略、`RequireUniqueArchiveNames`、撤销次数设置和可跨端布局。

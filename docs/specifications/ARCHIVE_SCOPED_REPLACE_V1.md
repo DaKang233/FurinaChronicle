@@ -27,6 +27,9 @@ ReplaceSelection
 - `item-observation`：物品／角色／武器状态观察；
 - `manual-acquisition`：手工获取当前事实与 Revision；
 - `challenge-observation`：挑战观察历史。
+- `travelers-diary` 仅在 Archive 1.1 中可选，范围为该账号全部札记月份与逐笔明细。目标独有的月份在预览列出，确认替换后移除。若该领域明确为空，替换会清空所选账号的札记。
+
+Archive 1.0 的档案、账号选择只展开到旧版覆盖的四个领域。旧包不能单独选择札记。对于未被映射的目标账号，若删除会连带移除未覆盖的札记，则预览报告冲突并在事务中再次拦截。
 
 选择必须至少一项、引用当前 staging、两两不重叠。Archive 选择覆盖其后代，Account 选择
 覆盖该账号全部 Domain；同时给出祖先和后代是无效请求，不自动折叠。
