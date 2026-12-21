@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -39,6 +40,17 @@ internal sealed class MemoryArchiveRestoreDataSource(
 
     public Dictionary<Guid, List<ChallengeObservation>>
         ChallengeObservations { get; } = [];
+
+    public Dictionary<Guid, List<DiaryMonth>> DiaryMonths { get; } = [];
+
+    public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+        Guid accountReference, CancellationToken cancellationToken = default) =>
+        ReadAsync(DiaryMonths, accountReference, cancellationToken);
+
+    public Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+        Guid accountReference, int yearMonth, CancellationToken cancellationToken = default) =>
+        FindOneAsync(DiaryMonths, accountReference, m => m.YearMonth == yearMonth,
+            ArchiveRestoreSemanticDigest.ForDiaryMonth, cancellationToken);
 
     public IAsyncEnumerable<GachaRecord> ReadGachaRecordsAsync(
         Guid accountReference,

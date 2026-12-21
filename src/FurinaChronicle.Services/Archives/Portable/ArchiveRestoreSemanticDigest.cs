@@ -7,6 +7,7 @@ using System.Text.Json;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 
@@ -123,6 +124,14 @@ public static class ArchiveRestoreSemanticDigest
         value.StygianStatistics,
         value.MultiplayerStages,
         value.Provenance,
+    });
+
+    public static string ForDiaryMonth(DiaryMonth value) => Compute(new
+    {
+        value.Year, value.Month, value.AsOf,
+        value.Total, value.Previous, value.Today, value.Yesterday,
+        value.PrimogemsLevel, value.PrimogemsRate, value.MoraRate,
+        value.Sources, value.Entries, value.FetchedAt,
     });
 
     private static string Compute<T>(T value)

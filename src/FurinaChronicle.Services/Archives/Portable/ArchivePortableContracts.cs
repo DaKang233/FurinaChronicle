@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 
@@ -42,6 +43,10 @@ public interface IArchiveExportSnapshot : IAsyncDisposable
             CancellationToken cancellationToken = default);
 
     IAsyncEnumerable<ChallengeObservation> ReadChallengeObservationsAsync(
+        Guid accountReference,
+        CancellationToken cancellationToken = default);
+
+    IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
         Guid accountReference,
         CancellationToken cancellationToken = default);
 }

@@ -80,6 +80,7 @@ public sealed partial class PlanArchiveRestore(
                 archiveMappings,
                 accountMappings,
                 facts,
+                conflicts,
                 cancellationToken);
 
         IReadOnlyList<ArchiveRestoreActiveTombstone> activeTombstones =
@@ -98,7 +99,8 @@ public sealed partial class PlanArchiveRestore(
                 request, archiveMappings, accountMappings, tombstones, settings, undo);
         ArchiveRestorePreview preview = BuildPreview(
             archiveMappings, accountMappings, facts, removals, accountRemovals,
-            conflicts, tombstones);
+            conflicts, tombstones,
+            GetCoveredDomains(request).Contains(ArchiveReplaceDomain.TravelersDiary));
         var resources = new ArchiveRestoreResourceEstimate(
             request.Package.ContainerLength,
             request.Package.StagingLength,

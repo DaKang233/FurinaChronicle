@@ -7,6 +7,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Presentation.Management;
@@ -62,7 +63,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             ArchiveTransferActionResult open = await targetState.OpenPackageAsync(exportPath);
             Assert.True(open.Succeeded, open.Message);
             Assert.NotNull(targetState.Snapshot.Plan);
-            Assert.Contains("Archive v1.0", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Archive v1.1", targetState.Snapshot.PackageSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);
             Assert.All(
                 targetState.Snapshot.Plan!.Archives,
@@ -877,6 +878,17 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             inner.ReadChallengeObservationsAsync(accountReference, cancellationToken);
+
+        public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            inner.ReadDiaryMonthsAsync(accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+            Guid accountReference,
+            int yearMonth,
+            CancellationToken cancellationToken = default) =>
+            inner.FindDiaryMonthAsync(accountReference, yearMonth, cancellationToken);
 
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
             FindGachaRecordsAsync(

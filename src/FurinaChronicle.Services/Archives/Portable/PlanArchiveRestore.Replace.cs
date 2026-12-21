@@ -1,10 +1,12 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
 
@@ -14,6 +16,18 @@ public sealed partial class PlanArchiveRestore
 {
     private static readonly IReadOnlySet<ArchiveReplaceDomain> AllReplaceDomains =
         Enum.GetValues<ArchiveReplaceDomain>().ToHashSet();
+
+    private static readonly IReadOnlySet<ArchiveReplaceDomain> LegacyReplaceDomains =
+        AllReplaceDomains.Where(domain => domain != ArchiveReplaceDomain.TravelersDiary)
+            .ToHashSet();
+
+    // Archive 1.0 makes no assertion about diary months. An implicit archive or
+    // account selection covers only the domains its format could have contained.
+    private static IReadOnlySet<ArchiveReplaceDomain> GetCoveredDomains(
+        ArchiveRestorePlanRequest request) =>
+        ArchiveVersionDispatcher.IncludesTravelersDiary(request.Package.Summary.Manifest.FormatVersion)
+            ? AllReplaceDomains
+            : LegacyReplaceDomains;
 
     private static void ValidateReplaceSelections(ArchiveRestorePlanRequest request)
     {
@@ -143,7 +157,7 @@ public sealed partial class PlanArchiveRestore
     {
         if (request.Mode == ArchiveRestoreMode.Merge)
         {
-            return AllReplaceDomains;
+            return GetCoveredDomains(request);
         }
         var result = new HashSet<ArchiveReplaceDomain>();
         foreach (ArchiveReplaceSelection selection in
@@ -157,7 +171,7 @@ public sealed partial class PlanArchiveRestore
                 selection.Kind == ArchiveReplaceScopeKind.Account &&
                 selection.SourceAccountReference == sourceAccountReference)
             {
-                result.UnionWith(AllReplaceDomains);
+                result.UnionWith(GetCoveredDomains(request));
             }
             else if (selection.Kind == ArchiveReplaceScopeKind.Domain &&
                      selection.SourceAccountReference ==
@@ -175,6 +189,13 @@ public sealed partial class PlanArchiveRestore
         Guid sourceArchiveReference,
         ArchiveReplaceDomain domain)
     {
+        if (domain == ArchiveReplaceDomain.TravelersDiary)
+        {
+            return GetCoveredDomains(request).Contains(domain) &&
+                request.Package.Summary.Manifest.Datasets.Any(item =>
+                    item is { DatasetReference: "travelers-diary", Kind: "travelers-diary",
+                        Format: "furina-travelers-diary", FormatVersion: "1.0", Required: true });
+        }
         if (request.Mode == ArchiveRestoreMode.Merge)
         {
             return true;
@@ -210,11 +231,14 @@ public sealed partial class PlanArchiveRestore
                  request.ReplaceSelections!.GroupBy(item =>
                      item.SourceArchiveReference))
         {
-            IReadOnlySet<ArchiveReplaceDomain> domains = group.Any(item =>
-                item.Kind is ArchiveReplaceScopeKind.Archive or
-                    ArchiveReplaceScopeKind.Account)
-                ? AllReplaceDomains
-                : group.Select(item => item.Domain!.Value).ToHashSet();
+            HashSet<ArchiveReplaceDomain> domains = group
+                .Where(item => item.Kind == ArchiveReplaceScopeKind.Domain)
+                .Select(item => item.Domain!.Value).ToHashSet();
+            if (group.Any(item => item.Kind is ArchiveReplaceScopeKind.Archive or
+                    ArchiveReplaceScopeKind.Account))
+            {
+                domains.UnionWith(GetCoveredDomains(request));
+            }
             foreach (ArchiveReplaceDomain domain in domains)
             {
                 if (IsReplaceDatasetDeclared(
@@ -241,6 +265,7 @@ public sealed partial class PlanArchiveRestore
             IReadOnlyList<ArchiveRestoreArchiveMapping> archiveMappings,
             IReadOnlyList<ArchiveRestoreAccountMapping> accountMappings,
             IReadOnlyList<ArchiveRestoreFactPlan> sourceFacts,
+            ICollection<ArchiveRestoreConflict> conflicts,
             CancellationToken cancellationToken)
     {
         if (request.Mode != ArchiveRestoreMode.Replace)
@@ -283,6 +308,7 @@ public sealed partial class PlanArchiveRestore
             }
         }
 
+        IReadOnlySet<ArchiveReplaceDomain> coveredDomains = GetCoveredDomains(request);
         foreach (ArchiveRestoreArchiveMapping archiveMapping in
                  archiveMappings.Where(mapping =>
                      mapping.Kind ==
@@ -292,7 +318,7 @@ public sealed partial class PlanArchiveRestore
                              mapping.SourceArchiveReference &&
                          selection.Kind == ArchiveReplaceScopeKind.Archive)))
         {
-            if (!AllReplaceDomains.All(domain => IsReplaceDatasetDeclared(
+            if (!coveredDomains.All(domain => IsReplaceDatasetDeclared(
                     request,
                     archiveMapping.SourceArchiveReference,
                     domain)))
@@ -314,10 +340,22 @@ public sealed partial class PlanArchiveRestore
                      targetArchive.Accounts.Where(item =>
                          !mappedAccounts.Contains(item.AccountReference)))
             {
+                if (!coveredDomains.Contains(ArchiveReplaceDomain.TravelersDiary) &&
+                    await target.HasTravelersDiaryAsync(
+                        targetAccount.AccountReference,
+                        cancellationToken))
+                {
+                    conflicts.Add(new ArchiveRestoreConflict(
+                        ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval,
+                        "Archive 1.0 cannot remove a target-only account containing Traveler's Diary data.",
+                        archiveMapping.SourceArchiveReference));
+                    continue;
+                }
+
                 accountRemovals.Add(new ArchiveRestoreAccountRemoval(
                     targetArchiveId,
                     targetAccount.AccountReference));
-                foreach (ArchiveReplaceDomain domain in AllReplaceDomains)
+                foreach (ArchiveReplaceDomain domain in coveredDomains)
                 {
                     await AddTargetDomainRemovalsAsync(
                         target,
@@ -414,6 +452,16 @@ public sealed partial class PlanArchiveRestore
                         ArchiveRestoreFactKind.ChallengeObservation,
                         value.ObservationId.ToString(),
                         ArchiveRestoreSemanticDigest.ForChallenge(value));
+                }
+                break;
+            case ArchiveReplaceDomain.TravelersDiary:
+                await foreach (DiaryMonth value in target
+                    .ReadDiaryMonthsAsync(targetAccountId, cancellationToken))
+                {
+                    Add(
+                        ArchiveRestoreFactKind.DiaryMonth,
+                        value.YearMonth.ToString("D6", CultureInfo.InvariantCulture),
+                        ArchiveRestoreSemanticDigest.ForDiaryMonth(value));
                 }
                 break;
             default:

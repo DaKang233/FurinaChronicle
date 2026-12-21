@@ -12,10 +12,12 @@ public sealed partial class PlanArchiveRestore
         IReadOnlyList<ArchiveRestoreTargetFactRemoval> removals,
         IReadOnlyList<ArchiveRestoreAccountRemoval> accountRemovals,
         IReadOnlyList<ArchiveRestoreConflict> conflicts,
-        IReadOnlyList<ArchiveRestoreTombstoneHit> tombstones)
+        IReadOnlyList<ArchiveRestoreTombstoneHit> tombstones,
+        bool includesDiary)
     {
         ArchiveRestoreDatasetPreview[] datasets = Enum
             .GetValues<ArchiveRestoreFactKind>()
+            .Where(kind => includesDiary || kind != ArchiveRestoreFactKind.DiaryMonth)
             .Select(kind => new ArchiveRestoreDatasetPreview(
                 kind,
                 facts.LongCount(item => item.Kind == kind && item.Action is

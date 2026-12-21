@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.History;
@@ -31,6 +32,7 @@ public enum ArchiveReplaceDomain
     ItemObservation = 2,
     ManualAcquisition = 3,
     ChallengeObservation = 4,
+    TravelersDiary = 5,
 }
 
 public sealed record ArchiveReplaceSelection(
@@ -148,6 +150,7 @@ public enum ArchiveRestoreFactKind
     ManualAcquisition = 4,
     ManualAcquisitionRevision = 5,
     ChallengeObservation = 6,
+    DiaryMonth = 7,
 }
 
 public enum ArchiveRestoreFactAction
@@ -192,6 +195,7 @@ public enum ArchiveRestoreConflictCode
     RevisionDifference = 6,
     SettingsConflict = 7,
     UnsupportedPartialRestore = 8,
+    TravelersDiaryAccountRemoval = 9,
 }
 
 public sealed record ArchiveRestoreConflict(
@@ -373,6 +377,11 @@ public sealed record ArchiveIndexedFact<T>(
 
 public interface IArchiveRestoreDataSource : IArchiveExportSnapshot
 {
+    Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+        Guid accountReference,
+        int yearMonth,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
         FindGachaRecordsAsync(
             Guid accountReference,
@@ -424,6 +433,10 @@ public interface IArchiveRestoreTargetSnapshot : IArchiveRestoreDataSource
     string StateToken { get; }
 
     long SnapshotLength { get; }
+
+    Task<bool> HasTravelersDiaryAsync(
+        Guid accountReference,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ArchiveRestoreActiveTombstone>>
         FindActiveTombstonesAsync(

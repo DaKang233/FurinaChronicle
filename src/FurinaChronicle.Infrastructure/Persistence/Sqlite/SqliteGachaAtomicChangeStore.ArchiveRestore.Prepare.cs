@@ -17,6 +17,9 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite;
 
 public sealed partial class SqliteGachaAtomicChangeStore
 {
+    internal const string HasTravelersDiarySql =
+        "SELECT EXISTS(SELECT 1 FROM TravelersDiaryMonths WHERE GameAccountId = ?);";
+
     private PreparedArchiveRestore PrepareArchiveRestore(
         SQLiteConnection connection,
         ArchiveRestoreApplyRequest request,
@@ -25,6 +28,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
         PreparedArchiveParents parents = PrepareArchiveParents(
             connection,
             request);
+        var diary = PrepareArchiveDiary(connection, request, parents, materialized);
         var gacha = new List<PreparedMutation>();
         var items = new List<PreparedDomainMutation>();
         var manuals = new List<PreparedDomainMutation>();
@@ -66,6 +70,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 parents.TargetRoleIds[item.Plan.SourceAccountReference];
             switch (item.Plan.Kind)
             {
+                case ArchiveRestoreFactKind.DiaryMonth:
+                    // Already prepared together with the cross-role account removal guard.
+                    break;
                 case ArchiveRestoreFactKind.GachaCurrent:
                     PrepareArchiveGacha(
                         connection,
@@ -130,6 +137,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
         }
         foreach (ArchiveRestoreTargetFactRemoval removal in
                  request.Plan.Removals.Where(item => item.Kind is not
+                     ArchiveRestoreFactKind.DiaryMonth and not
                      ArchiveRestoreFactKind.GachaRevision and not
                      ArchiveRestoreFactKind.ManualAcquisitionRevision))
         {
@@ -158,12 +166,12 @@ public sealed partial class SqliteGachaAtomicChangeStore
             parents.AliasesToInsert.Count > 0 || revisions.Count > 0 ||
             tombstones.Length > 0 || settingsChange;
         bool undoCandidate = request.Plan.Undo.IsEligibleCandidate &&
-            !infrastructureChange;
+            !infrastructureChange && diary.Count == 0;
         bool undoEligible = undoCandidate &&
             parents.NewArchiveUndoSettings.Count == 0 &&
             affectedArchives.All(id => ReadUndoLimit(connection, id) > 0);
         int factCount = gacha.Count + items.Count + manuals.Count +
-            challenges.Count + revisions.Count + revisionRemovals.Count;
+            challenges.Count + revisions.Count + revisionRemovals.Count + diary.Count;
         int infrastructureCount = parents.ArchivesToInsert.Count +
             parents.AccountsToInsert.Count +
             parents.IdentitiesToInsert.Count +
@@ -176,7 +184,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
             items.Concat(manuals).Concat(challenges)
                 .Sum(item => ArchiveUtf8Bytes(item.BeforeSnapshotJson) +
                     ArchiveUtf8Bytes(item.AfterSnapshotJson)) +
-            revisions.Sum(item => EstimateArchiveRevisionBytes(item.Value));
+            revisions.Sum(item => EstimateArchiveRevisionBytes(item.Value)) +
+            diary.Sum(item => (long)ArchiveUtf8Bytes(item.After?.Payload) + item.BeforeBytes);
 
         return new PreparedArchiveRestore(
             parents.TargetArchives,
@@ -192,6 +201,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
             items,
             manuals,
             challenges,
+            diary,
             revisions,
             revisionRemovals.Distinct().ToArray(),
             request.Plan.AccountRemovals,

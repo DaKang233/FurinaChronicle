@@ -7,6 +7,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -96,9 +97,16 @@ public sealed partial class PlanArchiveRestoreTests
         public ArchivePackageSummary Summary { get; private set; }
         public long ContainerLength { get; } = 100;
         public long StagingLength { get; } = 200;
-        public int SchemaVersion { get; } = 9;
+        public int SchemaVersion { get; set; } = 9;
         public string StateToken { get; set; }
         public long SnapshotLength { get; } = 300;
+
+        public Task<bool> HasTravelersDiaryAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values(DiaryMonths, accountReference).Count != 0);
+
+        public Dictionary<Guid, IReadOnlyList<DiaryMonth>> DiaryMonths { get; } = [];
         public Dictionary<Guid, IReadOnlyList<GachaRecord>> Gacha { get; } = [];
         public Dictionary<Guid, IReadOnlyList<GachaRevisionItem>> GachaRevisions
             { get; } = [];
@@ -109,6 +117,26 @@ public sealed partial class PlanArchiveRestoreTests
         public Dictionary<Guid, IReadOnlyList<ChallengeObservation>> Challenges
             { get; } = [];
         public List<ArchiveRestoreActiveTombstone> Tombstones { get; } = [];
+
+        public void DeclareDiary()
+        {
+            long months = DiaryMonths.Values.Sum(values => (long)values.Count);
+            long entries = DiaryMonths.Values.SelectMany(values => values)
+                .Sum(month => (long)month.Entries.Count);
+            var descriptor = new ArchiveDatasetDescriptor(
+                "travelers-diary", "travelers-diary", "furina-travelers-diary", "1.0", true,
+                ["datasets/travelers-diary.v1.ndjson"],
+                new Dictionary<string, long> { ["months"] = months, ["entries"] = entries }, 0);
+            Summary = Summary with
+            {
+                Manifest = Summary.Manifest with
+                {
+                    FormatVersion = "1.1",
+                    Datasets = [.. Summary.Manifest.Datasets, descriptor],
+                },
+                DomainFactCount = Summary.DomainFactCount + months,
+            };
+        }
 
         public void RemoveDataset(string datasetReference)
         {
@@ -226,6 +254,21 @@ public sealed partial class PlanArchiveRestoreTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             Read(Challenges, accountReference, cancellationToken);
+        public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Read(DiaryMonths, accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+            Guid accountReference,
+            int yearMonth,
+            CancellationToken cancellationToken = default) =>
+            Find(
+                DiaryMonths,
+                accountReference,
+                item => item.YearMonth == yearMonth,
+                ArchiveRestoreSemanticDigest.ForDiaryMonth,
+                cancellationToken);
 
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
             FindGachaRecordsAsync(

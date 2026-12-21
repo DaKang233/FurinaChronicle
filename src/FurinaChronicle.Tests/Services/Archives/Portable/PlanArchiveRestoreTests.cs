@@ -189,6 +189,8 @@ public sealed partial class PlanArchiveRestoreTests
             "New",
             [Record(SourceAccountId, "1", "Furina")]);
         source.AddDomainFixture(SourceArchiveId, SourceAccountId);
+        source.DiaryMonths[SourceAccountId] = [DiaryFixture()];
+        source.DeclareDiary();
         MemoryArchiveData emptyTarget = MemoryArchiveData.Target(
             new ArchiveCatalog([], []),
             new ArchivePortableSettings(true, []),
@@ -200,7 +202,8 @@ public sealed partial class PlanArchiveRestoreTests
 
         Assert.Equal(1, warning.Preview.ArchiveCreateCount);
         Assert.Equal(1, warning.Preview.AccountCreateCount);
-        Assert.Equal(6, warning.Facts.Select(item => item.Kind).Distinct().Count());
+        Assert.Equal(Enum.GetValues<ArchiveRestoreFactKind>().Length,
+            warning.Facts.Select(item => item.Kind).Distinct().Count());
         Assert.False(warning.Undo.IsEligibleCandidate);
         Assert.False(warning.CanApply);
 

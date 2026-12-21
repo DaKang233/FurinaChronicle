@@ -1,8 +1,10 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.HistoryDomains;
 
 namespace FurinaChronicle.Services.Archives.Portable;
@@ -108,6 +110,34 @@ public sealed partial class PlanArchiveRestore
                 ArchiveRestoreSemanticDigest.ForChallenge(value),
                 existing?.SemanticDigest, mode, facts, probes, conflicts);
         }
+        if (domains.Contains(ArchiveReplaceDomain.TravelersDiary))
+        await foreach (DiaryMonth value in source.ReadDiaryMonthsAsync(
+            account.SourceAccountReference, cancellationToken))
+        {
+            string stable = value.YearMonth.ToString("D6", CultureInfo.InvariantCulture);
+            if (account.NaturalIdentity is null || account.SourceRoleIdentityId is null ||
+                account.TargetRoleIdentityId is null)
+            {
+                conflicts.Add(new ArchiveRestoreConflict(
+                    ArchiveRestoreConflictCode.AccountMapping,
+                    "Traveler's Diary requires a resolved game role.",
+                    account.SourceArchiveReference,
+                    account.SourceAccountReference,
+                    ArchiveRestoreFactKind.DiaryMonth,
+                    stable));
+                continue;
+            }
+            ArchiveIndexedFact<DiaryMonth>? existing = targetExists
+                ? await target.FindDiaryMonthAsync(
+                    targetAccountId, value.YearMonth, cancellationToken)
+                : null;
+            AddComparison(
+                account, targetArchiveId, targetAccountId,
+                ArchiveRestoreFactKind.DiaryMonth,
+                stable, stable,
+                ArchiveRestoreSemanticDigest.ForDiaryMonth(value),
+                existing?.SemanticDigest, mode, facts, probes, conflicts);
+        }
     }
 
     private static void AddComparison(
@@ -142,7 +172,8 @@ public sealed partial class PlanArchiveRestore
             sourceDigest,
             targetDigest,
             action));
-        if (action != ArchiveRestoreFactAction.Skip)
+        // Diary months have no independent purge operation or local tombstone kind.
+        if (action != ArchiveRestoreFactAction.Skip && kind != ArchiveRestoreFactKind.DiaryMonth)
         {
             probes.Add(new ArchiveRestoreTombstoneProbe(
                 kind,

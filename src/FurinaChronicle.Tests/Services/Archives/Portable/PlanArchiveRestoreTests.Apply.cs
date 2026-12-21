@@ -1629,10 +1629,11 @@ public sealed partial class PlanArchiveRestoreTests
         SqliteRepositoryTestContext context,
         string root,
         MemoryArchiveData source,
-        IReadOnlyList<ArchiveReplaceSelection> selections)
+        IReadOnlyList<ArchiveReplaceSelection> selections,
+        IArchiveRestoreTargetSnapshotFactory? targetFactory = null)
     {
         var planner = new PlanArchiveRestore(
-            CreateTargetFactory(context, root),
+            targetFactory ?? CreateTargetFactory(context, root),
             TimeProvider.System);
         ArchiveRestorePlan warning = await planner.PlanAsync(
             new ArchiveRestorePlanRequest(

@@ -14,6 +14,13 @@ internal static class ArchivePortableJson
 
     public static JsonSerializerOptions Display { get; } = Create(true);
 
+    public static JsonSerializerOptions Manifest { get; } = new(Display)
+    {
+        AllowDuplicateProperties = false,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+    };
+
     private static JsonSerializerOptions Create(bool indented)
     {
         JsonSerializerOptions options =

@@ -13,7 +13,7 @@ public static class ArchiveVersionDispatcher
         {
             parsed = ArchiveFormatVersion.Parse(version);
         }
-        catch (FormatException exception)
+        catch (Exception exception) when (exception is FormatException or ArgumentException)
         {
             throw new ArchivePackageException(
                 ArchivePackageErrorCode.UnsupportedVersion,
@@ -21,8 +21,7 @@ public static class ArchiveVersionDispatcher
                 innerException: exception);
         }
 
-        if (parsed.Major != ArchiveFormatVersion.Current.Major ||
-            parsed.Minor > ArchiveFormatVersion.Current.Minor)
+        if (version is not ("1.0" or "1.1"))
         {
             throw new ArchivePackageException(
                 ArchivePackageErrorCode.UnsupportedVersion,
@@ -32,6 +31,11 @@ public static class ArchiveVersionDispatcher
         return parsed;
     }
 
+    // Archive 1.0 has no diary scope. Keep this distinction all the way through
+    // planning and apply, even when both versions stage zero diary months.
+    public static bool IncludesTravelersDiary(string version) =>
+        RequireSupportedArchive(version).Minor >= 1;
+
     public static bool IsKnownDataset(
         string format,
         string version) =>
@@ -40,6 +44,7 @@ public static class ArchiveVersionDispatcher
             ("furina-archive-catalog", "1.0") => true,
             ("uigf", "v4.2") => true,
             ("furina-archive-gacha-history", "1.0") => true,
+            ("furina-travelers-diary", "1.0") => true,
             ("furina-domain-history", "1.0" or "1.1" or "1.2" or "1.3" or "1.4" or "1.5" or "1.6") => true,
             ("furina-portable-settings", "1.0") => true,
             _ => false,

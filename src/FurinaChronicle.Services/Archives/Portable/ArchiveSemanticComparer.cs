@@ -249,6 +249,14 @@ public sealed class ArchiveSemanticComparer
                     value => value.ObservationId.ToString(),
                     ArchiveRestoreSemanticDigest.ForChallenge,
                     cancellationToken);
+                await AddFactsAsync(
+                    entries,
+                    accountPath,
+                    "travelers_diary",
+                    source.ReadDiaryMonthsAsync(account.AccountReference, cancellationToken),
+                    value => value.YearMonth.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ArchiveRestoreSemanticDigest.ForDiaryMonth,
+                    cancellationToken);
             }
         }
 

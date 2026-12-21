@@ -31,6 +31,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
         IReadOnlyList<PreparedDomainMutation> ItemMutations,
         IReadOnlyList<PreparedDomainMutation> ManualMutations,
         IReadOnlyList<PreparedDomainMutation> ChallengeMutations,
+        IReadOnlyList<PreparedDiaryMutation> DiaryMutations,
         IReadOnlyList<MaterializedArchiveFact> SourceRevisions,
         IReadOnlyList<PreparedArchiveRevisionRemoval> RevisionRemovals,
         IReadOnlyList<ArchiveRestoreAccountRemoval> AccountRemovals,

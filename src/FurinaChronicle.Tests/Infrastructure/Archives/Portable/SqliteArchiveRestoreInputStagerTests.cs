@@ -8,7 +8,9 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -43,7 +45,7 @@ public sealed class SqliteArchiveRestoreInputStagerTests
             Assert.True(staged.StagingLength > 0);
             Assert.Equal(1, staged.Summary.GachaCurrentFactCount);
             Assert.Equal(1, staged.Summary.GachaRevisionCount);
-            Assert.Equal(3, staged.Summary.DomainFactCount);
+            Assert.Equal(4, staged.Summary.DomainFactCount);
             Assert.Equal(1, staged.Summary.DomainRevisionCount);
             Guid accountId = staged.Catalog.Archives.Single().Accounts.Single()
                 .AccountReference;
@@ -63,6 +65,15 @@ public sealed class SqliteArchiveRestoreInputStagerTests
                 await staged.FindGachaRecordsAsync(accountId, ["1001", "missing"]);
             Assert.Single(indexed);
             Assert.Equal(64, indexed["1001"].SemanticDigest.Length);
+
+            DiaryMonth diary = Assert.Single(await CollectAsync(staged.ReadDiaryMonthsAsync(accountId)));
+            Assert.Equivalent(snapshot.Diary, diary, strict: true);
+            Assert.Equal(snapshot.Diary.Entries, diary.Entries);
+            Assert.Equal(snapshot.Diary.FetchedAt.Offset, diary.FetchedAt.Offset);
+            var indexedMonth = await staged.FindDiaryMonthAsync(accountId, diary.YearMonth);
+            Assert.NotNull(indexedMonth);
+            Assert.Equal(ArchiveRestoreSemanticDigest.ForDiaryMonth(snapshot.Diary), indexedMonth.SemanticDigest);
+            Assert.Null(await staged.FindDiaryMonthAsync(accountId, 202001));
 
             await staged.DisposeAsync();
             Assert.Empty(Directory.EnumerateFileSystemEntries(root));
@@ -171,6 +182,7 @@ public sealed class SqliteArchiveRestoreInputStagerTests
         public ManualAcquisitionState Manual { get; }
         public ManualAcquisitionRevisionItem ManualRevision { get; }
         public ChallengeObservation Challenge { get; }
+        public DiaryMonth Diary { get; } = DiarySample.Create();
 
         public static TestSnapshot Create()
         {
@@ -315,6 +327,10 @@ public sealed class SqliteArchiveRestoreInputStagerTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             One(Challenge, accountReference, cancellationToken);
+        public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            One(Diary, accountReference, cancellationToken);
 
         private async IAsyncEnumerable<T> One<T>(
             T value,

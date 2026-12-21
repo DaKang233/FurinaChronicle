@@ -8,6 +8,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -24,6 +25,7 @@ internal sealed class SyntheticArchiveSnapshot(
     private readonly Dictionary<Guid, List<ManualAcquisitionRevisionItem>>
         acquisitionRevisions = [];
     private readonly Dictionary<Guid, List<ChallengeObservation>> challenges = [];
+    private readonly Dictionary<Guid, List<DiaryMonth>> diary = [];
 
     public DateTimeOffset GeneratedAt { get; } = generatedAt;
 
@@ -274,6 +276,16 @@ internal sealed class SyntheticArchiveSnapshot(
                         "phase8c6-synthetic",
                         sourceSnapshotId: $"challenge-{origin}"))),
         ];
+        var reward = new DiaryEntry(DiaryCurrency.Mora, 3, "地脉之花", 60000, observed.DateTime);
+        snapshot.diary[mainAccount] =
+        [
+            new DiaryMonth(2026, 10, DateOnly.FromDateTime(observed.DateTime),
+                new(10, 125000), new(20, 100000), new(10, 125000), new(0, 0), 1, -50, 25,
+                [new(1, "每日委托", 10, 100)],
+                [new(DiaryCurrency.Primogems, 1, "每日委托", 10, observed.DateTime),
+                    reward, reward, reward with { Action = "探索奖励", Amount = 5000 }],
+                observed.AddTicks(7)),
+        ];
         return snapshot;
     }
 
@@ -307,6 +319,10 @@ internal sealed class SyntheticArchiveSnapshot(
         Guid accountReference,
         CancellationToken cancellationToken = default) =>
         ReadAsync(challenges, accountReference, cancellationToken);
+
+    public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+        Guid accountReference, CancellationToken cancellationToken = default) =>
+        ReadAsync(diary, accountReference, cancellationToken);
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 

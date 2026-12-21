@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
@@ -17,7 +18,7 @@ using FurinaChronicle.Infrastructure.Archives.Portable;
 
 namespace FurinaChronicle.Tests.Infrastructure.Archives.Portable;
 
-public sealed class ArchivePackageCodecTests
+public sealed partial class ArchivePackageCodecTests
 {
     [Fact]
     public async Task EmptyArchiveAndUnresolvedAccountRoundTrip()
@@ -470,7 +471,8 @@ public sealed class ArchivePackageCodecTests
             acquisitions = null,
         IReadOnlyDictionary<Guid, IReadOnlyList<ManualAcquisitionRevisionItem>>?
             acquisitionRevisions = null,
-        IReadOnlyDictionary<Guid, IReadOnlyList<ChallengeObservation>>? challenges = null)
+        IReadOnlyDictionary<Guid, IReadOnlyList<ChallengeObservation>>? challenges = null,
+        IReadOnlyDictionary<Guid, IReadOnlyList<DiaryMonth>>? diary = null)
         : IArchiveExportSnapshot
     {
         public DateTimeOffset GeneratedAt { get; } = generatedAt;
@@ -511,6 +513,11 @@ public sealed class ArchivePackageCodecTests
             Guid accountReference,
             CancellationToken cancellationToken = default) =>
             Enumerate(challenges, accountReference, cancellationToken);
+
+        public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            Enumerate(diary, accountReference, cancellationToken);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 

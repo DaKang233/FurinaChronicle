@@ -296,6 +296,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                         "A Replace mapping has no target account.");
                 foreach (ArchiveReplaceDomain domain in domains)
                 {
+                    // Diary collection has no undo materials of its own.
+                    if (domain == ArchiveReplaceDomain.TravelersDiary) continue;
                     selected.Add((targetAccountId, domain switch
                     {
                         ArchiveReplaceDomain.Gacha => EntityKind,

@@ -8,6 +8,8 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives.Portable;
@@ -223,6 +225,71 @@ public sealed class SqliteArchiveExportSnapshotFactory(
         public int SchemaVersion { get; } = FurinaDatabase.CurrentSchemaVersion;
         public string StateToken { get; } = stateToken;
         public long SnapshotLength { get; } = snapshotLength;
+
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> verifiedDiaryAccounts = new();
+
+        // The snapshot is immutable. Fail before exporting an account whose previous
+        // role's months would otherwise be silently dropped or incorrectly rebound.
+        private async Task ValidateDiaryRoleAsync(Guid accountReference, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            if (verifiedDiaryAccounts.ContainsKey(accountReference)) return;
+            if (await database.Connection.ExecuteScalarAsync<int>(
+                """
+                SELECT EXISTS(SELECT 1 FROM TravelersDiaryMonths d
+                    JOIN GameAccounts a ON a.Id = d.GameAccountId
+                    WHERE d.GameAccountId = ? AND
+                        (d.RoleIdentityId IS NOT a.GameRoleIdentityId OR
+                         typeof(d.YearMonth) <> 'integer' OR d.YearMonth NOT BETWEEN 202001 AND 999912))
+                """, accountReference.ToString("D")) != 0)
+                throw new InvalidDataException("札记月份或所属角色无效，无法安全迁移。");
+            verifiedDiaryAccounts.TryAdd(accountReference, 0);
+        }
+
+        public async IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await ValidateDiaryRoleAsync(accountReference, cancellationToken);
+            // Read only one month of detailed entries into memory at a time.
+            int upper = 1000000;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var rows = await database.Connection.QueryAsync<SqliteTravelersDiaryStore.MonthRow>(
+                    """
+                    SELECT YearMonth, FetchedUtcTicks, Payload FROM TravelersDiaryMonths
+                    WHERE GameAccountId = ? AND YearMonth < ? ORDER BY YearMonth DESC LIMIT 1
+                    """, accountReference.ToString("D"), upper);
+                if (rows.Count == 0) yield break;
+                upper = rows[0].YearMonth;
+                yield return rows[0].ToMonth();
+            }
+        }
+
+        public async Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+            Guid accountReference, int yearMonth, CancellationToken cancellationToken = default)
+        {
+            await ValidateDiaryRoleAsync(accountReference, cancellationToken);
+            var rows = await database.Connection.QueryAsync<SqliteTravelersDiaryStore.MonthRow>(
+                """
+                SELECT YearMonth, FetchedUtcTicks, Payload FROM TravelersDiaryMonths
+                WHERE GameAccountId = ? AND YearMonth = ?
+                """, accountReference.ToString("D"), yearMonth);
+            DiaryMonth? month = rows.SingleOrDefault()?.ToMonth();
+            return month is null ? null : new(month, ArchiveRestoreSemanticDigest.ForDiaryMonth(month));
+        }
+
+        public async Task<bool> HasTravelersDiaryAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            return await database.Connection.ExecuteScalarAsync<int>(
+                SqliteGachaAtomicChangeStore.HasTravelersDiarySql,
+                accountReference.ToString("D")) != 0;
+        }
 
         public async IAsyncEnumerable<GachaRecord> ReadGachaRecordsAsync(
             Guid accountReference,

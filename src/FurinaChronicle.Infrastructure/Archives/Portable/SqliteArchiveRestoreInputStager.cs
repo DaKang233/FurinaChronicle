@@ -11,6 +11,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -324,6 +325,13 @@ public sealed class SqliteArchiveRestoreInputStager(
             }
         }
 
+        public void AddDiaryMonth(Guid accountReference, DiaryMonth month) => AddFact(
+            ArchiveRestoreFactKind.DiaryMonth,
+            accountReference,
+            month.YearMonth.ToString(CultureInfo.InvariantCulture),
+            month,
+            ArchiveRestoreSemanticDigest.ForDiaryMonth(month));
+
         public void Commit()
         {
             connection.Commit();
@@ -464,6 +472,24 @@ public sealed class SqliteArchiveRestoreInputStager(
                 accountReference,
                 cancellationToken);
 
+        public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
+            Guid accountReference,
+            CancellationToken cancellationToken = default) =>
+            ReadFactsAsync<DiaryMonth>(
+                ArchiveRestoreFactKind.DiaryMonth,
+                accountReference,
+                cancellationToken);
+
+        public Task<ArchiveIndexedFact<DiaryMonth>?> FindDiaryMonthAsync(
+            Guid accountReference,
+            int yearMonth,
+            CancellationToken cancellationToken = default) =>
+            FindOneAsync<DiaryMonth>(
+                ArchiveRestoreFactKind.DiaryMonth,
+                accountReference,
+                yearMonth.ToString(CultureInfo.InvariantCulture),
+                cancellationToken);
+
         public Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
             FindGachaRecordsAsync(
                 Guid accountReference,
@@ -535,6 +561,7 @@ public sealed class SqliteArchiveRestoreInputStager(
         {
             EnsureAccount(accountReference);
             int offset = 0;
+            int pageSize = kind == ArchiveRestoreFactKind.DiaryMonth ? 1 : PageSize;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -542,10 +569,10 @@ public sealed class SqliteArchiveRestoreInputStager(
                     "SELECT * FROM StagedFactRow WHERE Kind = ? AND AccountReference = ? ORDER BY StableReference LIMIT ? OFFSET ?;",
                     (int)kind,
                     accountReference.ToString("D"),
-                    PageSize,
+                    pageSize,
                     offset);
                 foreach (StagedFactRow row in page) yield return Deserialize<T>(row);
-                if (page.Count < PageSize) yield break;
+                if (page.Count < pageSize) yield break;
                 offset = checked(offset + page.Count);
                 await Task.Yield();
             }

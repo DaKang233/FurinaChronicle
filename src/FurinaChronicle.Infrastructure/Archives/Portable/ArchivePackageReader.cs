@@ -46,7 +46,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             limits.MaximumManifestBytes,
             cancellationToken);
         ValidateManifest(manifest, entries);
-        ArchiveVersionDispatcher.RequireSupportedArchive(manifest.FormatVersion);
+        ArchiveDatasetDescriptor? diary = ArchiveDiaryCodec.ResolveDataset(manifest);
 
         var diagnostics = new List<ArchiveDiagnostic>();
         foreach (ArchiveDatasetDescriptor dataset in manifest.Datasets)
@@ -151,6 +151,16 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                 domainFacts += counts.Facts;
                 domainRevisions += counts.Revisions;
             }
+        }
+
+        if (diary is not null)
+        {
+            await using Stream input = Require(entries, ArchiveDiaryCodec.Path).Open();
+            var counts = await ArchiveDiaryCodec.ReadAsync(
+                input, catalog, contentSink, limits, cancellationToken);
+            RequireCount(diary, "months", counts.Months);
+            RequireCount(diary, "entries", counts.Entries);
+            domainFacts += counts.Months;
         }
 
         ArchiveDatasetDescriptor history = manifest.Datasets.Single(item =>
@@ -313,9 +323,10 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         };
         foreach (ArchiveDatasetDescriptor dataset in manifest.Datasets)
         {
-            if (string.IsNullOrWhiteSpace(dataset.DatasetReference) ||
+            if (dataset is null || string.IsNullOrWhiteSpace(dataset.DatasetReference) ||
                 !datasetRefs.Add(dataset.DatasetReference) ||
-                dataset.Paths.Count == 0 ||
+                dataset.Paths is not { Count: > 0 } ||
+                dataset.RecordCounts is null ||
                 dataset.UncompressedLength < 0)
             {
                 throw Error(ArchivePackageErrorCode.InvalidPackage,
@@ -866,7 +877,8 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         byte[] bytes = await ReadBoundedAsync(entry, maximumBytes, cancellationToken);
         try
         {
-            return JsonSerializer.Deserialize<T>(bytes, ArchivePortableJson.Display)
+            return JsonSerializer.Deserialize<T>(bytes, typeof(T) == typeof(ArchiveManifest)
+                ? ArchivePortableJson.Manifest : ArchivePortableJson.Display)
                 ?? throw new JsonException("The JSON payload is null.");
         }
         catch (JsonException exception)

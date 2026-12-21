@@ -151,6 +151,25 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                     challenges));
             }
 
+            (long Months, long Entries) diaryCounts = default;
+            EntryDescriptor diary = await WriteEntryAsync(
+                zip,
+                ArchiveDiaryCodec.Path,
+                async stream => diaryCounts = await ArchiveDiaryCodec.WriteAsync(
+                    stream, snapshot, limits, cancellationToken),
+                cancellationToken);
+            AddEntry(entries, diary);
+            domainFacts += diaryCounts.Months;
+            datasets.Add(new ArchiveDatasetDescriptor(
+                ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Format, "1.0", true,
+                [diary.Path],
+                new Dictionary<string, long>
+                {
+                    ["months"] = diaryCounts.Months,
+                    ["entries"] = diaryCounts.Entries,
+                },
+                diary.Length));
+
             EntryDescriptor settings = await WriteJsonEntryAsync(
                 zip,
                 SettingsPath,
