@@ -43,6 +43,12 @@ public static class CharacterDetailPresentation
 
     public static string Level(int? level) => level is int number ? $"Lv. {number}" : "等级未知";
 
+    public static IEnumerable<CharacterTalent> VisibleTalents(CharacterDetail detail, bool developerMode) =>
+        PreferLeveledTalents(detail.Talents ?? []).Where(item => developerMode || item.Type == CharacterTalent.CombatType);
+
+    private static IEnumerable<CharacterTalent> PreferLeveledTalents(IEnumerable<CharacterTalent> talents) =>
+        talents.GroupBy(item => item.Id).Select(group => group.FirstOrDefault(item => item.Level is not null) ?? group.First());
+
     public static string Ascension(int? stage) => stage is >= 0 and <= 6
         ? new string('✦', stage.Value) + new string('✧', 6 - stage.Value)
         : stage is int number ? $"突破 {number} 阶" : "突破未知";
@@ -145,16 +151,18 @@ public static class CharacterDetailPresentation
             weapon = equipped with { Name = First(equipped.Name, item?.Name), Icon = First(equipped.Icon, item?.IconUrl),
                 Rarity = equipped.Rarity ?? item?.Rarity };
         }
-        var talents = detail.Talents ?? [];
+        var talents = PreferLeveledTalents(detail.Talents ?? []).ToArray();
         var constellations = detail.Constellations ?? [];
         var fallback = await metadata.ResolveCharacterMechanicsAsync(entry.TypeId, talents, cancellationToken);
         if (fallback is not null)
         {
-            var metadataTalents = fallback.Talents.ToDictionary(item => item.Id);
+            var metadataTalents = PreferLeveledTalents(fallback.Talents).ToDictionary(item => item.Id);
+            var observedIds = talents.Select(item => item.Id).ToHashSet();
             talents = talents.Select(item => metadataTalents.TryGetValue(item.Id, out var meta)
                 ? item with { Name = First(item.Name, meta.Name), Icon = First(item.Icon, meta.Icon),
+                    Type = item.Type ?? meta.Type,
                     Description = First(item.Description, meta.Description), Attributes = item.Attributes is { Count: > 0 } ? item.Attributes : meta.Attributes }
-                : item).Concat(fallback.Talents.Where(item => !talents.Any(observed => observed.Id == item.Id))).ToArray();
+                : item).Concat(metadataTalents.Values.Where(item => !observedIds.Contains(item.Id))).ToArray();
             var metadataConstellations = fallback.Constellations.DistinctBy(item => item.Id).ToDictionary(item => item.Id);
             constellations = constellations.Select(item => metadataConstellations.TryGetValue(item.Id, out var meta)
                 ? item with { Name = First(item.Name, meta.Name), Icon = First(item.Icon, meta.Icon),

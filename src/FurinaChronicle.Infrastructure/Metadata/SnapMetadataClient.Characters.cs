@@ -22,12 +22,16 @@ public sealed partial class SnapMetadataClient
         if (avatar?.SkillDepot is not { } depot)
             return null;
 
-        var talents = (depot.Skills ?? []).Concat(depot.EnergySkill is { } energy ? [energy] : [])
-            .Concat(depot.SpecialSkills ?? []).Concat(depot.Inherents ?? []);
-        var levels = observedTalents.GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.First().Level);
-        return new(talents.Where(item => item is { Id: > 0 }).DistinctBy(item => item.Id).Select(item =>
-            new CharacterTalent(item.Id, null, null, item.Name, IconUrl(item.Icon), null, item.Description,
-                ReadSkillValues(item.Proud, levels.GetValueOrDefault(item.Id)))).ToArray(),
+        var combat = (depot.Skills ?? []).Concat(depot.EnergySkill is { } energy ? [energy] : []);
+        var talents = combat.Select(item => (Skill: item, Id: item.Id, Type: (int?)CharacterTalent.CombatType))
+            .Concat((depot.SpecialSkills ?? []).Select(item => (Skill: item, Id: item.Id, Type: (int?)null)))
+            .Concat((depot.Inherents ?? []).Select(item => (Skill: item,
+                Id: item.GroupId is > 0 ? item.GroupId.Value : item.Id, Type: (int?)CharacterTalent.InherentType)));
+        var levels = observedTalents.Where(item => item.Level is not null).GroupBy(item => item.Id)
+            .ToDictionary(group => group.Key, group => group.First().Level);
+        return new(talents.Where(item => item.Id > 0).DistinctBy(item => item.Id).Select(item =>
+            new CharacterTalent(item.Id, item.Type, null, item.Skill.Name, IconUrl(item.Skill.Icon), null,
+                item.Skill.Description, ReadSkillValues(item.Skill.Proud, levels.GetValueOrDefault(item.Id)))).ToArray(),
             (depot.Talents ?? []).Select((item, index) =>
                 new CharacterConstellation(item.Id, index + 1, item.Name, IconUrl(item.Icon), null, item.Description)).ToArray());
     }
@@ -65,7 +69,7 @@ public sealed partial class SnapMetadataClient
     private sealed record MechanicsAvatar(MechanicsDepot? SkillDepot);
     private sealed record MechanicsDepot(MechanicsSkill[]? Skills, MechanicsSkill? EnergySkill,
         MechanicsSkill[]? SpecialSkills, MechanicsSkill[]? Inherents, MechanicsSkill[]? Talents);
-    private sealed record MechanicsSkill(int Id, string? Name, string? Icon, string? Description, MechanicsProud? Proud);
+    private sealed record MechanicsSkill(int Id, string? Name, string? Icon, string? Description, MechanicsProud? Proud, int? GroupId);
     private sealed record MechanicsProud(string[]? Descriptions, MechanicsLevel[]? Parameters);
     private sealed record MechanicsLevel(int Level, decimal[]? Parameters);
 }

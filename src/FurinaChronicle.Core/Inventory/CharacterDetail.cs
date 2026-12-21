@@ -57,7 +57,11 @@ public sealed record CharacterTalent(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<int>? BeforeEnhancementIndexes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<int>? AfterEnhancementIndexes = null);
+    IReadOnlyList<int>? AfterEnhancementIndexes = null)
+{
+    public const int CombatType = 1;
+    public const int InherentType = 2;
+}
 
 public sealed record CharacterEnhancement(bool? CanEnhance, bool? IsEnhanced, string? Description);
 public sealed record CharacterTalentValue(string? Name, string? Value);
