@@ -29,7 +29,8 @@ Snap.Metadata
 Copyright (c) 2022 DGP Studio
 Licensed under the MIT License.
 Source: https://github.com/SnapHutaoRemasteringProject/Snap.Metadata
-Achievement names, goals and descriptions:
+Achievement names, goals and descriptions, and offline third-party import
+item metadata from Avatar/*.json and Weapon.json (IDs, names and ratings):
 https://github.com/SnapHutaoRemasteringProject/Snap.Metadata/tree/2aec6530c1ea4975df06b0034af1f674aaa6d5c7/Genshin/CHS
 
 Genshin Data (achievement hidden flags, matched by ID)

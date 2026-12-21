@@ -24,6 +24,7 @@
     <EmbeddedResource Include="Achievements\Assets\*.json" />
     <EmbeddedResource Include="Gacha\Metadata\Assets\genshin-gacha-events.v1.json" />
     <EmbeddedResource Include="Gacha\Metadata\Assets\genshin-localizations.json" />
+    <EmbeddedResource Include="ThirdParty\Assets\genshin-gacha-items.json" />
   </ItemGroup>
 
 </Project>
