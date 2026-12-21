@@ -13,6 +13,26 @@ namespace FurinaChronicle.Tests.Presentation;
 public sealed class HostAdoptionStateTests
 {
     [Fact]
+    public async Task AdoptionValidatesUpgradeOfVersionTwelveOnCopyOnly()
+    {
+        using var fixture = new AdoptionFixture();
+        using (var connection = new SQLiteConnection(fixture.DatabasePath))
+        {
+            connection.Execute("DROP TABLE TravelersDiaryMonths");
+            connection.Execute("PRAGMA user_version=12");
+        }
+        string before = await fixture.Port.ComputeSha256Async(fixture.DatabasePath);
+        HostAdoptionState state = fixture.CreateState();
+        await state.EnterAsync();
+        HostAdoptionResult result = await state.AdoptAsync();
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(12, result.Marker!.SchemaVersion);
+        Assert.Equal(before, await fixture.Port.ComputeSha256Async(fixture.DatabasePath));
+        using var original = new SQLiteConnection(fixture.DatabasePath, SQLiteOpenFlags.ReadOnly);
+        Assert.Equal(12, original.ExecuteScalar<int>("PRAGMA user_version"));
+    }
+
+    [Fact]
     public async Task ExistingDatabaseIsAdoptedInPlaceWithBackupAndMarker()
     {
         using var fixture = new AdoptionFixture();
@@ -290,7 +310,7 @@ public sealed class HostAdoptionStateTests
                     string.Empty;
                 int tables = connection.ExecuteScalar<int>(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table';");
-                bool valid = applicationId == 0x46554348 && schema == 12 &&
+                bool valid = applicationId == 0x46554348 && schema is 12 or FurinaDatabase.CurrentSchemaVersion &&
                     string.Equals(quick, "ok", StringComparison.OrdinalIgnoreCase);
                 return new(
                     applicationId,

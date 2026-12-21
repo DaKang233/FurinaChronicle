@@ -53,7 +53,7 @@ public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSe
                 string.Empty;
             int tables = connection.ExecuteScalar<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table';");
-            bool valid = applicationId == 0x46554348 && schema == 12 &&
+            bool valid = applicationId == 0x46554348 && schema is 12 or FurinaDatabase.CurrentSchemaVersion &&
                 string.Equals(quick, "ok", StringComparison.OrdinalIgnoreCase);
             return new(
                 applicationId,

@@ -1093,6 +1093,7 @@ public sealed class FurinaDatabaseMigrationTests
                 "PortableImportReceiptAccounts",
                 "PortableImportReceipts",
                 "RoleIdentityAliases",
+                "TravelersDiaryMonths",
                 "UndoMaterials",
             ],
             tables.Order(StringComparer.Ordinal).ToArray());

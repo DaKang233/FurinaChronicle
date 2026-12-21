@@ -9,7 +9,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite;
 
 public sealed class FurinaDatabase : IAsyncDisposable
 {
-    internal const int CurrentSchemaVersion = 12;
+    public const int CurrentSchemaVersion = 13;
+    private const int OperationSummarySchemaVersion = 12;
     private const int ArchiveUnresolvedReasonSchemaVersion = 11;
     private const int ArchiveFidelitySchemaVersion = 10;
     private const int ArchiveReplaceSchemaVersion = 9;
@@ -162,6 +163,20 @@ public sealed class FurinaDatabase : IAsyncDisposable
                      schemaVersion == ArchiveUnresolvedReasonSchemaVersion)
             {
                 await MigrateVersionElevenToCurrentAsync(cancellationToken);
+            }
+            else if (applicationId == CurrentApplicationId &&
+                     schemaVersion == OperationSummarySchemaVersion)
+            {
+                await ValidateCurrentSchemaAsync(cancellationToken, includeDiary: false);
+                await Connection.RunInTransactionAsync(connection =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (connection.ExecuteScalar<int>(
+                        "SELECT COUNT(*) FROM sqlite_master WHERE name='TravelersDiaryMonths' COLLATE NOCASE") != 0)
+                        throw new InvalidDataException("Schema 12 contains an unexpected diary table.");
+                    CreateTravelersDiaryTable(connection);
+                    connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
+                });
             }
             else if (applicationId == 0 &&
                      schemaVersion == 0 &&
@@ -557,9 +572,24 @@ public sealed class FurinaDatabase : IAsyncDisposable
         MigrateVersionNineToVersionTen(connection);
         MigrateVersionTenToVersionEleven(connection);
         MigrateVersionElevenToVersionTwelve(connection);
+        CreateTravelersDiaryTable(connection);
         connection.Execute(
             $"PRAGMA user_version = {CurrentSchemaVersion};");
     }
+
+    private static void CreateTravelersDiaryTable(SQLiteConnection connection) =>
+        connection.Execute(
+            """
+            CREATE TABLE IF NOT EXISTS TravelersDiaryMonths
+            (
+                GameAccountId TEXT NOT NULL REFERENCES GameAccounts(Id) ON DELETE CASCADE,
+                RoleIdentityId TEXT NOT NULL REFERENCES GameRoleIdentities(Id),
+                YearMonth INTEGER NOT NULL,
+                FetchedUtcTicks INTEGER NOT NULL,
+                Payload TEXT NOT NULL,
+                PRIMARY KEY (GameAccountId, RoleIdentityId, YearMonth)
+            );
+            """);
 
     private static void AddOperationSummaryColumns(SQLiteConnection connection)
     {
@@ -713,7 +743,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
     }
 
     private async Task ValidateCurrentSchemaAsync(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool includeDiary = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -967,6 +997,13 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 "RecordCount",
             ],
             cancellationToken);
+        if (includeDiary)
+        {
+            await ValidateTableColumnsAsync(
+                "TravelersDiaryMonths",
+                ["GameAccountId", "RoleIdentityId", "YearMonth", "FetchedUtcTicks", "Payload"],
+                cancellationToken);
+        }
         await ValidateTableColumnsAsync(
             "ChronicleScopeStates",
             ["ScopeKind", "ScopeId", "SourceEpoch", "DestructiveEpoch"],
@@ -1221,6 +1258,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
             CreateChronicleProjectionTables(connection);
             CreateArchiveRestoreTables(connection);
             CreateArchiveReplaceTables(connection);
+            CreateTravelersDiaryTable(connection);
 
             connection.Execute(
                 """
