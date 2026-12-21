@@ -12,6 +12,7 @@ using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Portable;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.HistoryDomains;
 
@@ -206,13 +207,16 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
             Assert.Single(statistics.TakeDamageRank);
             Assert.Single(statistics.NormalSkillRank);
             Assert.Single(statistics.EnergySkillRank);
-            using var markdown = new StringWriter();
-            await source.Files.ExportMarkdownAsync(archive.Id,
-                ArchiveDomainDatasetKind.ChallengeHistory, markdown);
-            Assert.Contains("战斗次数：17", markdown.ToString());
-            Assert.Contains("最强一击：角色 10000089 = 3000000000", markdown.ToString());
         }
         else Assert.Null(saved.SpiralAbyssStatistics);
+        Assert.False(ChallengeSeasonCoverage.IsComplete(saved));
+        using var markdown = new StringWriter();
+        await target.Files.ExportMarkdownAsync(plan.TargetArchiveId,
+            ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+        Assert.Contains("1 份观察缺少整期明细", markdown.ToString());
+        Assert.DoesNotContain(saved.SeasonId, markdown.ToString());
+        Assert.DoesNotContain("战斗次数", markdown.ToString());
+        Assert.DoesNotContain("3000000000", markdown.ToString());
         var battles = Assert.Single(Assert.Single(saved.SpiralAbyssFloors).Chambers).Battles;
         if (includeBattle)
         {
@@ -253,6 +257,35 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
             ChangeExecutionStatus.NoOp,
             (await target.Store.ApplyArchiveDomainPortableAsync(
                 ApplyRequest(package, repeat))).Status);
+    }
+
+    [Fact]
+    public async Task ChallengeMarkdownIncludesCompleteAbyssProgressAndDoesNotInventMissingBattleTimes()
+    {
+        await using var source = await PortableContext.CreateAsync();
+        var archive = await source.AddArchiveAndAccountAsync();
+        var account = Assert.Single(await source.Accounts.GetByArchiveIdAsync(archive.Id));
+        var observation = new ChallengeObservation(ChallengeObservationId.New(), account.Id,
+            ChallengeMode.SpiralAbyss, "901", null, null, DataCompleteness.Complete,
+            [new SpiralAbyssFloorResult(9, DataCompleteness.Complete,
+                [new SpiralAbyssChamberResult(1, 2, OccurrenceTime.Unknown,
+                    [new SpiralAbyssBattleResult(1, OccurrenceTime.Unknown,
+                        [new ChallengeParticipant("10000089", null, null, 90, 5)]),
+                     new SpiralAbyssBattleResult(2, OccurrenceTime.Unknown,
+                        [new ChallengeParticipant("10000093", null, null, 90, 5)])])])],
+            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: TestTime())),
+            spiralAbyssStatistics: new(17, 1, "9-1", 2,
+                damageRank: [new SpiralAbyssRankEntry("10000089", 3_000_000_000, null, 5)]));
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await source.Store.CommitChallengeObservationsAsync(ChallengeRequest([observation]))).Status);
+        using var markdown = new StringWriter();
+        await source.Files.ExportMarkdownAsync(archive.Id, ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+        string text = markdown.ToString();
+        Assert.Contains("第 9 层", text);
+        Assert.Contains("发生时间未知", text);
+        Assert.Contains("战斗次数：17", text);
+        Assert.Contains("最强一击：角色 10000089 = 3000000000", text);
+        Assert.DoesNotContain("缺少整期明细", text);
     }
 
     [Fact]
@@ -333,32 +366,56 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         Assert.Equal("怪物A", Assert.Single(
             importedStygian.Stages[0].Enemies).Name);
 
+        using var legacy = new StringWriter();
+        await target.Files.ExportMarkdownAsync(plan.TargetArchiveId,
+            ArchiveDomainDatasetKind.ChallengeHistory, legacy);
+        Assert.Contains("2 份观察缺少整期明细", legacy.ToString());
+        Assert.DoesNotContain("闲云", legacy.ToString());
+        Assert.DoesNotContain("怪物A", legacy.ToString());
+
+        var complete = new ChallengeObservation(ChallengeObservationId.New(), account.Id,
+            theater.Mode, theater.SeasonId, theater.PeriodStart, theater.PeriodEnd, DataCompleteness.Complete,
+            [], new RecordProvenance(DataOrigin.OfficialApi,
+                new RecordTimestamps(ObservedAt: TestTime().AddSeconds(1)), new DataSourceReference("miyoushe")),
+            [theaterStage], difficulty: 4, medalCount: 1,
+            theaterStatistics: new(maxRoundId: 1, tarotFinishedCount: 0, medalRounds: [1]));
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await source.Store.CommitChallengeObservationsAsync(ChallengeRequest([complete]))).Status);
         using var markdown = new StringWriter();
         await source.Files.ExportMarkdownAsync(
             archive.Id,
             ArchiveDomainDatasetKind.ChallengeHistory,
             markdown);
         string text = markdown.ToString();
+        Assert.Contains(complete.ObservationId.ToString(), text);
+        Assert.DoesNotContain(theater.ObservationId.ToString(), text);
+        Assert.DoesNotContain(stygian.ObservationId.ToString(), text);
         Assert.Contains("ImaginariumTheater", text);
         Assert.Contains("闲云", text);
         Assert.Contains("元素战技强化", text);
         Assert.Contains("深渊法师", text);
     }
 
-    [Fact]
-    public async Task TheaterDetailsRoundTripPortableAndReadableExport()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheaterDetailsRoundTripPortableAndReadableExport(bool complete)
     {
         await using PortableContext source = await PortableContext.CreateAsync();
         var archive = await source.AddArchiveAndAccountAsync();
         var account = Assert.Single(await source.Accounts.GetByArchiveIdAsync(archive.Id));
-        var expected = new ChallengeObservation(ChallengeObservationId.New(), account.Id,
-            ChallengeMode.ImaginariumTheater, "37", null, null, DataCompleteness.Partial, [],
-            new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: TestTime())),
-            [new ChallengeStageResult("11", 1, OccurrenceTime.At(TestTime(), TimePrecision.Second),
-                [new ChallengeParticipant("10000089", "合成试用角色", null, 80, 5, ChallengeParticipantOrigin.Trial)],
-                ["合成增益"], [], new TheaterRoundDetails(true, 1))],
-            4, 3, theaterStatistics: FurinaChronicle.Tests.TestDoubles.TheaterDetailFixture.Statistics());
-        await source.Store.CommitChallengeObservationsAsync(ChallengeRequest([expected]));
+        var expected = complete
+            ? TheaterBuffFixture.Observation(account.Id,
+                (await TheaterBuffFixture.ReadAsync(TheaterDetailFixture.Response)).Snapshot!)
+            : new ChallengeObservation(ChallengeObservationId.New(), account.Id,
+                ChallengeMode.ImaginariumTheater, "37", null, null, DataCompleteness.Partial, [],
+                new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: TestTime())),
+                [new ChallengeStageResult("11", 1, OccurrenceTime.At(TestTime(), TimePrecision.Second),
+                    [new ChallengeParticipant("10000089", "合成试用角色", null, 80, 5, ChallengeParticipantOrigin.Trial)],
+                    ["合成增益"], [], new TheaterRoundDetails(true, 1))],
+                4, 3, theaterStatistics: TheaterDetailFixture.Statistics());
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await source.Store.CommitChallengeObservationsAsync(ChallengeRequest([expected]))).Status);
         using var file = new MemoryStream();
         await source.Files.ExportAsync(archive.Id, ArchiveDomainDatasetKind.ChallengeHistory, file, TestTime());
         file.Position = 0;
@@ -375,8 +432,10 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         var actual = Assert.Single(await target.Store.GetChallengeObservationsAsync(imported.Id));
         Assert.Equal(expected.TheaterStatistics!.TotalUseTime, actual.TheaterStatistics!.TotalUseTime);
         Assert.Equal("3000000000", actual.TheaterStatistics.MaxDamage!.Value);
-        Assert.Equal(ChallengeParticipantOrigin.Trial, actual.Stages[0].Participants[0].Origin);
-        Assert.True(actual.Stages[0].TheaterRound!.IsTarot);
+        Assert.Contains(actual.Stages.SelectMany(stage => stage.Participants),
+            participant => participant.Origin == ChallengeParticipantOrigin.Trial);
+        Assert.Contains(actual.Stages, stage => stage.TheaterRound?.IsTarot == true);
+        Assert.Equal(complete, ChallengeSeasonCoverage.IsComplete(actual));
         using var second = new MemoryStream();
         await target.Files.ExportAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, second, TestTime());
         second.Position = 0;
@@ -384,6 +443,13 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         Assert.Equal(0, (await target.Files.PlanAsync(package, plan.TargetArchiveId)).AddCount);
         using var markdown = new StringWriter();
         await target.Files.ExportMarkdownAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+        if (!complete)
+        {
+            Assert.Contains("1 份观察缺少整期明细", markdown.ToString());
+            Assert.DoesNotContain("演出总时长", markdown.ToString());
+            Assert.DoesNotContain("3000000000", markdown.ToString());
+            return;
+        }
         Assert.Contains("演出总时长：90761 秒", markdown.ToString());
         Assert.Contains("3000000000", markdown.ToString());
         Assert.Contains("试用", markdown.ToString());

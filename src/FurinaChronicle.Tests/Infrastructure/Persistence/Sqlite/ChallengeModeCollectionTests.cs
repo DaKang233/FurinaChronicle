@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -46,7 +46,7 @@ public sealed partial class ChallengeModeCollectionTests
         Assert.Equal(2, observation.Stages.Count);
         Assert.Equal(1, observation.Stages[0].Score);
         Assert.Equal(4, observation.Difficulty);
-        Assert.Equal(9, observation.MedalCount);
+        Assert.Equal(1, observation.MedalCount);
         ChallengeStageResult detailed = observation.Stages[0];
         Assert.Equal("10000093", Assert.Single(detailed.Participants).Id);
         Assert.Equal("闲云", Assert.Single(detailed.Participants).Name);
@@ -67,6 +67,14 @@ public sealed partial class ChallengeModeCollectionTests
         var source = new TestSource { Statistics = FurinaChronicle.Tests.TestDoubles.TheaterDetailFixture.Statistics(), SummaryOnly = summaryOnly };
         var collector = CreateCollector(context, source, target);
         var passport = CreatePassport();
+        if (summaryOnly)
+        {
+            var rejected = await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, ChallengeMode.ImaginariumTheater);
+            Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, rejected.Status);
+            Assert.Null(rejected.Commit);
+            Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+            return;
+        }
         Assert.Equal(ChangeExecutionStatus.Applied,
             (await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, ChallengeMode.ImaginariumTheater)).Commit?.Status);
         Assert.Equal(ChangeExecutionStatus.NoOp,
@@ -85,7 +93,7 @@ public sealed partial class ChallengeModeCollectionTests
             Assert.Equal(90761, item.TheaterStatistics!.TotalUseTime);
             Assert.Equal("3000000000", item.TheaterStatistics.MaxDamage!.Value);
             Assert.Equal(ChallengeParticipantOrigin.Support, item.TheaterStatistics.BackupAvatars[2].Origin);
-            if (summaryOnly) Assert.Empty(item.Stages);
+            Assert.True(ChallengeSeasonCoverage.IsComplete(item));
         });
     }
 
@@ -111,12 +119,34 @@ public sealed partial class ChallengeModeCollectionTests
         Assert.Equal(6, observation.Difficulty);
         Assert.Null(observation.MedalCount);
         Assert.Equal(
-            ["怪物A", "怪物B"],
+            ["101", "102", "103"],
             observation.Stages.Select(stage => stage.StageId));
-        Assert.Equal([60, 90], observation.Stages.Select(stage => stage.Score));
+        Assert.Equal([60, 90, 30], observation.Stages.Select(stage => stage.Score));
         Assert.All(
             observation.Stages,
             stage => Assert.Equal(OccurrenceTime.Unknown, stage.CompletedAt));
+    }
+
+    [Theory]
+    [InlineData(ChallengeMode.ImaginariumTheater)]
+    [InlineData(ChallengeMode.StygianOnslaught)]
+    public async Task PartialSecondSeasonDoesNotAdvanceTheLastGoodObservation(ChallengeMode mode)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await AddAccountAsync(context, "partial-second");
+        var source = new TestSource();
+        var collector = CreateCollector(context, source, target);
+        var passport = CreatePassport();
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, mode)).Commit?.Status);
+        var before = Assert.Single(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+        source.IncludePrevious = source.IncompletePrevious = true;
+        var failed = await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, mode);
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, failed.Status);
+        Assert.Null(failed.Commit);
+        var after = Assert.Single(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+        Assert.Equal(before.ObservationId, after.ObservationId);
+        Assert.Equal(before.Provenance.Timestamps, after.Provenance.Timestamps);
     }
 
     [Fact]
@@ -208,11 +238,26 @@ public sealed partial class ChallengeModeCollectionTests
         public ChallengeModeSnapshot? OverrideSnapshot { get; set; }
         public bool SummaryOnly { get; set; }
         public bool IncludePrevious { get; set; }
+        public bool IncompletePrevious { get; set; }
         public bool DuplicateSeason { get; set; }
         public int? PreviousDifficulty { get; set; }
         public ChallengeMode? PreviousMode { get; set; }
         public TestTime Time { get; } = new();
         public int RequestCount { get; private set; }
+
+        private static ChallengeStageResult Encounter(string id, int seconds) =>
+            new(id, seconds, OccurrenceTime.Unknown, [new ChallengeParticipant("10000093", null, null, 90, 5)],
+                enemies: [new ChallengeEnemy("怪物" + id, 100, null)], stygianDetails: new(id, stageName: "关卡" + id));
+
+        private static IEnumerable<ChallengeStageResult> ExtraRounds(TheaterStatistics? statistics)
+        {
+            if (statistics is null) yield break;
+            ChallengeParticipant[] participants = [statistics.BackupAvatars[0]];
+            for (int i = 3; i <= 10; i++)
+                yield return new(i.ToString(System.Globalization.CultureInfo.InvariantCulture), i == 10 ? 1 : 0,
+                    OccurrenceTime.Unknown, participants);
+            yield return new("tarot:11:1", 0, OccurrenceTime.Unknown, participants, theaterRound: new(true, 1));
+        }
 
         public Task<ChallengeModeSourceResult> FetchAsync(
             ChallengeMode mode,
@@ -231,7 +276,7 @@ public sealed partial class ChallengeModeCollectionTests
                     mode, "37",
                     DateTimeOffset.FromUnixTimeSeconds(1794000000),
                     DateTimeOffset.FromUnixTimeSeconds(1795000000),
-                    DataCompleteness.Partial,
+                    DataCompleteness.Complete,
                     SummaryOnly ? [] :
                     [
                         new ChallengeStageResult(
@@ -246,19 +291,20 @@ public sealed partial class ChallengeModeCollectionTests
                             [new ChallengeEnemy(
                                 "深渊法师", 90,
                                 "https://example.invalid/enemy.png")]),
-                        new ChallengeStageResult("2", 0, OccurrenceTime.Unknown),
+                        new ChallengeStageResult("2", Statistics is null ? 0 : 1, OccurrenceTime.Unknown,
+                            [new ChallengeParticipant("10000089", null, null, 80, 5)]),
+                        .. ExtraRounds(Statistics),
                     ],
-                    4, 9, Time.Now, Statistics),
+                    4, Statistics is null ? 1 : 3, Time.Now, Statistics ?? new TheaterStatistics(maxRoundId: 2, tarotFinishedCount: 0)),
                 ChallengeMode.StygianOnslaught => new(
                     mode, "5",
                     DateTimeOffset.FromUnixTimeSeconds(1794000000),
                     DateTimeOffset.FromUnixTimeSeconds(1795000000),
-                    DataCompleteness.Partial,
+                    DataCompleteness.Complete,
                     [
-                        new ChallengeStageResult("怪物A", 60, OccurrenceTime.Unknown),
-                        new ChallengeStageResult("怪物B", 90, OccurrenceTime.Unknown),
+                        Encounter("101", 60), Encounter("102", 90), Encounter("103", 30),
                     ],
-                    6, null, Time.Now),
+                    6, null, Time.Now, StygianStatistics: new(new(true, 6, 180), new(false))),
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
             return Task.FromResult(new ChallengeModeSourceResult(
@@ -267,7 +313,12 @@ public sealed partial class ChallengeModeCollectionTests
                 AdditionalSnapshots = IncludePrevious ? [snapshot with
                 {
                     SeasonId = DuplicateSeason ? snapshot.SeasonId : "previous-season",
+                    PeriodStart = snapshot.PeriodStart?.AddDays(-15),
+                    PeriodEnd = snapshot.PeriodEnd?.AddDays(-15),
+                    Completeness = IncompletePrevious ? DataCompleteness.Partial : snapshot.Completeness,
                     Difficulty = PreviousDifficulty ?? snapshot.Difficulty,
+                    StygianStatistics = mode == ChallengeMode.StygianOnslaught
+                        ? new(new(true, PreviousDifficulty ?? 6, 180), new(false)) : null,
                     Mode = PreviousMode ?? mode,
                 }] : [],
             });

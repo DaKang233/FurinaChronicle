@@ -20,8 +20,7 @@ public sealed class RecentChallengeResponseTests
     {
         var root = Body(stygian);
         var entries = root["data"]!["data"]!.AsArray();
-        var previous = entries[0]!.DeepClone();
-        previous["schedule"]!["schedule_id"] = 900001;
+        var previous = Previous(entries[0]!);
         entries.Insert(0, previous);
         var result = await Read(root, stygian);
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
@@ -37,7 +36,7 @@ public sealed class RecentChallengeResponseTests
         {
             Assert.Equal(result.Snapshot.Stages[0].StygianDetails!.MonsterDescriptions,
                 second.Stages[0].StygianDetails!.MonsterDescriptions);
-            Assert.Single(second.MultiplayerStages!);
+            Assert.Equal(3, second.MultiplayerStages!.Count);
         }
     }
 
@@ -48,19 +47,24 @@ public sealed class RecentChallengeResponseTests
     {
         var root = Body(stygian);
         var entries = root["data"]!["data"]!.AsArray();
-        var current = entries[0]!.DeepClone();
-        current["schedule"]!["schedule_id"] = 900001;
+        var current = entries[0]!;
+        entries.Add(Previous(current));
         if (stygian)
         {
             current["single"] = new JsonObject { ["has_data"] = false };
             current["mp"] = new JsonObject { ["has_data"] = false };
             current["blings"] = new JsonArray();
         }
-        else current["has_data"] = false;
-        entries.Insert(0, current);
+        else
+        {
+            current["has_data"] = false;
+            current["has_detail_data"] = false;
+            current["detail"] = null;
+            current["stat"] = null;
+        }
         var result = await Read(root, stygian);
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
-        Assert.NotEqual("900001", result.Snapshot!.SeasonId);
+        Assert.Equal("900001", result.Snapshot!.SeasonId);
         Assert.Empty(result.AdditionalSnapshots);
     }
 
@@ -71,12 +75,16 @@ public sealed class RecentChallengeResponseTests
     [InlineData(true, "invalid")]
     [InlineData(false, "too_many")]
     [InlineData(true, "too_many")]
+    [InlineData(false, "overlap")]
+    [InlineData(true, "overlap")]
     public async Task InvalidSecondSeasonDoesNotExposePartialSuccess(bool stygian, string defect)
     {
         var root = Body(stygian);
         var entries = root["data"]!["data"]!.AsArray();
-        var previous = entries[0]!.DeepClone();
-        if (defect != "duplicate") previous["schedule"]!["schedule_id"] = defect == "invalid" ? 0 : 900001;
+        var previous = Previous(entries[0]!);
+        if (defect == "duplicate") previous["schedule"]!["schedule_id"] = entries[0]!["schedule"]!["schedule_id"]!.DeepClone();
+        if (defect == "invalid") previous["schedule"]!["schedule_id"] = 0;
+        if (defect == "overlap") previous["schedule"]!["end_time"] = 1794000001;
         entries.Add(previous);
         if (defect == "too_many")
         {
@@ -87,6 +95,56 @@ public sealed class RecentChallengeResponseTests
         Assert.Null(result.Snapshot);
         Assert.Empty(result.AdditionalSnapshots);
         Assert.Equal(0, result.ProviderCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MissingDetailsInOneSeasonRejectTheEntireWindow(bool stygian)
+    {
+        var root = Body(stygian);
+        var entries = root["data"]!["data"]!.AsArray();
+        var previous = Previous(entries[0]!);
+        if (stygian) previous["single"]!["challenge"]!.AsArray().RemoveAt(1);
+        else previous["has_detail_data"] = false;
+        entries.Add(previous);
+
+        var result = await Read(root, stygian);
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, result.Status);
+        Assert.Null(result.Snapshot);
+        Assert.Empty(result.AdditionalSnapshots);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LockedEmptyAndMalformedAreDistinct(bool stygian)
+    {
+        var root = Body(stygian);
+        var data = root["data"]!;
+        data["is_unlock"] = false;
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, (await Read(root, stygian)).Status);
+        data["data"] = new JsonArray();
+        Assert.Equal(SpiralAbyssCollectionStatus.NotUnlocked, (await Read(root, stygian)).Status);
+        data["is_unlock"] = true;
+        Assert.Equal(SpiralAbyssCollectionStatus.Empty, (await Read(root, stygian)).Status);
+        data.AsObject().Remove("data");
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, (await Read(root, stygian)).Status);
+        root = Body(stygian);
+        root["data"]!["data"]![0]!["schedule"]!["unsupported_field"] = 1;
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, (await Read(root, stygian)).Status);
+    }
+
+    private static JsonNode Previous(JsonNode current)
+    {
+        var previous = current.DeepClone();
+        previous["schedule"]!["schedule_id"] = 900001;
+        previous["schedule"]!["start_time"] = 1793000000;
+        previous["schedule"]!["end_time"] = 1793999999;
+        if (previous["detail"]?["rounds_data"] is JsonArray rounds)
+            foreach (var round in rounds)
+                round!["finish_time"] = round["finish_time"]!.GetValue<long>() - 1000000;
+        return previous;
     }
 
     private static JsonNode Body(bool stygian) => JsonNode.Parse(stygian ? StygianDetailFixture.Response : TheaterDetailFixture.Response)!;

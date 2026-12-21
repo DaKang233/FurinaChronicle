@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Metadata;
+using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
 
 namespace FurinaChronicle.Presentation.History;
@@ -14,14 +15,19 @@ public sealed partial record ChallengeObservationCard
         IDomainMetadataService metadata, Dictionary<string, DomainItemMetadata?> names,
         CancellationToken cancellationToken)
     {
+        if (floor.Details?.LeyLineDisorder is { Count: > 0 } savedEffects) effects = savedEffects;
+        var upper = floor.Details?.LeyLineDisorderUpper is { Count: > 0 } savedUpper
+            ? savedUpper : layout?.UpperEffects ?? [];
+        var lower = floor.Details?.LeyLineDisorderLower is { Count: > 0 } savedLower
+            ? savedLower : layout?.LowerEffects ?? [];
         var lines = effects.Select(HoYoDescriptionText.Plain).ToList();
         if (layout is null) lines.Add("该期该层的敌方配置缺失；不从其他期次推断。");
         else
         {
             lines.Add("敌方、异常与机关为期次配置，不表示实际出战或击破。");
-            lines.AddRange(layout.UpperEffects.Select(effect => "上半异常：" + HoYoDescriptionText.Plain(effect)));
-            lines.AddRange(layout.LowerEffects.Select(effect => "下半异常：" + HoYoDescriptionText.Plain(effect)));
         }
+        lines.AddRange(upper.Select(effect => "上半异常：" + HoYoDescriptionText.Plain(effect)));
+        lines.AddRange(lower.Select(effect => "下半异常：" + HoYoDescriptionText.Plain(effect)));
         var rounds = new List<ChallengeCombatDetail>();
         var chamberDetails = new List<AbyssChamberDetail>();
         int[] chambers = floor.Chambers.Select(chamber => chamber.Chamber)
@@ -50,6 +56,11 @@ public sealed partial record ChallengeObservationCard
                 var battleLines = new List<string>();
                 var richBattleLines = new List<string>();
                 if (half == 1) { battleLines.Add(title); richBattleLines.Add(title); }
+                if (battle?.SettleDateTime is { } localTime && battle.CompletedAt.Kind == OccurrenceTimeKind.Unknown)
+                {
+                    battleLines.Add($"结算时刻（当地时间） {localTime}");
+                    richBattleLines.Add(battleLines[^1]);
+                }
                 if (battle is null) { battleLines.Add("未保存该半场战斗记录。"); richBattleLines.Add("未保存该半场战斗记录。"); }
                 if (halfLayout?.Gadget is { } gadget)
                 {
@@ -100,7 +111,7 @@ public sealed partial record ChallengeObservationCard
         return new($"第 {floor.Floor} 层 · {floor.Stars} 星", lines, rounds)
         {
             Kind = ChallengeSectionKind.AbyssFloor, Number = floor.Floor, Chambers = chamberDetails,
-            UpperEffects = layout?.UpperEffects ?? [], LowerEffects = layout?.LowerEffects ?? [],
+            UpperEffects = upper, LowerEffects = lower,
             RichLines = effects.Concat([layout is null ? "该期该层的敌方配置缺失；不从其他期次推断。" : "敌方、异常与机关为期次配置，不表示实际出战或击破。"]).ToArray(),
         };
     }

@@ -14,9 +14,11 @@ namespace FurinaChronicle.Tests.Services.Archives.Portable;
 public sealed partial class PlanArchiveRestoreTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StygianArchiveRetainsBothRunsAndRequiresVersionedDomainDescriptor(bool replace)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task StygianArchiveRetainsBothRunsAndRequiresVersionedDomainDescriptor(bool replace, bool withStageNames)
     {
         await using var context = SqliteRepositoryTestContext.Create();
         string root = CreateRestoreSnapshotRoot();
@@ -28,7 +30,8 @@ public sealed partial class PlanArchiveRestoreTests
                 archive.Id, Role.NaturalIdentity.Uid, GameServerRegion.ChinaOfficial,
                 "Traveler", TargetAccountId, roleIdentity: Role));
             var source = SourceData("Main", []);
-            var expected = StygianDetailFixture.Observation(SourceAccountId, (await StygianDetailFixture.ReadAsync()).Snapshot!);
+            string body = withStageNames ? StygianDetailFixture.Response : StygianDetailFixture.WithoutStageNames();
+            var expected = StygianDetailFixture.Observation(SourceAccountId, (await StygianDetailFixture.ReadAsync(body)).Snapshot!);
             source.Challenges[SourceAccountId] = [expected];
             using var archiveFile = new MemoryStream();
             await new ArchivePackageWriter().WriteAsync(archiveFile, source,
@@ -37,7 +40,7 @@ public sealed partial class PlanArchiveRestoreTests
             await using var staged = await new SqliteArchiveRestoreInputStager(
                 new ArchivePackageReader(), new ArchiveRestoreStorageOptions(root)).StageAsync(archiveFile);
             var descriptor = Assert.Single(staged.Summary.Manifest.Datasets, dataset => dataset.Kind == "challenge-history");
-            Assert.Equal("1.3", descriptor.FormatVersion);
+            Assert.Equal(withStageNames ? "1.5" : "1.3", descriptor.FormatVersion);
             Assert.True(descriptor.Required);
             var planner = new PlanArchiveRestore(CreateTargetFactory(context, root), TimeProvider.System);
             var request = new ArchiveRestorePlanRequest(staged,
@@ -61,6 +64,7 @@ public sealed partial class PlanArchiveRestoreTests
             Assert.Equal(2, actual.MultiplayerStages[0].Participants[0].Constellation);
             Assert.Equal(9_000_000_000, actual.MultiplayerStages[0].StygianDetails!.BestAvatars[0].Value);
             Assert.Equal("合成多人标签", actual.MultiplayerStages[0].StygianDetails!.MonsterTags[0].Description);
+            Assert.Equal(withStageNames ? "合成关卡" : null, actual.MultiplayerStages[0].StygianDetails!.StageName);
             var repeated = await PlanForTargetAsync(context, root, source, confirmNonUndoable: true);
             Assert.True(repeated.CanApply);
             Assert.All(repeated.Facts, fact => Assert.Equal(ArchiveRestoreFactAction.Skip, fact.Action));
@@ -68,12 +72,16 @@ public sealed partial class PlanArchiveRestoreTests
         finally { DeleteRestoreSnapshotRoot(root); }
     }
 
-    [Fact]
-    public async Task ArchiveReaderRejectsStygianDetailsDisguisedAsOlderDatasetWithValidChecksums()
+    [Theory]
+    [InlineData(false, "1.3", "1.2")]
+    [InlineData(true, "1.5", "1.4")]
+    public async Task ArchiveReaderRejectsStygianDetailsDisguisedAsOlderDatasetWithValidChecksums(
+        bool withStageNames, string originalVersion, string downgradedVersion)
     {
         var source = SourceData("Main", []);
+        string body = withStageNames ? StygianDetailFixture.Response : StygianDetailFixture.WithoutStageNames();
         source.Challenges[SourceAccountId] =
-            [StygianDetailFixture.Observation(SourceAccountId, (await StygianDetailFixture.ReadAsync()).Snapshot!)];
+            [StygianDetailFixture.Observation(SourceAccountId, (await StygianDetailFixture.ReadAsync(body)).Snapshot!)];
         using var file = new MemoryStream();
         await new ArchivePackageWriter().WriteAsync(file, source,
             new ArchiveGeneratorInfo("FurinaChronicle", "0.10.0", "10.0", "fixture", "test"));
@@ -96,7 +104,8 @@ public sealed partial class PlanArchiveRestoreTests
         {
             string json = System.Text.Encoding.UTF8.GetString(entries[changedPath]);
             string changed = System.Text.RegularExpressions.Regex.Replace(json,
-                "(\"format_version\"\\s*:\\s*\")1\\.3(\")", match => match.Groups[1].Value + "1.2" + match.Groups[2].Value);
+                "(\"format_version\"\\s*:\\s*\")" + System.Text.RegularExpressions.Regex.Escape(originalVersion) + "(\")",
+                match => match.Groups[1].Value + downgradedVersion + match.Groups[2].Value);
             Assert.NotEqual(json, changed);
             Assert.Equal(entries[changedPath].Length, System.Text.Encoding.UTF8.GetByteCount(changed));
             entries[changedPath] = System.Text.Encoding.UTF8.GetBytes(changed);

@@ -367,20 +367,23 @@ public sealed partial class ArchiveDomainPortableFileService(
             }
             else
             {
-                foreach (ChallengeObservation observation in
-                         await history.GetChallengeObservationsAsync(
-                             account.Id,
-                             cancellationToken: cancellationToken))
+                var observations = await history.GetChallengeObservationsAsync(
+                    account.Id, cancellationToken: cancellationToken);
+                var eligible = observations.Where(ChallengeSeasonCoverage.IsComplete).ToArray();
+                if (eligible.Length < observations.Count)
+                    await destination.WriteLineAsync($"有 {observations.Count - eligible.Length} 份观察缺少整期明细，仅保留在机器导出中。");
+                foreach (ChallengeObservation observation in eligible)
                 {
                     await destination.WriteLineAsync(
                         $"- `{observation.SeasonId}` / `{observation.ObservationId}`：" +
-                        $"{observation.Mode}，{observation.Completeness}，观察时间 " +
+                        $"{observation.Mode}，观察时间 " +
                         $"{FormatTime(observation.Provenance.Timestamps.ObservedAt)}，" +
                         $"周期 {FormatTime(observation.PeriodStart)} 至 " +
                         $"{FormatTime(observation.PeriodEnd)}，来源 " +
                         $"{FormatSource(observation.Provenance)}");
                     if (observation.SpiralAbyssStatistics is { } statistics)
                     {
+                        if (statistics.SkippedFloor is "9" or "9-3" or "10" or "10-3") await destination.WriteLineAsync($"  - 免打至 {EscapeMarkdown(statistics.SkippedFloor)}");
                         if (statistics.TotalBattleTimes is int battles) await destination.WriteLineAsync($"  - 战斗次数：{battles}");
                         if (statistics.TotalWinTimes is int wins) await destination.WriteLineAsync($"  - 胜利次数：{wins}");
                         if (statistics.MaxFloor is { } maxFloor) await destination.WriteLineAsync($"  - 最深进度：{EscapeMarkdown(maxFloor)}");
@@ -401,8 +404,16 @@ public sealed partial class ArchiveDomainPortableFileService(
                              observation.SpiralAbyssFloors)
                     {
                         await destination.WriteLineAsync(
-                            $"  - 第 {floor.Floor} 层：{floor.Stars} 星，" +
-                            $"{floor.Completeness}");
+                            $"  - 第 {floor.Floor} 层：{floor.Stars} 星");
+                        if (floor.Details is { } details)
+                        {
+                            foreach (var effect in details.LeyLineDisorder ?? [])
+                                await destination.WriteLineAsync($"    - 地脉异常 {EscapeMarkdown(effect)}");
+                            foreach (var effect in details.LeyLineDisorderUpper ?? [])
+                                await destination.WriteLineAsync($"    - 上半异常 {EscapeMarkdown(effect)}");
+                            foreach (var effect in details.LeyLineDisorderLower ?? [])
+                                await destination.WriteLineAsync($"    - 下半异常 {EscapeMarkdown(effect)}");
+                        }
                         foreach (SpiralAbyssChamberResult chamber in
                                  floor.Chambers)
                         {
@@ -413,7 +424,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                             foreach (SpiralAbyssBattleResult battle in chamber.Battles)
                             {
                                 string half = battle.Half == 1 ? "上半" : "下半";
-                                string team = string.Join("、", battle.Participants.Select(item => EscapeMarkdown(item.Name ?? item.Id)));
+                                string team = string.Join("、", battle.Participants.Select(DescribeParticipant));
                                 string enemies = string.Join("、", battle.Enemies.Select(item => EscapeMarkdown(item.Name ?? "未知")));
                                 await destination.WriteLineAsync(
                                     $"      - {half} · {FormatOccurrence(battle.CompletedAt)}" +

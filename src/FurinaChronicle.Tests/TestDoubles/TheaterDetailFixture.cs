@@ -8,12 +8,12 @@ namespace FurinaChronicle.Tests.TestDoubles;
 internal static class TheaterDetailFixture
 {
     public const string Response = """
-        {"retcode":0,"data":{"data":[{
+        {"retcode":0,"data":{"is_unlock":true,"data":[{
           "schedule":{"schedule_id":37,"start_time":1794000000,"end_time":1795000000},
-          "has_data":true,
+          "has_data":true,"has_detail_data":true,
           "stat":{"difficulty_id":4,"medal_num":3,"max_round_id":10,"heraldry":4,
             "coin_num":1250,"avatar_bonus_num":2,"rent_cnt":3,"tarot_finished_cnt":1,
-            "get_medal_round_list":[10,2,1]},
+            "get_medal_round_list":[1,1,1,0,0,0,0,0,0,0,0]},
           "detail":{
             "backup_avatars":[
               {"avatar_id":10000093,"name":"合成自有角色","level":90,"rarity":5,"avatar_type":1},
@@ -33,7 +33,15 @@ internal static class TheaterDetailFixture
                "avatars":[{"avatar_id":10000089,"avatar_type":2,"name":"合成试用角色","level":80,"rarity":5}]},
               {"round_id":1,"is_get_medal":true,"finish_time":1794100001,"is_tarot":false,
                "avatars":[{"avatar_id":10000093,"avatar_type":1,"name":"合成自有角色","level":90,"rarity":5}]},
-              {"round_id":11,"is_get_medal":false,"finish_time":1794100011,"is_tarot":true,"tarot_serial_no":1}]
+              {"round_id":11,"is_get_medal":false,"finish_time":1794100011,"is_tarot":true,"tarot_serial_no":1,
+               "avatars":[{"avatar_id":10000093}]},
+              {"round_id":3,"is_get_medal":false,"finish_time":1794100003,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":4,"is_get_medal":false,"finish_time":1794100004,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":5,"is_get_medal":false,"finish_time":1794100005,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":6,"is_get_medal":false,"finish_time":1794100006,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":7,"is_get_medal":false,"finish_time":1794100007,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":8,"is_get_medal":false,"finish_time":1794100008,"avatars":[{"avatar_id":10000093}]},
+              {"round_id":9,"is_get_medal":false,"finish_time":1794100009,"avatars":[{"avatar_id":10000093}]}]
           }}]}}
         """;
 

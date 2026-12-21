@@ -88,6 +88,9 @@ public sealed class JsonArchiveDomainSourceFileReaderTests
             await files.ReadAsync(challengeExport);
         ChallengeObservation exported = Assert.Single(
             challengePackage.Accounts.Single().ChallengeObservations);
+        Assert.Equal(DataCompleteness.Partial, exported.Completeness);
+        Assert.False(ChallengeSeasonCoverage.IsComplete(exported));
+        Assert.Equal(12, Assert.Single(exported.SpiralAbyssFloors).Floor);
         Assert.Equal(OccurrenceTimeKind.Unknown,
             exported.SpiralAbyssFloors.Single().Chambers[1].CompletedAt.Kind);
         Assert.Equal(TimeSpan.FromHours(8),
@@ -107,8 +110,10 @@ public sealed class JsonArchiveDomainSourceFileReaderTests
             archive.Id,
             ArchiveDomainDatasetKind.ChallengeHistory,
             challengeReport);
-        Assert.Contains("第 12 层", challengeReport.ToString());
-        Assert.Contains("发生时间未知", challengeReport.ToString());
+        Assert.Contains("1 份观察缺少整期明细", challengeReport.ToString());
+        Assert.DoesNotContain(exported.SeasonId, challengeReport.ToString());
+        Assert.DoesNotContain("第 12 层", challengeReport.ToString());
+        Assert.DoesNotContain("发生时间未知", challengeReport.ToString());
     }
 
     [Fact]

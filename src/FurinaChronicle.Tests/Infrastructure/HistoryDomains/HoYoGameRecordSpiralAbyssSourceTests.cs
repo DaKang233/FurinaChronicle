@@ -3,17 +3,33 @@
 
 using System.Net;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.HistoryDomains;
 
 public sealed class HoYoGameRecordSpiralAbyssSourceTests
 {
+    private const string EmptyCurrent = """
+        {"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,
+          "is_unlock":true,"max_floor":"0-0","total_star":0,"floors":[]}}
+        """;
+    private const string EmptyPrevious = """
+        {"retcode":0,"data":{"schedule_id":900,"start_time":1793000000,"end_time":1793999999,
+          "is_unlock":true,"max_floor":"0-0","total_star":0,"floors":[]}}
+        """;
+
     private static readonly GameRoleNaturalIdentity Role =
         new("hk4e_cn", "cn_gf01", "100000001");
+
+    private sealed class FixtureClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.FromUnixTimeSeconds(1794200000);
+    }
 
     [Theory]
     [InlineData(0, SpiralAbyssCollectionStatus.Empty)]
@@ -21,7 +37,7 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
     [InlineData(1034, SpiralAbyssCollectionStatus.VerificationRequired)]
     [InlineData(10101, SpiralAbyssCollectionStatus.RateLimited)]
     [InlineData(-110, SpiralAbyssCollectionStatus.RateLimited)]
-    [InlineData(-1, SpiralAbyssCollectionStatus.Empty)]
+    [InlineData(-1, SpiralAbyssCollectionStatus.SourceRejected)]
     [InlineData(10102, SpiralAbyssCollectionStatus.AccessDenied)]
     [InlineData(5003, SpiralAbyssCollectionStatus.AccessDenied)]
     public async Task FetchUsesCurrentScheduleAndMapsBusinessResult(
@@ -41,11 +57,10 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
             Assert.Matches("^[0-9]{6}$", signature[1]);
             return new(HttpStatusCode.OK)
             {
-                Content = new StringContent(
-                    $$$"""{"retcode":{{{retcode}}},"data":{"schedule_id":1,"floors":[]}}"""),
+                Content = new StringContent(retcode == 0 ? EmptyCurrent : $$"""{"retcode":{{retcode}}}"""),
             };
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         var result = await source.FetchAsync(Passport("fixture"), Role, SpiralAbyssPeriod.Current, default);
 
@@ -62,7 +77,7 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
     {
         using var client = new HttpClient(new RecordingHandler(
             _ => throw new InvalidOperationException("Unexpected network request.")));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         Assert.Equal(SpiralAbyssCollectionStatus.AuthenticationRequired,
             (await source.FetchAsync(Passport(lToken), Role, SpiralAbyssPeriod.Current, default)).Status);
@@ -76,14 +91,25 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
             Assert.Equal("?role_id=100000001&schedule_type=2&server=cn_gf01", request.RequestUri!.Query);
             return new(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"retcode":0,"data":{"schedule_id":7,"floors":[]}}"""),
+                Content = new StringContent(EmptyPrevious),
             };
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         var result = await source.FetchAsync(Passport("fixture"), Role, SpiralAbyssPeriod.Previous, default);
 
         Assert.Equal(SpiralAbyssCollectionStatus.Empty, result.Status);
+        Assert.Equal("900", result.EmptySeason?.SeasonId);
+    }
+
+    [Fact]
+    public async Task EmptyResponseMustBelongToRequestedPeriod()
+    {
+        using var client = new HttpClient(new RecordingHandler(_ => Json(EmptyCurrent)));
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
+        var result = await source.FetchAsync(Passport("fixture"), Role, SpiralAbyssPeriod.Previous, default);
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+        Assert.Null(result.Snapshot);
     }
 
     [Theory]
@@ -174,19 +200,19 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                     }
                     return riskAfterRetry
                         ? Json("""{"retcode":5003}""")
-                        : Json("""{"retcode":0,"data":{"schedule_id":7,"floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}""");
+                        : Json(CompleteChallengeFixture.Response(ChallengeMode.SpiralAbyss, previous: true));
                 case 6:
                     Assert.Equal(index, request.RequestUri.AbsolutePath);
                     return Json("""{"retcode":0,"data":{"role":{}}}""");
                 case 7:
                     Assert.Equal(abyss, request.RequestUri.AbsolutePath);
                     Assert.False(request.Headers.Contains("x-rpc-challenge"));
-                    return Json("""{"retcode":0,"data":{"schedule_id":7,"floors":[]}}""");
+                    return Json(EmptyPrevious);
                 default:
                     throw new InvalidOperationException("Unexpected verification request.");
             }
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
         var result = await source.FetchAsync(
             passport, Role, SpiralAbyssPeriod.Previous, default, (challenge, _) =>
             {
@@ -266,12 +292,12 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                 case 5:
                     Assert.Equal(abyss, request.RequestUri!.AbsolutePath);
                     Assert.False(request.Headers.Contains("x-rpc-challenge"));
-                    return Json("""{"retcode":0,"data":{"schedule_id":124,"floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}""");
+                    return Json(CompleteChallengeFixture.AbyssResponse);
                 default:
                     throw new InvalidOperationException("Unexpected request.");
             }
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         SpiralAbyssSourceResult result = await source.FetchAsync(
             Passport("fixture"), Role, SpiralAbyssPeriod.Current, default, (challenge, _) =>
@@ -286,7 +312,7 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
 
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
         Assert.Equal(GameRecordVerificationStage.Retry, result.VerificationStage);
-        Assert.Equal("124", result.Snapshot?.SeasonId);
+        Assert.Equal("901", result.Snapshot?.SeasonId);
         Assert.Equal(1, prompts);
         Assert.Equal(5, requests);
     }
@@ -303,7 +329,7 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                 ? Json("""{"retcode":5003}""")
                 : Json("""{"retcode":0,"data":{"role":{}}}""");
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         SpiralAbyssSourceResult result = await source.FetchAsync(
             Passport("fixture"), Role, SpiralAbyssPeriod.Current, default, (_, _) =>
@@ -333,7 +359,7 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                 _ => throw new InvalidOperationException("Unexpected request after cancellation."),
             };
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         SpiralAbyssSourceResult result = await source.FetchAsync(
             Passport("fixture"), Role, SpiralAbyssPeriod.Current, default,
@@ -359,11 +385,11 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
             {
                 1 => Json(indexBody),
                 2 => Json(
-                    """{"retcode":0,"data":{"schedule_id":7,"floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}"""),
+                    CompleteChallengeFixture.AbyssResponse),
                 _ => throw new InvalidOperationException("Unexpected request."),
             };
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         SpiralAbyssSourceResult result = await source.FetchAsync(
             Passport("fixture"), Role, SpiralAbyssPeriod.Current, default,
@@ -397,15 +423,18 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                     passport, "fixture-ltoken", isOversea: true),
                 Assert.Single(request.Headers.GetValues("Cookie")));
             Assert.False(request.Headers.Contains("x-rpc-device_fp"));
-            return Json($$$"""{"retcode":{{{retcode}}},"data":{"uid":"800000001","schedule_id":42,"floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}""");
+            return Json(retcode == 0
+                ? CompleteChallengeFixture.Response(ChallengeMode.SpiralAbyss, previous: true)
+                    .Replace("\"schedule_id\"", "\"uid\":\"800000001\",\"schedule_id\"", StringComparison.Ordinal)
+                : $$"""{"retcode":{{retcode}}}""");
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         var result = await source.FetchAsync(passport, role, SpiralAbyssPeriod.Previous, default,
             (_, _) => throw new InvalidOperationException("The overseas request must not prompt for mainland verification."));
 
         Assert.Equal(expected, result.Status);
-        Assert.Equal(retcode == 0 ? "42" : null, result.Snapshot?.SeasonId);
+        Assert.Equal(retcode == 0 ? "900" : null, result.Snapshot?.SeasonId);
         Assert.Equal(1, requests);
         var mismatch = await source.FetchAsync(passport, Role, SpiralAbyssPeriod.Current, default);
         Assert.Equal(SpiralAbyssCollectionStatus.UnsupportedRealm, mismatch.Status);
@@ -431,9 +460,9 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                 Assert.Equal(fingerprint, Assert.Single(values!));
             }
 
-            return Json("""{"retcode":0,"data":{"schedule_id":42,"floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}""");
+            return Json(CompleteChallengeFixture.AbyssResponse);
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         var result = await source.FetchAsync(passport, Role, SpiralAbyssPeriod.Current, default);
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
@@ -472,12 +501,12 @@ public sealed class HoYoGameRecordSpiralAbyssSourceTests
                     return Json("""{"retcode":0,"data":{"challenge":"fixture-proof"}}""");
                 case 5:
                     Assert.Equal(passportCookie, Assert.Single(request.Headers.GetValues("Cookie")));
-                    return Json("""{"retcode":0,"data":{"schedule_id":7,"floors":[]}}""");
+                    return Json(EmptyCurrent);
                 default:
                     throw new InvalidOperationException("Unexpected verification request.");
             }
         }));
-        using var source = new HoYoGameRecordSpiralAbyssSource(TimeProvider.System, client);
+        using var source = new HoYoGameRecordSpiralAbyssSource(new FixtureClock(), client);
 
         var result = await source.FetchAsync(
             Passport("fixture"), Role, SpiralAbyssPeriod.Current, default,

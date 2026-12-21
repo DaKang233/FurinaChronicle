@@ -30,6 +30,18 @@ public enum SpiralAbyssCollectionStatus
     NotUnlocked,
     VerificationCanceled,
     VerificationFailed,
+    IncompleteSeason,
+}
+
+public record SpiralAbyssSeason(
+    string SeasonId,
+    DateTimeOffset? PeriodStart,
+    DateTimeOffset? PeriodEnd,
+    DateTimeOffset FetchedAt)
+{
+    public bool MatchesPeriod(SpiralAbyssPeriod period) =>
+        PeriodStart is { } start && PeriodEnd is { } end && start < end &&
+        (period == SpiralAbyssPeriod.Current ? start <= FetchedAt && FetchedAt <= end : end < FetchedAt);
 }
 
 public sealed record SpiralAbyssSnapshot(
@@ -38,7 +50,8 @@ public sealed record SpiralAbyssSnapshot(
     DateTimeOffset? PeriodEnd,
     IReadOnlyList<SpiralAbyssFloorResult> Floors,
     DateTimeOffset FetchedAt,
-    SpiralAbyssStatistics? Statistics = null);
+    SpiralAbyssStatistics? Statistics = null)
+    : SpiralAbyssSeason(SeasonId, PeriodStart, PeriodEnd, FetchedAt);
 
 public sealed record SpiralAbyssSourceResult(
     SpiralAbyssCollectionStatus Status,
@@ -47,7 +60,11 @@ public sealed record SpiralAbyssSourceResult(
     int? HttpStatus = null,
     int? ProviderCode = null,
     GameRecordVerificationStage? VerificationStage = null,
-    bool? VerificationSessionCookieSent = null);
+    bool? VerificationSessionCookieSent = null)
+{
+    // Keep period evidence without inventing a playable snapshot for a season with no results.
+    public SpiralAbyssSeason? EmptySeason { get; init; }
+}
 
 public enum SpiralAbyssPeriod
 {
@@ -142,7 +159,7 @@ public sealed class CollectSpiralAbyss(
         }
 
         var observations = new List<ChallengeObservation>();
-        var seasons = new HashSet<string>(StringComparer.Ordinal);
+        SpiralAbyssSeason? current = null;
         AcquisitionBatchId batch = AcquisitionBatchId.New();
         GameRecordVerificationStage? verificationStage = null;
         bool? sessionCookieSent = null;
@@ -153,18 +170,24 @@ public sealed class CollectSpiralAbyss(
                 passport, role, period, cancellationToken, verificationPrompt);
             verificationStage = fetched.VerificationStage ?? verificationStage;
             sessionCookieSent = fetched.VerificationSessionCookieSent ?? sessionCookieSent;
-            if (fetched.Status is SpiralAbyssCollectionStatus.Empty or SpiralAbyssCollectionStatus.NotUnlocked)
-            {
-                notUnlocked &= fetched.Status == SpiralAbyssCollectionStatus.NotUnlocked;
-                continue;
-            }
-            if (fetched.Status != SpiralAbyssCollectionStatus.Received)
+            if (fetched.Status == SpiralAbyssCollectionStatus.NotUnlocked) continue;
+            if (fetched.Status is not (SpiralAbyssCollectionStatus.Received or SpiralAbyssCollectionStatus.Empty))
                 return new(fetched.Status, RetryAfter: fetched.RetryAfter,
                     HttpStatus: fetched.HttpStatus, ProviderCode: fetched.ProviderCode,
                     VerificationStage: fetched.VerificationStage,
                     VerificationSessionCookieSent: fetched.VerificationSessionCookieSent);
-            if (fetched.Snapshot is not { } snapshot || !seasons.Add(snapshot.SeasonId))
+            notUnlocked = false;
+            SpiralAbyssSeason? season = fetched.Snapshot ?? fetched.EmptySeason;
+            if (season is null || string.IsNullOrWhiteSpace(season.SeasonId) ||
+                season.SeasonId != season.SeasonId.Trim() || !season.MatchesPeriod(period) ||
+                current is not null && (season.SeasonId == current.SeasonId || season.PeriodEnd > current.PeriodStart))
                 return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            if (period == SpiralAbyssPeriod.Current) current = season;
+            if (fetched.Status == SpiralAbyssCollectionStatus.Empty && fetched.Snapshot is null) continue;
+            if (fetched.Snapshot is not { } snapshot || fetched.Status != SpiralAbyssCollectionStatus.Received)
+                return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            if (!SpiralAbyssCoverage.IsComplete(snapshot.Floors, snapshot.Statistics))
+                return new(SpiralAbyssCollectionStatus.IncompleteSeason);
             observations.Add(new ChallengeObservation(
                 ChallengeObservationId.New(), gameAccountId, ChallengeMode.SpiralAbyss,
                 snapshot.SeasonId, snapshot.PeriodStart, snapshot.PeriodEnd,
@@ -177,6 +200,7 @@ public sealed class CollectSpiralAbyss(
         if (observations.Count == 0)
             return new(notUnlocked ? SpiralAbyssCollectionStatus.NotUnlocked : SpiralAbyssCollectionStatus.Empty);
 
+        cancellationToken.ThrowIfCancellationRequested();
         ArchiveOperationResult committed = await history.CommitChallengeObservationsAsync(
             new ChallengeObservationCommitRequest(
                 OperationId.New(),

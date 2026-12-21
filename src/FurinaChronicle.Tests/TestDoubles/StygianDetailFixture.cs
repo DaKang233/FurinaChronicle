@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Net;
+using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
@@ -22,18 +23,36 @@ internal static class StygianDetailFixture
                 "desc":["<color=#FFCC00>合成敌人说明</color>\\n合成机制第二行"],
                 "tags":[{"type":1,"desc":"合成元素抗性"},{"type":8,"desc":"合成机制标签"}]},
               "best_avatar":[{"avatar_id":10000093,"dps":3000000000,"type":1},
-                             {"avatar_id":10000089,"dps":"6000000000","type":2}]}]},
+                             {"avatar_id":10000089,"dps":"6000000000","type":2}]},
+              {"name":"第二关","second":50,"teams":[{"avatar_id":10000001}],
+               "monster":{"monster_id":123457,"name":"合成敌人乙"}},
+              {"name":"第三关","second":55,"teams":[{"avatar_id":10000002}],
+               "monster":{"monster_id":123458,"name":"合成敌人丙"}}]},
           "mp":{"has_data":true,"best":{"difficulty":5,"second":240},
             "challenge":[{"name":"合成关卡","second":200,
               "teams":[{"avatar_id":10000089,"name":"合成多人角色","level":90,"rarity":5,"rank":2}],
               "monster":{"monster_id":123456,"name":"合成敌人甲","level":100,
                 "desc":["合成多人机制"],"tags":[{"type":2,"desc":"合成多人标签"}]},
-              "best_avatar":[{"avatar_id":10000089,"dps":9000000000,"type":2}]}]},
+              "best_avatar":[{"avatar_id":10000089,"dps":9000000000,"type":2}]},
+              {"name":"第二关","second":25,"teams":[{"avatar_id":10000001}],
+               "monster":{"monster_id":123457,"name":"合成敌人乙"}},
+              {"name":"第三关","second":15,"teams":[{"avatar_id":10000002}],
+               "monster":{"monster_id":123458,"name":"合成敌人丙"}}]},
           "blings":[{"avatar_id":10000089,"name":"合成增辉角色","element":"水","rarity":5,"is_plus":true},
                     {"avatar_id":10000093,"name":"合成未上榜角色","element":"风","rarity":5,"is_plus":false},
                     {"avatar_id":10000087,"name":"合成未知角色","rarity":5}]
         }],"is_unlock":true}}
         """;
+
+    public static string WithoutStageNames()
+    {
+        JsonNode root = JsonNode.Parse(Response)!;
+        var entry = root["data"]!["data"]![0]!;
+        foreach (var run in new[] { "single", "mp" })
+            foreach (var stage in entry[run]!["challenge"]!.AsArray())
+                stage!.AsObject().Remove("name");
+        return root.ToJsonString();
+    }
 
     public static async Task<ChallengeModeSourceResult> ReadAsync(string? response = null)
     {

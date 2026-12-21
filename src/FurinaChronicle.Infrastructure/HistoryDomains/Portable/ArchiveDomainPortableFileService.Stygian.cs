@@ -81,7 +81,7 @@ public sealed partial class ArchiveDomainPortableFileService
     {
         foreach (var stage in stages)
         {
-            await destination.WriteLineAsync($"  - {run}关卡 {EscapeMarkdown(stage.StageId)}：" +
+            await destination.WriteLineAsync($"  - {run}关卡 {EscapeMarkdown(stage.StygianDetails?.StageName ?? stage.StageId)}：" +
                 $"耗时 {stage.Score?.ToString() ?? "未知"} 秒，发生时间 {FormatOccurrence(stage.CompletedAt)}");
             if (stage.Participants.Count > 0)
                 await destination.WriteLineAsync("    - 阵容：" + string.Join("、", stage.Participants.Select(DescribeParticipant)));

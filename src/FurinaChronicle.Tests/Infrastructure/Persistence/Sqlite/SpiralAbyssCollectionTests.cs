@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.History;
@@ -13,6 +14,7 @@ using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
 
@@ -144,21 +146,28 @@ public sealed partial class SpiralAbyssCollectionTests
     {
         await using var context = SqliteRepositoryTestContext.Create();
         GameAccount target = await AddAccountAsync(context, "target");
-        using var source = new TestSource { Stars = 0 };
+        using var source = new TestSource
+        {
+            Body = """
+                {"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,
+                    "max_floor":"0-0","total_star":0,
+                    "floors":[{"index":9,"levels":[{"index":1,"star":0,"battles":[]}]}]}}
+                """,
+        };
         var collect = CreateCollector(context, source, target);
 
         var result = await collect.ExecuteAsync(target.PlayerArchiveId, target.Id, CreatePassport());
 
-        Assert.Equal(ChangeExecutionStatus.Applied, result.Commit?.Status);
-        ChallengeObservation observation = Assert.Single(
-            await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
-        Assert.Empty(Assert.Single(observation.SpiralAbyssFloors).Chambers);
-        Assert.Equal(DataCompleteness.Complete, observation.Completeness);
+        Assert.Equal(SpiralAbyssCollectionStatus.Empty, result.Status);
+        Assert.Null(result.Commit);
+        Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
     }
 
     [Theory]
     [InlineData(HttpStatusCode.OK, "{\"retcode\":0,\"data\":{\"schedule_id\":901,\"floors\":[]}}",
-        SpiralAbyssCollectionStatus.Empty)]
+        SpiralAbyssCollectionStatus.InvalidResponse)]
+    [InlineData(HttpStatusCode.OK, """{"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,"floors":[]}}""",
+        SpiralAbyssCollectionStatus.IncompleteSeason)]
     [InlineData(HttpStatusCode.OK, "{\"retcode\":0,\"data\":{\"floors\":[]}}",
         SpiralAbyssCollectionStatus.InvalidResponse)]
     [InlineData(HttpStatusCode.OK, "{\"retcode\":123,\"message\":\"ignored\"}",
@@ -194,11 +203,10 @@ public sealed partial class SpiralAbyssCollectionTests
     }
 
     [Theory]
-    [InlineData("[{\"index\":2,\"timestamp\":\"1794000039\"},{\"index\":1,\"timestamp\":1794000010}]", 0, 1794000039L)]
-    [InlineData("[{\"index\":1,\"timestamp\":1794000010},{\"index\":2,\"timestamp\":1794000039}]", 3, 1794000039L)]
-    [InlineData("[{\"index\":1,\"timestamp\":1794000010,\"avatars\":[{\"id\":10000089,\"level\":90,\"rarity\":5}]}]", 3, null)]
-    [InlineData("[{\"index\":1,\"timestamp\":1794000040},{\"index\":2,\"timestamp\":1794000039}]", 3, null)]
-    [InlineData("[{\"index\":1,\"timestamp\":1794000010},{\"index\":2,\"timestamp\":9223372036854775807}]", 3, null)]
+    [InlineData("""[{"index":2,"timestamp":"1794000039","avatars":[{"id":10000093}]},{"index":1,"timestamp":1794000010,"avatars":[{"id":10000089}]}]""", 0, 1794000039L)]
+    [InlineData("""[{"index":1,"timestamp":1794000010,"avatars":[{"id":10000089}]},{"index":2,"timestamp":1794000039,"avatars":[{"id":10000093}]}]""", 3, 1794000039L)]
+    [InlineData("""[{"index":1,"timestamp":1794000010,"avatars":[{"id":10000089,"level":90,"rarity":5}]},{"index":2,"settle_date_time":{"year":2026,"month":11,"day":7,"hour":9,"minute":4,"second":18},"avatars":[{"id":10000093}]}]""", 3, null)]
+    [InlineData("""[{"index":1,"timestamp":1794000040,"avatars":[{"id":10000089}]},{"index":2,"timestamp":1794000039,"avatars":[{"id":10000093}]}]""", 3, null)]
     public async Task OfficialBattleCompletionSurvivesReopen(string battles, int stars, long? expectedSeconds)
     {
         await using var context = SqliteRepositoryTestContext.Create();
@@ -206,8 +214,9 @@ public sealed partial class SpiralAbyssCollectionTests
         using var source = new TestSource
         {
             Body = $$$"""
-                {"retcode":0,"data":{"schedule_id":901,"floors":[
-                    {"index":12,"levels":[{"index":3,"star":{{{stars}}},"battles":{{{battles}}},
+                {"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,
+                    "max_floor":"9-1","total_star":{{{stars}}},"floors":[
+                    {"index":9,"levels":[{"index":1,"star":{{{stars}}},"battles":{{{battles}}},
                     "bottom_half_floor_monster":[{"name":"Fixture enemy","level":99,"icon":"https://example.invalid/enemy.png"}]}]}
                 ]}}
                 """,
@@ -230,7 +239,7 @@ public sealed partial class SpiralAbyssCollectionTests
         Assert.Equal("Fixture enemy", enemy.Name);
         Assert.Equal(99, enemy.Level);
         Assert.Equal("https://example.invalid/enemy.png", enemy.IconUrl);
-        if (battles.Contains("avatars", StringComparison.Ordinal))
+        if (battles.Contains("level", StringComparison.Ordinal))
         {
             var top = Assert.Single(chamber.Battles, battle => battle.Half == 1);
             ChallengeParticipant participant = Assert.Single(top.Participants);
@@ -238,6 +247,7 @@ public sealed partial class SpiralAbyssCollectionTests
             Assert.Equal(90, participant.Level);
             Assert.Equal(5, participant.Rarity);
             Assert.Equal(OccurrenceTime.Unknown, bottom.CompletedAt);
+            Assert.Equal("2026-11-07T09:04:18", bottom.SettleDateTime);
         }
     }
 
@@ -249,15 +259,16 @@ public sealed partial class SpiralAbyssCollectionTests
         using var source = new TestSource
         {
             Body = """
-                {"retcode":0,"data":{"schedule_id":901,
-                  "total_battle_times":17,"total_win_times":12,"max_floor":"12-3","total_star":34,
+                {"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,
+                  "total_battle_times":17,"total_win_times":12,"max_floor":"9-1","total_star":3,
                   "reveal_rank":[{"avatar_id":10000089,"value":"12","rarity":5}],
                   "defeat_rank":[{"avatar_id":10000089,"value":27,"rarity":5}],
                   "damage_rank":[{"avatar_id":10000089,"value":"3000000000","rarity":5}],
                   "take_damage_rank":[{"avatar_id":10000089,"value":999,"rarity":5}],
                   "normal_skill_rank":[{"avatar_id":10000089,"value":24,"rarity":5}],
                   "energy_skill_rank":[{"avatar_id":10000089,"value":8,"rarity":5}],
-                  "floors":[{"index":12,"levels":[{"index":3,"star":3}]}]}}
+                  "floors":[{"index":9,"levels":[{"index":1,"star":3,"battles":[
+                    {"index":1,"avatars":[{"id":10000089}]},{"index":2,"avatars":[{"id":10000093}]}]}]}]}}
                 """,
         };
         var collector = CreateCollector(context, source, target);
@@ -279,8 +290,8 @@ public sealed partial class SpiralAbyssCollectionTests
         SpiralAbyssStatistics statistics = Assert.IsType<SpiralAbyssStatistics>(observation.SpiralAbyssStatistics);
         Assert.Equal(17, statistics.TotalBattleTimes);
         Assert.Equal(12, statistics.TotalWinTimes);
-        Assert.Equal(34, statistics.TotalStars);
-        Assert.Equal("12-3", statistics.MaxFloor);
+        Assert.Equal(3, statistics.TotalStars);
+        Assert.Equal("9-1", statistics.MaxFloor);
         Assert.Equal(3_000_000_000, Assert.Single(statistics.DamageRank).Value);
         Assert.Single(statistics.RevealRank);
         Assert.Single(statistics.DefeatRank);
@@ -310,6 +321,138 @@ public sealed partial class SpiralAbyssCollectionTests
     }
 
     [Fact]
+    public async Task SkippedFloorsAndPlayedFloorsRemainDistinctAfterReopen()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        GameAccount target = await AddAccountAsync(context, "skipped-floors");
+        using var source = new TestSource();
+        source.FetchOverride = async (period, token) =>
+        {
+            using var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(SkippedSeason(period).ToJsonString()),
+            };
+            return await new MiYouSheSpiralAbyssResponseReader(source.Time)
+                .ReadAsync(response, target.RoleIdentity!.NaturalIdentity, token);
+        };
+        var collector = CreateCollector(context, source, target);
+        var result = await collector.ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport());
+        Assert.Equal(ChangeExecutionStatus.Applied, result.Commit?.Status);
+
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(context.DatabasePath));
+        var history = await new SqliteGachaAtomicChangeStore(reopened).GetChallengeObservationsAsync(target.Id);
+        Assert.Equal(2, history.Count);
+        var current = Assert.Single(history, item => item.SeasonId == "901");
+        Assert.Empty(current.SpiralAbyssFloors);
+        Assert.True(current.SpiralAbyssStatistics?.IsJustSkippedFloor);
+        Assert.Equal(18, current.SpiralAbyssStatistics?.TotalStars);
+        var previous = Assert.Single(history, item => item.SeasonId == "900");
+        Assert.Equal([11, 12], previous.SpiralAbyssFloors.Select(floor => floor.Floor));
+        Assert.All(previous.SpiralAbyssFloors, floor => Assert.Equal(0L, floor.Details?.SettleTime));
+        Assert.False(previous.SpiralAbyssStatistics?.IsJustSkippedFloor);
+        Assert.Equal(36, previous.SpiralAbyssStatistics?.TotalStars);
+        Assert.All(history, item =>
+        {
+            Assert.Equal("10-3", item.SpiralAbyssStatistics?.SkippedFloor);
+            Assert.True(SpiralAbyssCoverage.IsComplete(item.SpiralAbyssFloors, item.SpiralAbyssStatistics));
+        });
+    }
+
+    [Theory]
+    [InlineData("floor")]
+    [InlineData("chamber")]
+    [InlineData("half")]
+    [InlineData("party")]
+    [InlineData("stars")]
+    [InlineData("progress")]
+    [InlineData("skip")]
+    public async Task MissingPlayedDetailOrConflictingProgressRejectsTheSeason(string defect)
+    {
+        var body = SkippedSeason(SpiralAbyssPeriod.Previous);
+        var data = body["data"]!;
+        var floors = data["floors"]!.AsArray();
+        var chambers = floors[0]!["levels"]!.AsArray();
+        var halves = chambers[0]!["battles"]!.AsArray();
+        switch (defect)
+        {
+            case "floor": floors.RemoveAt(0); break;
+            case "chamber": chambers.RemoveAt(1); break;
+            case "half": halves.RemoveAt(0); break;
+            case "party": halves[0]!["avatars"] = new JsonArray(); break;
+            case "stars": data["total_star"] = 35; break;
+            case "progress": data["max_floor"] = "12-2"; break;
+            case "skip": data.AsObject().Remove("skipped_floor"); break;
+        }
+        using var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body.ToJsonString()),
+        };
+        var result = await new MiYouSheSpiralAbyssResponseReader(new TestTime())
+            .ReadAsync(response, new GameRoleNaturalIdentity("hk4e_cn", "cn_gf01", "100000001"));
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, result.Status);
+        Assert.Null(result.Snapshot);
+    }
+
+    private static JsonNode SkippedSeason(SpiralAbyssPeriod period)
+    {
+        bool skippedOnly = period == SpiralAbyssPeriod.Current;
+        JsonNode response = JsonNode.Parse(CompleteChallengeFixture.Response(
+            ChallengeMode.SpiralAbyss, previous: !skippedOnly))!;
+        var data = response["data"]!;
+        data["is_just_skipped_floor"] = skippedOnly;
+        data["skipped_floor"] = "10-3";
+        data["max_floor"] = skippedOnly ? "10-3" : "12-3";
+        data["total_star"] = skippedOnly ? 18 : 36;
+        data["total_battle_times"] = skippedOnly ? 0 : 6;
+        data["total_win_times"] = skippedOnly ? 0 : 6;
+        var floors = data["floors"]!.AsArray();
+        var floorTemplate = floors[0]!;
+        floors.Clear();
+        if (skippedOnly)
+        {
+            data["damage_rank"] = new JsonArray();
+            return response;
+        }
+
+        for (int floorNumber = 11; floorNumber <= 12; floorNumber++)
+        {
+            var floor = floorTemplate.DeepClone();
+            floor["index"] = floorNumber;
+            floor["star"] = 9;
+            floor["settle_time"] = "0";
+            floor["settle_date_time"] = null;
+            var levels = floor["levels"]!.AsArray();
+            var chamberTemplate = levels[0]!;
+            levels.Clear();
+            for (int index = 1; index <= 3; index++)
+            {
+                var chamber = chamberTemplate.DeepClone();
+                chamber["index"] = index;
+                chamber["star"] = 3;
+                levels.Add(chamber);
+            }
+            floors.Add(floor);
+        }
+        return response;
+    }
+
+    [Fact]
+    public async Task OutOfPeriodBattleCannotBeBorrowedFromAnotherSeason()
+    {
+        var body = JsonNode.Parse(CompleteChallengeFixture.AbyssResponse)!;
+        var battle = body["data"]!["floors"]![0]!["levels"]![0]!["battles"]![0]!;
+        battle["timestamp"] = 1793999999;
+        using var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body.ToJsonString()),
+        };
+        var result = await new MiYouSheSpiralAbyssResponseReader(new TestTime())
+            .ReadAsync(response, new GameRoleNaturalIdentity("hk4e_cn", "cn_gf01", "100000001"));
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+        Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
     public async Task ReaderRejectsOversizeAndHonorsCancellation()
     {
         var expectedRole = new GameRoleNaturalIdentity("hk4e_cn", "cn_gf01", "100000001");
@@ -329,7 +472,10 @@ public sealed partial class SpiralAbyssCollectionTests
     {
         await using var context = SqliteRepositoryTestContext.Create();
         GameAccount target = await AddAccountAsync(context, "target");
-        using var source = new TestSource();
+        using var source = new TestSource
+        {
+            Body = CompleteChallengeFixture.Response(ChallengeMode.SpiralAbyss, previous: true),
+        };
         var profile = new TestProfile(new PassportGameRole(
             "hk4e_cn", "cn_gf01", target.Uid, "fixture", 60, "fixture"));
         var validation = new ValidateSpiralAbyssCollection(profile, source, TimeProvider.System);
@@ -340,7 +486,7 @@ public sealed partial class SpiralAbyssCollectionTests
 
         Assert.Equal(ChangeExecutionStatus.Applied, result.First.Commit?.Status);
         Assert.Equal(ChangeExecutionStatus.NoOp, result.Repeated?.Commit?.Status);
-        Assert.Equal("901", Assert.Single(result.ReopenedObservations).SeasonId);
+        Assert.Equal("900", Assert.Single(result.ReopenedObservations).SeasonId);
         Assert.Equal([SpiralAbyssPeriod.Previous, SpiralAbyssPeriod.Previous], source.RequestedPeriods);
         Assert.Equal([true, false], source.PromptAvailable);
         Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
@@ -464,8 +610,13 @@ public sealed partial class SpiralAbyssCollectionTests
                             "schedule_id": 901,
                             "start_time": "1794000000",
                             "end_time": 1795000000,
+                            "max_floor": "9-1",
+                            "total_star": {{Stars}},
                             "floors": [
-                                { "index": 12, "levels": [ { "index": 3, "star": {{Stars}} } ] }
+                                { "index": 9, "levels": [ { "index": 1, "star": {{Stars}}, "battles": [
+                                    { "index": 1, "avatars": [ { "id": 10000089 } ] },
+                                    { "index": 2, "avatars": [ { "id": 10000093 } ] }
+                                ] } ] }
                             ]
                         }
                     }

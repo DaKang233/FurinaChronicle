@@ -31,6 +31,15 @@ internal static class TheaterBuffFixture
         }
     }
 
+    public static string WithEffectReference()
+    {
+        var root = JsonNode.Parse(Response)!;
+        var round = root["data"]!["data"]![0]!["detail"]!["rounds_data"]![0]!;
+        var effects = round["splendour_buff"]!["buffs"]![0]!["level_effect"]!;
+        effects[1]!["links"] = JsonNode.Parse("""{"11":{"id":11,"name":"效果引用","desc":"合成效果说明"}}""");
+        return root.ToJsonString();
+    }
+
     public static async Task<ChallengeModeSourceResult> ReadAsync(string? response = null)
     {
         using var http = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response ?? Response) };

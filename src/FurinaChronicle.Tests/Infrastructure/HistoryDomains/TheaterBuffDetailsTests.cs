@@ -50,6 +50,23 @@ public sealed class TheaterBuffDetailsTests
     }
 
     [Fact]
+    public async Task EffectReferenceIdentityMustMatchItsMapKey()
+    {
+        var root = JsonNode.Parse(CompleteChallengeFixture.TheaterResponse)!;
+        var effect = root["data"]!["data"]![0]!["detail"]!["rounds_data"]![0]!["splendour_buff"]!["buffs"]![0]!["level_effect"]![0]!;
+        effect["links"]!["11"]!["id"] = 12;
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse,
+            (await TheaterBuffFixture.ReadAsync(root.ToJsonString())).Status);
+        effect["links"] = new JsonObject();
+        var result = await TheaterBuffFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        var round = result.Snapshot!.Stages[0].TheaterRound!;
+        var blessing = Assert.Single(round.BuffDetails!, buff => buff.Kind == TheaterBuffKind.Splendour);
+        Assert.Empty(Assert.Single(blessing.EffectDetails!).Links!);
+        Assert.Equal(2, round.SplendourTotalLevel);
+    }
+
+    [Fact]
     public void MissingExtensionPreservesOldRoundJsonAndEmptyInputIsNotNewEvidence()
     {
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

@@ -10,6 +10,7 @@ public sealed partial class ArchiveDomainPortableFileService
     private static string DescribeParticipant(ChallengeParticipant participant) =>
         EscapeMarkdown(participant.Name ?? participant.Id) +
         (participant.Level is int level ? $"(Lv.{level})" : string.Empty) +
+        (participant.Element is { } element ? " · " + EscapeMarkdown(element) : "") +
         (participant.Constellation is int constellation ? $" · {constellation} 命" : "") +
         (participant.Origin switch
         {
@@ -21,6 +22,8 @@ public sealed partial class ArchiveDomainPortableFileService
 
     private static async Task WriteTheaterBuffsAsync(TextWriter destination, TheaterRoundDetails round)
     {
+        if (round.SplendourTotalLevel is int totalLevel)
+            await destination.WriteLineAsync($"    - 辉彩祝福总等级 {totalLevel}");
         if (round.BuffSummary is { } summary)
             await destination.WriteLineAsync("    - 祝福总览：" + EscapeMarkdown(summary));
         foreach (TheaterBuff buff in round.BuffDetails ?? [])
@@ -31,6 +34,12 @@ public sealed partial class ArchiveDomainPortableFileService
                 (buff.SourceId is long id ? $" · 来源 ID {id}" : ""));
             if (buff.Description is { } description)
                 await destination.WriteLineAsync("      - " + EscapeMarkdown(description));
+            foreach (var entry in buff.EffectDetails ?? [])
+            {
+                if (entry.Name is { } name) await destination.WriteLineAsync("      - " + EscapeMarkdown(name));
+                foreach (var link in entry.Links ?? [])
+                    await destination.WriteLineAsync("        - " + EscapeMarkdown($"{link.Name} {link.Description}".Trim()));
+            }
             foreach (string effect in buff.Effects)
                 await destination.WriteLineAsync("      - " + EscapeMarkdown(effect));
         }

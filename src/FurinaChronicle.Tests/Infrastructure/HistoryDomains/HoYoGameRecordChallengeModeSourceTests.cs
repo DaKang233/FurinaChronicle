@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Net;
+using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Passport;
@@ -9,6 +10,7 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.HistoryDomains;
 
@@ -25,7 +27,7 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
                   "start_time": 1794000000,
                   "end_time": 1795000000
                 },
-                "stat": { "difficulty_id": 4, "medal_num": 9 },
+                "stat": { "difficulty_id": 4, "medal_num": 1, "max_round_id": 2, "tarot_finished_cnt": 0 },
                 "detail": {
                   "rounds_data": [
                     {
@@ -58,10 +60,14 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
                         }
                       ]
                     },
-                    { "round_id": 2, "is_get_medal": false, "finish_time": 1794200000 }
+                    { "round_id": 2, "is_get_medal": false, "finish_time": 1794200000, "avatars": [{"avatar_id":10000093}] }
                   ]
                 },
-                "has_data": true
+                "has_data": true, "has_detail_data": true
+              },
+              {
+                "schedule": {"schedule_id": 36,"start_time":1793000000,"end_time":1793999999},
+                "has_data": false, "has_detail_data": false
               }
             ],
             "is_unlock": true
@@ -95,16 +101,23 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
                         }
                       ],
                       "monster": {
-                        "name": "怪物A",
+                        "monster_id": 101, "name": "怪物A",
                         "level": 90,
                         "icon": "https://example.invalid/monster.png"
                       }
                     },
-                    { "name": "怪物B", "second": 90 }
+                    { "name": "怪物B", "second": 40, "teams": [{"avatar_id":10000001}],
+                      "monster": {"monster_id":102,"name":"怪物B"} },
+                    { "name": "怪物C", "second": 20, "teams": [{"avatar_id":10000002}],
+                      "monster": {"monster_id":103,"name":"怪物C"} }
                   ],
                   "has_data": true
                 },
-                "mp": {}
+                "mp": { "has_data": false }
+              },
+              {
+                "schedule": {"schedule_id": 4,"start_time":"1793000000","end_time":"1793999999"},
+                "single": { "has_data": false }, "mp": { "has_data": false }
               }
             ],
             "is_unlock": true
@@ -143,12 +156,13 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
 
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
         Assert.Equal(200, result.HttpStatus);
+        Assert.Empty(result.AdditionalSnapshots);
         ChallengeModeSnapshot snapshot = Assert.IsType<ChallengeModeSnapshot>(
             result.Snapshot);
         Assert.Equal(ChallengeMode.ImaginariumTheater, snapshot.Mode);
         Assert.Equal("37", snapshot.SeasonId);
         Assert.Equal(4, snapshot.Difficulty);
-        Assert.Equal(9, snapshot.MedalCount);
+        Assert.Equal(1, snapshot.MedalCount);
         Assert.Equal(2, snapshot.Stages.Count);
         ChallengeStageResult first = snapshot.Stages[0];
         Assert.Equal("1", first.StageId);
@@ -196,20 +210,89 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
         ChallengeModeSourceResult result = await source.FetchAsync(
             ChallengeMode.StygianOnslaught, Passport(), Role);
 
+        if (includeNullEntry)
+        {
+            Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+            Assert.Null(result.Snapshot);
+            return;
+        }
         Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Empty(result.AdditionalSnapshots);
         ChallengeModeSnapshot snapshot = Assert.IsType<ChallengeModeSnapshot>(
             result.Snapshot);
         Assert.Equal(ChallengeMode.StygianOnslaught, snapshot.Mode);
         Assert.Equal("5", snapshot.SeasonId);
         Assert.Equal(6, snapshot.Difficulty);
         Assert.Null(snapshot.MedalCount);
-        Assert.Equal(2, snapshot.Stages.Count);
-        Assert.Equal("怪物A", snapshot.Stages[0].StageId);
+        Assert.Equal(3, snapshot.Stages.Count);
+        Assert.Equal("101", snapshot.Stages[0].StageId);
         Assert.Equal(60, snapshot.Stages[0].Score);
         Assert.Equal(OccurrenceTime.Unknown, snapshot.Stages[0].CompletedAt);
         Assert.Equal("10000093", Assert.Single(snapshot.Stages[0].Participants).Id);
         Assert.Equal("怪物A", Assert.Single(snapshot.Stages[0].Enemies).Name);
         Assert.Empty(snapshot.Stages[0].Buffs);
+    }
+
+    [Theory]
+    [InlineData(ChallengeMode.ImaginariumTheater)]
+    [InlineData(ChallengeMode.StygianOnslaught)]
+    public async Task ProductionWindowDistinguishesMissingPeriodsFromExplicitlyEmptyPeriods(ChallengeMode mode)
+    {
+        var root = JsonNode.Parse(mode == ChallengeMode.ImaginariumTheater ? TheaterBody : StygianBody)!;
+        var entries = root["data"]!["data"]!.AsArray();
+        using var client = new HttpClient(new RecordingHandler(_ => Json(root.ToJsonString())));
+        using var source = new HoYoGameRecordChallengeModeSource(TimeProvider.System, client);
+        async Task ExpectNoObservation(SpiralAbyssCollectionStatus expected)
+        {
+            var result = await source.FetchAsync(mode, Passport(), Role);
+            Assert.Equal(expected, result.Status);
+            Assert.Null(result.Snapshot);
+            Assert.Empty(result.AdditionalSnapshots);
+        }
+
+        var previous = entries[1]!;
+        entries.RemoveAt(1);
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.IncompleteSeason);
+        entries.Add(previous);
+        var schedule = previous["schedule"]!;
+        schedule.AsObject().Remove("start_time");
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.InvalidResponse);
+        schedule["start_time"] = 1793000000;
+        schedule["end_time"] = 1794000001;
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.InvalidResponse);
+        schedule["end_time"] = 1793999999;
+        var empty = previous.DeepClone();
+        empty["schedule"] = entries[0]!["schedule"]!.DeepClone();
+        entries[0] = empty;
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.Empty);
+        entries.Clear();
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.IncompleteSeason);
+        root["data"]!["is_unlock"] = false;
+        await ExpectNoObservation(SpiralAbyssCollectionStatus.NotUnlocked);
+    }
+
+    [Theory]
+    [InlineData(ChallengeMode.ImaginariumTheater, "role_combat")]
+    [InlineData(ChallengeMode.StygianOnslaught, "hard_challenge")]
+    public async Task OverseasRequestsDetailsForTheEntireReturnedWindow(ChallengeMode mode, string endpoint)
+    {
+        var role = new GameRoleNaturalIdentity("hk4e_global", "os_asia", "800000001");
+        var passport = new PassportAccount(Guid.NewGuid(), "1111", "fixture-mid", null,
+            PassportLoginMethod.OverseaPassword, Passport().Credentials, PassportDeviceIdentity.Create(),
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, PassportRealm.Oversea);
+        int requests = 0;
+        using var client = new HttpClient(new RecordingHandler(request =>
+        {
+            requests++;
+            Assert.Equal($"https://bbs-api-os.hoyolab.com/game_record/app/genshin/api/{endpoint}" +
+                "?role_id=800000001&server=os_asia&need_detail=true", request.RequestUri!.AbsoluteUri);
+            return Json(CompleteChallengeFixture.Response(mode));
+        }));
+        using var source = new HoYoGameRecordChallengeModeSource(TimeProvider.System, client);
+        ChallengeModeSourceResult result = await source.FetchAsync(mode, passport, role);
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Single(result.AdditionalSnapshots);
+        Assert.Equal(1, requests);
     }
 
     [Theory]
@@ -228,7 +311,7 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
     }
 
     [Theory]
-    [InlineData(0, SpiralAbyssCollectionStatus.Empty)]
+    [InlineData(0, SpiralAbyssCollectionStatus.IncompleteSeason)]
     [InlineData(5003, SpiralAbyssCollectionStatus.AccessDenied)]
     [InlineData(1034, SpiralAbyssCollectionStatus.VerificationRequired)]
     [InlineData(10101, SpiralAbyssCollectionStatus.RateLimited)]

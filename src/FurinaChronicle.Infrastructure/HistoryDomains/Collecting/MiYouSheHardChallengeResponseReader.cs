@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
@@ -18,16 +17,18 @@ namespace FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvider)
 {
     private const int MaxResponseBytes = 2 * 1024 * 1024;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        MaxDepth = 32,
-    };
 
-    public async Task<ChallengeModeSourceResult> ReadAsync(
+    public Task<ChallengeModeSourceResult> ReadAsync(
         HttpResponseMessage response,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadCoreAsync(response, requireBothSeasons: false, cancellationToken);
+
+    internal Task<ChallengeModeSourceResult> ReadWindowAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken) =>
+        ReadCoreAsync(response, requireBothSeasons: true, cancellationToken);
+
+    private async Task<ChallengeModeSourceResult> ReadCoreAsync(
+        HttpResponseMessage response, bool requireBothSeasons, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!response.IsSuccessStatusCode)
@@ -47,9 +48,9 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
             await using Stream body = await response.Content.ReadAsStreamAsync(
                 cancellationToken);
             Envelope? envelope = await JsonSerializer.DeserializeAsync<Envelope>(
-                body, JsonOptions, cancellationToken);
+                body, ChallengeResponseJson.Options, cancellationToken);
             providerCode = envelope?.Retcode;
-            return Map(envelope, fetchedAt) with
+            return Map(envelope, fetchedAt, requireBothSeasons) with
             {
                 HttpStatus = (int)response.StatusCode,
                 ProviderCode = providerCode,
@@ -79,7 +80,8 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
 
     private static ChallengeModeSourceResult Map(
         Envelope? envelope,
-        DateTimeOffset fetchedAt)
+        DateTimeOffset fetchedAt,
+        bool requireBothSeasons)
     {
         if (envelope?.Retcode is not int retcode)
         {
@@ -91,21 +93,33 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
                 MiYouSheRoleCombatResponseReader.MapBusinessCode(retcode),
                 ProviderCode: retcode);
         }
-        if (envelope.Data is not { } root)
+        if (envelope.Data.ValueKind != JsonValueKind.Object ||
+            envelope.Data.Deserialize<Root>(ChallengeResponseJson.Options) is not { IsUnlock: bool unlocked } root)
         {
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
         }
+        if (!unlocked && root.Data is null) return new(SpiralAbyssCollectionStatus.NotUnlocked);
+        if (root.Data is null) return new(SpiralAbyssCollectionStatus.InvalidResponse);
+        var periods = new ChallengeSeasonWindow(requireBothSeasons && unlocked);
         var snapshots = new List<ChallengeModeSnapshot>();
-        foreach (Entry? candidate in root.Data ?? [])
+        foreach (Entry? candidate in root.Data)
         {
-            if (!(candidate?.Single?.HasData == true || candidate?.Mp?.HasData == true || candidate?.Blings is { Length: > 0 })) continue;
-            ChallengeModeSourceResult result = MapEntry(candidate!, fetchedAt);
+            if (candidate?.Schedule is not { } schedule ||
+                !periods.TryAdd(schedule.ScheduleId, schedule.StartTime, schedule.EndTime))
+                return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            schedule.StartDateTime?.Validate(schedule.StartTime);
+            schedule.EndDateTime?.Validate(schedule.EndTime);
+            if (candidate.Single is null || candidate.Mp is null)
+                return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+            ChallengeModeSourceResult result = MapEntry(candidate, fetchedAt);
+            if (result.Status == SpiralAbyssCollectionStatus.Empty) continue;
+            if (!unlocked) return new(SpiralAbyssCollectionStatus.InvalidResponse);
             if (result.Status != SpiralAbyssCollectionStatus.Received || result.Snapshot is null) return result;
             snapshots.Add(result.Snapshot);
         }
+        if (!unlocked) return new(SpiralAbyssCollectionStatus.NotUnlocked);
+        if (!periods.IsCovered) return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         if (snapshots.Count == 0) return new(SpiralAbyssCollectionStatus.Empty);
-        if (snapshots.Count > 2 || snapshots.Select(item => item.SeasonId).Distinct(StringComparer.Ordinal).Count() != snapshots.Count)
-            return new(SpiralAbyssCollectionStatus.InvalidResponse);
         return new(SpiralAbyssCollectionStatus.Received, snapshots[0])
         { AdditionalSnapshots = snapshots.Skip(1).ToArray() };
     }
@@ -115,8 +129,10 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
         if (entry.Schedule is not { ScheduleId: > 0 } schedule)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
 
-        (StygianRunSummary? single, IReadOnlyList<ChallengeStageResult> stages) = ReadRun(entry.Single);
-        (StygianRunSummary? multiplayer, IReadOnlyList<ChallengeStageResult> multiplayerStages) = ReadRun(entry.Mp);
+        var (single, stages) = ReadRun(entry.Single!);
+        var (multiplayer, multiplayerStages) = ReadRun(entry.Mp!);
+        if (stages is null || multiplayerStages is null)
+            return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         var blings = new List<StygianBlingAvatar>();
         foreach (BlingAvatar? avatar in entry.Blings ?? [])
         {
@@ -124,43 +140,47 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
             blings.Add(new(ReadParticipant(avatar.AvatarId, avatar.Name, avatar.SideIcon ?? avatar.Image,
                 null, avatar.Rarity, null), avatar.IsPlus, avatar.Element));
         }
+        if (!single.HasData && !multiplayer.HasData)
+            return new(SpiralAbyssCollectionStatus.Empty);
+        var statistics = new StygianStatistics(single, multiplayer, blings);
+        if (!StygianCoverage.IsComplete(stages, multiplayerStages, statistics))
+            return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         return new(SpiralAbyssCollectionStatus.Received,
             new ChallengeModeSnapshot(ChallengeMode.StygianOnslaught,
                 schedule.ScheduleId.Value.ToString(CultureInfo.InvariantCulture),
                 ReadUnixTime(schedule.StartTime), ReadUnixTime(schedule.EndTime),
-                DataCompleteness.Complete, stages, single?.Difficulty, null, fetchedAt,
-                StygianStatistics: new(single, multiplayer, blings), MultiplayerStages: multiplayerStages));
+                DataCompleteness.Complete, stages, single.Difficulty, null, fetchedAt,
+                StygianStatistics: statistics, MultiplayerStages: multiplayerStages));
     }
 
-    private static (StygianRunSummary?, IReadOnlyList<ChallengeStageResult>) ReadRun(PlayerRun? run)
+    private static (StygianRunSummary, IReadOnlyList<ChallengeStageResult>?) ReadRun(PlayerRun run)
     {
-        if (run is null || run is { HasData: null, Best: null } && run.Challenge is null or { Length: 0 })
-            return (null, []);
         if (run.HasData is not bool hasData) throw new ArgumentException("A run is missing its data flag.");
         if (!hasData)
         {
-            if (run.Challenge is { Length: > 0 }) throw new ArgumentException("An empty run contains stages.");
+            if (run.Challenge is { Length: > 0 } || run.Best?.Difficulty is not (null or 0) ||
+                run.Best?.Second is not (null or 0))
+                throw new ArgumentException("An empty run contains results.");
             return (new(false), []);
         }
+        var summary = new StygianRunSummary(true, run.Best?.Difficulty, run.Best?.Second, run.Best?.Icon);
         var stages = new List<ChallengeStageResult>();
         var used = new HashSet<string>(StringComparer.Ordinal);
         foreach (Stage? challenge in run.Challenge ?? [])
         {
-            if (challenge is null || challenge.Second is < 0 || string.IsNullOrWhiteSpace(challenge.Name))
+            if (challenge is null || challenge.Second is < 0 || challenge.Monster?.MonsterId is < 0)
                 throw new ArgumentException("An invalid Stygian stage was returned.");
-            string stageId = challenge.Name.Trim();
+            if (challenge.Monster is not { MonsterId: > 0 } monster)
+                return (summary, null);
+            string stageId = monster.MonsterId.Value.ToString(CultureInfo.InvariantCulture);
             if (!used.Add(stageId))
-            {
-                int suffix = 2;
-                while (!used.Add($"{stageId} #{suffix}")) suffix++;
-                stageId = $"{challenge.Name.Trim()} #{suffix}";
-            }
+                throw new ArgumentException("A Stygian monster is repeated in a run.");
             var participants = new List<ChallengeParticipant>();
             foreach (TeamAvatar? avatar in challenge.Teams ?? [])
             {
                 if (avatar is not { AvatarId: > 0 }) throw new ArgumentException("An invalid team avatar was returned.");
                 participants.Add(ReadParticipant(avatar.AvatarId, avatar.Name, avatar.SideIcon ?? avatar.Image,
-                    avatar.Level, avatar.Rarity, avatar.Rank));
+                    avatar.Level, avatar.Rarity, avatar.Rank, avatar.Element));
             }
             var performances = new List<StygianAvatarPerformance>();
             foreach (BestAvatar? avatar in challenge.BestAvatar ?? [])
@@ -170,47 +190,38 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
                 performances.Add(new(ReadParticipant(avatar.AvatarId, null, avatar.SideIcon, null, null, null),
                     avatar.Dps, avatar.Type));
             }
-            var enemies = new List<ChallengeEnemy>();
-            StageMonster? monster = challenge.Monster;
-            if (monster is not null)
-            {
-                if (monster.MonsterId is < 0) throw new ArgumentOutOfRangeException(nameof(monster.MonsterId));
-                enemies.Add(new(monster.Name, monster.Level, monster.Icon));
-            }
-            StygianStageDetails? details = monster?.MonsterId is > 0 ||
-                monster?.Desc is { Length: > 0 } || monster?.Tags is { Length: > 0 } ||
-                performances.Count > 0
-                ? new(monster?.MonsterId is > 0 ? monster.MonsterId.Value.ToString(CultureInfo.InvariantCulture) : null,
-                    monster?.Desc, (monster?.Tags ?? []).Select(tag => tag is null
-                        ? throw new ArgumentException("An enemy tag cannot be null.")
-                        : new StygianMonsterTag(tag.Type, tag.Desc)).ToArray(), performances)
-                : null;
+            var details = new StygianStageDetails(stageId, monster.Desc,
+                (monster.Tags ?? []).Select(tag => tag is null
+                    ? throw new ArgumentException("An enemy tag cannot be null.")
+                    : new StygianMonsterTag(tag.Type, tag.Desc)).ToArray(), performances, challenge.Name);
             stages.Add(new(stageId, challenge.Second, OccurrenceTime.Unknown, participants,
-                buffs: null, enemies, stygianDetails: details));
+                buffs: null, enemies: [new(monster.Name, monster.Level, monster.Icon)], stygianDetails: details));
         }
-        return (new(true, run.Best?.Difficulty, run.Best?.Second, run.Best?.Icon), stages);
+        return (summary, stages);
     }
 
     private static ChallengeParticipant ReadParticipant(
-        long? id, string? name, string? icon, int? level, int? rarity, int? constellation) =>
+        long? id, string? name, string? icon, int? level, int? rarity, int? constellation, string? element = null) =>
         new(id!.Value.ToString(CultureInfo.InvariantCulture), name, icon, level, rarity,
-            constellation: constellation);
+            constellation: constellation, element: element);
 
     private static DateTimeOffset? ReadUnixTime(long? seconds) =>
         seconds is > 0 ? DateTimeOffset.FromUnixTimeSeconds(seconds.Value) : null;
 
-    private sealed record Envelope(int? Retcode, Root? Data);
+    private sealed record Envelope(int? Retcode, JsonElement Data, string? Message);
 
-    private sealed record Root(Entry?[]? Data);
+    private sealed record Root(Entry?[]? Data, bool? IsUnlock, NavigationLinks? Links);
+    private sealed record NavigationLinks(string? LineupLink, string? PlayLink);
 
     private sealed record Entry(Schedule? Schedule, PlayerRun? Single, PlayerRun? Mp, BlingAvatar?[]? Blings);
-    private sealed record Schedule(int? ScheduleId, long? StartTime, long? EndTime);
+    private sealed record Schedule(int? ScheduleId, long? StartTime, long? EndTime,
+        ChallengeWallClock? StartDateTime, ChallengeWallClock? EndDateTime, bool? IsValid, string? Name);
     private sealed record PlayerRun(Best? Best, Stage?[]? Challenge, bool? HasData);
     private sealed record Best(int? Difficulty, int? Second, string? Icon);
     private sealed record Stage(
         string? Name, int? Second, TeamAvatar?[]? Teams, StageMonster? Monster, BestAvatar?[]? BestAvatar);
     private sealed record TeamAvatar(
-        long? AvatarId, string? SideIcon, string? Image, string? Name, int? Level, int? Rank, int? Rarity);
+        long? AvatarId, string? SideIcon, string? Image, string? Name, int? Level, int? Rank, int? Rarity, string? Element);
     private sealed record BestAvatar(long? AvatarId, string? SideIcon, long? Dps, int? Type);
     private sealed record StageMonster(
         string? Name, int? Level, string? Icon, long? MonsterId, string[]? Desc, MonsterTag?[]? Tags);

@@ -19,16 +19,18 @@ namespace FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
 {
     private const int MaxResponseBytes = 2 * 1024 * 1024;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        MaxDepth = 32,
-    };
 
-    public async Task<ChallengeModeSourceResult> ReadAsync(
+    public Task<ChallengeModeSourceResult> ReadAsync(
         HttpResponseMessage response,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadCoreAsync(response, requireBothSeasons: false, cancellationToken);
+
+    internal Task<ChallengeModeSourceResult> ReadWindowAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken) =>
+        ReadCoreAsync(response, requireBothSeasons: true, cancellationToken);
+
+    private async Task<ChallengeModeSourceResult> ReadCoreAsync(
+        HttpResponseMessage response, bool requireBothSeasons, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!response.IsSuccessStatusCode)
@@ -48,9 +50,9 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
             await using Stream body = await response.Content.ReadAsStreamAsync(
                 cancellationToken);
             Envelope? envelope = await JsonSerializer.DeserializeAsync<Envelope>(
-                body, JsonOptions, cancellationToken);
+                body, ChallengeResponseJson.Options, cancellationToken);
             providerCode = envelope?.Retcode;
-            return Map(envelope, fetchedAt) with
+            return Map(envelope, fetchedAt, requireBothSeasons) with
             {
                 HttpStatus = (int)response.StatusCode,
                 ProviderCode = providerCode,
@@ -91,7 +93,8 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
 
     private static ChallengeModeSourceResult Map(
         Envelope? envelope,
-        DateTimeOffset fetchedAt)
+        DateTimeOffset fetchedAt,
+        bool requireBothSeasons)
     {
         if (envelope?.Retcode is not int retcode)
         {
@@ -103,21 +106,43 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
                 MapBusinessCode(retcode),
                 ProviderCode: retcode);
         }
-        if (envelope.Data is not { } root)
+        if (envelope.Data.ValueKind != JsonValueKind.Object ||
+            envelope.Data.Deserialize<Root>(ChallengeResponseJson.Options) is not { IsUnlock: bool unlocked } root)
         {
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
         }
+        if (root.TarotCardState is { } cards && (cards.TotalNum is < 0 || cards.CurrNum is < 0 ||
+            cards.CurrNum > cards.TotalNum || cards.List?.Any(card => card is null || card.UnlockNum < 0) == true))
+            return new(SpiralAbyssCollectionStatus.InvalidResponse);
+        if (!unlocked && root.Data is null) return new(SpiralAbyssCollectionStatus.NotUnlocked);
+        if (root.Data is null) return new(SpiralAbyssCollectionStatus.InvalidResponse);
+        var periods = new ChallengeSeasonWindow(requireBothSeasons && unlocked);
         var snapshots = new List<ChallengeModeSnapshot>();
-        foreach (Entry? candidate in root.Data ?? [])
+        foreach (Entry? candidate in root.Data)
         {
-            if (!(candidate?.HasData == true)) continue;
-            ChallengeModeSourceResult result = MapEntry(candidate!, fetchedAt);
+            if (candidate?.Schedule is not { } schedule || candidate.HasData is not bool hasData ||
+                !periods.TryAdd(schedule.ScheduleId, schedule.StartTime, schedule.EndTime))
+                return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            schedule.StartDateTime?.Validate(schedule.StartTime);
+            schedule.EndDateTime?.Validate(schedule.EndTime);
+            if (!hasData)
+            {
+                if (candidate.HasDetailData == true || candidate.Detail?.RoundsData is { Length: > 0 } ||
+                    candidate.Stat is { MaxRoundId: > 0 } or { MedalNum: > 0 } or { TarotFinishedCnt: > 0 })
+                    return new(SpiralAbyssCollectionStatus.InvalidResponse);
+                continue;
+            }
+            if (!unlocked) return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            if (candidate.HasDetailData != true || candidate.Detail?.RoundsData is not { Length: > 0 } ||
+                candidate.Stat is null)
+                return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+            ChallengeModeSourceResult result = MapEntry(candidate, fetchedAt);
             if (result.Status != SpiralAbyssCollectionStatus.Received || result.Snapshot is null) return result;
             snapshots.Add(result.Snapshot);
         }
+        if (!unlocked) return new(SpiralAbyssCollectionStatus.NotUnlocked);
+        if (!periods.IsCovered) return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         if (snapshots.Count == 0) return new(SpiralAbyssCollectionStatus.Empty);
-        if (snapshots.Count > 2 || snapshots.Select(item => item.SeasonId).Distinct(StringComparer.Ordinal).Count() != snapshots.Count)
-            return new(SpiralAbyssCollectionStatus.InvalidResponse);
         return new(SpiralAbyssCollectionStatus.Received, snapshots[0])
         { AdditionalSnapshots = snapshots.Skip(1).ToArray() };
     }
@@ -132,34 +157,26 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
         var stages = new List<ChallengeStageResult>();
         foreach (Round? round in entry.Detail?.RoundsData ?? [])
         {
-            if (round is not { RoundId: > 0 })
+            if (round is not { RoundId: > 0 } || round.FinishTime < 0 ||
+                round.FinishTime > 0 && (schedule.StartTime > round.FinishTime ||
+                    schedule.EndTime > 0 && schedule.EndTime < round.FinishTime))
             {
                 return new(SpiralAbyssCollectionStatus.InvalidResponse);
             }
 
-            var participants = new List<ChallengeParticipant>();
-            foreach (Avatar? avatar in round.Avatars ?? [])
-            {
-                if (avatar is not { AvatarId: > 0 } ||
-                    avatar.Level is < 0 ||
-                    avatar.Rarity is < 0)
-                {
-                    return new(SpiralAbyssCollectionStatus.InvalidResponse);
-                }
-                participants.Add(ReadAvatar(avatar));
-            }
+            round.FinishDateTime?.Validate(round.FinishTime);
+            var participants = (round.Avatars ?? []).Select(ReadAvatar).ToArray();
 
             var buffs = new List<string>();
             var buffDetails = new List<TheaterBuff>();
             foreach (var (buff, kind) in (round.ChoiceCards ?? []).Select(buff => (buff, TheaterBuffKind.ChoiceCard))
                 .Concat((round.Buffs ?? []).Select(buff => (buff, TheaterBuffKind.Buff))))
             {
-                if (!string.IsNullOrWhiteSpace(buff?.Name))
-                {
-                    buffs.Add(DescribeBuff(buff.Name, buff.Description));
-                    buffDetails.Add(new TheaterBuff(kind, buff.Name, buff.Id, buff.Description, buff.Icon,
-                        isEnhanced: buff.IsEnhanced));
-                }
+                if (string.IsNullOrWhiteSpace(buff?.Name))
+                    return new(SpiralAbyssCollectionStatus.InvalidResponse);
+                buffs.Add(DescribeBuff(buff.Name, buff.Description));
+                buffDetails.Add(new TheaterBuff(kind, buff.Name, buff.Id, buff.Description, buff.Icon,
+                    isEnhanced: buff.IsEnhanced));
             }
 
             if (round.SplendourBuff?.Summary?.Description is { } summary &&
@@ -171,20 +188,21 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
             {
                 if (string.IsNullOrWhiteSpace(blessing?.Name))
                 {
-                    continue;
+                    return new(SpiralAbyssCollectionStatus.InvalidResponse);
                 }
 
                 string name = blessing.Level is int level && level >= 0
                     ? $"{blessing.Name} Lv.{level.ToString(CultureInfo.InvariantCulture)}"
                     : blessing.Name;
-                string effects = string.Join("\n", (blessing.LevelEffect ?? [])
-                    .Where(effect => !string.IsNullOrWhiteSpace(effect?.Description))
-                    .Select(effect => effect!.Description));
-                buffs.Add(DescribeBuff(name, effects));
+                TheaterBuffEffect[] effects = (blessing.LevelEffect ?? []).Select(ReadEffect).ToArray();
+                string[] descriptions = effects.Select(effect => effect.Description)
+                    .OfType<string>().Where(description => !string.IsNullOrWhiteSpace(description)).ToArray();
+                buffs.Add(DescribeBuff(name, string.Join("\n", descriptions)));
                 buffDetails.Add(new TheaterBuff(TheaterBuffKind.Splendour, blessing.Name!,
                     iconUrl: blessing.Icon, level: blessing.Level,
-                    effects: (blessing.LevelEffect ?? []).Where(effect => !string.IsNullOrWhiteSpace(effect?.Description))
-                        .Select(effect => effect!.Description!).ToArray()));
+                    effects: descriptions,
+                    effectDetails: effects.Any(effect => effect.Name is not null || effect.IconUrl is not null ||
+                        effect.Links is not null) ? effects : null));
             }
 
             var enemies = new List<ChallengeEnemy>();
@@ -214,16 +232,23 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
                 buffs,
                 enemies,
                 round.IsTarot.HasValue || round.TarotSerialNo.HasValue || buffDetails.Count > 0 ||
-                    !string.IsNullOrWhiteSpace(round.SplendourBuff?.Summary?.Description)
+                    round.SplendourBuff?.Summary is not null
                     // The official API uses -1 for ordinary (non-Tarot) rounds. It means
                     // not applicable, not an invalid negative Tarot challenge ordinal.
                     ? new TheaterRoundDetails(round.IsTarot,
                         round.IsTarot != true && round.TarotSerialNo == -1 ? null : round.TarotSerialNo, buffDetails,
-                        round.SplendourBuff?.Summary?.Description?.Replace("\\n", "\n", StringComparison.Ordinal)) : null));
+                        round.SplendourBuff?.Summary?.Description?.Replace("\\n", "\n", StringComparison.Ordinal),
+                        round.SplendourBuff?.Summary?.TotalLevel) : null));
         }
 
         if (stages.Select(stage => stage.StageId).Distinct(StringComparer.Ordinal).Count() != stages.Count)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
+        if (entry.Stat is not { MaxRoundId: int maxRoundId, TarotFinishedCnt: int tarotCount } ||
+            stages.Count != (long)maxRoundId + tarotCount)
+            return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+        TheaterStatistics? statistics = ReadStatistics(entry);
+        if (!TheaterCoverage.IsComplete(stages, statistics, entry.Stat?.DifficultyId, entry.Stat?.MedalNum))
+            return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         return new(
             SpiralAbyssCollectionStatus.Received,
             new ChallengeModeSnapshot(
@@ -236,7 +261,17 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
                 entry.Stat?.DifficultyId,
                 entry.Stat?.MedalNum,
                 fetchedAt,
-                ReadStatistics(entry)));
+                statistics));
+    }
+
+    private static TheaterBuffEffect ReadEffect(SplendourEffect? effect)
+    {
+        if (effect is null) throw new ArgumentException("A blessing effect is missing.");
+        var links = effect.Links?.OrderBy(pair => pair.Key).Select(pair =>
+            pair.Key < 0 || pair.Value?.Id != pair.Key
+                ? throw new ArgumentException("A blessing reference is invalid.")
+                : new TheaterBuffLink(pair.Key, pair.Value.Name, pair.Value.Description)).ToArray();
+        return new TheaterBuffEffect(effect.Name, effect.Icon, effect.Description, links);
     }
 
     private static ChallengeParticipant ReadAvatar(Avatar? avatar)
@@ -246,13 +281,19 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
         return new ChallengeParticipant(
             avatar.AvatarId.Value.ToString(CultureInfo.InvariantCulture),
             avatar.Name, avatar.Image, avatar.Level, avatar.Rarity,
-            avatar.AvatarType is int type ? (ChallengeParticipantOrigin)type : null);
+            avatar.AvatarType is int type ? (ChallengeParticipantOrigin)type : null, element: avatar.Element);
     }
 
     private static TheaterStatistics? ReadStatistics(Entry entry)
     {
         FightStatistics? fight = entry.Detail?.FightStatisic;
         Stat? stat = entry.Stat;
+        TheaterDetailCounters? detailCounters = null;
+        if (stat is not null && entry.Detail?.DetailStat is { } detail)
+        {
+            stat = CombineProgress(stat, detail);
+            detailCounters = new(detail.MedalNum, detail.CoinNum, detail.AvatarBonusNum, detail.RentCnt);
+        }
         bool hasTotals = stat is not null && (stat.MaxRoundId.HasValue || stat.Heraldry.HasValue ||
             stat.CoinNum.HasValue || stat.AvatarBonusNum.HasValue || stat.RentCnt.HasValue ||
             stat.TarotFinishedCnt.HasValue || stat.GetMedalRoundList is not null);
@@ -260,21 +301,77 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
         return new TheaterStatistics(
             stat?.MaxRoundId, stat?.Heraldry, stat?.CoinNum, stat?.AvatarBonusNum,
             stat?.RentCnt, stat?.TarotFinishedCnt, fight?.TotalUseTime, fight?.IsShowBattleStats,
-            stat?.GetMedalRoundList,
+            ReadMedals(stat, entry.Detail?.RoundsData ?? []),
             entry.Detail?.BackupAvatars?.Select(ReadAvatar).ToArray(),
             ReadAvatarStatistic(fight?.MaxDefeatAvatar), ReadAvatarStatistic(fight?.MaxDamageAvatar),
-            ReadAvatarStatistic(fight?.MaxTakeDamageAvatar), ReadValue(fight?.TotalCoinConsumed?.Value ?? default),
+            ReadAvatarStatistic(fight?.MaxTakeDamageAvatar), ReadTotalCoins(fight?.TotalCoinConsumed),
             (fight?.ShortestAvatarList ?? []).Select(value => ReadAvatarStatistic(value)
-                ?? throw new ArgumentException("A shortest-time avatar is missing its identity.")).ToArray());
+                ?? throw new ArgumentException("A shortest-time avatar is missing its identity.")).ToArray(),
+            detailCounters);
+    }
+
+    private static Stat CombineProgress(Stat stat, Stat detail)
+    {
+        static int? Check(int? summary, int? duplicate) =>
+            summary is not null && duplicate is not null && summary != duplicate
+                ? throw new ArgumentException("Theater statistics disagree.")
+                : summary ?? duplicate;
+        if (stat.GetMedalRoundList is { } flags && detail.GetMedalRoundList is { } other &&
+            !flags.SequenceEqual(other))
+            throw new ArgumentException("Theater medal flags disagree.");
+        return stat with
+        {
+            DifficultyId = Check(stat.DifficultyId, detail.DifficultyId),
+            MaxRoundId = Check(stat.MaxRoundId, detail.MaxRoundId),
+            Heraldry = Check(stat.Heraldry, detail.Heraldry),
+            TarotFinishedCnt = Check(stat.TarotFinishedCnt, detail.TarotFinishedCnt),
+            GetMedalRoundList = stat.GetMedalRoundList ?? detail.GetMedalRoundList,
+        };
+    }
+
+    private static int[]? ReadMedals(Stat? stat, IReadOnlyList<Round?> rounds)
+    {
+        if (stat?.GetMedalRoundList is not { } values) return null;
+        // The vector includes Tarot challenges, while medal_num and the saved
+        // act numbers count only ordinary rounds. Keep the Tarot flag on its stage.
+        if (values.Length != rounds.Count)
+            throw new ArgumentException("Theater medal flags do not cover the performance.");
+        var medals = new List<int>();
+        for (int index = 0; index < values.Length; index++)
+        {
+            Round round = rounds[index]!;
+            if (values[index] is not (0 or 1) || round.IsGetMedal != (values[index] == 1))
+                throw new ArgumentException("Theater round and medal flag disagree.");
+            if (round.IsTarot != true && values[index] == 1) medals.Add(round.RoundId!.Value);
+        }
+        return medals.ToArray();
     }
 
     private static TheaterAvatarStatistic? ReadAvatarStatistic(AvatarStatistic? value)
     {
-        if (value is null || value.AvatarId is null or 0) return null;
+        if (value is null) return null;
+        if (value.AvatarId is null or 0)
+        {
+            if (ReadValue(value.Value) is not (null or "0") || value.Rarity is not (null or 0) ||
+                !string.IsNullOrEmpty(value.AvatarIcon))
+                throw new ArgumentException("A Theater metric has no participant identity.");
+            return null;
+        }
         if (value.AvatarId < 0) throw new ArgumentException("A Theater statistic avatar is invalid.");
         return new TheaterAvatarStatistic(
             new ChallengeParticipant(value.AvatarId.Value.ToString(CultureInfo.InvariantCulture),
                 null, value.AvatarIcon, null, value.Rarity), ReadValue(value.Value));
+    }
+
+    private static string? ReadTotalCoins(AvatarStatistic? value)
+    {
+        // The provider reuses the avatar metric shape for this team-wide total.
+        // Reject an attributed value rather than silently dropping the participant.
+        if (value is null) return null;
+        if (value.AvatarId is not (null or 0) || value.Rarity is not (null or 0) ||
+            !string.IsNullOrEmpty(value.AvatarIcon))
+            throw new ArgumentException("A Theater coin total cannot identify a participant.");
+        return ReadValue(value.Value);
     }
 
     private static string? ReadValue(JsonElement value)
@@ -310,22 +407,30 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
     private static DateTimeOffset? ReadUnixTime(long? seconds) =>
         seconds is > 0 ? DateTimeOffset.FromUnixTimeSeconds(seconds.Value) : null;
 
-    private sealed record Envelope(int? Retcode, Root? Data);
+    private sealed record Envelope(int? Retcode, JsonElement Data, string? Message);
 
-    private sealed record Root(Entry?[]? Data);
+    // Links drive navigation and card state belongs to the account-wide
+    // collection. Neither is evidence about an individual performance.
+    private sealed record Root(Entry?[]? Data, bool? IsUnlock, NavigationLinks? Links, TarotState? TarotCardState);
+    private sealed record NavigationLinks(string? LineupLink, string? LineupLinkPc, string? StrategyLink,
+        string? LineupPublishLink, string? LineupPublishLinkPc);
+    private sealed record TarotState(int? TotalNum, int? CurrNum, TarotCard?[]? List);
+    private sealed record TarotCard(string? Icon, string? Name, bool? IsUnlock, int? UnlockNum);
 
     private sealed record Entry(
         Schedule? Schedule,
         Stat? Stat,
         Detail? Detail,
-        bool? HasData);
+        bool? HasData, bool? HasDetailData);
 
-    private sealed record Schedule(int? ScheduleId, long? StartTime, long? EndTime);
+    private sealed record Schedule(int? ScheduleId, long? StartTime, long? EndTime, int? ScheduleType,
+        ChallengeWallClock? StartDateTime, ChallengeWallClock? EndDateTime);
 
     private sealed record Stat(int? DifficultyId, int? MedalNum, int? MaxRoundId, int? Heraldry,
         int? CoinNum, int? AvatarBonusNum, int? RentCnt, int? TarotFinishedCnt, int[]? GetMedalRoundList);
 
-    private sealed record Detail(Round?[]? RoundsData, Avatar?[]? BackupAvatars, FightStatistics? FightStatisic);
+    private sealed record Detail(Round?[]? RoundsData, Avatar?[]? BackupAvatars, FightStatistics? FightStatisic,
+        Stat? DetailStat, string? LineupLink);
     private sealed record FightStatistics(AvatarStatistic? MaxDefeatAvatar, AvatarStatistic? MaxDamageAvatar,
         AvatarStatistic? MaxTakeDamageAvatar, AvatarStatistic? TotalCoinConsumed,
         AvatarStatistic?[]? ShortestAvatarList, int? TotalUseTime, bool? IsShowBattleStats);
@@ -335,6 +440,7 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
         int? RoundId,
         bool? IsGetMedal,
         long? FinishTime,
+        ChallengeWallClock? FinishDateTime,
         Avatar?[]? Avatars,
         Buff?[]? Buffs,
         Buff?[]? ChoiceCards,
@@ -346,6 +452,7 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
     private sealed record Avatar(
         int? AvatarId,
         string? Name,
+        string? Element,
         string? Image,
         int? Level,
         int? Rarity,
@@ -354,9 +461,12 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
     private sealed record Buff(string? Name, [property: JsonPropertyName("desc")] string? Description,
         long? Id, string? Icon, bool? IsEnhanced);
 
-    private sealed record SplendourGroup(SplendourDescription? Summary, SplendourEntry?[]? Buffs);
-    private sealed record SplendourEntry(string? Name, int? Level, SplendourDescription?[]? LevelEffect, string? Icon);
-    private sealed record SplendourDescription([property: JsonPropertyName("desc")] string? Description);
+    private sealed record SplendourGroup(SplendourSummary? Summary, SplendourEntry?[]? Buffs);
+    private sealed record SplendourEntry(string? Name, int? Level, SplendourEffect?[]? LevelEffect, string? Icon);
+    private sealed record SplendourSummary([property: JsonPropertyName("desc")] string? Description, int? TotalLevel);
+    private sealed record SplendourEffect(string? Name, string? Icon,
+        [property: JsonPropertyName("desc")] string? Description, Dictionary<long, Reference?>? Links);
+    private sealed record Reference(long? Id, string? Name, [property: JsonPropertyName("desc")] string? Description);
 
     private sealed record Enemy(string? Name, string? Icon, int? Level);
 }

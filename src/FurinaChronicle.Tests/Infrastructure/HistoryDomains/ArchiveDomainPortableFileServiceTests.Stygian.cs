@@ -10,13 +10,16 @@ namespace FurinaChronicle.Tests.Infrastructure.HistoryDomains;
 
 public sealed partial class ArchiveDomainPortableFileServiceTests
 {
-    [Fact]
-    public async Task StygianDetailsSurvivePortableApplyReexportAndReadableExport()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StygianDetailsSurvivePortableApplyReexportAndReadableExport(bool withStageNames)
     {
         await using var source = await PortableContext.CreateAsync();
         var archive = await source.AddArchiveAndAccountAsync();
         var account = Assert.Single(await source.Accounts.GetByArchiveIdAsync(archive.Id));
-        var observation = StygianDetailFixture.Observation(account.Id, (await StygianDetailFixture.ReadAsync()).Snapshot!);
+        string body = withStageNames ? StygianDetailFixture.Response : StygianDetailFixture.WithoutStageNames();
+        var observation = StygianDetailFixture.Observation(account.Id, (await StygianDetailFixture.ReadAsync(body)).Snapshot!);
         Assert.Equal(ChangeExecutionStatus.Applied,
             (await source.Store.CommitChallengeObservationsAsync(ChallengeRequest([observation]))).Status);
         using var output = new MemoryStream();
@@ -24,7 +27,12 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         output.Position = 0;
         var package = await source.Files.ReadAsync(output);
         Assert.Equal(2, package.FormatMajor);
-        Assert.Equal(2, package.FormatMinor);
+        Assert.Equal(withStageNames ? 4 : 2, package.FormatMinor);
+        if (withStageNames)
+        {
+            Assert.False((package with { FormatMinor = 3 }).SupportsVersion());
+            Assert.False((package with { FormatMinor = 2 }).SupportsVersion());
+        }
         Assert.False((package with { FormatMinor = 1 }).SupportsVersion());
         Assert.False((package with { FormatMinor = 0 }).SupportsVersion());
         Assert.False((package with { FormatMinor = 5 }).SupportsVersion());
@@ -39,6 +47,7 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         Assert.Equal(240, actual.StygianStatistics!.Multiplayer!.Seconds);
         Assert.Equal(9_000_000_000, actual.MultiplayerStages[0].StygianDetails!.BestAvatars[0].Value);
         Assert.Equal("123456", actual.Stages[0].StygianDetails!.MonsterId);
+        Assert.Equal(withStageNames ? "合成关卡" : null, actual.Stages[0].StygianDetails!.StageName);
         Assert.Null(actual.StygianStatistics.BlingAvatars[2].IsPlus);
         using var reexported = new MemoryStream();
         await target.Files.ExportAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, reexported, TestTime());
@@ -76,9 +85,10 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         await using var changed = await PortableContext.CreateAsync();
         var changedArchive = await changed.AddArchiveAndAccountAsync();
         var changedAccount = Assert.Single(await changed.Accounts.GetByArchiveIdAsync(changedArchive.Id));
-        string response = stageChange
-            ? StygianDetailFixture.Response.Replace("\"second\":200", "\"second\":201", StringComparison.Ordinal)
-            : StygianDetailFixture.Response.Replace("\"second\":240", "\"second\":241", StringComparison.Ordinal);
+        string response = StygianDetailFixture.Response.Replace("\"second\":200", "\"second\":201", StringComparison.Ordinal);
+        response = stageChange
+            ? response.Replace("\"second\":25", "\"second\":24", StringComparison.Ordinal)
+            : response.Replace("\"second\":240", "\"second\":241", StringComparison.Ordinal);
         var changedSnapshot = (await StygianDetailFixture.ReadAsync(response)).Snapshot! with { FetchedAt = snapshot.FetchedAt };
         var conflicting = StygianDetailFixture.Observation(changedAccount.Id, changedSnapshot, original.ObservationId);
         await changed.Store.CommitChallengeObservationsAsync(ChallengeRequest([conflicting]));

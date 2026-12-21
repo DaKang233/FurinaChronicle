@@ -31,7 +31,7 @@ public sealed class TheaterObservationViewTests
             theaterStatistics: snapshot.TheaterStatistics);
         var service = new Metadata();
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, service, "合成账号");
-        Assert.Equal(new[] { "第 1 幕", "第 2 幕", "第 10 幕", "圣牌挑战 1" },
+        Assert.Equal(Enumerable.Range(1, 10).Select(index => $"第 {index} 幕").Append("圣牌挑战 1"),
             view.DetailSections.Select(section => section.Title).Where(title => title.StartsWith("第 ", StringComparison.Ordinal) || title.StartsWith("圣牌挑战", StringComparison.Ordinal)));
         var summary = Assert.Single(view.DetailSections, section => section.Title == "演出总览");
         Assert.Contains("演出总时长：90761 秒（25:12:41）", summary.Lines);

@@ -326,6 +326,8 @@ public sealed class HoYoGameRecordSpiralAbyssSource : ISpiralAbyssSource, IDispo
             using var response = await httpClient.SendAsync(
                 request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             SpiralAbyssSourceResult result = await reader.ReadAsync(response, role, timeout.Token);
+            if ((result.Snapshot ?? result.EmptySeason) is { } season && !season.MatchesPeriod(period))
+                return new(SpiralAbyssCollectionStatus.InvalidResponse, HttpStatus: result.HttpStatus);
             return result;
         }
 

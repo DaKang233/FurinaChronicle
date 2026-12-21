@@ -172,6 +172,7 @@ public sealed class WindowsHistoryCollection(
             "RoleNotBound" or "ResponseRoleMismatch" => "所选通行证与当前档案角色不匹配。",
             "AccessDenied" => "官方服务限制了此角色的数据访问。",
             "VerificationRequired" => "官方服务要求额外安全验证，请完成验证后重试。",
+            "IncompleteSeason" => "本期或上期战绩明细不足，本次未保存，请稍后重新采集。",
             "InvalidResponse" => "官方响应无法解析；本次未保存，请更新应用或查看诊断。",
             "RateLimited" => "请求过于频繁，请稍后重试。",
             "Empty" or "NotUnlocked" => "当前没有可采集的记录。",

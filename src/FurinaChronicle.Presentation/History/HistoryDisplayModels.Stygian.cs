@@ -88,7 +88,7 @@ public sealed partial record ChallengeObservationCard
                     }).ToArray()));
                 }
             }
-            sections.Add(new($"{run} · {stage.StageId}", lines,
+            sections.Add(new($"{run} · {stage.StygianDetails?.StageName ?? stage.StageId}", lines,
                 groups.Count > 0 ? [new ChallengeCombatDetail("战斗详情", [], groups)] : [])
             {
                 Kind = ChallengeSectionKind.StygianStage, Run = run + "挑战",

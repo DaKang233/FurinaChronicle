@@ -20,8 +20,12 @@ public sealed class StygianDetailsTests
         Assert.Equal(180, snapshot.StygianStatistics!.SinglePlayer!.Seconds);
         Assert.Equal(240, snapshot.StygianStatistics.Multiplayer!.Seconds);
         Assert.Equal(6, snapshot.Difficulty);
-        var single = Assert.Single(snapshot.Stages);
-        var multiplayer = Assert.Single(snapshot.MultiplayerStages!);
+        Assert.Equal(3, snapshot.Stages.Count);
+        Assert.Equal(3, snapshot.MultiplayerStages!.Count);
+        var single = snapshot.Stages[0];
+        var multiplayer = snapshot.MultiplayerStages[0];
+        Assert.Equal("123456", single.StageId);
+        Assert.Equal("合成关卡", single.StygianDetails!.StageName);
         Assert.Equal(single.StageId, multiplayer.StageId); // Separate run scopes; no accidental merge.
         Assert.Equal(75, single.Score);
         Assert.Equal(200, multiplayer.Score);
@@ -38,7 +42,7 @@ public sealed class StygianDetailsTests
     }
 
     [Fact]
-    public async Task MultiplayerOnlyAndEmptyOptionalBranchRemainUsableWithoutInventingSingleResults()
+    public async Task MultiplayerOnlyRequiresAnExplicitNoDataFlagForTheSinglePlayerBranch()
     {
         var root = JsonNode.Parse(StygianDetailFixture.Response)!;
         var entry = root["data"]!["data"]![0]!;
@@ -49,28 +53,94 @@ public sealed class StygianDetailsTests
         Assert.Null(snapshot.Difficulty);
         Assert.False(snapshot.StygianStatistics!.SinglePlayer!.HasData);
         Assert.Null(snapshot.StygianStatistics.SinglePlayer.Seconds);
-        Assert.Single(snapshot.MultiplayerStages!);
-        root = JsonNode.Parse(StygianDetailFixture.Response)!;
-        root["data"]!["data"]![0]!["mp"] = new JsonObject();
-        var emptyBranch = (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Snapshot!;
-        Assert.Null(emptyBranch.StygianStatistics!.Multiplayer);
-        Assert.Empty(emptyBranch.MultiplayerStages!);
+        Assert.Equal(3, snapshot.MultiplayerStages!.Count);
+        entry["single"] = new JsonObject();
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse,
+            (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Status);
     }
 
     [Fact]
-    public async Task MissingCountersAndPerformanceValuesRemainUnknownWhileUnrecognizedCodesAreRetained()
+    public async Task MissingPerformanceValuesRemainUnknownWhileUnrecognizedCodesAreRetained()
     {
         var root = JsonNode.Parse(StygianDetailFixture.Response)!;
         var entry = root["data"]!["data"]![0]!;
-        entry["single"]!["best"] = new JsonObject();
         var metric = entry["single"]!["challenge"]![0]!["best_avatar"]![0]!.AsObject();
         metric.Remove("dps");
         metric["type"] = 99;
         var snapshot = (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Snapshot!;
-        Assert.Null(snapshot.Difficulty);
-        Assert.Null(snapshot.StygianStatistics!.SinglePlayer!.Seconds);
         Assert.Null(snapshot.Stages[0].StygianDetails!.BestAvatars[0].Value);
         Assert.Equal(99, snapshot.Stages[0].StygianDetails!.BestAvatars[0].Type);
+    }
+
+    [Theory]
+    [InlineData("mp")]
+    [InlineData("single")]
+    [InlineData("best")]
+    [InlineData("challenge")]
+    [InlineData("monster")]
+    [InlineData("teams")]
+    [InlineData("missing_stage")]
+    [InlineData("mismatched_seconds")]
+    [InlineData("unknown_progress")]
+    public async Task PartialEvidenceInEitherBranchRejectsTheWholeSeason(string defect)
+    {
+        var root = JsonNode.Parse(StygianDetailFixture.Response)!;
+        var entry = root["data"]!["data"]![0]!;
+        var run = entry["mp"]!;
+        switch (defect)
+        {
+            case "mp" or "single": entry.AsObject().Remove(defect); break;
+            case "monster" or "teams": run["challenge"]![1]!.AsObject().Remove(defect); break;
+            case "missing_stage": run["challenge"]!.AsArray().RemoveAt(2); break;
+            case "mismatched_seconds": run["best"]!["second"] = 239; break;
+            case "unknown_progress":
+                run["best"] = new JsonObject { ["difficulty"] = 0, ["second"] = 0 };
+                run["challenge"]!.AsArray().RemoveAt(2);
+                break;
+            default: run.AsObject().Remove(defect); break;
+        }
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, result.Status);
+        Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
+    public async Task BlingRosterAloneDoesNotCreateAnObservation()
+    {
+        var root = JsonNode.Parse(StygianDetailFixture.Response)!;
+        var entry = root["data"]!["data"]![0]!;
+        entry["single"] = new JsonObject { ["has_data"] = false };
+        entry["mp"] = new JsonObject { ["has_data"] = false };
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Empty, result.Status);
+        Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
+    public async Task LocalizedNamesNeverEstablishEncounterIdentity()
+    {
+        var root = JsonNode.Parse(StygianDetailFixture.Response)!;
+        var stages = root["data"]!["data"]![0]!["single"]!["challenge"]!.AsArray();
+        stages[1]!["name"] = "合成关卡";
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Equal("123457", result.Snapshot!.Stages[1].StageId);
+        stages[1]!["monster"]!["monster_id"] = 123456;
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse,
+            (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Status);
+    }
+
+    [Fact]
+    public async Task OfflineCoverageRechecksElapsedTimeAndEveryApplicableBranch()
+    {
+        var snapshot = (await StygianDetailFixture.ReadAsync()).Snapshot!;
+        var single = snapshot.Stages;
+        var multiplayer = snapshot.MultiplayerStages!;
+        var statistics = snapshot.StygianStatistics!;
+        Assert.True(StygianCoverage.IsComplete(single, multiplayer, statistics));
+        Assert.False(StygianCoverage.IsComplete(single, [], statistics));
+        Assert.False(StygianCoverage.IsComplete(single, multiplayer, new(statistics.SinglePlayer, new(true, 5, 241))));
+        Assert.False(StygianCoverage.IsComplete(single, [], new(statistics.SinglePlayer)));
     }
 
     [Theory]

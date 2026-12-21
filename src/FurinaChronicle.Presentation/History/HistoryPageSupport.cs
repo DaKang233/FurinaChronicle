@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
@@ -241,6 +241,7 @@ public sealed record ChallengeDetailSection(
     public string? Heading { get; init; }
     public string? TimeText { get; init; }
     public string? BlessingText { get; init; }
+    public int? SplendourTotalLevel { get; init; }
     public StygianStageText? StygianText { get; init; }
     public IReadOnlyList<string> RichLines { get; init; } = [];
     public IReadOnlyList<string> DisplayLines => RichLines.Count > 0 ? RichLines : Lines;
@@ -250,6 +251,30 @@ public sealed record ChallengeDetailSection(
     public IReadOnlyList<string> LowerEffects { get; init; } = [];
     public bool HasLines => Lines.Count > 0;
     public bool HasBattles => Battles.Count > 0;
+    /// <summary>Text equivalent of the desktop combat and roster panels for small screens.</summary>
+    public string PlainText => string.Join(Environment.NewLine, EnumerateLines()
+        .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    private IEnumerable<string> EnumerateLines()
+    {
+        foreach (var line in Lines) yield return line;
+        foreach (var battle in Battles)
+        {
+            yield return battle.Title;
+            foreach (var line in battle.Lines) yield return line;
+            foreach (var group in battle.Groups)
+            {
+                yield return group.Title;
+                yield return string.Join("、", group.Portraits.Select(portrait => portrait.Label));
+            }
+        }
+        foreach (var buff in Buffs)
+        {
+            yield return buff.Title;
+            yield return buff.Detail;
+        }
+    }
+
     public IReadOnlyList<ChallengeBuffDetail> Buffs { get; init; } = [];
     public bool HasBuffs => Buffs.Count > 0;
     public ChallengePortrait? HeaderArtwork { get; init; }
@@ -395,7 +420,8 @@ public static class HistoryObservationViewBuilder
                 ? time.PrimaryText + " · 发生时间未知" : time.PrimaryText,
             ObservedText = HistoryLabels.ObservedText(observation.Provenance),
             FetchedText = HistoryLabels.FetchedText(observation.Provenance),
-            CompletenessText = $"完整度：{HistoryLabels.Completeness(observation.Completeness, "该模式/期次观察范围")}",
+            CompletenessText = ChallengeSeasonCoverage.IsComplete(observation)
+                ? string.Empty : "仅有部分战绩，无法核对整期进度",
             SourceText = $"来源：{HistoryLabels.Origin(observation.Provenance.Origin)}",
             DifficultyText = observation.StygianStatistics is { } stygian
                 ? ChallengeObservationCard.StygianDifficultySummary(stygian)

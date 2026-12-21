@@ -71,7 +71,7 @@ public sealed class HoYoGameRecordChallengeModeSource
             ChallengeMode.ImaginariumTheater => (
                 RoleCombatPath,
                 GameRecordRequestFactory.RoleQuery(role.Uid, role.Server) +
-                "&need_detail=true&active=1"),
+                (isOversea ? "&need_detail=true" : "&need_detail=true&active=1")),
             ChallengeMode.StygianOnslaught => (
                 HardChallengePath,
                 GameRecordRequestFactory.RoleQuery(role.Uid, role.Server) +
@@ -90,8 +90,8 @@ public sealed class HoYoGameRecordChallengeModeSource
                 HttpCompletionOption.ResponseHeadersRead,
                 timeout.Token);
             return mode == ChallengeMode.ImaginariumTheater
-                ? await roleCombat.ReadAsync(response, timeout.Token)
-                : await hardChallenge.ReadAsync(response, timeout.Token);
+                ? await roleCombat.ReadWindowAsync(response, timeout.Token)
+                : await hardChallenge.ReadWindowAsync(response, timeout.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -113,5 +113,41 @@ public sealed class HoYoGameRecordChallengeModeSource
         {
             httpClient.Dispose();
         }
+    }
+}
+
+// The provider also sends a local wall clock without a time zone. Only the
+// Unix timestamp identifies the instant. Check the duplicate without using
+// the device's time zone to complete a missing timestamp.
+internal sealed record ChallengeWallClock(int Year, int Month, int Day, int Hour, int Minute, int Second)
+{
+    public void Validate(long? seconds)
+    {
+        if (Year == 0 && Month == 0 && Day == 0 && Hour == 0 && Minute == 0 && Second == 0 &&
+            seconds is null or 0) return;
+        var clock = new DateTime(Year, Month, Day, Hour, Minute, Second, DateTimeKind.Unspecified);
+        if (seconds is not > 0) throw new ArgumentException("Missing challenge timestamp.");
+        TimeSpan offset = clock - DateTimeOffset.FromUnixTimeSeconds(seconds.Value).UtcDateTime;
+        if (offset.Duration() > TimeSpan.FromHours(14) || offset.Ticks % TimeSpan.TicksPerMinute != 0)
+            throw new ArgumentException("Inconsistent challenge timestamp.");
+    }
+}
+
+// Count source entries, including seasons with explicit no-data flags, before
+// projecting the (possibly empty) list of observations to persist.
+internal sealed class ChallengeSeasonWindow(bool requireBothSeasons)
+{
+    private readonly Dictionary<int, (long? Start, long? End)> periods = [];
+    public bool IsCovered => !requireBothSeasons || periods.Count == 2;
+
+    public bool TryAdd(int? scheduleId, long? start, long? end)
+    {
+        if (scheduleId is not > 0 || periods.Count >= 2 || start < 0 || end < 0 ||
+            requireBothSeasons && (start is not > 0 || end is not > 0) ||
+            start > DateTimeOffset.MaxValue.ToUnixTimeSeconds() || end > DateTimeOffset.MaxValue.ToUnixTimeSeconds() ||
+            start > 0 && end > 0 && (end <= start ||
+                periods.Values.Any(item => item.Start > 0 && item.End > 0 && start < item.End && item.Start < end)))
+            return false;
+        return periods.TryAdd(scheduleId.Value, (start, end));
     }
 }

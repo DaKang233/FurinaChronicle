@@ -26,7 +26,8 @@ public sealed partial class ChallengeModeCollectionTests
         Assert.Equal(ChangeExecutionStatus.NoOp,
             (await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, ChallengeMode.StygianOnslaught)).Commit?.Status);
         source.OverrideSnapshot = (await StygianDetailFixture.ReadAsync(
-            StygianDetailFixture.Response.Replace("\"second\":240", "\"second\":241", StringComparison.Ordinal))).Snapshot!;
+            StygianDetailFixture.Response.Replace("\"second\":240", "\"second\":241", StringComparison.Ordinal)
+                .Replace("\"second\":200", "\"second\":201", StringComparison.Ordinal))).Snapshot!;
         Assert.Equal(ChangeExecutionStatus.Applied,
             (await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, ChallengeMode.StygianOnslaught)).Commit?.Status);
         await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(context.DatabasePath));

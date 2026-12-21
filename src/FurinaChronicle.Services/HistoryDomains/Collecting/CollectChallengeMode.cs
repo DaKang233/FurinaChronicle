@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
@@ -127,24 +127,43 @@ public sealed class CollectChallengeMode(
             snapshots.Select(item => item.SeasonId).Distinct(StringComparer.Ordinal).Count() != snapshots.Length)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
 
+        if (snapshots.Length == 2 &&
+            snapshots[0].PeriodStart < snapshots[1].PeriodEnd &&
+            snapshots[1].PeriodStart < snapshots[0].PeriodEnd)
+            return new(SpiralAbyssCollectionStatus.InvalidResponse);
+
         var observations = new List<ChallengeObservation>();
         AcquisitionBatchId batch = AcquisitionBatchId.New();
         foreach (ChallengeModeSnapshot snapshot in snapshots)
         {
-            if (snapshot.Stages.Count == 0 && snapshot.TheaterStatistics is null && snapshot.StygianStatistics is null &&
-                snapshot.MultiplayerStages is not { Count: > 0 }) continue;
-            observations.Add(new ChallengeObservation(
-                ChallengeObservationId.New(), gameAccountId, snapshot.Mode, snapshot.SeasonId,
-                snapshot.PeriodStart, snapshot.PeriodEnd, DataCompleteness.Complete, spiralAbyssFloors: [],
-                new RecordProvenance(DataOrigin.OfficialApi,
-                    new RecordTimestamps(ObservedAt: snapshot.FetchedAt, FetchedAt: snapshot.FetchedAt),
-                    new DataSourceReference(provider: isOversea ? "hoyolab" : "miyoushe"), batch),
-                snapshot.Stages, snapshot.Difficulty, snapshot.MedalCount,
-                theaterStatistics: snapshot.TheaterStatistics,
-                stygianStatistics: snapshot.StygianStatistics, multiplayerStages: snapshot.MultiplayerStages));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (snapshot.Stages is null || string.IsNullOrWhiteSpace(snapshot.SeasonId) ||
+                snapshot.SeasonId != snapshot.SeasonId.Trim() || snapshot.PeriodStart is null ||
+                snapshot.PeriodEnd is null || snapshot.PeriodStart >= snapshot.PeriodEnd)
+                return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            ChallengeObservation observation;
+            try
+            {
+                observation = new ChallengeObservation(
+                    ChallengeObservationId.New(), gameAccountId, snapshot.Mode, snapshot.SeasonId,
+                    snapshot.PeriodStart, snapshot.PeriodEnd, snapshot.Completeness, spiralAbyssFloors: [],
+                    new RecordProvenance(DataOrigin.OfficialApi,
+                        new RecordTimestamps(ObservedAt: snapshot.FetchedAt, FetchedAt: snapshot.FetchedAt),
+                        new DataSourceReference(provider: isOversea ? "hoyolab" : "miyoushe"), batch),
+                    snapshot.Stages, snapshot.Difficulty, snapshot.MedalCount,
+                    theaterStatistics: snapshot.TheaterStatistics,
+                    stygianStatistics: snapshot.StygianStatistics, multiplayerStages: snapshot.MultiplayerStages);
+            }
+            catch (ArgumentException)
+            {
+                return new(SpiralAbyssCollectionStatus.InvalidResponse);
+            }
+            if (!ChallengeSeasonCoverage.IsComplete(observation))
+                return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+            observations.Add(observation);
         }
-        if (observations.Count == 0) return new(SpiralAbyssCollectionStatus.Empty);
 
+        cancellationToken.ThrowIfCancellationRequested();
         ArchiveOperationResult committed =
             await history.CommitChallengeObservationsAsync(
                 new ChallengeObservationCommitRequest(

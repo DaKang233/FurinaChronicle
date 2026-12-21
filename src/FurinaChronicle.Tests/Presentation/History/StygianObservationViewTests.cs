@@ -186,7 +186,7 @@ public sealed class StygianObservationViewTests
         var observation = StygianDetailFixture.Observation(Guid.NewGuid(), snapshot);
         string before = JsonSerializer.Serialize(observation);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成");
-        var single = Assert.Single(view.DetailSections, section => section.Kind == ChallengeSectionKind.StygianStage && section.Run == "单人挑战");
+        var single = Assert.Single(view.DetailSections, section => section.Title == "单人 · 合成关卡");
         var text = Assert.IsType<StygianStageText>(single.StygianText);
         Assert.Equal(descriptions.Where(value => !string.IsNullOrWhiteSpace(value)), text.Descriptions);
         Assert.Equal(new[] { "合成元素抗性", "合成机制标签" }, text.Tags);
@@ -194,7 +194,7 @@ public sealed class StygianObservationViewTests
         Assert.Contains(HoYoRichText.Parse(text.Descriptions[1]), run => run.Underline && run.Bold && run.GameTermId == "N211101" && run.Text == "电涌");
         Assert.Contains(HoYoRichText.Parse(text.Descriptions[0]), run => run.Color == "#FFD780FF");
         Assert.Equal(before, JsonSerializer.Serialize(observation));
-        var multiplayer = Assert.Single(view.DetailSections, section => section.Kind == ChallengeSectionKind.StygianStage && section.Run == "联机挑战");
+        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "联机 · 合成关卡");
         Assert.Equal(new[] { "合成多人机制" }, multiplayer.StygianText!.Descriptions);
     }
 

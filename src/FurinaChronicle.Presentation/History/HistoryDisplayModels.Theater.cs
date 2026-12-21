@@ -1,9 +1,6 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-// Copyright (c) 2026 DaKang233.
-// SPDX-License-Identifier: MIT
-
 using System.Globalization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Metadata;
@@ -28,6 +25,7 @@ public sealed partial record ChallengeObservationCard
 
     private static string DescribeParticipant(ChallengeParticipant participant, string? name = null) =>
         DescribeCombatant(name ?? participant.Name ?? participant.Id, participant.Level) +
+        (participant.Element is { } element ? $" · {element}" : "") +
         (participant.Constellation is int constellation ? $" · {constellation} 命" : "") +
         (participant.Origin switch
         {
@@ -70,6 +68,17 @@ public sealed partial record ChallengeObservationCard
         }
         if (statistics.TotalCoinsConsumed is { } consumed)
             lines.Add($"消耗「幻剧之花」（战斗统计）：{consumed}");
+        if (statistics.DetailCounters is { } counters)
+        {
+            var differences = new List<string>();
+            if (counters.MedalCount is int medal && medal != observation.MedalCount) differences.Add($"奖章 {medal}");
+            if (counters.CoinCount is int coin && coin != statistics.CoinCount) differences.Add($"幻剧之花 {coin}");
+            if (counters.AvatarBonusCount is int bonusCount && bonusCount != statistics.AvatarBonusCount)
+                differences.Add($"场外声援 {bonusCount}");
+            if (counters.RentCount is int rent && rent != statistics.RentCount) differences.Add($"助演 {rent}");
+            if (differences.Count > 0)
+                lines.Add("官方详情与概览数值不同，详情另列为 " + string.Join("、", differences) + "。");
+        }
         if (statistics.ShowBattleStats == false) lines.Add("官方未开放本次战斗统计。");
         if (lines.Count > 0) sections.Add(new ChallengeDetailSection("演出总览", lines, []) { Kind = ChallengeSectionKind.TheaterSummary });
         await AddRosterSectionAsync(sections, "候补角色", statistics.BackupAvatars,
@@ -135,14 +144,19 @@ public sealed partial record ChallengeObservationCard
             };
             string title = buff.Name + (buff.Level is int level ? $" · Lv.{level}" : "") +
                 (buff.IsEnhanced is bool enhanced ? enhanced ? " · 已强化" : " · 未强化" : "");
+            IEnumerable<string> effects = buff.EffectDetails is { Count: > 0 } entries
+                ? entries.SelectMany(entry => new[] { entry.Name, entry.Description }
+                    .Concat((entry.Links ?? []).Select(link => $"{link.Name} {link.Description}".Trim()))
+                    .Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value!))
+                : buff.Effects;
             string details = string.Join("\n", new[] { category, buff.Description }
-                .Where(value => !string.IsNullOrWhiteSpace(value)).Concat(buff.Effects).Select(value => HoYoDescriptionText.Plain(value!)));
+                .Where(value => !string.IsNullOrWhiteSpace(value)).Concat(effects).Select(value => HoYoDescriptionText.Plain(value!)));
             return new ChallengeBuffDetail(title, details,
                 new ChallengePortrait(title, ReadArtworkUri(buff.IconUrl)))
             {
                 IsSplendour = buff.Kind == TheaterBuffKind.Splendour,
                 Level = buff.Level,
-                RichDetail = string.Join("\n", new[] { category, buff.Description }.Where(value => !string.IsNullOrWhiteSpace(value)).Concat(buff.Effects)),
+                RichDetail = string.Join("\n", new[] { category, buff.Description }.Where(value => !string.IsNullOrWhiteSpace(value)).Concat(effects)),
             };
         }).ToArray();
 

@@ -45,7 +45,12 @@ public sealed partial class SpiralAbyssCollectionTests
         var target = await AddAccountAsync(context, "empty-previous");
         using var source = new TestSource();
         source.FetchOverride = (period, _) => Task.FromResult(period == SpiralAbyssPeriod.Current
-            ? RecentSnapshot(period, source.Time) : new SpiralAbyssSourceResult(empty));
+            ? RecentSnapshot(period, source.Time) : new SpiralAbyssSourceResult(empty)
+            {
+                EmptySeason = empty == SpiralAbyssCollectionStatus.Empty
+                    ? new("900", DateTimeOffset.FromUnixTimeSeconds(1793000000),
+                        DateTimeOffset.FromUnixTimeSeconds(1793999999), source.Time.Now) : null,
+            });
         var result = await CreateCollector(context, source, target).ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport());
         Assert.Equal(ChangeExecutionStatus.Applied, result.Commit?.Status);
         Assert.Single(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
@@ -55,6 +60,7 @@ public sealed partial class SpiralAbyssCollectionTests
     [InlineData(SpiralAbyssCollectionStatus.AuthenticationRequired)]
     [InlineData(SpiralAbyssCollectionStatus.RateLimited)]
     [InlineData(SpiralAbyssCollectionStatus.InvalidResponse)]
+    [InlineData(SpiralAbyssCollectionStatus.IncompleteSeason)]
     [InlineData(SpiralAbyssCollectionStatus.VerificationCanceled)]
     public async Task FailedPreviousPeriodDoesNotLeaveCurrentPartiallySaved(SpiralAbyssCollectionStatus failure)
     {
@@ -83,6 +89,24 @@ public sealed partial class SpiralAbyssCollectionTests
     }
 
     [Fact]
+    public async Task RepeatedSeasonIdWithEmptyPreviousPeriodRejectsBoth()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await AddAccountAsync(context, "duplicate-empty-period");
+        using var source = new TestSource();
+        source.FetchOverride = (period, _) => Task.FromResult(period == SpiralAbyssPeriod.Current
+            ? RecentSnapshot(period, source.Time) : new SpiralAbyssSourceResult(SpiralAbyssCollectionStatus.Empty)
+            {
+                EmptySeason = new("901", DateTimeOffset.FromUnixTimeSeconds(1793000000),
+                    DateTimeOffset.FromUnixTimeSeconds(1793999999), source.Time.Now),
+            });
+        var result = await CreateCollector(context, source, target)
+            .ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport());
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+        Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+    }
+
+    [Fact]
     public async Task CancellationBetweenRequestsLeavesNoPartialHistory()
     {
         await using var context = SqliteRepositoryTestContext.Create();
@@ -99,8 +123,35 @@ public sealed partial class SpiralAbyssCollectionTests
         Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
     }
 
-    private static SpiralAbyssSourceResult RecentSnapshot(SpiralAbyssPeriod period, TestTime time) =>
-        new(SpiralAbyssCollectionStatus.Received,
-            new(period == SpiralAbyssPeriod.Current ? "901" : "900", null, null,
-                [new SpiralAbyssFloorResult(12, DataCompleteness.Partial, [new SpiralAbyssChamberResult(3, 2, OccurrenceTime.Unknown)])], time.Now));
+    [Fact]
+    public async Task EarlierSeasonMissingOneHalfInvalidatesTheEntireWindow()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await AddAccountAsync(context, "missing-half");
+        using var source = new TestSource();
+        source.FetchOverride = (period, _) => Task.FromResult(RecentSnapshot(period, source.Time,
+            missingHalf: period == SpiralAbyssPeriod.Previous));
+        var result = await CreateCollector(context, source, target)
+            .ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport());
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, result.Status);
+        Assert.Null(result.Commit);
+        Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+    }
+
+    private static SpiralAbyssSourceResult RecentSnapshot(
+        SpiralAbyssPeriod period, TestTime time, bool missingHalf = false)
+    {
+        var upper = new SpiralAbyssBattleResult(1, OccurrenceTime.Unknown,
+            [new ChallengeParticipant("10000089", null, null, 90, 5)]);
+        var lower = new SpiralAbyssBattleResult(2, OccurrenceTime.Unknown,
+            [new ChallengeParticipant("10000093", null, null, 90, 5)]);
+        var chamber = new SpiralAbyssChamberResult(1, 2, OccurrenceTime.Unknown,
+            missingHalf ? [upper] : [upper, lower]);
+        bool current = period == SpiralAbyssPeriod.Current;
+        var start = DateTimeOffset.FromUnixTimeSeconds(current ? 1794000000 : 1793000000);
+        return new(SpiralAbyssCollectionStatus.Received,
+            new(current ? "901" : "900", start, start.AddSeconds(999999),
+                [new SpiralAbyssFloorResult(9, DataCompleteness.Complete, [chamber])], time.Now,
+                new SpiralAbyssStatistics(1, 1, "9-1", 2)));
+    }
 }

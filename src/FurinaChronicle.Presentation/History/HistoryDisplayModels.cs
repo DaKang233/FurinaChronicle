@@ -24,16 +24,10 @@ public sealed partial record ChallengeObservationCard(
         ChallengeObservation observation,
         string? scheduleName = null)
     {
-        string coverage = observation.Completeness switch
-        {
-            DataCompleteness.Complete => "完整观察",
-            DataCompleteness.Partial => "部分观察",
-            _ => "覆盖未知",
-        };
         string observed = observation.Provenance.Timestamps.ObservedAt is { } time
             ? time.ToLocalTime().ToString("g")
             : "未知";
-        string evidence = $"{coverage} · 观察于 {observed}";
+        string evidence = $"观察于 {observed}";
         if (observation.Mode == ChallengeMode.SpiralAbyss)
         {
             int stars = observation.SpiralAbyssStatistics?.TotalStars ?? observation.SpiralAbyssFloors.Sum(floor => floor.Stars);
@@ -45,6 +39,9 @@ public sealed partial record ChallengeObservationCard(
                     return $"{chamber.Chamber} 间 {chamber.Stars} 星" +
                         (time is null ? string.Empty : $" · {time}");
                 }))));
+            if (observation.SpiralAbyssStatistics?.SkippedFloor is "9" or "9-3" or "10" or "10-3")
+                floors = $"免打至 {observation.SpiralAbyssStatistics.SkippedFloor}" +
+                    (floors.Length == 0 ? "" : "\n" + floors);
             return new($"深境螺旋 · 第 {observation.SeasonId} 期 · {stars} 星", evidence, floors);
         }
 
@@ -67,7 +64,7 @@ public sealed partial record ChallengeObservationCard(
     public static string DescribeStage(
         ChallengeStageResult stage,
         ChallengeMode mode)
-        => string.Join(" · ", new[] { mode == ChallengeMode.ImaginariumTheater ? TheaterStageTitle(stage) : stage.StageId }
+        => string.Join(" · ", new[] { mode == ChallengeMode.ImaginariumTheater ? TheaterStageTitle(stage) : stage.StygianDetails?.StageName ?? stage.StageId }
             .Concat(DescribeStageFields(stage, mode)));
 
     private static IReadOnlyList<string> DescribeStageFields(
@@ -96,6 +93,8 @@ public sealed partial record ChallengeObservationCard(
             parts.Add("增益与祝福");
             parts.AddRange(stage.Buffs.Select(HoYoDescriptionText.Plain));
         }
+        if (stage.TheaterRound?.SplendourTotalLevel is int totalLevel)
+            parts.Add($"辉彩祝福总等级 {totalLevel}");
         if (stage.TheaterRound is { BuffSummary: { } summary } &&
             (stage.Buffs.Count == 0 || (!includeCombatants && stage.TheaterRound.BuffDetails is not null)))
             parts.Add("祝福总览：" + HoYoDescriptionText.Plain(summary));
@@ -178,6 +177,7 @@ public sealed partial record ChallengeObservationCard(
                 IsTarot = stage.TheaterRound?.IsTarot == true,
                 TimeText = DescribeExactCompletion(stage.CompletedAt),
                 BlessingText = stage.TheaterRound?.BuffSummary,
+                SplendourTotalLevel = stage.TheaterRound?.SplendourTotalLevel,
                 Buffs = BuildTheaterBuffCards(stage),
             });
         }
@@ -187,6 +187,9 @@ public sealed partial record ChallengeObservationCard(
     private static IReadOnlyList<string> DescribeAbyssStatistics(SpiralAbyssStatistics statistics)
     {
         var lines = new List<string>();
+        if (statistics.SkippedFloor is "9" or "9-3" or "10" or "10-3")
+            lines.Add($"免打至 {statistics.SkippedFloor}" +
+                (statistics.IsJustSkippedFloor == true ? "，尚无实战记录" : ""));
         if (statistics.TotalBattleTimes is int battles) lines.Add($"战斗次数：{battles}");
         if (statistics.TotalWinTimes is int wins) lines.Add($"胜利次数：{wins}");
         if (statistics.MaxFloor is { } floor) lines.Add($"最深进度：{floor}");
