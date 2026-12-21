@@ -61,3 +61,5 @@ AI 全局提示词、称呼及受限本地只读工具见 [ADR 0031](0031-ai-cha
 成就记录、UIAF 交换与可选本地采集见 [ADR 0035](0035-achievement-records.md)。
 
 Archive 1.2 对成就记录的保真备份和旧包保护见 [ADR 0036](0036-achievement-archive.md)。
+
+Windows 第三方导入和第三方札记的兼容边界见 [ADR 0037](0037-windows-third-party-import.md)。
