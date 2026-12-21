@@ -121,6 +121,7 @@ public sealed class FurinaDatabaseMigrationTests
                 """)
             .Select(row => row.Name)
             .ToArray();
+        Assert.Contains("IX_AchievementCorrections_ChangeSetId", indexes);
         Assert.Contains("IX_GameAccounts_PlayerArchiveId", indexes);
         Assert.Contains("IX_GameAccounts_GameRoleIdentityId", indexes);
         Assert.Contains("UX_GameAccounts_Archive_RoleIdentity", indexes);
@@ -1067,6 +1068,8 @@ public sealed class FurinaDatabaseMigrationTests
             .ToArray();
         Assert.Equal(
             [
+                "AchievementCorrections",
+                "AchievementRecords",
                 "ArchiveDomainFacts",
                 "ArchiveDomainRevisions",
                 "ArchiveReplaceRecoveryPoints",
@@ -1113,6 +1116,12 @@ public sealed class FurinaDatabaseMigrationTests
             accountForeignKeys,
             foreignKey => foreignKey.Table == "GameRoleIdentities");
         Assert.Equal("NO ACTION", identityForeignKey.OnDelete);
+
+        var correctionKeys = connection.Query<ForeignKeyDefinitionRow>(
+            "PRAGMA foreign_key_list(AchievementCorrections);");
+        Assert.Equal(["AchievementRecords", "AchievementRecords", "AchievementRecords", "DataChangeSets"],
+            correctionKeys.Select(key => key.Table).Order(StringComparer.Ordinal).ToArray());
+        Assert.All(correctionKeys, key => Assert.Equal("CASCADE", key.OnDelete));
 
         ForeignKeyDefinitionRow gachaForeignKey = Assert.Single(
             connection.Query<ForeignKeyDefinitionRow>(

@@ -12,24 +12,28 @@ namespace FurinaChronicle.Tests.Presentation;
 
 public sealed class HostAdoptionStateTests
 {
-    [Fact]
-    public async Task AdoptionValidatesUpgradeOfVersionTwelveOnCopyOnly()
+    [Theory]
+    [InlineData(12)]
+    [InlineData(13)]
+    public async Task AdoptionValidatesUpgradeOfOlderSchemaOnCopyOnly(int sourceVersion)
     {
         using var fixture = new AdoptionFixture();
         using (var connection = new SQLiteConnection(fixture.DatabasePath))
         {
-            connection.Execute("DROP TABLE TravelersDiaryMonths");
-            connection.Execute("PRAGMA user_version=12");
+            connection.Execute("DROP TABLE AchievementCorrections");
+            connection.Execute("DROP TABLE AchievementRecords");
+            if (sourceVersion == 12) connection.Execute("DROP TABLE TravelersDiaryMonths");
+            connection.Execute($"PRAGMA user_version={sourceVersion}");
         }
         string before = await fixture.Port.ComputeSha256Async(fixture.DatabasePath);
         HostAdoptionState state = fixture.CreateState();
         await state.EnterAsync();
         HostAdoptionResult result = await state.AdoptAsync();
         Assert.True(result.Succeeded, result.Message);
-        Assert.Equal(12, result.Marker!.SchemaVersion);
+        Assert.Equal(sourceVersion, result.Marker!.SchemaVersion);
         Assert.Equal(before, await fixture.Port.ComputeSha256Async(fixture.DatabasePath));
         using var original = new SQLiteConnection(fixture.DatabasePath, SQLiteOpenFlags.ReadOnly);
-        Assert.Equal(12, original.ExecuteScalar<int>("PRAGMA user_version"));
+        Assert.Equal(sourceVersion, original.ExecuteScalar<int>("PRAGMA user_version"));
     }
 
     [Fact]
@@ -310,7 +314,7 @@ public sealed class HostAdoptionStateTests
                     string.Empty;
                 int tables = connection.ExecuteScalar<int>(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table';");
-                bool valid = applicationId == 0x46554348 && schema is 12 or FurinaDatabase.CurrentSchemaVersion &&
+                bool valid = applicationId == 0x46554348 && schema is >= 12 and <= FurinaDatabase.CurrentSchemaVersion &&
                     string.Equals(quick, "ok", StringComparison.OrdinalIgnoreCase);
                 return new(
                     applicationId,

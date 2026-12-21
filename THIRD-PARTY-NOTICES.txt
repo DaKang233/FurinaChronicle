@@ -1,4 +1,4 @@
-FurinaChronicle includes data derived from Snap.Metadata.
+FurinaChronicle includes data derived from Snap.Metadata and Genshin Data.
 
 Noto Sans SC (Windows only)
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
@@ -29,8 +29,23 @@ Snap.Metadata
 Copyright (c) 2022 DGP Studio
 Licensed under the MIT License.
 Source: https://github.com/SnapHutaoRemasteringProject/Snap.Metadata
+Achievement names, goals and descriptions:
+https://github.com/SnapHutaoRemasteringProject/Snap.Metadata/tree/2aec6530c1ea4975df06b0034af1f674aaa6d5c7/Genshin/CHS
 
-The complete MIT License text for Snap.Metadata is reproduced below:
+Genshin Data (achievement hidden flags, matched by ID)
+Copyright (c) 2021 dvaJi
+Licensed under the MIT License.
+Source: https://github.com/dvaJi/genshin-data/tree/90786ed3c1d7d20b015c5c22928bb1cc41566e63/src/data/chinese-simplified/achievements
+
+Genshin Impact achievement series icons
+Game artwork belongs to the respective rights holders, independently of the
+metadata licenses. Icon names are taken from the Snap.Metadata catalog.
+Source: https://static.snaphutaorp.org/static/raw/AchievementIcon/
+
+YaeAchievement is an optional, separately distributed Windows application.
+Source and license: https://github.com/HolographicHat/Yae/tree/5.9.3
+
+The MIT License text for Snap.Metadata and Genshin Data is reproduced below:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

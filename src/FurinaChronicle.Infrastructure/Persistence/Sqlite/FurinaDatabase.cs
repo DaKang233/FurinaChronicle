@@ -9,7 +9,9 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite;
 
 public sealed class FurinaDatabase : IAsyncDisposable
 {
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = AchievementSchemaVersion;
+    private const int AchievementSchemaVersion = 14;
+    private const int TravelersDiarySchemaVersion = 13;
     private const int OperationSummarySchemaVersion = 12;
     private const int ArchiveUnresolvedReasonSchemaVersion = 11;
     private const int ArchiveFidelitySchemaVersion = 10;
@@ -104,7 +106,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
             if (applicationId == CurrentApplicationId &&
                 schemaVersion == CurrentSchemaVersion)
             {
-                await ValidateCurrentSchemaAsync(cancellationToken);
+                await ValidateSchemaAsync(cancellationToken);
                 initialized = true;
                 return;
             }
@@ -165,16 +167,27 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 await MigrateVersionElevenToCurrentAsync(cancellationToken);
             }
             else if (applicationId == CurrentApplicationId &&
-                     schemaVersion == OperationSummarySchemaVersion)
+                     schemaVersion is OperationSummarySchemaVersion or TravelersDiarySchemaVersion)
             {
-                await ValidateCurrentSchemaAsync(cancellationToken, includeDiary: false);
+                await ValidateSchemaAsync(cancellationToken, schemaVersion);
                 await Connection.RunInTransactionAsync(connection =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (schemaVersion == OperationSummarySchemaVersion)
+                    {
+                        if (connection.ExecuteScalar<int>(
+                            "SELECT COUNT(*) FROM sqlite_master WHERE name='TravelersDiaryMonths' COLLATE NOCASE") != 0)
+                            throw new InvalidDataException("Schema 12 contains an unexpected diary table.");
+                        CreateTravelersDiaryTable(connection);
+                    }
                     if (connection.ExecuteScalar<int>(
-                        "SELECT COUNT(*) FROM sqlite_master WHERE name='TravelersDiaryMonths' COLLATE NOCASE") != 0)
-                        throw new InvalidDataException("Schema 12 contains an unexpected diary table.");
-                    CreateTravelersDiaryTable(connection);
+                        """
+                        SELECT COUNT(*) FROM sqlite_master
+                        WHERE name COLLATE NOCASE IN ('AchievementRecords', 'AchievementCorrections')
+                        """) != 0)
+                        throw new InvalidDataException($"Schema {schemaVersion} contains an unexpected achievement table.");
+                    CreateAchievementTables(connection);
+                    cancellationToken.ThrowIfCancellationRequested();
                     connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
                 });
             }
@@ -193,7 +206,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
                     CurrentSchemaVersion);
             }
 
-            await ValidateCurrentSchemaAsync(cancellationToken);
+            await ValidateSchemaAsync(cancellationToken);
             initialized = true;
         }
         finally
@@ -573,6 +586,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
         MigrateVersionTenToVersionEleven(connection);
         MigrateVersionElevenToVersionTwelve(connection);
         CreateTravelersDiaryTable(connection);
+        CreateAchievementTables(connection);
         connection.Execute(
             $"PRAGMA user_version = {CurrentSchemaVersion};");
     }
@@ -590,6 +604,42 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 PRIMARY KEY (GameAccountId, RoleIdentityId, YearMonth)
             );
             """);
+
+    private static void CreateAchievementTables(SQLiteConnection connection)
+    {
+        connection.Execute(
+            """
+            CREATE TABLE IF NOT EXISTS AchievementRecords
+            (
+                GameAccountId TEXT NOT NULL REFERENCES GameAccounts(Id) ON DELETE CASCADE,
+                RoleIdentityId TEXT NOT NULL REFERENCES GameRoleIdentities(Id),
+                AchievementId INTEGER NOT NULL,
+                Payload TEXT NOT NULL,
+                PRIMARY KEY (GameAccountId, RoleIdentityId, AchievementId)
+            );
+            """);
+        connection.Execute(
+            """
+            CREATE TABLE IF NOT EXISTS AchievementCorrections
+            (
+                GameAccountId TEXT NOT NULL,
+                RoleIdentityId TEXT NOT NULL,
+                AchievementId INTEGER NOT NULL,
+                ChangeSetId TEXT NOT NULL REFERENCES DataChangeSets(ChangeSetId) ON DELETE CASCADE,
+                BeforePayload TEXT,
+                AfterPayload TEXT NOT NULL,
+                PRIMARY KEY (GameAccountId, RoleIdentityId, AchievementId, ChangeSetId),
+                FOREIGN KEY (GameAccountId, RoleIdentityId, AchievementId)
+                    REFERENCES AchievementRecords(GameAccountId, RoleIdentityId, AchievementId)
+                    ON DELETE CASCADE
+            );
+            """);
+        connection.Execute(
+            """
+            CREATE INDEX IF NOT EXISTS IX_AchievementCorrections_ChangeSetId
+            ON AchievementCorrections(ChangeSetId);
+            """);
+    }
 
     private static void AddOperationSummaryColumns(SQLiteConnection connection)
     {
@@ -742,8 +792,8 @@ public sealed class FurinaDatabase : IAsyncDisposable
         return schemaObjectCount == 0;
     }
 
-    private async Task ValidateCurrentSchemaAsync(
-        CancellationToken cancellationToken, bool includeDiary = true)
+    private async Task ValidateSchemaAsync(
+        CancellationToken cancellationToken, int schemaVersion = CurrentSchemaVersion)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -997,11 +1047,22 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 "RecordCount",
             ],
             cancellationToken);
-        if (includeDiary)
+        if (schemaVersion >= TravelersDiarySchemaVersion)
         {
             await ValidateTableColumnsAsync(
                 "TravelersDiaryMonths",
                 ["GameAccountId", "RoleIdentityId", "YearMonth", "FetchedUtcTicks", "Payload"],
+                cancellationToken);
+        }
+        if (schemaVersion >= AchievementSchemaVersion)
+        {
+            await ValidateTableColumnsAsync(
+                "AchievementRecords",
+                ["GameAccountId", "RoleIdentityId", "AchievementId", "Payload"],
+                cancellationToken);
+            await ValidateTableColumnsAsync(
+                "AchievementCorrections",
+                ["GameAccountId", "RoleIdentityId", "AchievementId", "ChangeSetId", "BeforePayload", "AfterPayload"],
                 cancellationToken);
         }
         await ValidateTableColumnsAsync(
@@ -1259,6 +1320,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
             CreateArchiveRestoreTables(connection);
             CreateArchiveReplaceTables(connection);
             CreateTravelersDiaryTable(connection);
+            CreateAchievementTables(connection);
 
             connection.Execute(
                 """

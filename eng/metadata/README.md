@@ -23,3 +23,9 @@
 5. 构建 Windows 目标并人工检查历史页卡片和横幅缓存操作。
 
 国际服不得直接复用这份时间范围。新增国际服来源时，应生成独立区服数据集并在目录合并层按 `GameServerRegion` 选择。
+
+## 成就目录和系列图标
+
+在两个来源的干净检出上执行 Export-AchievementCatalog.ps1，分别传入 -SnapMetadata、-GenshinData 和 -OutputPath。输出目标是 src/FurinaChronicle.Infrastructure/Achievements/Assets/achievement-catalog.json。同步 THIRD-PARTY-NOTICES.txt 中的提交链接并检查新增和未匹配 ID。
+
+Sync-AchievementIcons.ps1 默认离线检查目录对应的 PNG 文件。加 -FetchMissing 可按原始图标名从胡桃静态资源服务获取缺失图片，保存到两端共用的 AchievementSeries 目录。Android 资源名统一使用小写。更新目录后应重新运行脚本和 EmbeddedAchievementCatalogTests，检查两端打包结果及图标显示。
