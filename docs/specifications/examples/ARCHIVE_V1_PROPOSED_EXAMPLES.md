@@ -8,6 +8,8 @@ Archive 1.2 增加[成就单行示例](archive-achievements-history-v1.json)，�
 
 Archive 1.1 增加[札记单行示例](archive-travelers-diary-history-v1.json)，由[札记 Schema](../schemas/archive-travelers-diary-v1.schema.json)约束。示例含两笔同秒相同的原石奖励及两笔来源编号相同而描述不同的摩拉奖励。
 
+Archive 1.2 在含有 Starward 月报时使用[札记数据集 1.1](../schemas/archive-travelers-diary-v1.1.schema.json)。[Starward 示例](archive-travelers-diary-starward-history-v1.1.json)沿用相同的明细和原石分布，记录带偏移的导入时间，并将未知的统计日、采集时间、当日及前日金额保留为 `null`。同包中的官方月报仍按原示例写入。
+
 ## M01：最小完整逻辑 Archive
 
 内容：

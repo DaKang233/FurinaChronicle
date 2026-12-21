@@ -213,10 +213,19 @@ Archive 1.2 的成就数据集覆盖所选档案中的全部已保存记录。�
 
 ## 旅行者札记
 
-整个容器使用一个必需数据集。每个非空行恰好一份月报，使用 UTF-8 和 LF 结尾，包括最后一行。见[单行 Schema](schemas/archive-travelers-diary-v1.schema.json)和[合成示例](examples/archive-travelers-diary-history-v1.json)。条目长度、校验和、月份数与明细笔数均须核对。
+整个容器使用一个必需的 `furina-travelers-diary` 数据集。每个非空行恰好一份月报，使用 UTF-8 和 LF 结尾，包括最后一行。条目长度、校验和、月份数与明细笔数均须核对。
+
+| Archive 版本 | 所选档案中的札记 | 数据集版本 | 单行示例 |
+|---|---|---|---|
+| 1.1、1.2 | 无记录或仅有官方月报 | [1.0](schemas/archive-travelers-diary-v1.schema.json) | [官方月报](examples/archive-travelers-diary-history-v1.json) |
+| 1.2 | 至少一份 Starward 月报，可与官方月报混合 | [1.1](schemas/archive-travelers-diary-v1.1.schema.json) | [Starward 月报](examples/archive-travelers-diary-starward-history-v1.1.json) |
+
+读取时拒绝不符合上表的版本组合和未知的必需版本。迁移旧包时，沿用官方月报原有的字段、观察语义及语义摘要。详见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
 
 - 通过 `archive_reference`、`account_reference`、`role_identity_reference` 核对目录中的归属关系和已解析角色。账号和年月组合唯一。同一 UID 位于不同档案时独立保存。
-- 业务范围包括所有本地保存月份。`as_of` 为官方统计日，`fetched_at` 保留七位小数及偏移，`entries[].time` 为未转换时区的当地时间，精度到秒。金额、上月比较、当日与前日、环比及等级逐项保留。
+- 业务范围包括所有本地保存月份。`entries[].time` 为未转换时区的当地时间，精度到秒。金额、上月比较、环比及等级逐项保留。
+- 官方月报在两个数据集版本中均须包含官方统计日 `as_of`、采集时间 `fetched_at`、当日及前日金额 `today`、`yesterday`，不得含 `starward_imported_at`。采集时间保留七位小数及偏移。
+- Starward 月报由必填的 `starward_imported_at` 标明来源和首次导入时间，保留七位小数和偏移。该时间随恢复和再次导出原样保留。上述四个官方观察字段必须显式为 `null`。省略、填零或混入官方观察值均会导致校验失败。
 - `sources` 保留原石官方来源。两种币种的 `entries` 按原顺序和出现次数保存，明细逐币种加总及原石分类加总须分别与月报一致。摩拉分布按来源编号与描述重算。同秒同额奖励不去重。
 - 1.0 包不得出现该数据集。读取旧版时保留“未覆盖札记”的信息，不能生成清空本地札记的操作。1.1 起缺失必需条目时直接拒绝。覆盖范围内的替换遵循[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
 

@@ -15,8 +15,11 @@ namespace FurinaChronicle.Tests.Services.Archives.Portable;
 
 public sealed partial class ArchiveSemanticComparerTests
 {
-    [Fact]
-    public async Task SelectedArchivePreservesEachRewardAndDistributionAcrossTwoReopenedDatabases()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectedArchivePreservesEachRewardAndDistributionAcrossTwoReopenedDatabases(
+        bool includesStarward)
     {
         await using var db = SqliteRepositoryTestContext.Create();
         var primary = SqliteRepositoryTestContext.CreateArchive("primary");
@@ -42,6 +45,10 @@ public sealed partial class ArchiveSemanticComparerTests
             Year = 2025, Month = 12,
             Entries = month.Entries.Select(item => item with { Time = item.Time.AddMonths(-1) }).ToArray(),
         };
+        if (includesStarward)
+            december = DiaryMonth.FromStarward(december.Year, december.Month, december.Total, december.Previous,
+                december.PrimogemsLevel, december.PrimogemsRate, december.MoraRate, december.Sources,
+                december.Entries, month.FetchedAt.AddDays(10));
         var store = new SqliteTravelersDiaryStore(db.Database);
         await store.SaveAsync(primary.Id, account.Id, [december, month]);
         await store.SaveAsync(independent.Id, copy.Id, [month with { MoraRate = 999 }]);
@@ -58,6 +65,7 @@ public sealed partial class ArchiveSemanticComparerTests
             Assert.Equal("1.2", result.Summary.Manifest.FormatVersion);
             Assert.Equal(1, result.Summary.Catalog.AccountCount);
             var dataset = Assert.Single(result.Summary.Manifest.Datasets, d => d.Kind == "travelers-diary");
+            Assert.Equal(includesStarward ? "1.1" : "1.0", dataset.FormatVersion);
             Assert.Equal(2, dataset.RecordCounts["months"]);
             Assert.Equal(4006, dataset.RecordCounts["entries"]);
 
@@ -84,6 +92,11 @@ public sealed partial class ArchiveSemanticComparerTests
                         Assert.Equal(2001, after.Mora.TotalEntries);
                         Assert.Equal(120005000m, after.Mora.TotalAmount);
                         Assert.True(expected.FetchedAt.EqualsExact(actual.FetchedAt));
+                        Assert.Equal(expected.AsOf, actual.AsOf);
+                        Assert.Equal(expected.Today, actual.Today);
+                        Assert.Equal(expected.Yesterday, actual.Yesterday);
+                        Assert.Equal(expected.StarwardImportedAt, actual.StarwardImportedAt);
+                        Assert.Equal(expected.StarwardImportedAt?.Offset, actual.StarwardImportedAt?.Offset);
                         Assert.Equal(expected.Entries.ToArray(), actual.Entries.ToArray());
                         Assert.Equal(expected.Sources.ToArray(), actual.Sources.ToArray());
                         Assert.Equal(DiaryReport.GetMoraSources(expected).ToArray(),

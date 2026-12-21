@@ -199,7 +199,7 @@ public sealed partial class PlanArchiveRestore
             return GetCoveredDomains(request).Contains(domain) &&
                 request.Package.Summary.Manifest.Datasets.Any(item =>
                     item is { DatasetReference: "travelers-diary", Kind: "travelers-diary",
-                        Format: "furina-travelers-diary", FormatVersion: "1.0", Required: true });
+                        Format: "furina-travelers-diary", FormatVersion: "1.0" or "1.1", Required: true });
         }
         if (domain == ArchiveReplaceDomain.Achievements)
         {

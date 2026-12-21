@@ -30,6 +30,14 @@ public sealed partial class ArchivePackageCodecTests
             new DateTimeOffset(2026, 10, 20, 21, 0, 0, TimeSpan.FromHours(8)).AddTicks(1234567));
     }
 
+    private static DiaryMonth StarwardFixture()
+    {
+        var source = DiaryFixture();
+        return DiaryMonth.FromStarward(source.Year, source.Month, source.Total, source.Previous,
+            source.PrimogemsLevel, source.PrimogemsRate, source.MoraRate, source.Sources, source.Entries,
+            new DateTimeOffset(2026, 11, 2, 10, 11, 12, TimeSpan.FromMinutes(345)).AddTicks(1234567));
+    }
+
     private static async Task<MemoryStream> WriteDiaryAsync(params DiaryMonth[] months)
     {
         Guid archive = Guid.Parse("10000000-0000-0000-0000-000000000001");
@@ -54,6 +62,8 @@ public sealed partial class ArchivePackageCodecTests
     [Fact]
     public async Task DiaryWireExampleMatchesWriterAndIncludesEveryField()
     {
+        Assert.Equal("4e505fbdf23d21ccbb65bfa9b53db6c49e4d5a5ea79ad87dc59ef10bbb75ae6d",
+            ArchiveRestoreSemanticDigest.ForDiaryMonth(DiaryFixture()));
         using var stream = await WriteDiaryAsync(DiaryFixture());
         ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
         Assert.Equal("1.2", summary.Manifest.FormatVersion);
@@ -79,6 +89,29 @@ public sealed partial class ArchivePackageCodecTests
         Assert.Equal("https://json-schema.org/draft/2020-12/schema", schema["$schema"]!.GetValue<string>());
         Assert.Equal(example.AsObject().Select(p => p.Key).Order(),
             schema["required"]!.AsArray().Select(p => p!.GetValue<string>()).Order());
+    }
+
+    [Fact]
+    public async Task StarwardDiaryRequiresDataset11AndPreservesImportTime()
+    {
+        var month = StarwardFixture();
+        using var stream = await WriteDiaryAsync(month);
+        ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
+        Assert.Equal("1.2", summary.Manifest.FormatVersion);
+        var descriptor = Assert.Single(summary.Manifest.Datasets, d => d.Kind == "travelers-diary");
+        Assert.True(descriptor.Required);
+        Assert.Equal("1.1", descriptor.FormatVersion);
+        Assert.Equal(1, descriptor.RecordCounts["months"]);
+        Assert.Equal(4, descriptor.RecordCounts["entries"]);
+        var expected = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,
+            "Fixtures", "ArchiveDomainExamples", "archive-travelers-diary-starward-history-v1.1.json")));
+        var actual = JsonNode.Parse(ReadFixtureEntries(stream)[DiaryPath]);
+        Assert.True(JsonNode.DeepEquals(expected, actual));
+        Assert.NotEqual(ArchiveRestoreSemanticDigest.ForDiaryMonth(month),
+            ArchiveRestoreSemanticDigest.ForDiaryMonth(month with
+            {
+                StarwardImportedAt = month.StarwardImportedAt!.Value.AddTicks(1),
+            }));
     }
 
     [Fact]
@@ -129,6 +162,7 @@ public sealed partial class ArchivePackageCodecTests
         ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(current);
         var dataset = Assert.Single(summary.Manifest.Datasets, d => d.Kind == "travelers-diary");
         Assert.True(dataset.Required);
+        Assert.Equal("1.0", dataset.FormatVersion);
         Assert.Equal(0, dataset.UncompressedLength);
         Assert.All(dataset.RecordCounts, count => Assert.Equal(0, count.Value));
         using var legacy = RewriteDiary(current, "legacy");
@@ -144,6 +178,9 @@ public sealed partial class ArchivePackageCodecTests
     [InlineData("old-with-diary")]
     [InlineData("future-format")]
     [InlineData("future-dataset")]
+    [InlineData("missing-starward")]
+    [InlineData("null-starward-time")]
+    [InlineData("null-official-today")]
     [InlineData("optional")]
     [InlineData("wrong-kind")]
     [InlineData("wrong-count")]
@@ -181,6 +218,30 @@ public sealed partial class ArchivePackageCodecTests
         Assert.NotEqual(ArchivePackageErrorCode.LengthMismatch, error.Code);
     }
 
+    [Theory]
+    [InlineData("archive-11")]
+    [InlineData("downgrade-dataset")]
+    [InlineData("missing-import-time")]
+    [InlineData("invalid-import-time")]
+    [InlineData("missing-as-of")]
+    [InlineData("missing-today")]
+    [InlineData("missing-yesterday")]
+    [InlineData("missing-fetched-at")]
+    [InlineData("invented-date")]
+    [InlineData("invented-time")]
+    [InlineData("invented-amount")]
+    [InlineData("short")]
+    [InlineData("bad-sources")]
+    public async Task StarwardDiaryRejectsInconsistentVersionsAndObservationFields(string damage)
+    {
+        using var stream = await WriteDiaryAsync(StarwardFixture());
+        using var damaged = RewriteDiary(stream, damage);
+        var error = await Assert.ThrowsAsync<ArchivePackageException>(
+            () => new ArchivePackageReader().ReadAndValidateAsync(damaged));
+        Assert.Equal(damage == "archive-11" ? ArchivePackageErrorCode.UnsupportedVersion :
+            ArchivePackageErrorCode.InvalidPackage, error.Code);
+    }
+
     [Fact]
     public async Task WriterRejectsDuplicateOrIncompleteMonths()
     {
@@ -215,6 +276,24 @@ public sealed partial class ArchivePackageCodecTests
                 case "old-with-diary": manifest["format_version"] = "1.0"; break;
                 case "future-format": manifest["format_version"] = "1.3"; break;
                 case "future-dataset": descriptor["format_version"] = "2.0"; break;
+                case "archive-11":
+                    manifest["format_version"] = "1.1";
+                    datasets.Remove(datasets.Single(d => d!["kind"]!.GetValue<string>() == "achievements"));
+                    files.Remove("datasets/achievements.v1.ndjson");
+                    break;
+                case "downgrade-dataset": descriptor["format_version"] = "1.0"; break;
+                case "missing-starward": descriptor["format_version"] = "1.1"; break;
+                case "null-starward-time": month["starward_imported_at"] = null; break;
+                case "null-official-today": month["today"] = null; break;
+                case "missing-import-time": month.AsObject().Remove("starward_imported_at"); break;
+                case "invalid-import-time": month["starward_imported_at"] = "2026-11-02T10:11:12"; break;
+                case "missing-as-of": month.AsObject().Remove("as_of"); break;
+                case "missing-today": month.AsObject().Remove("today"); break;
+                case "missing-yesterday": month.AsObject().Remove("yesterday"); break;
+                case "missing-fetched-at": month.AsObject().Remove("fetched_at"); break;
+                case "invented-date": month["as_of"] = "2026-10-20"; break;
+                case "invented-time": month["fetched_at"] = "2026-11-02T10:11:12.1234567+05:45"; break;
+                case "invented-amount": month["today"] = month["total"]!.DeepClone(); break;
                 case "optional": descriptor["required"] = false; break;
                 case "wrong-kind": descriptor["kind"] = "other"; break;
                 case "wrong-count": descriptor["record_counts"]!["entries"] = 3; break;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Services.Archives.Portable;
@@ -43,8 +44,10 @@ public sealed partial class PlanArchiveRestoreTests
         }
     }
 
-    [Fact]
-    public async Task ReplacingDiaryRollsBackDeletesAndUpdatesTogetherAndRetainsOtherAccounts()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReplacingDiaryRollsBackDeletesAndUpdatesTogetherAndRetainsOtherAccounts(bool starward)
     {
         await using var context = SqliteRepositoryTestContext.Create();
         string root = CreateRestoreSnapshotRoot();
@@ -66,9 +69,14 @@ public sealed partial class PlanArchiveRestoreTests
                 Sources = [january.Sources[0] with { Action = "其他活动" }],
                 FetchedAt = january.FetchedAt.AddHours(-1),
             };
+            if (starward)
+                replacement = DiaryMonth.FromStarward(replacement.Year, replacement.Month, replacement.Total,
+                    replacement.Previous, replacement.PrimogemsLevel, replacement.PrimogemsRate,
+                    replacement.MoraRate, replacement.Sources, replacement.Entries, january.FetchedAt.AddDays(1));
             var source = SourceData("Main", []);
             source.DiaryMonths[SourceAccountId] = [replacement];
-            source.DeclareDiary();
+            if (starward) source.DeclareAchievements(); // Archive 1.2 contains both required datasets.
+            else source.DeclareDiary();
             var plan = await PlanReplaceForTargetAsync(context, root, source,
                 [new(SourceArchiveId, ArchiveReplaceScopeKind.Domain, SourceAccountId,
                     ArchiveReplaceDomain.TravelersDiary)]);

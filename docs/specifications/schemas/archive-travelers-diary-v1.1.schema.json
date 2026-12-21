@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.dakang233.com/schemas/furina-travelers-diary/1.1/month.schema.json",
+  "title": "Furina Archive 1.2 • furina-travelers-diary 1.1 month",
+  "description": "One LF-terminated UTF-8 JSON object per account and month. Catalog references, calendar values, source totals and both sums of ordered entries are additionally verified by the reader. Identical entries are allowed. The dataset must contain at least one Starward record. Official observations retain their 1.0 representation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "archive_reference", "account_reference", "role_identity_reference", "year", "month", "as_of",
+    "total", "previous", "today", "yesterday", "primogems_level", "primogems_rate", "mora_rate",
+    "sources", "entries", "fetched_at"
+  ],
+  "properties": {
+    "archive_reference": { "$ref": "#/$defs/reference" },
+    "account_reference": { "$ref": "#/$defs/reference" },
+    "role_identity_reference": { "$ref": "#/$defs/reference" },
+    "year": { "type": "integer", "minimum": 2020, "maximum": 9999 },
+    "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+    "as_of": {},
+    "total": { "$ref": "#/$defs/amounts" },
+    "previous": { "$ref": "#/$defs/amounts" },
+    "today": {},
+    "yesterday": {},
+    "primogems_level": { "$ref": "#/$defs/int32" },
+    "primogems_rate": { "$ref": "#/$defs/int32" },
+    "mora_rate": { "$ref": "#/$defs/int32" },
+    "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+    "fetched_at": {},
+    "starward_imported_at": { "$ref": "#/$defs/timestamp" }
+  },
+  "if": { "required": ["starward_imported_at"] },
+  "then": {
+    "properties": {
+      "as_of": { "type": "null" },
+      "today": { "type": "null" },
+      "yesterday": { "type": "null" },
+      "fetched_at": { "type": "null" }
+    }
+  },
+  "else": {
+    "properties": {
+      "as_of": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+      "today": { "$ref": "#/$defs/amounts" },
+      "yesterday": { "$ref": "#/$defs/amounts" },
+      "fetched_at": { "$ref": "#/$defs/timestamp" }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{7}[+-][0-9]{2}:[0-9]{2}$"
+    },
+    "reference": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+      "not": { "const": "00000000-0000-0000-0000-000000000000" }
+    },
+    "int32": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+    "amount": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+    "amounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primogems", "mora"],
+      "properties": {
+        "primogems": { "$ref": "#/$defs/amount" },
+        "mora": { "$ref": "#/$defs/amount" }
+      }
+    },
+    "action": {
+      "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S",
+      "not": { "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]" }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action_id", "action", "amount", "percent"],
+      "properties": {
+        "action_id": { "$ref": "#/$defs/int32", "minimum": 0 },
+        "action": { "$ref": "#/$defs/action" },
+        "amount": { "$ref": "#/$defs/amount" },
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "action_id", "action", "amount", "time"],
+      "properties": {
+        "currency": { "enum": ["primogems", "mora"] },
+        "action_id": { "$ref": "#/$defs/int32", "minimum": 0 },
+        "action": { "$ref": "#/$defs/action" },
+        "amount": { "$ref": "#/$defs/amount", "minimum": 1 },
+        "time": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+        }
+      }
+    },
+    "descriptor": {
+      "type": "object",
+      "required": ["dataset_reference", "kind", "format", "format_version", "required", "paths", "record_counts", "uncompressed_length"],
+      "properties": {
+        "dataset_reference": { "const": "travelers-diary" },
+        "kind": { "const": "travelers-diary" },
+        "format": { "const": "furina-travelers-diary" },
+        "format_version": { "const": "1.1" },
+        "required": { "const": true },
+        "paths": { "const": ["datasets/travelers-diary.v1.ndjson"] },
+        "record_counts": {
+          "type": "object",
+          "required": ["months", "entries"],
+          "additionalProperties": false,
+          "properties": {
+            "months": { "$ref": "#/$defs/amount" },
+            "entries": { "$ref": "#/$defs/amount" }
+          }
+        },
+        "uncompressed_length": { "$ref": "#/$defs/amount" }
+      }
+    }
+  }
+}

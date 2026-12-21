@@ -133,13 +133,25 @@ public static class ArchiveRestoreSemanticDigest
         value.Origin, value.CollectorVersion, value.GameVersion,
     });
 
-    public static string ForDiaryMonth(DiaryMonth value) => Compute(new
+    public static string ForDiaryMonth(DiaryMonth value)
     {
-        value.Year, value.Month, value.AsOf,
-        value.Total, value.Previous, value.Today, value.Yesterday,
-        value.PrimogemsLevel, value.PrimogemsRate, value.MoraRate,
-        value.Sources, value.Entries, value.FetchedAt,
-    });
+        if (value.StarwardImportedAt.HasValue)
+            return Compute(new
+            {
+                value.Year, value.Month, value.Total, value.Previous,
+                value.PrimogemsLevel, value.PrimogemsRate, value.MoraRate,
+                value.Sources, value.Entries, value.StarwardImportedAt,
+            });
+
+        // Keep the 1.0 digest stable for official observations in either dataset version.
+        return Compute(new
+        {
+            value.Year, value.Month, value.AsOf,
+            value.Total, value.Previous, value.Today, value.Yesterday,
+            value.PrimogemsLevel, value.PrimogemsRate, value.MoraRate,
+            value.Sources, value.Entries, value.FetchedAt,
+        });
+    }
 
     private static string Compute<T>(T value)
     {

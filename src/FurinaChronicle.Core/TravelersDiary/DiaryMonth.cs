@@ -15,14 +15,24 @@ public sealed record DiaryEntry(
 
 public sealed record DiaryMonth(
     int Year, int Month, DateOnly AsOf,
-    DiaryAmounts Total, DiaryAmounts Previous, DiaryAmounts Today, DiaryAmounts Yesterday,
+    DiaryAmounts Total, DiaryAmounts Previous, DiaryAmounts? Today, DiaryAmounts? Yesterday,
     int PrimogemsLevel, int PrimogemsRate, int MoraRate,
     IReadOnlyList<DiarySource> Sources,
     IReadOnlyList<DiaryEntry> Entries,
-    DateTimeOffset FetchedAt)
+    DateTimeOffset FetchedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? StarwardImportedAt = null)
 {
     public int YearMonth => Year * 100 + Month;
-    public bool IsCurrentMonth => Year == AsOf.Year && Month == AsOf.Month;
+    public bool IsCurrentMonth => StarwardImportedAt is null && Year == AsOf.Year && Month == AsOf.Month;
+
+    // Starward persists monthly aggregates and detail lines, but no server date or daily comparison.
+    // The unset value types remain local sentinels. The portable representation uses explicit nulls.
+    public static DiaryMonth FromStarward(int year, int month, DiaryAmounts total, DiaryAmounts previous,
+        int primogemsLevel, int primogemsRate, int moraRate, IReadOnlyList<DiarySource> sources,
+        IReadOnlyList<DiaryEntry> entries, DateTimeOffset importedAt) =>
+        new(year, month, default, total, previous, null, null, primogemsLevel, primogemsRate,
+            moraRate, sources, entries, default, importedAt);
 
     public bool IsComplete()
     {
@@ -30,11 +40,16 @@ public sealed record DiaryMonth(
         static bool Named(int id, string name) =>
             id >= 0 && !string.IsNullOrWhiteSpace(name) && name.Length <= 256 && !name.Any(char.IsControl);
 
-        if (Month is < 1 or > 12 || Year < 2020 ||
-            Year != (Month > AsOf.Month ? AsOf.Year - 1 : AsOf.Year) ||
-            FetchedAt == default || !Valid(Total) || !Valid(Previous) || !Valid(Today) ||
-            !Valid(Yesterday) || Sources is null || Entries is null)
+        if (Month is < 1 or > 12 || Year is < 2020 or > 9999 ||
+            !Valid(Total) || !Valid(Previous) || Sources is null || Entries is null)
             return false;
+        if (StarwardImportedAt is { } imported)
+        {
+            if (imported <= DateTimeOffset.UnixEpoch || FetchedAt != default || AsOf != default ||
+                Today is not null || Yesterday is not null) return false;
+        }
+        else if (Year != (Month > AsOf.Month ? AsOf.Year - 1 : AsOf.Year) ||
+                 FetchedAt == default || !Valid(Today) || !Valid(Yesterday)) return false;
 
         long gems = Total.Primogems, mora = Total.Mora, grouped = Total.Primogems;
         foreach (var source in Sources)
@@ -50,7 +65,7 @@ public sealed record DiaryMonth(
                 entry.Time.Kind != DateTimeKind.Unspecified ||
                 entry.Time.Ticks % TimeSpan.TicksPerSecond != 0 ||
                 entry.Time.Year != Year || entry.Time.Month != Month ||
-                DateOnly.FromDateTime(entry.Time) > AsOf)
+                StarwardImportedAt is null && DateOnly.FromDateTime(entry.Time) > AsOf)
                 return false;
             switch (entry.Currency)
             {

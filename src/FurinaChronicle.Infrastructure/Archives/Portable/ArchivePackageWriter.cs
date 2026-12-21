@@ -151,7 +151,7 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                     challenges));
             }
 
-            (long Months, long Entries) diaryCounts = default;
+            (long Months, long Entries, bool IncludesStarward) diaryCounts = default;
             EntryDescriptor diary = await WriteEntryAsync(
                 zip,
                 ArchiveDiaryCodec.Path,
@@ -161,7 +161,8 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
             AddEntry(entries, diary);
             domainFacts += diaryCounts.Months;
             datasets.Add(new ArchiveDatasetDescriptor(
-                ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Format, "1.0", true,
+                ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Kind, ArchiveDiaryCodec.Format,
+                diaryCounts.IncludesStarward ? "1.1" : "1.0", true,
                 [diary.Path],
                 new Dictionary<string, long>
                 {

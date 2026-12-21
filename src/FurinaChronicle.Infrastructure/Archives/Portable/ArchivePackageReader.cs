@@ -158,7 +158,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         {
             await using Stream input = Require(entries, ArchiveDiaryCodec.Path).Open();
             var counts = await ArchiveDiaryCodec.ReadAsync(
-                input, catalog, contentSink, limits, cancellationToken);
+                input, diary.FormatVersion, catalog, contentSink, limits, cancellationToken);
             RequireCount(diary, "months", counts.Months);
             RequireCount(diary, "entries", counts.Entries);
             domainFacts += counts.Months;

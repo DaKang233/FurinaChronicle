@@ -130,8 +130,11 @@ public sealed partial class PlanArchiveRestoreTests
             long months = DiaryMonths.Values.Sum(values => (long)values.Count);
             long entries = DiaryMonths.Values.SelectMany(values => values)
                 .Sum(month => (long)month.Entries.Count);
+            bool includesStarward = DiaryMonths.Values.SelectMany(values => values)
+                .Any(month => month.StarwardImportedAt.HasValue);
             var descriptor = new ArchiveDatasetDescriptor(
-                "travelers-diary", "travelers-diary", "furina-travelers-diary", "1.0", true,
+                "travelers-diary", "travelers-diary", "furina-travelers-diary",
+                includesStarward ? "1.1" : "1.0", true,
                 ["datasets/travelers-diary.v1.ndjson"],
                 new Dictionary<string, long> { ["months"] = months, ["entries"] = entries }, 0);
             Summary = Summary with

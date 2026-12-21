@@ -232,10 +232,11 @@ public sealed class TravelersDiaryHistoryTests
         var b = await AddAsync(db, "independent copy");
         var sample = DiarySample.Create();
         var reward = sample.Entries.Last(e => e.Action == "地脉之花");
+        var today = Assert.IsType<DiaryAmounts>(sample.Today);
         var october = sample with
         {
             Total = sample.Total with { Mora = sample.Total.Mora + reward.Amount * 34 },
-            Today = sample.Today with { Mora = sample.Today.Mora + reward.Amount * 34 },
+            Today = today with { Mora = today.Mora + reward.Amount * 34 },
             Entries = [..sample.Entries, ..Enumerable.Repeat(reward, 34)],
         };
         var december = sample with
