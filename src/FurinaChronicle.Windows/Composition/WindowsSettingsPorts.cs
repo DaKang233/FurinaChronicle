@@ -6,6 +6,7 @@ using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Windows.Shell;
+using Microsoft.Win32;
 
 namespace FurinaChronicle.Windows.Composition;
 
@@ -18,9 +19,57 @@ public sealed class WindowsDeveloperModeSettings(WindowsPaths paths) : IDevelope
 
 public sealed class WindowsTraySettings(WindowsPaths paths)
 {
-    private readonly WindowsBooleanPreference preference = new(paths, "close-to-tray.json");
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunName = "FurinaChronicle.Windows";
+    private static readonly string Executable = Path.Combine(AppContext.BaseDirectory, "FurinaChronicle.Windows.exe");
+    private static readonly string Command = $"\"{Executable}\"";
+    private readonly WindowsBooleanPreference closeToTray = new(paths, "close-to-tray.json");
+    private readonly WindowsBooleanPreference startToTray = new(paths, "start-to-tray.json");
+    private readonly WindowsBooleanPreference simulatedStartup = new(paths, "preview-start-at-logon.json");
 
-    public bool CloseToTray { get => preference.Value; set => preference.Value = value; }
+    public bool CloseToTray { get => closeToTray.Value; set => closeToTray.Value = value; }
+
+    public bool StartToTray { get => startToTray.Value; set => startToTray.Value = value; }
+
+    // A login item cannot carry an isolated host's environment. Simulate it locally instead.
+    public bool SimulateLogon { get; } = paths.IsIsolated ||
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(WindowsPaths.ProductionDirectoryVariable));
+
+    public bool StartAtLogon
+    {
+        get
+        {
+            if (SimulateLogon) return simulatedStartup.Value;
+            using RegistryKey? run = Registry.CurrentUser.OpenSubKey(RunKey);
+            return IsCurrentInstall(run);
+        }
+        set
+        {
+            if (SimulateLogon)
+            {
+                simulatedStartup.Value = value;
+                return;
+            }
+
+            if (value)
+            {
+                if (!File.Exists(Executable) || Command.Length > 260)
+                    throw new IOException("当前程序路径无法注册为 Windows 登录启动项。");
+                using RegistryKey run = Registry.CurrentUser.CreateSubKey(RunKey);
+                run.SetValue(RunName, Command, RegistryValueKind.String);
+            }
+            else
+            {
+                using RegistryKey? run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+                if (run is not null && IsCurrentInstall(run)) run.DeleteValue(RunName, throwOnMissingValue: false);
+            }
+        }
+    }
+
+    // Installations are versioned. Disabling an older copy must not unregister a newer one.
+    private static bool IsCurrentInstall(RegistryKey? run) =>
+        string.Equals(run?.GetValue(RunName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string,
+            Command, StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class WindowsBooleanPreference(WindowsPaths paths, string name)

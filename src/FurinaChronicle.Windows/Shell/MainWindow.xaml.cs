@@ -103,6 +103,11 @@ public sealed partial class MainWindow : Window
     private async void OnRootLoaded(object sender, RoutedEventArgs e)
     {
         InitializeWindowSizing();
+        await StartOnceAsync();
+    }
+
+    private async Task StartOnceAsync()
+    {
         if (startupStarted) return;
         startupStarted = true;
 #if DEBUG
@@ -179,6 +184,7 @@ public sealed partial class MainWindow : Window
             shellReady = true;
             if (!string.IsNullOrWhiteSpace(state.Snapshot.Warning))
             {
+                if (!AppWindow.IsVisible) RestoreFromTray();
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.System,
                     "startup",
@@ -193,7 +199,12 @@ public sealed partial class MainWindow : Window
             Navigation.SelectedItem = OverviewDestination;
             switching = false;
             await ShowPageAsync("overview");
-            if (!disposed) InitializeTray();
+            if (!disposed && !EnsureTray())
+            {
+                if (!AppWindow.IsVisible) RestoreFromTray();
+                notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.System,
+                    "系统托盘暂不可用", "关闭窗口将退出程序。任务栏恢复后可重新使用托盘。"));
+            }
         }
         catch (Exception exception)
         {

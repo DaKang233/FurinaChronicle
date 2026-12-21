@@ -56,7 +56,7 @@ public partial class App : Application
             if (!fatalShown) window.RestoreFromTray();
         }));
         window.Closed += (_, _) => singleInstance.Dispose();
-        window.Activate();
+        window.Launch();
     }
 
     private void OnUnhandledException(

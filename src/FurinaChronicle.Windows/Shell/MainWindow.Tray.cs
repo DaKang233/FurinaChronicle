@@ -19,15 +19,28 @@ public sealed partial class MainWindow
     private TrayIcon? tray;
     private bool exiting;
 
-    private void InitializeTray()
+    internal async void Launch()
+    {
+        // Never show then hide: a login launch must not briefly take focus. A second launch
+        // may restore the window while startup is running, so do not hide it on completion.
+        if (composition.Paths.ConfigurationError is not null ||
+            !composition.Services.GetRequiredService<WindowsTraySettings>().StartToTray ||
+            !EnsureTray())
+        {
+            Activate();
+            return;
+        }
+
+        // A hidden window cannot depend on the first XAML Loaded event for its startup gate.
+        await StartOnceAsync();
+        if (!shellReady) RestoreFromTray();
+    }
+
+    private bool EnsureTray()
     {
         tray ??= new TrayIcon(WindowNative.GetWindowHandle(this), IconPath, DispatcherQueue,
             () => AppWindow.IsVisible && !IsMinimized, OnTrayCommand);
-        if (!tray.EnsureVisible())
-        {
-            notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.System,
-                "系统托盘暂不可用", "关闭窗口将退出程序。任务栏恢复后可重新使用托盘。"));
-        }
+        return tray.EnsureVisible();
     }
 
     private bool IsMinimized => AppWindow.Presenter is OverlappedPresenter
@@ -54,7 +67,7 @@ public sealed partial class MainWindow
 
     private bool HasModalWindow() =>
         !TrayNative.IsWindowEnabled(WindowNative.GetWindowHandle(this)) ||
-        VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(popup => popup.IsOpen);
+        (RootGrid.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(popup => popup.IsOpen));
 
     private void OnTrayCommand(TrayCommand command)
     {

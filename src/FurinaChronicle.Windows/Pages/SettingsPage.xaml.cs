@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Security;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Management;
@@ -89,6 +90,8 @@ public sealed partial class SettingsPage : UserControl
             ReportLoadError(snapshot.Error);
             ThemePicker.SelectedIndex = (int)snapshot.Theme;
             DeveloperModeSwitch.IsOn = developerMode.IsEnabled;
+            RenderLogonSetting();
+            StartToTraySwitch.IsOn = traySettings.StartToTray;
             CloseToTraySwitch.IsOn = traySettings.CloseToTray;
             DataRootText.Text = snapshot.DataRootPath;
             DatabasePathText.Text = snapshot.DatabasePath;
@@ -117,13 +120,38 @@ public sealed partial class SettingsPage : UserControl
         }
     }
 
-    private void OnCloseToTrayToggled(object sender, RoutedEventArgs e)
+    private void RenderLogonSetting()
+    {
+        try
+        {
+            StartAtLogonSwitch.IsOn = traySettings.StartAtLogon;
+            StartAtLogonSwitch.IsEnabled = true;
+            LogonHint.Text = traySettings.SimulateLogon
+                ? "当前使用独立数据目录，仅模拟开机自启动，不会更改 Windows 启动项。"
+                : "当前用户登录 Windows 时启动此版本。开启后将替换其他版本的自启动项。";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            StartAtLogonSwitch.IsEnabled = false;
+            LogonHint.Text = "无法读取 Windows 登录启动项，请检查当前用户权限。";
+        }
+    }
+
+    private void OnWindowSettingToggled(object sender, RoutedEventArgs e)
     {
         if (renderGuard) return;
-        try { traySettings.CloseToTray = CloseToTraySwitch.IsOn; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        try
         {
-            ReportFailure("无法保存窗口关闭方式", "无法写入本机设置，请重试。");
+            if (ReferenceEquals(sender, StartAtLogonSwitch)) traySettings.StartAtLogon = StartAtLogonSwitch.IsOn;
+            else if (ReferenceEquals(sender, StartToTraySwitch)) traySettings.StartToTray = StartToTraySwitch.IsOn;
+            else if (ReferenceEquals(sender, CloseToTraySwitch)) traySettings.CloseToTray = CloseToTraySwitch.IsOn;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            if (ReferenceEquals(sender, StartAtLogonSwitch))
+                ReportFailure("无法设置开机自启动", "请检查程序路径和当前用户权限，再重试。");
+            else
+                ReportFailure("无法保存窗口行为", "无法写入本机设置，请重试。");
             Render();
         }
     }

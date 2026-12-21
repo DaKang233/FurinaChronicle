@@ -20,19 +20,44 @@
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                <Grid ColumnSpacing="16">
+                <Grid ColumnSpacing="16" RowSpacing="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="开机自启动" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock x:Name="LogonHint"
+                            FontSize="12" TextWrapping="Wrap"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="StartAtLogonSwitch" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="开机自启动"
+                        AutomationProperties.AutomationId="SettingsStartAtLogon" />
+                    <StackPanel Grid.Row="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="启动时最小化到系统托盘" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="手动启动和开机自启动均生效。再次打开程序即可显示主窗口。"
+                            FontSize="12" TextWrapping="Wrap"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="StartToTraySwitch" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="启动时最小化到系统托盘"
+                        AutomationProperties.AutomationId="SettingsStartToTray" />
+                    <StackPanel Grid.Row="2" Spacing="4" VerticalAlignment="Center">
                         <TextBlock Text="关闭窗口时收起到系统托盘" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Text="单击托盘图标恢复窗口。右键单击可切换页面或退出程序。"
                             FontSize="12" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <ToggleSwitch x:Name="CloseToTraySwitch" Grid.Column="1" VerticalAlignment="Center"
-                        OnContent="开启" OffContent="关闭" Toggled="OnCloseToTrayToggled"
+                    <ToggleSwitch x:Name="CloseToTraySwitch" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
                         AutomationProperties.Name="关闭窗口时收起到系统托盘"
                         AutomationProperties.AutomationId="SettingsCloseToTray" />
                 </Grid>

@@ -57,6 +57,18 @@ public static class TrayProbe
         return Shell_NotifyIconGetRect(ref icon, out _) >= 0;
     }
 
+    // Process.MainWindowHandle omits invisible windows.
+    public static IntPtr FindTrayWindow(int pid)
+    {
+        IntPtr window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, null, null)) != IntPtr.Zero)
+        {
+            if (GetWindowThreadProcessId(window, out int owner) != 0 && owner == pid && HasIcon(window))
+                return window;
+        }
+        return IntPtr.Zero;
+    }
+
     public static void RemoveTestIcon(IntPtr window, int pid)
     {
         var icon = new IconDataV1 { size = Marshal.SizeOf<IconDataV1>(), window = window, id = 1 };
@@ -186,13 +198,39 @@ function Assert-TrayExit {
     if (Test-Path -LiteralPath $lockFile) { throw 'Session lock file remains after exit.' }
 }
 
+function Restore-TrayByLaunchingAgain {
+    $second = Start-Process @launch
+    try {
+        if (!$second.WaitForExit(15000) -or $second.ExitCode -ne 0) { throw 'Second instance did not exit.' }
+    } finally {
+        if (!$second.HasExited) { $second.Kill() }
+        $second.Dispose()
+    }
+    $null = Wait-TrayCondition 'second launch restore' { [TrayProbe]::IsWindowVisible($hwnd) }
+}
+
 Write-Output "Isolated preview directory $sandbox"
-foreach ($scenario in 'Default', 'Enable', 'Reopen') {
+foreach ($scenario in 'Default', 'Enable', 'Reopen', 'TrayLaunch', 'Recovery') {
+    if ($scenario -eq 'Recovery') {
+        # A stale session lock must surface the startup warning even with StartToTray enabled.
+        Set-Content -LiteralPath $lockFile -Encoding utf8 -Value (
+            @{ processId=2147483647; startedUtc='2000-01-01T00:00:00Z'; machineName='Test'; version='0'; hostKind='WinUI' } |
+                ConvertTo-Json -Compress)
+    }
     $app = Start-Process @launch
     try {
-        $hwnd = Wait-TrayCondition 'main window' {
-            $app.Refresh()
-            if ($app.MainWindowHandle -ne [IntPtr]::Zero) { $app.MainWindowHandle }
+        if ($scenario -eq 'TrayLaunch') {
+            $hwnd = Wait-TrayCondition 'hidden startup with live session' {
+                $handle = [TrayProbe]::FindTrayWindow($app.Id)
+                if ($handle -ne [IntPtr]::Zero -and (Test-Path -LiteralPath $lockFile)) { $handle }
+            }
+            if ([TrayProbe]::IsWindowVisible($hwnd)) { throw 'Startup should be hidden.' }
+            Restore-TrayByLaunchingAgain
+        } else {
+            $hwnd = Wait-TrayCondition 'main window' {
+                $app.Refresh()
+                if ($app.MainWindowHandle -ne [IntPtr]::Zero) { $app.MainWindowHandle }
+            }
         }
         $window = [AutomationElement]::FromHandle($hwnd)
         if ($window.Current.ProcessId -ne $app.Id) { throw 'Unexpected UIA process.' }
@@ -209,10 +247,42 @@ foreach ($scenario in 'Default', 'Enable', 'Reopen') {
         }
 
         Select-TrayDestination 'Ui4NavigationSettings'
+        $logon = (Get-TrayControl 'SettingsStartAtLogon').GetCurrentPattern([TogglePattern]::Pattern)
+        $startup = (Get-TrayControl 'SettingsStartToTray').GetCurrentPattern([TogglePattern]::Pattern)
         $toggle = (Get-TrayControl 'SettingsCloseToTray').GetCurrentPattern([TogglePattern]::Pattern)
         if ($scenario -eq 'Enable') {
-            if ($toggle.Current.ToggleState -ne [ToggleState]::Off) { throw 'Unexpected default setting.' }
+            foreach ($switch in $logon, $startup, $toggle) {
+                if ($switch.Current.ToggleState -ne [ToggleState]::Off) { throw 'Unexpected default setting.' }
+            }
+            $logon.Toggle()
+            $null = Wait-TrayCondition 'simulated login registration' {
+                $logon.Current.ToggleState -eq [ToggleState]::On -and
+                    (Test-Path -LiteralPath (Join-Path $sandbox 'UI4/WinUI/settings/preview-start-at-logon.json'))
+            }
             $toggle.Toggle()
+        } elseif ($scenario -eq 'Reopen') {
+            if ($logon.Current.ToggleState -ne [ToggleState]::On -or $startup.Current.ToggleState -ne [ToggleState]::Off) {
+                throw 'Login launch must be independent of hidden startup.'
+            }
+            $logon.Toggle()
+            $startup.Toggle()
+            $null = Wait-TrayCondition 'start hidden without login registration' {
+                $logon.Current.ToggleState -eq [ToggleState]::Off -and $startup.Current.ToggleState -eq [ToggleState]::On
+            }
+        } else {
+            if ($logon.Current.ToggleState -ne [ToggleState]::Off -or $startup.Current.ToggleState -ne [ToggleState]::On) {
+                throw 'Unexpected persisted startup settings.'
+            }
+            if ($scenario -eq 'Recovery') {
+                $startup.Toggle()
+                $toggle.Toggle()
+                $null = Wait-TrayCondition 'normal close' { $toggle.Current.ToggleState -eq [ToggleState]::Off }
+                Send-TrayMessage 0x10
+                Assert-TrayExit
+                Write-Output 'PASS  Visible recovery after stale lock with hidden startup enabled'
+                continue
+            }
+            Write-Output 'PASS  Independent settings, hidden startup and second launch restore'
         }
         $null = Wait-TrayCondition 'close to tray enabled' { $toggle.Current.ToggleState -eq [ToggleState]::On }
         Hide-TrayWindow
@@ -229,21 +299,14 @@ foreach ($scenario in 'Default', 'Enable', 'Reopen') {
                 $null = Get-TrayControl 'SettingsCloseToTray'
                 Hide-TrayWindow
             }
-            $second = Start-Process @launch
-            try {
-                if (!$second.WaitForExit(15000) -or $second.ExitCode -ne 0) { throw 'Second instance did not exit.' }
-            } finally {
-                if (!$second.HasExited) { $second.Kill() }
-                $second.Dispose()
-            }
-            $null = Wait-TrayCondition 'second launch restore' { [TrayProbe]::IsWindowVisible($hwnd) }
+            Restore-TrayByLaunchingAgain
             Send-TrayMessage 0x112 0xF020 # WM_SYSCOMMAND, SC_MINIMIZE
             $null = Wait-TrayCondition 'minimized window' { [TrayProbe]::IsIconic($hwnd) }
             Send-TrayMessage 0x8321 0 0x10400
             $null = Wait-TrayCondition 'restore from minimized' { ![TrayProbe]::IsIconic($hwnd) }
             Hide-TrayWindow
             Write-Output 'PASS  Hide, icon re-registration, mouse and keyboard callbacks, second launch and minimize'
-        } else {
+        } elseif ($scenario -eq 'Reopen') {
             $pages = [ordered]@{
                 '抽卡记录' = 'Ui1Archive'
                 '周期挑战' = 'Ui5ChallengeModePicker'

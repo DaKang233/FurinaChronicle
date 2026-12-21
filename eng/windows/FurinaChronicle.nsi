@@ -14,6 +14,7 @@ SetCompressorDictSize 32
 !define APP "FurinaChronicle.Windows.exe"
 !define TITLE "FurinaChronicle ${VERSION}"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FurinaChronicle-${VERSION}-x64"
+!define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define SHORTCUT "$SMPROGRAMS\${TITLE}.lnk"
 Name "${TITLE}"
 OutFile "${OUTPUT}"
@@ -145,6 +146,10 @@ Section "Uninstall"
   IfFileExists "$INSTDIR\${APP}" 0 +3
     MessageBox MB_ICONSTOP "请退出 FurinaChronicle 后重试。" /SD IDOK
     Abort
+  ; A newer installation or portable copy may now own this user's login entry.
+  ReadRegStr $1 HKCU "${RUN_KEY}" "FurinaChronicle.Windows"
+  StrCmp $1 '"$INSTDIR\${APP}"' 0 +2
+    DeleteRegValue HKCU "${RUN_KEY}" "FurinaChronicle.Windows"
   ; Build-generated exact paths. Do not remove arbitrary files or user data.
   !include "${REMOVE_LIST}"
   Delete "${SHORTCUT}"
