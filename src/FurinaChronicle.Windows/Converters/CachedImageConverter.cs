@@ -4,7 +4,7 @@
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media.Imaging;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Converters;
 
 public sealed class CachedImageConverter : IValueConverter
 {

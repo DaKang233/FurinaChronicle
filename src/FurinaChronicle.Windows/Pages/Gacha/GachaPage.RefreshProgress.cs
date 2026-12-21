@@ -5,9 +5,9 @@ using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 using Microsoft.UI.Xaml;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private GachaRefreshDisplayState? refreshDisplay;
     private TaskCompletionSource<bool>? refreshDismissed;

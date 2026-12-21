@@ -8,9 +8,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private PreloadGachaBannerImages? bannerPreloader;
     private CancellationTokenSource? bannerCacheCancellation;

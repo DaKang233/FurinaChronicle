@@ -5,7 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Shell;
 
 public sealed partial class MainWindow
 {

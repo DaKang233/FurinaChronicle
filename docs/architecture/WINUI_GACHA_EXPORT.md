@@ -18,8 +18,8 @@
 
 ## 代码入口
 
-- Windows/Ui1GachaView.ExportOptions.cs：账号、语言、预设、高级字段和不可变选项捕获。
-- Windows/Ui1GachaView.Export.cs：既有后台生成、保存和通知流程。
+- Windows/Pages/Gacha/GachaPage.ExportOptions.cs：账号、语言、预设、高级字段和不可变选项捕获。
+- Windows/Pages/Gacha/GachaPage.Export.cs：既有后台生成、保存和通知流程。
 - Windows/Composition/GachaPageServices.cs、WindowsComposition.cs：生产注入只读缓存，隔离合成模式仍允许空元数据。
 - Infrastructure/Gacha/Metadata/CachedGachaItemMetadataProvider.cs：零网络查找。
 - Tests/Infrastructure/Gacha/Metadata/SqliteGachaItemMetadataProviderTests.Export.cs：空／过期缓存、取消、三语言实际 UIGF／CSV 输出和缺失翻译回退。

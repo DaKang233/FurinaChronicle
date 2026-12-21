@@ -4,6 +4,7 @@
 using System.Globalization;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Windows.Converters;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -286,7 +287,7 @@ public sealed partial class CharacterWeaponPage
     {
         var tile = new Grid { Width = size, Height = size, CornerRadius = new(6), VerticalAlignment = VerticalAlignment.Top };
         if (rarity is int quality &&
-            new GachaRarityBackgroundConverter().Convert(quality, typeof(ImageSource), null!, "") is ImageSource background)
+            new ItemRarityBackgroundConverter().Convert(quality, typeof(ImageSource), null!, "") is ImageSource background)
         {
             tile.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
             tile.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")) });

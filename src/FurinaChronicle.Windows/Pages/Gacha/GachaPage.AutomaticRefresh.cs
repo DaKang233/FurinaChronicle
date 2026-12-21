@@ -9,9 +9,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private RefreshUnselectedGachaRecords? unselectedRefresh;
 

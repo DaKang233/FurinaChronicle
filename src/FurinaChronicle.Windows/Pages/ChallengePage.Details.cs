@@ -4,6 +4,7 @@
 using System.Globalization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Windows.Converters;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -310,7 +311,7 @@ public sealed partial class ChallengePage
         var imageBody = new Grid { Width = size, Height = size, CornerRadius = new(5) };
         if (portrait.UseRarityBackground)
         {
-            if (new GachaRarityBackgroundConverter().Convert(portrait.Rarity!, typeof(ImageSource), null!, "") is ImageSource background)
+            if (new ItemRarityBackgroundConverter().Convert(portrait.Rarity!, typeof(ImageSource), null!, "") is ImageSource background)
                 imageBody.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
             imageBody.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")), Stretch = Stretch.UniformToFill });
         }

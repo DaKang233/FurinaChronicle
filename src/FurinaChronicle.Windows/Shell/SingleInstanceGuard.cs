@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Shell;
 
 // Per-data-directory named mutex. A second instance of the same host is stopped before any SQLite
 // environment is created; it receives a clear native message rather than opening a second writer.

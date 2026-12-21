@@ -21,9 +21,9 @@ using Windows.Storage;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private GachaPortableImportCoordinator? portableImporter;
     private GachaPortableExportPlanner? portableExporter;
@@ -33,25 +33,25 @@ public sealed partial class Ui1GachaView
     private Task? dataOperationTask;
     private GachaReadOnlyRow? selectedRow;
 
-    private void EnsureDataOperationComposition(WindowsHostEnvironment preview)
+    private void EnsureDataOperationComposition(WindowsHostEnvironment host)
     {
         var planning = new ServiceGachaImportPlanningSource(
-            new GetPlayerArchives(preview.Archives),
-            new GetGameAccounts(preview.Archives, preview.Accounts));
+            new GetPlayerArchives(host.Archives),
+            new GetGameAccounts(host.Archives, host.Accounts));
         portableImporter ??= new GachaPortableImportCoordinator(
-            preview.PortableInputStager,
-            preview.PortableIndexFactory,
-            new ServiceGachaPortableImportPlanner(preview.PortablePlanner),
-            preview.PortableApplier,
+            host.PortableInputStager,
+            host.PortableIndexFactory,
+            new ServiceGachaPortableImportPlanner(host.PortablePlanner),
+            host.PortableApplier,
             TimeProvider.System);
         portableExporter ??= new GachaPortableExportPlanner(planning);
         recordOperations ??= new GachaRecordOperationCoordinator(
-            preview.GachaHistory,
-            preview.Changes);
+            host.GachaHistory,
+            host.Changes);
         manualRefresher ??= new GachaManualRefreshCoordinator(
             planning,
-            new ServiceGachaManualRefreshGateway(preview.GachaRefresher));
-        EnsureFinalCommandComposition(preview);
+            new ServiceGachaManualRefreshGateway(host.GachaRefresher));
+        EnsureAcquisitionComposition(host);
     }
 
     private void UpdateDataOperationAvailability()

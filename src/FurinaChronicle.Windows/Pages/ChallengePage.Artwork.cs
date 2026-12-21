@@ -4,6 +4,7 @@
 using System.ComponentModel;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Windows.Imaging;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 

@@ -5,6 +5,7 @@ using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Windows.Pages;
+using FurinaChronicle.Windows.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 

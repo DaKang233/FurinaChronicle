@@ -12,9 +12,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private static readonly (string Name, string Extension, GachaTableFormat? Table)[] ExportFormats =
     [
@@ -53,7 +53,7 @@ public sealed partial class Ui1GachaView
         }
     }
 
-    private async Task ExportAsync(WindowsHostEnvironment preview, GachaReadOnlySnapshot snapshot,
+    private async Task ExportAsync(WindowsHostEnvironment host, GachaReadOnlySnapshot snapshot,
         Guid archiveId, CancellationToken token)
     {
         string taskKey = NotificationTaskKeys.GachaExportArchive;
@@ -68,10 +68,10 @@ public sealed partial class Ui1GachaView
                 : NotificationTaskKeys.GachaExportTable;
             Guid[] accountIds = selection.AccountIds;
             PublishProgress(taskKey, "导出抽卡数据", "正在生成导出文件…");
-            string path = Path.Combine(preview.TemporaryDirectory, $"gacha-{Guid.NewGuid():N}.tmp");
+            string path = Path.Combine(host.TemporaryDirectory, $"gacha-{Guid.NewGuid():N}.tmp");
             await using var artifact = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
                 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-            var load = new LoadGachaExportData(preview.Archives, preview.Accounts, preview.Records, TimeProvider.System);
+            var load = new LoadGachaExportData(host.Archives, host.Accounts, host.Records, TimeProvider.System);
             var metadata = exportMetadata ?? new EmptyGachaItemMetadataProvider();
             GachaExportResult result = await Task.Run(() => chosen.Table is GachaTableFormat table
                 ? new ExportGachaTable(load, new GachaTableExportWriter(metadata)).ExecuteAsync(artifact, archiveId, accountIds,

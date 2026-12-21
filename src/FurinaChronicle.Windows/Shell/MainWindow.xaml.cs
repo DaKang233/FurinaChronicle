@@ -9,7 +9,6 @@ using FurinaChronicle.Services.HistoryDomains.Portable;
 using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Windows.Pages;
-using FurinaChronicle.Windows.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -18,7 +17,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Shell;
 
 public sealed partial class MainWindow : Window
 {

@@ -14,26 +14,26 @@ using Windows.Storage;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private GachaWindowsCacheRefreshCoordinator? windowsCacheRefresh;
     private GachaTeyvatHelperImportCoordinator? teyvatImport;
 
-    private void EnsureFinalCommandComposition(WindowsHostEnvironment preview)
+    private void EnsureAcquisitionComposition(WindowsHostEnvironment host)
     {
         var planning = new ServiceGachaImportPlanningSource(
-            new GetPlayerArchives(preview.Archives),
-            new GetGameAccounts(preview.Archives, preview.Accounts));
+            new GetPlayerArchives(host.Archives),
+            new GetGameAccounts(host.Archives, host.Accounts));
         windowsCacheRefresh ??= new GachaWindowsCacheRefreshCoordinator(
             planning,
             new ServiceGachaWindowsCacheRefreshGateway(
-                preview.GachaRefresher,
-                preview.WindowsCacheUrlProvider));
+                host.GachaRefresher,
+                host.WindowsCacheUrlProvider));
         teyvatImport ??= new GachaTeyvatHelperImportCoordinator(
             planning,
-            new ServiceGachaTeyvatHelperImportGateway(preview.TeyvatHelperImport));
+            new ServiceGachaTeyvatHelperImportGateway(host.TeyvatHelperImport));
     }
 
     private async Task RefreshFromWindowsCacheAsync()

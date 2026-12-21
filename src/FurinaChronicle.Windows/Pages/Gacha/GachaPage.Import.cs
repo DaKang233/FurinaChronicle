@@ -11,9 +11,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private GachaImportCoordinator? importCoordinator;
     private GachaImportModeState? importMode;
@@ -22,15 +22,15 @@ public sealed partial class Ui1GachaView
     private bool importBusy;
     private bool entered;
 
-    private void EnsureImportComposition(WindowsHostEnvironment preview)
+    private void EnsureImportComposition(WindowsHostEnvironment host)
     {
         importMode ??= new GachaImportModeState();
         importCoordinator ??= new GachaImportCoordinator(
-            preview.GachaImportReader,
-            new ServiceGachaUigfImporter(preview.GachaImporter),
+            host.GachaImportReader,
+            new ServiceGachaUigfImporter(host.GachaImporter),
             new ServiceGachaImportPlanningSource(
-                new GetPlayerArchives(preview.Archives),
-                new GetGameAccounts(preview.Archives, preview.Accounts)));
+                new GetPlayerArchives(host.Archives),
+                new GetGameAccounts(host.Archives, host.Accounts)));
     }
 
     private void RenderImportState()

@@ -6,10 +6,11 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Services.Gacha.Abstractions;
 using FurinaChronicle.Windows.Composition;
+using FurinaChronicle.Windows.Imaging;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Converters;
 
 /// <summary>Binding-driven artwork: no native event subscriptions in recycled item templates.</summary>
 public sealed class GachaArtworkConverter : IValueConverter

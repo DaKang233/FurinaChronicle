@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Windows.Converters;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private IReadOnlyList<GachaReadOnlyRow>? artworkRows;
     private GachaArtworkConverter Artwork => (GachaArtworkConverter)Resources["GachaArtwork"];

@@ -8,9 +8,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
-public sealed partial class Ui1GachaView : UserControl
+public sealed partial class GachaPage : UserControl
 {
     private WindowsHostEnvironment? environment;
     private ServiceGachaReadOnlySource? source;
@@ -21,7 +21,7 @@ public sealed partial class Ui1GachaView : UserControl
     private CancellationTokenSource? detailLoad;
     private bool rendering;
 
-    public Ui1GachaView()
+    public GachaPage()
     {
         InitializeComponent();
         ViewPicker.ItemsSource = GachaReadOnlyViewOption.Options;
@@ -31,7 +31,7 @@ public sealed partial class Ui1GachaView : UserControl
             new Microsoft.UI.Xaml.Input.PointerEventHandler(OnOverviewWheel), true);
     }
 
-    // Called once by the shell after the shared composition root resolves the isolated
+    // Called once by the shell after the shared composition root resolves the host
     // environment and all stateless gacha coordinators.
     public void Initialize(GachaPageServices services)
     {
@@ -70,7 +70,7 @@ public sealed partial class Ui1GachaView : UserControl
                         "gacha.page",
                         "gacha-page-enter",
                         "抽卡页不可用",
-                        "共享隔离环境尚未初始化；请重新启动应用。");
+                        "数据环境尚未初始化；请重新启动应用。");
                     return;
                 }
 

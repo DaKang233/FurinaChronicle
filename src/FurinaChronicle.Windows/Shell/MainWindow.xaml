@@ -5,10 +5,10 @@
 -->
 
 <Window
-    x:Class="FurinaChronicle.Windows.MainWindow"
+    x:Class="FurinaChronicle.Windows.Shell.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:FurinaChronicle.Windows"
+    xmlns:gacha="using:FurinaChronicle.Windows.Pages.Gacha"
     Title="FurinaChronicle">
     <Grid x:Name="RootGrid" Background="Transparent">
         <Grid x:Name="StartupHost" />
@@ -82,7 +82,7 @@
             </NavigationView.FooterMenuItems>
             <NavigationView.Content>
                 <Grid x:Name="PageHost">
-                    <local:Ui1GachaView x:Name="GachaView" Visibility="Collapsed" />
+                    <gacha:GachaPage x:Name="GachaView" Visibility="Collapsed" />
                 </Grid>
             </NavigationView.Content>
         </NavigationView>

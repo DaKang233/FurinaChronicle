@@ -8,11 +8,11 @@ using FurinaChronicle.Services.Gacha.Refreshing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Pages.Gacha;
 
 // Page-local notification helpers. All user-initiated Gacha operations report through the
 // shared notification center; failures go through the diagnostic service exactly once.
-public sealed partial class Ui1GachaView
+public sealed partial class GachaPage
 {
     private INotificationCenter? notifications;
     private IDiagnosticService? diagnostics;

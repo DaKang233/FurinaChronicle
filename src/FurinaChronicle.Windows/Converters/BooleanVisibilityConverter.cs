@@ -4,7 +4,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Converters;
 
 public sealed class BooleanVisibilityConverter : IValueConverter
 {

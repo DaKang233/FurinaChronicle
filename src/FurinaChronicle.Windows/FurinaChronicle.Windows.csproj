@@ -135,9 +135,9 @@
   <Import Project="..\..\build\FurinaVersion.targets" />
 
   <!-- The unpackaged publish must carry the current resource index, including embedded XBF. -->
-  <Target Name="PublishPreviewResourceIndex" AfterTargets="ComputeFilesToPublish">
+  <Target Name="PublishWinUIResourceIndex" AfterTargets="ComputeFilesToPublish">
     <Error Condition="!Exists('$(TargetDir)$(AssemblyName).pri')"
-           Text="The WinUI preview resource index is missing. Build before publishing." />
+           Text="The WinUI resource index is missing. Build before publishing." />
     <ItemGroup>
       <ResolvedFileToPublish Include="$(TargetDir)$(AssemblyName).pri"
                              RelativePath="$(AssemblyName).pri"

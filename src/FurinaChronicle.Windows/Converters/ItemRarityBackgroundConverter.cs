@@ -4,9 +4,9 @@
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media.Imaging;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Converters;
 
-public sealed class GachaRarityBackgroundConverter : IValueConverter
+public sealed class ItemRarityBackgroundConverter : IValueConverter
 {
     public object? Convert(object value, Type targetType, object parameter, string language) =>
         value is int rarity and >= 1 and <= 5

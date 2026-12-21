@@ -3,7 +3,7 @@
 
 using Microsoft.UI.Xaml.Media.Imaging;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Imaging;
 
 internal static class CachedArtworkBitmap
 {

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
-namespace FurinaChronicle.Windows;
+namespace FurinaChronicle.Windows.Converters;
 
 public sealed class GachaPullBrushConverter : IValueConverter
 {
