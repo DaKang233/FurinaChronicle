@@ -14,6 +14,8 @@ using FurinaChronicle.Infrastructure.Gacha.Refreshing;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.Compatibility;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Infrastructure.TravelersDiary;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.History;
@@ -218,6 +220,14 @@ public sealed class WindowsHostEnvironment : IAsyncDisposable
                         GameServerRegion.ChinaOfficial,
                         label,
                         token).ConfigureAwait(false);
+                if (scenario == 0 && accountIndex == 0)
+                {
+                    var diary = new SqliteTravelersDiaryStore(Database);
+                    if ((await diary.ReadAsync(account.Id, token).ConfigureAwait(false)).Count == 0)
+                    {
+                        await diary.SaveAsync(archive.Id, account.Id, [DiarySample.Create()], token).ConfigureAwait(false);
+                    }
+                }
                 int count = scenario == 1 ? 3 : accountIndex switch
                 {
                     0 => 61,
