@@ -251,7 +251,7 @@ for ($i = 0; $i -lt $expected.list.Count; $i++) {
     }
     if (!$report.Contains("| $($expected.list[$i].id) |")) { throw "Markdown row $i missing." }
 }
-foreach ($label in '生存专家', '完成时间未知', '2023-11-15 06:13:20', 'UIAF 导入') {
+foreach ($label in '生存专家', '完成时间未知', '2023-11-15 06:13:20', '外部导入') {
     if (!$report.Contains($label)) { throw "Missing Markdown text $label" }
 }
 Write-Output 'PASS  Full UIAF and Markdown exports while filtered'
