@@ -41,7 +41,9 @@ public partial class App : Application
 
         // Redirect a second launch before creating any environment or opening SQLite.
         var paths = new WindowsPaths();
-        singleInstance = SingleInstanceGuard.TryAcquire(paths.DataRoot);
+        bool import = string.Equals(Path.GetFileName(Environment.ProcessPath),
+            "FurinaChronicle.Importer.exe", StringComparison.OrdinalIgnoreCase);
+        singleInstance = SingleInstanceGuard.TryAcquire(paths.DataRoot, import);
         if (singleInstance is null)
         {
             Environment.Exit(0);
@@ -54,9 +56,12 @@ public partial class App : Application
         singleInstance.Listen(() => dispatcher.TryEnqueue(() =>
         {
             if (!fatalShown) window.RestoreFromTray();
+        }), () => dispatcher.TryEnqueue(() =>
+        {
+            if (!fatalShown) window.OpenImporter();
         }));
         window.Closed += (_, _) => singleInstance.Dispose();
-        window.Launch();
+        window.Launch(import);
     }
 
     private void OnUnhandledException(

@@ -25,6 +25,7 @@
             ExpandedModeThresholdWidth="1280"
             PaneDisplayMode="Auto"
             PaneTitle="FurinaChronicle"
+            ItemInvoked="OnNavigationInvoked"
             SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="OverviewDestination" Content="概览" Tag="overview"
@@ -64,6 +65,10 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="第三方导入" Tag="third-party" SelectsOnInvoked="False"
+                    AutomationProperties.AutomationId="ThirdPartyImport">
+                    <NavigationViewItem.Icon><SymbolIcon Symbol="Import" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="ArchiveDestination" Content="档案与账号" Tag="archives"
                     AutomationProperties.AutomationId="Ui4NavigationArchives">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Folder" /></NavigationViewItem.Icon>

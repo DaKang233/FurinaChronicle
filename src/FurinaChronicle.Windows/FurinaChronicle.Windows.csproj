@@ -138,11 +138,24 @@
 
   <Import Project="..\..\build\FurinaVersion.targets" />
 
+  <!-- Two WinUI apphost entry points share one implementation and one database session. -->
+  <Target Name="BuildImporterEntry" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe"
+          DestinationFiles="$(TargetDir)FurinaChronicle.Importer.exe" SkipUnchangedFiles="true" />
+    <!-- Unpackaged WinUI resolves the resource index against the active apphost name. -->
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pri"
+          DestinationFiles="$(TargetDir)FurinaChronicle.Importer.pri" SkipUnchangedFiles="true" />
+  </Target>
+
   <!-- The unpackaged publish must carry the current resource index, including embedded XBF. -->
   <Target Name="PublishWinUIResourceIndex" AfterTargets="ComputeFilesToPublish">
     <Error Condition="!Exists('$(TargetDir)$(AssemblyName).pri')"
            Text="The WinUI resource index is missing. Build before publishing." />
     <ItemGroup>
+      <ResolvedFileToPublish Include="$(TargetDir)FurinaChronicle.Importer.exe"
+                             RelativePath="FurinaChronicle.Importer.exe" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(TargetDir)FurinaChronicle.Importer.pri"
+                             RelativePath="FurinaChronicle.Importer.pri" CopyToPublishDirectory="PreserveNewest" />
       <ResolvedFileToPublish Include="$(TargetDir)$(AssemblyName).pri"
                              RelativePath="$(AssemblyName).pri"
                              CopyToPublishDirectory="PreserveNewest" />

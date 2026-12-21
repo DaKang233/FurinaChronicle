@@ -25,6 +25,8 @@ public sealed partial class CharacterWeaponPage : UserControl
     private string? lastReportedFailure;
     private CancellationTokenSource? activeCollection;
 
+    internal bool IsCollecting => activeCollection is not null;
+
     public CharacterWeaponPage(
         CharacterWeaponHistoryState state,
         WindowsHistoryCollection collection,

@@ -200,6 +200,8 @@ public sealed partial class MainWindow : Window
             Navigation.SelectedItem = OverviewDestination;
             switching = false;
             await ShowPageAsync("overview");
+            initialPageReady = true;
+            if (importPending) OpenImporter();
             if (!disposed && !EnsureTray())
             {
                 if (!AppWindow.IsVisible) RestoreFromTray();

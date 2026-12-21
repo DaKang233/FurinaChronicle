@@ -30,6 +30,8 @@ public sealed partial class ChallengePage : UserControl
     private string? lastReportedFailure;
     private CancellationTokenSource? activeCollection;
 
+    internal bool IsCollecting => activeCollection is not null;
+
     public ChallengePage(
         ChallengeHistoryState state,
         WindowsHistoryCollection collection,

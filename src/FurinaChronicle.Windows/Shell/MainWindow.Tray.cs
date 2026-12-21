@@ -21,12 +21,14 @@ public sealed partial class MainWindow
     private TrayIcon? tray;
     private bool exiting;
 
-    internal async void Launch()
+    internal async void Launch(bool import)
     {
+        importPending = import;
+        standaloneImporter = import;
         // Never show then hide: a login launch must not briefly take focus. A second launch
         // may restore the window while startup is running, so do not hide it on completion.
         if (composition.Paths.ConfigurationError is not null ||
-            !composition.Services.GetRequiredService<WindowsTraySettings>().StartToTray ||
+            (!import && !composition.Services.GetRequiredService<WindowsTraySettings>().StartToTray) ||
             !EnsureTray())
         {
             Activate();
@@ -51,6 +53,7 @@ public sealed partial class MainWindow
     internal void RestoreFromTray()
     {
         if (exiting || disposed) return;
+        if (importWindow is not null) { importWindow.Activate(); return; }
         if (!AppWindow.IsVisible) AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
             presenter.Restore();
@@ -86,6 +89,7 @@ public sealed partial class MainWindow
     private void OnTrayCommand(TrayCommand command)
     {
         if (exiting || disposed) return;
+        if (importWindow is not null) { importWindow.Activate(); return; }
         if (command == TrayCommand.Show || !shellReady || HasModalWindow())
         {
             RestoreFromTray();
@@ -120,6 +124,7 @@ public sealed partial class MainWindow
     {
         if (!shellReady) return;
         args.Cancel = true;
+        if (importWindow is not null) { importWindow.Activate(); return; }
         if (exiting || GachaView.IsRefreshRunning || HasModalWindow()) return;
         if (composition.Services.GetRequiredService<WindowsTraySettings>().CloseToTray && TryHideToTray())
             return;

@@ -15,7 +15,9 @@ public sealed class SingleInstanceGuard : IDisposable
 {
     private readonly Mutex mutex;
     private readonly EventWaitHandle? activation;
+    private readonly EventWaitHandle? importActivation;
     private RegisteredWaitHandle? listener;
+    private RegisteredWaitHandle? importListener;
     private volatile bool disposed;
 
     private SingleInstanceGuard(Mutex mutex, string name)
@@ -25,6 +27,7 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             // An activation during startup stays signalled until the window subscribes.
             activation = new EventWaitHandle(false, EventResetMode.AutoReset, $"{name}.Activate.{Environment.ProcessId}");
+            importActivation = new EventWaitHandle(false, EventResetMode.AutoReset, $"{name}.Import.{Environment.ProcessId}");
         }
         catch (Exception ex) when (IsIpcError(ex))
         {
@@ -32,7 +35,7 @@ public sealed class SingleInstanceGuard : IDisposable
         }
     }
 
-    public static SingleInstanceGuard? TryAcquire(string dataRoot)
+    public static SingleInstanceGuard? TryAcquire(string dataRoot, bool import = false)
     {
         string fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot));
         string key = Convert.ToHexString(SHA256.HashData(
@@ -44,7 +47,7 @@ public sealed class SingleInstanceGuard : IDisposable
             if (createdNew) return new SingleInstanceGuard(mutex, name);
 
             mutex.Dispose();
-            if (TryActivate(name)) return null;
+            if (TryActivate(name, import)) return null;
         }
         catch (Exception ex) when (IsIpcError(ex))
         {
@@ -61,23 +64,27 @@ public sealed class SingleInstanceGuard : IDisposable
     }
 
     // Called on the UI thread. The callback runs on a worker and dispatches to the window.
-    public void Listen(Action restore)
+    public void Listen(Action restore, Action openImporter)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (activation is null) return;
         listener ??= ThreadPool.RegisterWaitForSingleObject(
             activation, (_, _) => { if (!disposed) restore(); }, null, Timeout.Infinite, executeOnlyOnce: false);
+        if (importActivation is not null)
+            importListener ??= ThreadPool.RegisterWaitForSingleObject(
+                importActivation, (_, _) => { if (!disposed) openImporter(); }, null, Timeout.Infinite, false);
     }
 
-    private static bool TryActivate(string name)
+    private static bool TryActivate(string name, bool import)
     {
-        using Process current = Process.GetCurrentProcess();
-        Process[] candidates = Process.GetProcessesByName(current.ProcessName);
+        Process[] candidates = [.. Process.GetProcessesByName("FurinaChronicle.Windows"),
+            .. Process.GetProcessesByName("FurinaChronicle.Importer")];
+        string command = import ? "Import" : "Activate";
         try
         {
             foreach (Process candidate in candidates)
             {
-                if (!EventWaitHandle.TryOpenExisting($"{name}.Activate.{candidate.Id}", out var signal)) continue;
+                if (!EventWaitHandle.TryOpenExisting($"{name}.{command}.{candidate.Id}", out var signal)) continue;
                 using (signal)
                 {
                     if (candidate.HasExited) continue;
@@ -103,6 +110,8 @@ public sealed class SingleInstanceGuard : IDisposable
         if (disposed) return;
         disposed = true;
         listener?.Unregister(null);
+        importListener?.Unregister(null);
+        importActivation?.Dispose();
         activation?.Dispose();
         try
         {
