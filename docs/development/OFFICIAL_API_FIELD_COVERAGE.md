@@ -1,8 +1,77 @@
-# 官方 API 全字段解析：实施差距
+# 官方 API 字段覆盖、整期战绩与实施差距
 
-日期：2026-11-23；基线 master / 1af7daa；状态：静态核查，尚未完成适配。契约见 [ADR 0032](../decisions/0032-official-api-record-completeness.md)。
+2026-12-17 复核，FurinaChronicle 基线 `master / 6d7bd94` 及本地工作区。契约见 [ADR 0032](../decisions/0032-official-api-record-completeness.md)。本次查阅官方战绩前端、既有脱敏验收记录、采集代码和三个参考项目，并用国服三类挑战近两期真实响应验证新读取器。下文只记录结构和分支覆盖。
 
-维护者已确认全局规则，不存在等待再次确认的产品决定。以下是工程缺口，不把 Accepted 规范等同于当前代码已合规。此轮仅改文档／Agent 准则，没有改 Reader、业务 Schema、公开格式或用户数据；原有未提交修改保留。
+## 官方接口能提供哪些证据
+
+米游社和 HoYoLAB 的公开前端可核对入口、请求意图及显示条件。应用接口与网页路径可能不同。下表采用仓库适配器使用的路径末段。正式字段表仍须按国服／海外服、本人权限、响应版本逐一核对脱敏样例。[米游社战绩入口](https://webstatic.mihoyo.com/app/community-game-records/index.html) · [HoYoLAB 战绩入口](https://act.hoyolab.com/app/community-game-records-sea/index.html)
+
+| 入口 | 查到的信号 | 采集与持久化需要验证的内容 |
+|---|---|---|
+| `spiralAbyss` | `schedule_type=1/2` 分别读取本期、上期。页面区分解锁、进度与楼层、间、战斗列表 | 核对账号、实际期次、最高进度与应有战绩，区分免打、占位、已打但缺半场和仅缺时间。最高进度无法还原阵容。[官方深渊页面逻辑](https://act.hoyolab.com/app/community-game-records-sea/r_pc_ys_abyss_b6a60137.js) |
+| `role_combat` | 米游社概览可请求 `need_detail=false`，详情请求使用 `true`。前端用 `has_detail_data` 判断详情入口，详情读取 `detail.rounds_data` 和表现显示开关 | 分别核对 `has_data`、`has_detail_data`、实际幕次和 `stat`。只有概览时拒绝保存新战绩。[米游社概览](https://webstatic.mihoyo.com/app/community-game-records/bundle_028bbc9a1dc69fb80a46.js) · [HoYoLAB 剧诗详情](https://act.hoyolab.com/app/community-game-records-sea/r_pc_ys_role_combat_1efcd603.js) |
+| `hard_challenge` | 详情请求带 `need_detail=true`。单人、联机各有 `has_data`、`best` 和 `challenge`，另有 `blings` | 逐支判断是否有战绩及是否读齐，核对缺失分支、空对象与明确无成绩的差异。只有增辉名单时不能生成个人战绩。[官方危战页面逻辑](https://act.hoyolab.com/app/community-game-records-sea/r_pc_ys_hard_challenge~r_pc_ys_index_44f5d730.js) |
+| `character/list`、`character/detail`、`sync/avatar/list` | 既有国服验收重开后 85 个角色都有详情，83 个返回命座集合，71 个有圣遗物副词条命中次数 | 名单和详情须按 ID 逐批匹配。不能要求每个角色都有每个可选集合。独立计算器分页成功后补充突破证据。[角色验收](CHARACTER_DETAILS_ACCEPTANCE.md) |
+| `getGachaLog` | 官方帮助说明游戏记录有可查询窗口和更新延迟，角色活动池还存在共享保底 | 分别验证每个接口池的账号、分页、停止原因和已有记录衔接，再在共享保底池判断目标区间。游戏内说明不能替代各区服分页契约，不能把天数硬编码成连续性证明。[HoYoverse 帮助中心](https://support.hoyoverse.com/hc/en-us/articles/50333940684953-How-does-the-Wish-guarantee-system-work) |
+
+项目已有[三模式双期真实只读记录](../project/WINUI_GACHA_CHALLENGE_ALIGNMENT.md#2026-11-20-强敌说明与双期采集)，证明当时可取得两期。本轮新增的分支验收见[已核对的入口](#已核对的入口)。页面脚本按核查时的构建引用，资源轮换后从入口重新定位。
+
+## 参考实现与取舍
+
+- **胡桃重制版**分别建模剧诗的两个标志，按期保存类型化对象。危战在单人、联机均无数据时跳过。可借鉴分支校验和单份详情离线回看。Furina 保留每次内容变化的观察。[剧诗响应](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Web/Hoyolab/Takumi/GameRecord/RoleCombat/RoleCombatData.cs#L8) · [持久化映射](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Model/Entity/Configuration/RoleCombatEntryConfiguration.cs#L13) · [危战刷新](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Service/HardChallenge/HardChallengeService.cs#L96)
+- **Starward** 把同一期的摘要列和详情放在同一事务中保存，同一 UID 与期次采用替换策略。Furina 从同一不可变观察生成摘要与详情，按档案内副本隔离。抽卡增量遇到已有 ID 仅作为停止取数的线索，跨池最大 ID 不能证明各池均连续。[剧诗模型](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward.Core/GameRecord/Genshin/ImaginariumTheater/ImaginariumTheaterInfo.cs#L51) · [战绩读写](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward/Features/GameRecord/Genshin/GameRecordGenshinService.cs#L293) · [增量查询](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward/Features/Gacha/GachaLogService.cs#L138)
+- **FufuLauncher** 主动请求战绩详情，区分剧诗有记录和有详情，可退回概要展示，并按 UID、模式和期次更新缓存。Furina 只接纳能完整回看的战绩。抽卡可借鉴严格模式先校验身份与列表，再判断空页和增量边界，另外须检测反序列化默认值掩盖的缺字段。[请求](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Services/CycleChallenge/GameRecordApiClient.cs#L66) · [剧诗映射](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Models/CycleChallenge/Mapping/RoleCombatMapper.cs#L48) · [战绩缓存](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Data/Repositories/CycleChallengeRepository.cs#L98) · [抽卡读取](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Services/Gacha/GachaService.cs#L212)
+
+## 三类挑战的响应字段与去向
+
+三个读取器以 2 MiB 为单次响应上限。成功响应使用 `ChallengeResponseJson.Options` 逐层解析，允许十进制整数以字符串传输，拒绝未知属性、重复键及类型不匹配。下表均用接口原字段名。可选计数缺失或 null 时保持未知，已知零值按字段语义处理。可选列表为空只表示此处无条目，不能替代必需战绩。
+
+对已解锁的正式刷新，深渊按两个请求分别核对期次，再检查返回的期次 ID 与周期是否冲突。剧诗与危战按响应中的期次数核对双期窗口，明确无成绩的期次也参与计数。只返回一份合格战绩时，须能证明另一段无战绩。只有空数组无法证明本轮读齐。
+
+| 路径 | 类型与用途 |
+|---|---|
+| 外层 `retcode`、`message`、`data` | 整数业务码、可空提示字符串和响应主体。先处理 HTTP 和业务码，成功时要求主体为对象。错误正文和原始提示不写入观察。 |
+| `data.is_unlock` | 布尔。区分未解锁与无记录，拒绝未解锁却含战绩的组合。 |
+| 剧诗与危战 `data.data[].schedule` | `schedule_id` 为正整数，`start_time`、`end_time` 为 Unix 秒。保存期次 ID 与有效时间。拒绝重复期次和已知周期重叠。可选 `start_date_time`、`end_date_time` 由 `year/month/day/hour/minute/second` 六个整数组成，用于校验日历与秒数。剧诗 `schedule_type` 为整数，危战 `is_valid` 为布尔、`name` 为字符串，均作为接口元数据解析，不用作观察身份。 |
+| 剧诗与危战 `data.links` | `lineup_link` 及危战 `play_link`、剧诗 `lineup_link_pc/strategy_link/lineup_publish_link/lineup_publish_link_pc` 为可空导航字符串，不记录为个人成绩。 |
+
+### 深境螺旋
+
+| 路径 | 字段、类型、校验和去向 |
+|---|---|
+| `data` | 可选 `uid` 为字符串或整数，仅核对目标角色。正整数 `schedule_id` 与 Unix 秒 `start_time/end_time` 确定期次，按请求的本期或上期校验。非负整数 `total_battle_times/total_win_times/total_star`、进度 `max_floor`、布尔 `is_just_skipped_floor`、进度 `skipped_floor` 存入 `SpiralAbyssStatistics`。进度可为字符串或整数，按层和间解释，零值表示无进度。 |
+| `data.reveal_rank/defeat_rank/damage_rank/take_damage_rank/normal_skill_rank/energy_skill_rank` | 有序排行数组。正整数 `avatar_id`、非负 64 位整数 `value`、可空字符串 `avatar_icon` 和整数 `rarity` 随统计保存。 |
+| `data.floors[]` | 整数 `index` 对应层号，`star` 与逐间星数合计核对，`max_star` 如有须为 9。`icon` 为字符串资源提示，不下载或存为玩家事实。布尔 `is_unlock`、秒数 `settle_time`、本地日历 `settle_date_time` 及字符串数组 `ley_line_disorder/ley_line_disorder_upper/ley_line_disorder_lower` 存入楼层详情。结算秒数 0 保留为占位。 |
+| `floors[].levels[]` | 整数 `index` 对应间号，`star` 为 0～3，`max_star` 如有须为 3。`top_half_floor_monster/bottom_half_floor_monster` 按半场关联，保留敌方字符串 `name/icon` 和整数 `level`。零星且无战斗的空槽不生成通关结果。 |
+| `levels[].battles[]` | `index` 为整数 1 或 2。`avatars[]` 存正整数 `id`、字符串 `name/icon`、整数 `level/rarity`。Unix 秒 `timestamp` 决定半场时间，两半场时间均有效且有序时采用下半场时间。可空 `settle_date_time` 接受六项日历对象或本地日期时间字符串，单独保存，不推定时区。 |
+
+`SpiralAbyssCoverage` 按最深进度逐层逐间检查实际半场与队伍。循环层允许有明确证据的第 9 层或至第 10 层免打，核对免打星数与实战星数之和。只免打的期次即使楼层为空，也可凭免打标志、进度与星数入库。无战绩须有明确零进度、零星数、无实战及合法期次证据。重复挑战次数不能推算间数。正星但缺可靠时间可保留，零星需双半场完成时间证明。已返回的战斗时间必须在该期内。
+
+### 幻想真境剧诗
+
+| 路径 | 字段、类型、校验和去向 |
+|---|---|
+| `data.tarot_card_state` | 整数 `total_num/curr_num` 与 `list[]` 的字符串 `icon/name`、布尔 `is_unlock`、整数 `unlock_num` 属于账号收集状态。检查计数，不并入某一期。 |
+| `data.data[]` | 布尔 `has_data` 和 `has_detail_data` 控制分支。有战绩须明确开放详情且存在 `stat` 与非空 `detail.rounds_data`。无战绩不得同时声称有详情或返回实际进度。`detail.lineup_link` 只作导航字符串解析。 |
+| `stat` 与 `detail.detail_stat` | 整数 `difficulty_id/max_round_id/heraldry/tarot_finished_cnt` 和整数数组 `get_medal_round_list` 两处都有时须一致。奖章向量按返回顺序核对逐幕布尔值，含圣牌幕，普通幕奖章另算。`medal_num/coin_num/avatar_bonus_num/rent_cnt` 四个整数在两处可不同，分别保存汇总和 `TheaterDetailCounters`。 |
+| `detail.rounds_data[]` | 正整数 `round_id`、布尔 `is_get_medal/is_tarot`、整数 `tarot_serial_no` 形成幕次结果。普通幕的 -1 序号为不适用，圣牌幕用幕号和序号区分，拒绝重复。Unix 秒 `finish_time` 保存为发生时间，`finish_date_time` 日历作校验。敌方 `enemies[]` 保存字符串 `name/icon` 和整数 `level`。 |
+| `detail.backup_avatars[]` 与每幕 `avatars[]` | 正整数 `avatar_id`、字符串 `name/element/image`、整数 `level/rarity/avatar_type` 分别随候补和出场队伍保存，来源类型保持可区分。 |
+| 每幕 `choice_cards[]/buffs[]` | 字符串 `name/desc/icon`、整数 `id`、布尔 `is_enhanced` 按类型和顺序存入结构化效果，保留兼容文本。 |
+| 每幕 `splendour_buff` | `summary.desc` 为总览文本，`total_level` 为总等级。`buffs[]` 保存字符串 `name/icon` 和整数 `level`。`level_effect[]` 的 `name/icon/desc` 及 `links` 字典进入效果详情，字典整数键必须与条目的 `id` 相同，保留引用 `name/desc`。 |
+| `detail.fight_statisic` | 沿用接口拼写。整数 `total_use_time` 与布尔 `is_show_battle_stats` 分别保存总用时和显示开关。`max_defeat_avatar/max_damage_avatar/max_take_damage_avatar/shortest_avatar_list[]` 保存角色整数 `avatar_id/rarity`、字符串 `avatar_icon` 与指标 `value`。`total_coin_consumed` 使用其 `value`。指标允许数字或字符串，规范化后保存文本，空串为零，未返回为未知。 |
+
+`TheaterCoverage` 分别核对普通幕从 1 到最大幕号连续、圣牌幕数量、各幕出场队伍和普通幕奖章数。不能按最大幕号截断列表，也不能合并同幕号的多次圣牌挑战。
+
+### 幽境危战
+
+| 路径 | 字段、类型、校验和去向 |
+|---|---|
+| `data.data[].single/mp` | 两个对象分别解析。布尔 `has_data` 为假时拒绝非空关卡或非零最佳成绩。为真时须有 `best` 的正整数 `difficulty/second` 和适用的 `challenge[]`，保存各自汇总及可空图标字符串 `icon`。 |
+| 各分支 `challenge[]` 与 `monster` | 关卡字符串 `name`、正整数 `second` 保存为关卡名和用时，完成时刻保持未知。强敌正整数 `monster_id` 确定新关卡身份，保留字符串 `name/icon`、整数 `level`、字符串数组 `desc`、标签数组 `tags[]` 的整数 `type` 与字符串 `desc`。同名不合并，旧关卡 ID 不改写。 |
+| `challenge[].teams[]` 与 `blings[]` | 正整数 `avatar_id`、字符串 `name/element/side_icon/image`、整数 `rarity`。头像优先侧像，其次使用图片。出场队伍另存等级 `level` 和命座 `rank`。增辉名单另存布尔 `is_plus`，只有增辉名单不生成观察。 |
+| `challenge[].best_avatar[]` | 正整数 `avatar_id`、字符串 `side_icon`、64 位整数 `dps` 和整数 `type` 保存为角色表现，角色 ID 为零且无指标的占位跳过。 |
+
+`StygianCoverage` 要求至少一个分支确有战绩。有成绩的每个分支独立核对三个不同强敌、逐关出场队伍、正用时与最佳总用时。缺少任一应有分支都不提交该批。
 
 ## 米游社角色详情字段清单
 
@@ -29,15 +98,22 @@
 
 | 路径 | 当前证据 | 下一步／验收缺口 |
 |---|---|---|
-| 米游社角色列表、详情及养成计算器 | 2026-11-27 已加入强类型 Response、未知字段拒绝、角色 ID 集校验、不可变快照和便携保真机制。详情映射面板、技能、命座、武器、圣遗物、词条次数及字典。计算器有界分页按角色 ID 提供突破补充证据。 | 合成响应及分类 Portable 往返已验证；需用真实响应校准可选字段与分支。已装备武器汇总仍只覆盖装备。HoYoLAB 沿用概况采集。 |
-| `src/FurinaChronicle.Infrastructure/HistoryDomains/Collecting/MiYouSheSpiralAbyssResponseReader.cs` | 显式有限 AbyssData／Floor／Level／Battle DTO；JsonOptions 未设置未知成员拒绝或其他全字段覆盖证明；此前已将新观察与楼层标 Complete | 补齐正式响应字段及嵌套分支对照；校验和映射完整后验收新成功门槛 |
-| `src/FurinaChronicle.Infrastructure/HistoryDomains/Collecting/MiYouSheRoleCombatResponseReader.cs` | 显式有限 Schedule／Stat／Detail／Round 等 DTO；JsonOptions 默认反序列化行为不是全字段证据 | 补齐本期／上期、概要／明细、普通／圣牌和候补／统计分支的全字段 fixture 与持久化对照 |
-| `src/FurinaChronicle.Infrastructure/HistoryDomains/Collecting/MiYouSheHardChallengeResponseReader.cs` | 显式有限 Schedule／单人／联机／增辉／强敌 DTO；已有机制文本和大数测试不证明所有源字段覆盖 | 补齐各可选分支及未知字段门禁，验证完整解析后仍保留缺失／null 与未知发生时间 |
+| 米游社角色列表、详情及养成计算器 | 已加入强类型 Response、未知字段拒绝、角色 ID 集校验、不可变快照和便携保真机制。计算器有界分页按角色 ID 提供突破补充证据。 | 已有国服真实样例验收，其他版本和分支仍需补证。已装备武器汇总只覆盖装备。HoYoLAB 沿用概况采集。 |
+| `MiYouSheSpiralAbyssResponseReader.cs` | 国服两期均通过新读取器，覆盖纯免打、免打后实战、无楼层和楼层结算秒数占位 | 未实测全部低层、零星、未解锁和国际服分支 |
+| `MiYouSheRoleCombatResponseReader.cs` | 国服两期均通过新读取器，含普通幕和同幕号两次圣牌挑战。实测摘要与详情的四项计数可不同，已分开承载 | 未实测全部隐藏表现、无详情及国际服分支 |
+| `MiYouSheHardChallengeResponseReader.cs` | 国服两期均通过新读取器，覆盖单人三关及联机明确无成绩 | 联机有战绩、双分支均有战绩和国际服仍需实测 |
 | `src/FurinaChronicle.Infrastructure/Gacha/Refreshing/MiHoYoGachaLogClient.cs` | JsonDocument 选取 list 中的指定字段；没有逐字段消费清单；ParsePage 将缺 data/list 情况返回空页 | 对照正式响应记录和分页／控制字段；区分有效空页与结构错误，补齐全字段校验及后续字段承载，不能据空结果误报成功 |
 
 此表不宣称已审计全部官方接口。后续涉及其他游戏数据、账号资料或公共元数据的接入同样遵守 ADR 0032；登录／验证／凭据响应仍由安全适配器处理，秘密不能因全字段要求进入游戏事实或公开导出。
 
-## 安全实施顺序
+## 从采集到读取
+
+1. **提交前复核。** `CollectChallengeMode`、`CollectSpiralAbyss` 使用 Core 的[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据)复核每份快照。单个模式的本轮检查完成后一次提交。缺少必要明细返回 `IncompleteSeason`，结构不兼容或字段冲突受控拒绝，既有观察不被改写。
+2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战 2.4 和 Archive 必需挑战子数据集往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
+3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选，Chronicle 投影版本 2 排除旧缓存。原始历史和机器导出保留未通过展示判据的观察。
+4. **让证据决定结论。** 现有四类 Chronicle Contributor 均写入 `DataConfidence.Unknown`，界面隐藏该值，AI 仍将其写进资料。优先复用 `ChronicleEvidence`，去掉固定评级输出。拆分抽卡区间和全途径获取的覆盖判断，统一领域比较器与 Chronicle 对未知值的处理。
+
+## 接口适配通则
 
 1. 为每个实际接口收集去敏样例，并核对已用参考实现；建立递归字段清单，明确业务事实、传输控制、公共缓存和安全敏感字段的去向。
 2. 先冻结新增领域承载与适用的 Portable／Archive 版本，验证旧记录、旧指纹与旧包兼容；不使用数据库行或未审查原始响应替代领域模型。
@@ -47,6 +123,6 @@
 
 ## 当前证据边界
 
-- 前一轮 91 项挑战定向测试通过，仅证明所用 fixture 的内容、Complete 标记、历史保真及既有采集规则。
-- 全字段覆盖：Not verified；全部新门禁：Not implemented。
-- 基线审计未运行采集或设备验收。2026-11-27 的角色代码另已完成自动测试，两端构建与真实设备交互记录分别汇报。
+- 本次国服真实样本验证三模式各两期的读取、分支判断、SQLite 重开、Portable 导入和完整 Archive 恢复。详见[挑战 P0 验收](CHALLENGE_SEASON_ACCEPTANCE.md)。没有将真实账号战绩、原始响应或凭据写入本清单。合成用例覆盖拒绝路径及双端界面，不外推到实体设备的真实登录和文件交换。
+- HoYoLAB 请求路径与字段映射有代码和合成样例，海外真实响应、不同权限、历史版本及未出现的分支须单独验证。出现未知结构时保留上次有效战绩。
+- 角色详情沿用既有专项验收。抽卡及其他接口仍按各自缺口推进。
