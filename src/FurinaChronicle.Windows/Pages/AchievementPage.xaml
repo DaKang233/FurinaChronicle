@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<UserControl
+    x:Class="FurinaChronicle.Windows.Pages.AchievementPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:FurinaChronicle.Windows.Converters"
+    AutomationProperties.Name="成就记录" AutomationProperties.AutomationId="AchievementPage">
+    <UserControl.Resources>
+        <converters:BooleanVisibilityConverter x:Key="VisibleWhen" />
+        <converters:AchievementIconConverter x:Key="SeriesIcon" />
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,7" />
+        </Style>
+        <Style x:Key="ListItem" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="Tag" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <DataTemplate x:Key="SeriesTemplate">
+            <Grid Margin="10,8,16,9" ColumnSpacing="10" AutomationProperties.Name="{Binding Label}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40" /><ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Width="40" Height="40" Source="{Binding Icon, Converter={StaticResource SeriesIcon}}" />
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" VerticalAlignment="Center">
+                        <Run Text="{Binding Completed}" /><Run Text=" / " /><Run Text="{Binding Total}" />
+                    </TextBlock>
+                </Grid>
+                <ProgressBar Maximum="1" Value="{Binding Progress}" AutomationProperties.Name="{Binding Label}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="RecordTemplate">
+            <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,8,6">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="142" /><ColumnDefinition Width="46" />
+                        <ColumnDefinition Width="34" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                FontSize="16" FontWeight="SemiBold" />
+                            <Border Grid.Column="1" Style="{StaticResource Tag}"
+                                Visibility="{Binding IsHidden, Converter={StaticResource VisibleWhen}}">
+                                <TextBlock Text="隐藏" Style="{StaticResource Caption}" />
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource Tag}"
+                                Visibility="{Binding IsDailyQuest, Converter={StaticResource VisibleWhen}}">
+                                <TextBlock Text="委托" Style="{StaticResource Caption}" />
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock Style="{StaticResource Caption}" IsTextSelectionEnabled="True">
+                            <Run Text="{Binding SeriesName}" /><Run Text="   ·   ID " /><Run Text="{Binding Id}" />
+                            <Run Text="    " /><Run Text="{Binding Version}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding SourceText}" Style="{StaticResource Caption}"
+                            Visibility="{Binding IsRecorded, Converter={StaticResource VisibleWhen}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
+                            <FontIcon Glyph="&#xE73E;" FontSize="13" Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                Visibility="{Binding IsCompleted, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ProgressText}" TextAlignment="Center" TextWrapping="Wrap"
+                            ToolTipService.ToolTip="当前进度 / 目标" />
+                        <TextBlock Text="{Binding TimeText}" TextAlignment="Center" Style="{StaticResource Caption}"
+                            ToolTipService.ToolTip="完成时间（UTC+8）" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" ToolTipService.ToolTip="成就奖励（原石）">
+                        <Image Source="ms-appx:///Assets/Item/UI_ItemIcon_201.png" Width="36" Height="36" />
+                        <TextBlock Text="{Binding RewardText}" FontWeight="SemiBold" TextAlignment="Center" />
+                    </StackPanel>
+                    <Button Grid.Column="3" Padding="8" VerticalAlignment="Center"
+                        Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="编辑成就记录"
+                        AutomationProperties.Name="编辑成就记录" AutomationProperties.AutomationId="AchievementEdit"
+                        Click="OnEdit">
+                        <FontIcon Glyph="&#xE70F;" FontSize="16" />
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Padding="20,12" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" /><RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Image Source="ms-appx:///Assets/Challenge/Navigation/Achievement.png" Width="32" Height="32" />
+                <TextBlock Text="成就记录" FontSize="26" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ProgressRing x:Name="BusyRing" Width="20" Height="20" IsActive="False" Visibility="Collapsed" />
+                <HyperlinkButton Content="UIAF 标准 ↗" NavigateUri="https://uigf.org/zh/standards/uiaf.html"
+                    AutomationProperties.AutomationId="AchievementStandard" />
+                <Button x:Name="ReloadButton" Click="OnReload" ToolTipService.ToolTip="重新载入本地成就"
+                    AutomationProperties.Name="重新载入本地成就" AutomationProperties.AutomationId="AchievementReload">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+                <DropDownButton x:Name="ImportButton" Content="导入 UIAF" IsEnabled="False"
+                    AutomationProperties.AutomationId="AchievementImport">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="从剪贴板导入" Click="OnImportClipboard"
+                                AutomationProperties.AutomationId="AchievementImportClipboard" />
+                            <MenuFlyoutItem Text="从文件导入…" Click="OnImportFile"
+                                AutomationProperties.AutomationId="AchievementImportFile" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <DropDownButton x:Name="ExportButton" Content="导出" IsEnabled="False"
+                    ToolTipService.ToolTip="导出当前账号全部成就记录，忽略筛选"
+                    AutomationProperties.AutomationId="AchievementExport">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="导出 UIAF（JSON）…" Click="OnExportUiaf"
+                                AutomationProperties.AutomationId="AchievementExportUiaf" />
+                            <MenuFlyoutItem Text="导出 Markdown…" Click="OnExportMarkdown"
+                                AutomationProperties.AutomationId="AchievementExportMarkdown" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Name="CollectButton" Content="通过 Yae 采集" Click="OnCollect" IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="AchievementCollectYae" />
+                <Button x:Name="CancelButton" Content="取消采集" Click="OnCancel" Visibility="Collapsed"
+                    AutomationProperties.AutomationId="AchievementCancelYae" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="120" /><ColumnDefinition Width="164" /><ColumnDefinition Width="120" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="ArchivePicker" Header="档案" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                SelectionChanged="OnArchiveChanged" PlaceholderText="暂无档案"
+                AutomationProperties.AutomationId="AchievementArchivePicker" />
+            <ComboBox x:Name="AccountPicker" Grid.Column="1" Header="账号" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                SelectionChanged="OnAccountChanged" PlaceholderText="暂无账号"
+                AutomationProperties.AutomationId="AchievementAccountPicker" />
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="已记录" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="Recorded" FontSize="21" FontWeight="SemiBold" Text="—"
+                        AutomationProperties.AutomationId="AchievementRecorded" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="3" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="已完成 / 目录总数" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="Completed" FontSize="21" FontWeight="SemiBold" Text="—"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        AutomationProperties.AutomationId="AchievementCompleted" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="已领取奖励" Style="{StaticResource Caption}" />
+                    <TextBlock x:Name="RewardTaken" FontSize="21" FontWeight="SemiBold" Text="—"
+                        AutomationProperties.AutomationId="AchievementRewardTaken" />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <TextBlock x:Name="StatusText" Grid.Row="2" Style="{StaticResource Caption}"
+            AutomationProperties.AutomationId="AchievementStatus" AutomationProperties.LiveSetting="Polite" />
+
+        <Grid x:Name="DetailPanel" Grid.Row="3" ColumnSpacing="14" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="250" MaxWidth="332" /><ColumnDefinition Width="5*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Card}" Padding="0,10,0,4">
+                <Grid RowSpacing="6">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <TextBlock Text="成就系列" Margin="16,0,0,0" FontSize="16" FontWeight="SemiBold" />
+                    <ListView x:Name="GroupList" Grid.Row="1" SelectionMode="Single" ItemTemplate="{StaticResource SeriesTemplate}"
+                        ItemContainerStyle="{StaticResource ListItem}" SelectionChanged="OnGroupChanged"
+                        AutomationProperties.Name="成就系列" AutomationProperties.AutomationId="AchievementGroups" />
+                </Grid>
+            </Border>
+            <Grid Grid.Column="1" RowSpacing="10">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <Grid ColumnSpacing="10" Margin="0,0,8,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="174" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="SearchBox" PlaceholderText="搜索成就名称、系列、描述或 ID" TextChanged="OnSearchChanged"
+                        AutomationProperties.Name="搜索成就" AutomationProperties.AutomationId="AchievementSearch" />
+                    <ComboBox x:Name="StatusPicker" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnStatusChanged"
+                        AutomationProperties.Name="成就筛选" AutomationProperties.AutomationId="AchievementStatusFilter" />
+                    <TextBlock x:Name="ResultCount" Grid.Column="2" Style="{StaticResource Caption}"
+                        VerticalAlignment="Center" AutomationProperties.AutomationId="AchievementCount" />
+                </Grid>
+                <ListView x:Name="RecordList" Grid.Row="1" SelectionMode="None" ItemTemplate="{StaticResource RecordTemplate}"
+                    ItemContainerStyle="{StaticResource ListItem}" AutomationProperties.Name="成就明细"
+                    AutomationProperties.AutomationId="AchievementRecords" />
+                <TextBlock x:Name="NoMatches" Grid.Row="1" Text="没有符合条件的成就" Visibility="Collapsed"
+                    VerticalAlignment="Center" HorizontalAlignment="Center" AutomationProperties.AutomationId="AchievementNoMatches" />
+            </Grid>
+        </Grid>
+        <StackPanel x:Name="EmptyPanel" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center"
+            Spacing="10" MaxWidth="440" Visibility="Collapsed">
+            <Image Source="ms-appx:///Assets/Challenge/Navigation/Achievement.png" Width="64" Height="64" />
+            <TextBlock Text="选择原神游戏账号以查看成就" FontSize="16" TextAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</UserControl>

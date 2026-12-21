@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Infrastructure.Achievements;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Diagnostics;
@@ -21,6 +22,7 @@ using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Chronicle;
@@ -226,6 +228,12 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddSingleton<CollectTravelersDiary>();
         services.AddTransient<TravelersDiaryState>();
         services.AddTransient<TravelersDiaryPage>();
+        services.AddSingleton<IAchievementStore>(sp =>
+            new SqliteAchievementStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
+        services.AddSingleton(_ => EmbeddedAchievementCatalog.Instance);
+        services.AddSingleton(new WindowsYaeCollector(Path.Combine(paths.TemporaryDirectory, "Yae")));
+        services.AddTransient<AchievementState>();
+        services.AddTransient<AchievementPage>();
         services.AddTransient<PassportCredentialState>();
         services.AddSingleton(sp => new STokenRefreshComposition(
             sp.GetRequiredService<WindowsHostEnvironment>(),

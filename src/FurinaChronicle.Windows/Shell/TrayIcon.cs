@@ -10,7 +10,7 @@ namespace FurinaChronicle.Windows.Shell;
 
 internal enum TrayCommand : uint
 {
-    Show = 1, Hide, Gacha, Challenges, Diary, Settings, Exit
+    Show = 1, Hide, Gacha, Challenges, Achievements, Diary, Settings, Exit
 }
 
 // The main HWND receives both the version 4 notification callbacks and Explorer's
@@ -108,6 +108,7 @@ internal sealed class TrayIcon : IDisposable
             AppendMenuW(menu, MenuSeparator, 0, null);
             AppendMenuW(menu, 0, (nuint)TrayCommand.Gacha, "抽卡记录");
             AppendMenuW(menu, 0, (nuint)TrayCommand.Challenges, "周期挑战");
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Achievements, "成就记录");
             AppendMenuW(menu, 0, (nuint)TrayCommand.Diary, "旅行者札记");
             AppendMenuW(menu, 0, (nuint)TrayCommand.Settings, "设置");
             AppendMenuW(menu, MenuSeparator, 0, null);

@@ -6,6 +6,8 @@ using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Windows.Interop;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using WinRT.Interop;
 
@@ -67,7 +69,19 @@ public sealed partial class MainWindow
 
     private bool HasModalWindow() =>
         !TrayNative.IsWindowEnabled(WindowNative.GetWindowHandle(this)) ||
-        (RootGrid.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(popup => popup.IsOpen));
+        (RootGrid.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
+            .Any(popup => popup.IsOpen && ContainsDialog(popup.Child)));
+
+    // Text editing and tooltips can leave a nonmodal popup open after a dialog closes.
+    // Only the native owner lock or a live ContentDialog should block closing the window.
+    private static bool ContainsDialog(DependencyObject? element)
+    {
+        if (element is null) return false;
+        if (element is ContentDialog) return true;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            if (ContainsDialog(VisualTreeHelper.GetChild(element, i))) return true;
+        return false;
+    }
 
     private void OnTrayCommand(TrayCommand command)
     {
@@ -95,6 +109,7 @@ public sealed partial class MainWindow
         {
             TrayCommand.Gacha => GachaDestination,
             TrayCommand.Challenges => ChallengesDestination,
+            TrayCommand.Achievements => AchievementsDestination,
             TrayCommand.Diary => DiaryDestination,
             TrayCommand.Settings => SettingsDestination,
             _ => Navigation.SelectedItem,
@@ -112,7 +127,7 @@ public sealed partial class MainWindow
     }
 
     private bool HasPendingOperation =>
-        GachaView.HasPendingOperation || archiveTransferPage?.IsBusy == true;
+        GachaView.HasPendingOperation || archiveTransferPage?.IsBusy == true || achievementPage?.IsBusy == true;
 
     private void RequestExit()
     {
