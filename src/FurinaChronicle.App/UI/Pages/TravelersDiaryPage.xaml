@@ -131,7 +131,7 @@
                         <VerticalStackLayout x:Name="GemDistribution" Spacing="8">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                 <Label Text="原石来源" Style="{StaticResource Heading}" />
-                                <Label Grid.Column="1" Text="官方月度统计" Style="{StaticResource Caption}"
+                                <Label x:Name="PrimogemsSourceHeading" Grid.Column="1" Text="官方月度统计" Style="{StaticResource Caption}"
                                        HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
                             </Grid>
                             <VerticalStackLayout x:Name="PrimogemSources" Spacing="8" AutomationId="DiaryPrimogemSources"

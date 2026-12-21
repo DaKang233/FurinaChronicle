@@ -28,6 +28,8 @@ public sealed partial class TravelersDiaryPage : UserControl
     private DiaryMonth? displayedMonth;
     private IReadOnlyList<int> displayedMonths = [];
 
+    internal bool IsCollecting => collecting;
+
     public TravelersDiaryPage(
         TravelersDiaryState state, WindowsCollectionPassport passports, IFilePickerService files,
         INotificationCenter notifications, IDiagnosticService diagnostics, WindowsPaths paths)
@@ -267,17 +269,19 @@ public sealed partial class TravelersDiaryPage : UserControl
             if (openDetails) ViewPicker.SelectedItem = DetailsTab;
             PrimogemsTotal.Text = $"{month.Total.Primogems:N0}";
             MoraTotal.Text = $"{month.Total.Mora:N0}";
-            PrimogemsComparison.Text = Comparison(month.Total.Primogems, month.Previous.Primogems, month.PrimogemsRate);
-            MoraComparison.Text = Comparison(month.Total.Mora, month.Previous.Mora, month.MoraRate);
-            PrimogemsDay.Visibility = MoraDay.Visibility = month.IsCurrentMonth
-                ? Visibility.Visible : Visibility.Collapsed;
-            if (month.IsCurrentMonth)
+            bool imported = month.StarwardImportedAt.HasValue;
+            PrimogemsSourceHeading.Text = imported ? "原石来源 · Starward 保存的分类" : "原石来源 · 官方统计";
+            PrimogemsComparison.Text = Comparison(month.Total.Primogems, month.Previous.Primogems, month.PrimogemsRate, imported);
+            MoraComparison.Text = Comparison(month.Total.Mora, month.Previous.Mora, month.MoraRate, imported);
+            if (month.IsCurrentMonth && month.Today is { } today && month.Yesterday is { } yesterday)
             {
-                PrimogemsToday.Text = $"当日 {month.AsOf:MM-dd}   +{month.Today.Primogems:N0}";
-                PrimogemsYesterday.Text = $"前日 {month.AsOf.AddDays(-1):MM-dd}   +{month.Yesterday.Primogems:N0}";
-                MoraToday.Text = $"当日 {month.AsOf:MM-dd}   +{month.Today.Mora:N0}";
-                MoraYesterday.Text = $"前日 {month.AsOf.AddDays(-1):MM-dd}   +{month.Yesterday.Mora:N0}";
+                PrimogemsDay.Visibility = MoraDay.Visibility = Visibility.Visible;
+                PrimogemsToday.Text = $"当日 {month.AsOf:MM-dd}   +{today.Primogems:N0}";
+                PrimogemsYesterday.Text = $"前日 {month.AsOf.AddDays(-1):MM-dd}   +{yesterday.Primogems:N0}";
+                MoraToday.Text = $"当日 {month.AsOf:MM-dd}   +{today.Mora:N0}";
+                MoraYesterday.Text = $"前日 {month.AsOf.AddDays(-1):MM-dd}   +{yesterday.Mora:N0}";
             }
+            else PrimogemsDay.Visibility = MoraDay.Visibility = Visibility.Collapsed;
             if (!ReferenceEquals(displayedMonth, month))
             {
                 displayedMonth = month;
@@ -301,8 +305,8 @@ public sealed partial class TravelersDiaryPage : UserControl
         picker.SelectedIndex = choices.ToList().FindIndex(choice => choice.Id == id);
     }
 
-    private static string Comparison(long total, long previous, int rate) =>
-        $"上月 {previous:N0}   ·   {total - previous:+#,0;-#,0;0}   ·   官方环比 {rate:+0;-0;0}%";
+    private static string Comparison(long total, long previous, int rate, bool imported) =>
+        $"上月 {previous:N0}   ·   {total - previous:+#,0;-#,0;0}   ·   {(imported ? "环比" : "官方环比")} {rate:+0;-0;0}%";
 
     private void RenderView()
     {
@@ -313,8 +317,12 @@ public sealed partial class TravelersDiaryPage : UserControl
         bool details = !calendar && !distribution;
         string provider = isolated ? "隔离预览" : snapshot.Realm == PassportRealm.Oversea ? "HoYoLAB" : "米游社";
         OriginText.Text = calendar
-            ? $"{provider}   ·   按官方当地日期汇总   ·   已覆盖 {snapshot.Calendar?.CoveredDays} 天   ·   点击有收入的日期查看明细"
-            : $"{provider}   ·   数据日期 {month.AsOf:yyyy-MM-dd}   ·   采集于 {month.FetchedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
+            ? snapshot.Calendar is { IncludesStarward: true } year
+                ? year.CoverageText + " 点击有收入的日期查看明细。"
+                : $"{provider}   ·   按官方当地日期汇总   ·   已覆盖 {snapshot.Calendar?.CoveredDays} 天   ·   点击有收入的日期查看明细"
+            : month.StarwardImportedAt is { } imported
+                ? $"Starward   ·   统计日未知   ·   导入于 {imported.ToLocalTime():yyyy-MM-dd HH:mm}"
+                : $"{provider}   ·   数据日期 {month.AsOf:yyyy-MM-dd}   ·   采集于 {month.FetchedAt.ToLocalTime():yyyy-MM-dd HH:mm}";
         ExportButton.Content = calendar ? $"导出 {month.Month} 月 Markdown" : "导出 Markdown";
         YearPicker.Visibility = CalendarPanel.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
         MonthPicker.Visibility = MonthlySummary.Visibility = CurrencyPicker.Visibility =

@@ -218,7 +218,7 @@
                 <Border x:Name="PrimogemsPanel" Style="{StaticResource DiaryCard}">
                     <Grid RowSpacing="10">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock Text="原石来源 · 官方统计" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PrimogemsSourceHeading" Text="原石来源 · 官方统计" FontWeight="SemiBold" />
                         <Grid Grid.Row="1" x:Name="PrimogemsChart" AutomationProperties.AutomationId="DiaryPrimogemsChart" />
                     </Grid>
                 </Border>

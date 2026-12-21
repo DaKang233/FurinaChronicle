@@ -219,17 +219,21 @@ public partial class TravelersDiaryPage : ContentPage
             ShowSection();
             if (snapshot.Current is not { } month) return;
 
-            Timestamp.Text = $"官方札记 · {month.AsOf:yyyy-MM-dd}\n采集于 {month.FetchedAt.ToLocalTime():MM-dd HH:mm}";
+            Timestamp.Text = month.StarwardImportedAt is { } imported
+                ? $"Starward · 统计日未知\n导入于 {imported.ToLocalTime():yyyy-MM-dd HH:mm}"
+                : $"官方札记 · {month.AsOf:yyyy-MM-dd}\n采集于 {month.FetchedAt.ToLocalTime():MM-dd HH:mm}";
+            PrimogemsSourceHeading.Text = month.StarwardImportedAt.HasValue ? "Starward 保存的分类" : "官方月度统计";
             Primogems.Text = month.Total.Primogems.ToString("N0");
             Mora.Text = month.Total.Mora.ToString("N0");
             PreviousPrimogems.Text = Comparison(month.Total.Primogems, month.Previous.Primogems, month.PrimogemsRate);
             PreviousMora.Text = Comparison(month.Total.Mora, month.Previous.Mora, month.MoraRate);
-            DailyPrimogems.IsVisible = DailyMora.IsVisible = month.IsCurrentMonth;
-            if (month.IsCurrentMonth)
+            if (month.IsCurrentMonth && month.Today is { } today && month.Yesterday is { } yesterday)
             {
-                DailyPrimogems.Text = DailyText(month.AsOf, month.Today.Primogems, month.Yesterday.Primogems);
-                DailyMora.Text = DailyText(month.AsOf, month.Today.Mora, month.Yesterday.Mora);
+                DailyPrimogems.IsVisible = DailyMora.IsVisible = true;
+                DailyPrimogems.Text = DailyText(month.AsOf, today.Primogems, yesterday.Primogems);
+                DailyMora.Text = DailyText(month.AsOf, today.Mora, yesterday.Mora);
             }
+            else DailyPrimogems.IsVisible = DailyMora.IsVisible = false;
 
             BindSources(PrimogemSources, NoPrimogemSources, snapshot.PrimogemSources, month.Total.Primogems, "#4688D5");
             BindSources(MoraSources, NoMoraSources, snapshot.MoraSources, month.Total.Mora, "#C48926");
@@ -312,7 +316,7 @@ public partial class TravelersDiaryPage : ContentPage
         CalendarSection.IsVisible = section == Section.Calendar && snapshot.Calendar is not null;
         if (CalendarSection.IsVisible && snapshot.Calendar is { } year && snapshot.Current is { } month)
         {
-            Coverage.Text = $"本地札记已覆盖 {year.CoveredDays} 天";
+            Coverage.Text = year.IncludesStarward ? year.CoverageText : $"本地札记已覆盖 {year.CoveredDays} 天";
             GemCalendar.Show(year.Primogems, year.Weeks, month.Month, snapshot.SelectedDay);
             MoraCalendar.Show(year.Mora, year.Weeks, month.Month, snapshot.SelectedDay);
         }

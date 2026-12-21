@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Services.TravelersDiary;
 
 namespace FurinaChronicle.Tests.Presentation;
 
@@ -96,6 +97,40 @@ public sealed class DiaryCalendarTests
         var map = DiaryCalendarYear.FromMonths(2026, [a, b]).Mora;
         Assert.Equal(2m * long.MaxValue, map.TotalAmount);
         Assert.Equal(5, map.Days[0].IntensityLevel);
+    }
+
+    [Fact]
+    public void ImportedCoverageAndMarkdownUseOnlyRecordedIncomeWithoutFillingDailyComparisons()
+    {
+        var imported = new DateTimeOffset(2024, 3, 5, 10, 0, 0, TimeSpan.FromHours(8));
+        var month = DiaryMonth.FromStarward(2024, 1, new(10, 500), new(20, 2000), 0, -50, -75,
+            [new(1, "活动", 10, 100)],
+            [new(DiaryCurrency.Primogems, 1, "活动", 10, new(2024, 1, 5, 23, 55, 0)),
+             new(DiaryCurrency.Mora, 2, "任务", 500, new(2024, 1, 8, 0, 10, 0))], imported);
+        var year = DiaryCalendarYear.FromMonths(2024, [month, Month(2, new(2024, 2, 1))]);
+
+        Assert.True(year.IncludesStarward);
+        Assert.Contains("Starward", year.CoverageText);
+        Assert.Equal(3, year.CoveredDays);
+        Assert.Equal(2, year.Primogems.CoveredDays);
+        Assert.Equal(2, year.Mora.CoveredDays);
+        Assert.False(year.Primogems.Days[0].IsCovered);
+        Assert.Equal(10, year.Primogems.Days[4].Amount);
+        Assert.False(year.Mora.Days[4].IsCovered);
+        Assert.False(year.Primogems.Days[7].IsCovered);
+        Assert.Equal(500, year.Mora.Days[7].Amount);
+        Assert.Equal(0, year.Mora.Days[31].IntensityLevel);
+        Assert.Throws<InvalidDataException>(() => DiaryCalendarYear.FromMonths(2024, [month, month]));
+
+        string report = DiaryReport.ToMarkdown(month, "档案", "测试", "米游社");
+        Assert.Contains("来源 Starward", report);
+        Assert.Contains($"导入时间 {imported:O}", report);
+        Assert.Contains("统计日和原始采集时间未知", report);
+        Assert.DoesNotContain("米游社", report);
+        Assert.DoesNotContain("0001-01-01", report);
+        Assert.DoesNotContain("| 当日 |", report);
+        Assert.DoesNotContain("| 前日 |", report);
+        Assert.Contains("2024-01-05 23:55:00", report);
     }
 
     [Fact]

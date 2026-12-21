@@ -27,6 +27,7 @@ public sealed record DiaryCalendarHeatmap(
 {
     public string CurrencyName => Currency == DiaryCurrency.Primogems ? "原石" : "摩拉";
     public decimal TotalAmount { get; } = Days.Sum(day => (decimal)day.Amount);
+    public int CoveredDays { get; } = Days.Count(day => day.IsCovered);
     public int ActiveDays { get; } = Days.Count(day => day.Count > 0);
     public int TotalEntries { get; } = Days.Sum(day => day.Count);
 
@@ -52,7 +53,11 @@ public sealed record DiaryCalendarYear(
     int Year, DiaryCalendarHeatmap Primogems, DiaryCalendarHeatmap Mora)
 {
     public int Weeks => Primogems.Days[^1].Week + 1;
-    public int CoveredDays { get; } = Primogems.Days.Count(day => day.IsCovered);
+    public int CoveredDays { get; } = Primogems.Days.Zip(Mora.Days).Count(d => d.First.IsCovered || d.Second.IsCovered);
+    public bool IncludesStarward { get; private init; }
+    public string CoverageText => IncludesStarward
+        ? $"原石覆盖 {Primogems.CoveredDays} 天 · 摩拉覆盖 {Mora.CoveredDays} 天。Starward 仅覆盖各自有明细的日期。"
+        : $"已覆盖 {CoveredDays} 天";
 
     public static DiaryCalendarYear FromMonths(int year, IEnumerable<DiaryMonth> months)
     {
@@ -60,15 +65,22 @@ public sealed record DiaryCalendarYear(
         int length = DateTime.IsLeapYear(year) ? 366 : 365;
         int shift = ((int)first.DayOfWeek + 6) % 7;
         var covered = new bool[length];
+        var seen = new HashSet<int>();
+        bool includesStarward = false;
         var gems = new (long Amount, int Count)[length];
         var mora = new (long Amount, int Count)[length];
         foreach (var month in months.Where(m => m.Year == year))
         {
             if (!month.IsComplete()) throw new InvalidDataException("札记月报校验失败。");
-            int start = new DateOnly(year, month.Month, 1).DayOfYear - 1;
-            if (covered[start]) throw new InvalidDataException("同一账号的札记月份重复。");
-            int days = month.IsCurrentMonth ? month.AsOf.Day : DateTime.DaysInMonth(year, month.Month);
-            Array.Fill(covered, true, start, days);
+            if (!seen.Add(month.Month)) throw new InvalidDataException("同一账号的札记月份重复。");
+            if (month.StarwardImportedAt.HasValue)
+                includesStarward = true;
+            else
+            {
+                int start = new DateOnly(year, month.Month, 1).DayOfYear - 1;
+                int days = month.IsCurrentMonth ? month.AsOf.Day : DateTime.DaysInMonth(year, month.Month);
+                Array.Fill(covered, true, start, days);
+            }
             // Equal entries may be distinct awards. Never infer daily totals from the comparison fields.
             foreach (var entry in month.Entries)
             {
@@ -79,7 +91,8 @@ public sealed record DiaryCalendarYear(
             }
         }
 
-        return new(year, Build(DiaryCurrency.Primogems, gems), Build(DiaryCurrency.Mora, mora));
+        return new(year, Build(DiaryCurrency.Primogems, gems), Build(DiaryCurrency.Mora, mora))
+        { IncludesStarward = includesStarward };
 
         DiaryCalendarHeatmap Build(DiaryCurrency currency, (long Amount, int Count)[] totals)
         {
@@ -88,7 +101,7 @@ public sealed record DiaryCalendarYear(
             for (int i = 0; i < length; i++)
             {
                 var (amount, count) = totals[i];
-                int level = !covered[i] ? -1 : amount == 0 ? 0 : (int)Math.Ceiling(5m * amount / peak);
+                int level = count > 0 ? (int)Math.Ceiling(5m * amount / peak) : covered[i] ? 0 : -1;
                 cells[i] = new(first.AddDays(i), (shift + i) / 7, currency, amount, count, level);
             }
             return new(currency, cells, peak);
