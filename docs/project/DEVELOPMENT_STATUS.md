@@ -1,0 +1,54 @@
+# 开发进度
+
+更新于 2026-12-23。**当前处于 Phase 11，版本为 `0.11.0`**。[Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。进入本阶段不改变主库或文件格式。
+
+[Phase 10](PHASE_10_EXIT_REVIEW.md) 已于 2026-11-12 关闭。Phase 11 的成就记录、UIAF 交换和挑战深化已有交付，旅行者札记提前实现了 [Phase 12](ROADMAP.md#phase-12背包与经济数据) 的部分范围。当前范围仍为原神。
+
+## 已能使用的功能
+
+| 领域 | 已实现 | 使用边界 |
+|---|---|---|
+| 档案与账号 | 同一角色可在不同档案保存独立副本。Windows 默认使用选定的通行证和角色，可在采集前临时改选 | 在已有档案首次采集抽卡、角色与武器、挑战或札记时，可随首批有效数据一起创建账号副本。Android 入口的前置条件见[采集流程](../architecture/DATA_ACQUISITION.md) |
+| 抽卡 | 双端分别查看原神祈愿和千星奇域颂愿，支持总览、明细、历史、日历和物品。颂愿有独立的常驻和活动保底计数 | 两个系统共享角色身份，记录、游标、物品目录和统计分开。首段从第一条可见记录起含首尾计数，间隔统计排除首段。见 [ADR 0038](../decisions/0038-genshin-odes.md) |
+| 角色与武器 | 观察历史、差异、手工获取和导出。角色详情提供属性、天赋、命座、武器和圣遗物，默认保留所有有等级的天赋 | 米游社详情与 HoYoLAB 概况的覆盖不同。已装备武器只代表装备范围。见[角色详情验收](../development/CHARACTER_DETAILS_ACCEPTANCE.md) |
+| 周期挑战 | 深境螺旋、幻想真境剧诗、幽境危战支持采集、单期详情、历史查询与交换 | 同模式检查本期和上期后批量提交。展示与统计使用同一份合格快照，不跨来源拼接。无合格记录无法证明玩家未参加。见[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据) |
+| 成就 | 双端可按系列和状态筛选，手动编辑，读入剪贴板或文件，导出 UIAF 和 Markdown。Windows 可选用独立 YaeAchievement 进程 | 未记录的条目不推定为未完成。逻辑备份保留当前状态和来源，本地更正日志留在原设备。见 [ADR 0035](../decisions/0035-achievement-records.md) |
+| 旅行者札记 | 双端按月查看原石和摩拉逐笔收入、分布、月度对比、分币种年历和每日明细，可导出整月 Markdown | 原石使用官方分类，摩拉按明细计算。保留相同奖励的重复次数，不推算支出、余额或空白日期的活动。见 [ADR 0033](../decisions/0033-travelers-diary.md) |
+| 游戏历程与 AI | 从本地事实生成可重建的时间线。可选 AI 聊天支持附件、多个供应商、三种协议和受限只读查询 | 主时间线的挑战完成节点限符合判据的深境螺旋。AI 外发需审查与授权，见[AI 架构](../architecture/AI_ANALYSIS.md) |
+
+Windows 主程序使用 WinUI 3，支持托盘、登录时自启动、启动或关闭时收起，以及保存多个原神客户端路径。[第三方导入](../../README.md#windows-第三方导入)可通过独立入口或主程序打开，按来源能力迁移胡桃、Starward 和 FufuLauncher 的记录。未绑定角色的成就档案须手动分配，同期战绩只有符合 [ADR 0037](../decisions/0037-windows-third-party-import.md) 的等价或已涵盖情况可自动跳过。Android 使用 MAUI，未提供 Windows 数据库导入器及 Yae 进程。
+
+## 数据兼容
+
+主库为 [SQLite Schema 15](../architecture/OVERVIEW.md#当前实现与目标模型)。数据库、文件和应用各自独立编号。跨设备使用文件交换，升级前保留一致备份，主库不支持降级。
+
+| 目的 | 当前写出 | 兼容和限制 |
+|---|---|---|
+| 跨应用交换 | UIGF 4.2、UIAF 1.1 | UIGF 分别使用 `hk4e` 与 `hk4e_ugc`。UIAF 也可读 1.0。标准交换不携带全部来源与本地修订 |
+| [抽卡分类包](../specifications/GACHA_PORTABLE_SUPPORT.md) | Gacha Portable 2.0（`.zip`） | 旧 1.x 只覆盖祈愿。相同原始 ID 在两套系统中可以共存 |
+| [完整逻辑备份](../specifications/ARCHIVE_V1_PROPOSED.md) | `.fca` 1.3 | 可读取 1.0～1.3。1.0 缺札记，1.0～1.1 缺成就，1.0～1.2 缺颂愿。旧包替换保留缺省领域，并阻止连带删除含相关记录的账号 |
+| [角色与武器、挑战分类包](../specifications/ARCHIVE_DOMAIN_HISTORY_SUPPORT.md) | 按字段选择所需版本，分别最高 2.1、2.4 | 完整备份中对应的必需子数据集分别最高 1.6、1.5。机器导出保留历史观察，展示仍按证据筛选 |
+
+Furina 专用格式处于内部使用阶段，尚未作为稳定格式公开发布。逻辑备份不迁移登录凭据、源设备撤销栈和缓存。单条记录、可证明连续的区间或某期战绩通过校验后，仍由玩家判断个人全部历史是否齐全。
+
+## 验证记录
+
+以下记录按实际受测版本保留。版本切换前的基线 [761145c](https://github.com/DaKang233/FurinaChronicle/commit/761145c20f2ac4b5a3a25398d959eed27529b40f) 对应 `0.10.0.446`，各项结果只覆盖表中所列场景。
+
+| 基线 | 证据 | 适用范围 |
+|---|---|---|
+| 0.10.0.362 | Windows 11 Hyper-V 全新环境实测首次安装。拒绝根证书后退出，同意后可安装并启动。卸载保留证书，重装未重复提示 | 同一 Windows 用户，使用隔离档案。行为说明见[安装与升级](UI6_RELEASE_PACKAGING.md#签名安装包) |
+| 2026-12-17 | [挑战 P0](../development/CHALLENGE_SEASON_ACCEPTANCE.md)核对国服三模式共六期，四份合格观察在重开、分类包导入与完整备份恢复后业务摘要和离线详情一致 | 另两期明确无战绩，未生成空快照 |
+| 2026-12-21 | 国服[旅行者札记](../development/OFFICIAL_API_FIELD_COVERAGE.md#旅行者札记)逐笔核平。使用 Archive 1.1 在隔离库连续恢复两轮并重开，逐笔顺序、原石官方分类、摩拉重算分布一致 | 包括同秒重复奖励，海外响应为模拟验证 |
+| 2026-12-22～23 | Windows 第三方导入用隔离副本验证重复导入、独立入口和成就归属。国服[颂愿](../development/OFFICIAL_API_FIELD_COVERAGE.md#原神颂愿)验证常驻多页和活动空页 | 第三方档案可提供官方窗口外的事实，不能据此推断此前所有抽卡均已记录 |
+| 761145c | [构建与测试](https://github.com/DaKang233/FurinaChronicle/actions/runs/51147927286)及[版权头检查](https://github.com/DaKang233/FurinaChronicle/actions/runs/51147927246)通过。本地 Release 测试 2,019 项通过，失败和跳过均为零 | CI 构建 WinUI x64 和 Android Release APK。普通分支 APK 使用开发签名 |
+| 761145c | [源码生成 P0](../architecture/SOURCE_GENERATION.md)完成。10 种启动配置静态对照未发现绑定差异。关闭 JSON 默认反射回退后，14 项公开元数据检查通过 | 只覆盖已迁移的 Snap.Metadata 与提瓦特小助手读取路径 |
+| 761145c | Windows 签名版以 1024、1400 DIP 和深浅主题验证抽卡页，另验账号与角色选择、成就编辑和导出。安装包和 7 个应用文件签名通过 | 使用隔离档案。此轮未重跑首次安装、卸载重装或真实游戏采集 |
+| 761145c | Android API 36 模拟器从本地 Debug 包导入 15 条合成 UIGF，颂愿 13 条、祈愿 2 条。明细与历史计数一致，重启仍为 15 条，能打开登录管理页 | 未在此轮使用真实登录、实体设备或 CI 的 Release 包 |
+
+## 建议的后续顺序
+
+1. **补齐数据证据。** 按[字段缺口](../development/OFFICIAL_API_FIELD_COVERAGE.md#已核对的入口)补齐祈愿响应校验，核对非空活动颂愿、联机危战和海外分支。按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 清理 AI 资料里仍输出的通用置信等级。
+2. **验证新格式互通。** 用包含祈愿与颂愿同号记录、手动成就、札记重复明细及完整挑战的样本，做 Windows 与 Android 真机双向文件往返。核对重开、再次导出、重复导入和旧包替换保护。[Phase 8C](PHASE_8C_EXIT_REVIEW.md) 的实机结果只覆盖当时的版本。
+3. **继续减少重复代码。** 按[源码生成 P1](../architecture/SOURCE_GENERATION.md#优先级)先统一离线资源名和读取入口，再建立服区映射兼容样本。保留各协议独立的身份与校验规则。
+4. **推进后续领域。** 成就历史浏览、重要成就分类和时间线接入仍待完善。背包快照与差异、便签和游玩会话尚未交付，范围见[路线图](ROADMAP.md)。可选 AI 协议的人工补测见[验收记录](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md#人工补测)。

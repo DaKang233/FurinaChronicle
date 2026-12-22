@@ -33,7 +33,6 @@
 | D27 | 纯抓取时间或批次刷新不产生业务 Revision；不可逆删除使用不含事实内容的本地 Tombstone 哈希，显式重引入通过版本化确认停用抑制 | Accepted | ADR 0013，维护者确认 |
 | D28 | 8B.4 的刷新 Tombstone 采用抑制命中并继续其余记录；UIGF 补空生成 Revision、非空差异冲突；父实体删除按本地副本范围 purge；显式重引入的 Undo 恢复原活动 Tombstone | Accepted | ADR 0014，维护者确认 |
 | D29 | 抽卡页统一全量导入模式作用于刷新、UIGF／小助手、兼容 JSON 和 Portable；只覆盖来源明确包含的同记录，不删除来源缺失记录，且覆盖必须保留 Revision／Undo 与既有 Tombstone 安全语义 | Accepted | ADR 0015，维护者确认 |
-
 | D30 | 角色／武器观察分别声明集合与字段完整度；无实例 ID 武器保存类型汇总；手工 Week 为周一 UTC+8 `[start,end)`；Portable 携带观察与事实修订但不迁移本机 Undo/Tombstone | Accepted | ADR 0016，维护者确认 |
 | D31 | 三类挑战一次刷新取齐每期实际战绩，同模式双期原子提交。只展示和分析合格快照。保留稳定引用、相邻判重、可信 A→B→A、迟到与同刻冲突规则及旧观察 | Accepted | [ADR 0017](0017-challenge-observation-history.md)、ADR 0032，2026-12-17 修订 |
 | D32 | Chronicle 使用有界不可变 generation；新增事实不污染旧快照，纠正／删除／Undo／purge 使旧游标显式失效；全无时间事实进入 Undated | Accepted | ADR 0018，维护者确认 |

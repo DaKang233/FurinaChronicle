@@ -1,6 +1,6 @@
 # 路线图
 
-状态：Target
+**当前阶段为 Phase 11，版本为 `0.11.0 / 11.0`。** 路线图按领域安排工作。已交付功能、平台差异、版本和验收证据集中在[开发进度](DEVELOPMENT_STATUS.md)。下文已关闭阶段的数字对应当期基线。
 
 路线图服务“本地优先的原神个人历史档案工具”，遵循领域自治、数据优先、开放导出、Chronicle 派生。每个领域先独立保存、查询、查看历史和导出，再决定哪些事实参与 Chronicle；不为未来同步提前建设通用框架。
 
@@ -19,7 +19,7 @@
 - 8B.4 保持 Gacha 独立能力并适配共享基础；8B.5 提前建立角色/武器和挑战的独立窄纵切，允许 fixture 输入，不要求完整 UI/API。
 - 8B.6 在领域独立保存、查询和导出后验证 Chronicle 消费；8B.7 汇总迁移、平台和回归门槛。
 - 具体字段、领域 Schema 和 Chronicle 查询细节在对应工作包首次持久化/公开使用前冻结，详见 [Phase 8B 实施计划](PHASE_8B_PLAN.md)。完整 Archive 和未来 Sync 不阻塞当前领域。
-- 当前状态：Closed（2026-10-23）。主数据库为 Schema 7；角色／武器状态、手工获取和首批深境螺旋保持独立能力，并由可重建 Chronicle generation 提供账号／档案 Profile、稳定分页与服务级 Markdown。100k 合成 Gacha 宿主压力已通过；Android 隔离新库和新领域 Windows↔Android 双向文件流程已完成实际验收。Windows 历史库以自动化精确迁移加真实 pre-Schema-7 数据库自然升级结果的组合证据关闭，升级前精确版本未捕获的限制永久保留。内部 Portable 已验证互通但仍未公开发布。
+- 2026-10-23 关闭，当时主库为 Schema 7。100k 合成抽卡宿主压力、Android 隔离新库和新领域双端文件流程均已验证。Windows 真实旧库升级前的精确版本未捕获，详见 [Phase 8B 退出评审](PHASE_8B_EXIT_REVIEW.md)。
 
 ## Phase 8C：首个跨端闭环
 
@@ -49,14 +49,20 @@
 
 ## Phase 11：成就与领域深化
 
-- UIAF 导入、导出及成就档案。
-- 独立成就历史查询、可读导出和重要成就分类目录，目录在本领域实施前冻结。
-- 根据真实采集结果补齐挑战版本差异、历史展示和 Chronicle 聚合。
+2026-12-23 确认进入本阶段。阶段进行中，以下工作按实际交付记录，包含版本切换前已经合入的功能。
+
+| 工作 | 已交付 | 待完成或验证 |
+|---|---|---|
+| [成就记录](../decisions/0035-achievement-records.md) | 系列目录与图标、筛选、手动更正、UIAF 读写、Markdown、Windows 可选 Yae 采集和 [Archive 成就备份](../decisions/0036-achievement-archive.md) | 独立更正历史查询、重要成就分类规则和正式 Chronicle 接入 |
+| [挑战整期证据](../development/CHALLENGE_SEASON_ACCEPTANCE.md) | 三模式单期校验、按模式提交双期、历史详情、离线重开和交换。第三方同一期差异按 [ADR 0037](../decisions/0037-windows-third-party-import.md) 处理 | 国际服及危战联机等未覆盖分支。剧诗与危战尚无主时间线完成节点 |
+| [祈愿与颂愿](../decisions/0038-genshin-odes.md) | 双系统采集、分析、元数据、UIGF 4.2、抽卡分类包 2.0 和全备份 1.3 | 补齐祈愿字段核验、颂愿活动池非空真实响应和新版文件的跨端实机验证 |
+| 平台与导入 | Windows 已接入通行证和角色默认选择、第三方数据库导入、托盘、自启动、游戏路径及签名安装程序 | Android 采集入口仍有不同前置条件，见[平台说明](../architecture/DATA_ACQUISITION.md) |
+| [源码生成与共享注册](../architecture/SOURCE_GENERATION.md) | P0 完成。统一卡池静态映射、公开元数据 JSON 类型信息及 39 项等价服务注册 | P1 建议先处理离线资源入口，再评估服区映射 |
 
 ## Phase 12：背包与经济数据
 
-- 背包快照和差异。
-- [旅行者札记](../decisions/0033-travelers-diary.md)已支持原石、摩拉收入的逐月采集、离线明细、来源分布、月度对比、分币种年度收入日历、按日查看明细、Markdown 导出及 [Archive 1.1 备份恢复](../decisions/0034-travelers-diary-archive.md)。官方未提供的支出与余额不作推算。
+- 背包快照、差异和第三方背包导入尚未实施。已装备武器与圣遗物只覆盖角色装备。
+- 提前交付的[旅行者札记](../decisions/0033-travelers-diary.md)已支持原石、摩拉收入的逐月采集、离线明细、来源分布、月度对比、分币种年度收入日历、按日查看明细、Markdown 导出及[自 Archive 1.1 起的备份恢复](../decisions/0034-travelers-diary-archive.md)。官方未提供的支出与余额不作推算。
 - 独立查询、统计、历史比较和开放导出；不要求全部快照或流水进入 Chronicle。
 
 ## Phase 13：便签与游玩会话

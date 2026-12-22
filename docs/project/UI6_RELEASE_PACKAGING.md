@@ -13,12 +13,11 @@ Windows 的默认产品入口是独立 WinUI 3 宿主 `FurinaChronicle.Windows`�
 
 Windows 界面的默认字体是 [Noto Sans SC](https://github.com/google/fonts/tree/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc)。仓库在 `assets/fonts/NotoSansSC/` 保留 Google Fonts 的可变字重字体和 SIL OFL 1.1 许可证，仅将文件名改为 `NotoSansSC-Variable.ttf`。WinUI 从 `Assets/Fonts/` 加载字体，许可证位于 `Licenses/NotoSansSC-OFL.txt`。安装版与便携版均不注册系统字体。发布脚本校验两个文件与源文件一致。兼容宿主只在 Windows 目标打包该字体，Android 沿用 Open Sans。
 
-决定与约束见 [UI-6 生产切换评审](UI6_PRODUCTION_SWITCH_REVIEW.md)；生产库就地使用、凭据重新授权、
-单实例与旧宿主检测、备份与回退验收完成前，不得把默认行为切换到生产目录。
+同库接管与兼容宿主的决定见 [UI-6 生产切换评审](UI6_PRODUCTION_SWITCH_REVIEW.md)末尾修订。调试时需要隔离档案，请在启动前显式设置 `FURINA_UI1_DIRECTORY`。
 
 ## 窗口和系统托盘
 
-主窗口就绪后，单击托盘图标或在图标上按 Enter 可恢复原窗口。右键菜单可以显示或隐藏窗口，也可直接打开抽卡记录、周期挑战、旅行者札记和设置。若看不到图标，请先展开任务栏的隐藏图标。
+主窗口就绪后，单击托盘图标或在图标上按 Enter 可恢复原窗口。右键菜单可以显示或隐藏窗口，也可直接打开抽卡记录、周期挑战、旅行者札记、成就记录和设置。若看不到图标，请先展开任务栏的隐藏图标。
 
 默认关闭窗口会退出程序。「设置」中的「关闭窗口时收起到系统托盘」仅保存在本机，不随档案迁移。收起后会话和当前页面保留，最小化仍使用任务栏。再次启动同一数据目录的程序也会唤醒已有窗口。更新、卸载或切换至旧宿主前，从托盘菜单选择「退出」并等待进程结束。抽卡刷新期间保持关闭保护。
 
@@ -38,7 +37,7 @@ pwsh -File .\eng\Publish-WinUI.ps1 -OutputDirectory .\artifacts\windows-winui\wi
 → 生成 `BUILD-INFO.txt`（版本/提交/运行时/隔离说明）与 `SHA256SUMS.txt` → 可选压缩为 zip。
 版本号来自 `Version.props`，发布构建必须使用可靠版本（`FurinaRequireReliableVersion=true`）。
 
-Windows CI 只产出一个 artifact：`FurinaChronicle-windows-win-x64-<commit>`（WinUI）；旧 MAUI 宿主仅保留源码供本地兼容性构建。
+Windows CI 的 `FurinaChronicle-windows-win-x64-<commit>` 同时包含主程序 `FurinaChronicle.Windows.exe` 和第三方导入入口 `FurinaChronicle.Importer.exe`。两个入口使用同一份 WinUI 宿主。旧 MAUI 宿主仅保留源码供本地兼容性构建。
 
 ## 签名安装包
 
@@ -63,7 +62,7 @@ Windows CI 只产出一个 artifact：`FurinaChronicle-windows-win-x64-<commit>`
 
 `$publicDirectory` 需要包含 `Dakang233-Root-CA.cer`、`Dakang233-Code-Signing-Issuing-CA-01.cer` 和 `Dakang233-FurinaChronicle-Windows.cer`。外部签名命令接受一个 PE 文件路径（包括 NSIS 生成的临时卸载程序），用 Windows 终端证书原地签名，嵌入中间证书，验证成功后返回 0。私钥由本机签名服务或命令管理，不能放进发布目录或仓库。
 
-脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途，随后签名入口程序、五个项目 DLL、安装程序及卸载程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
+脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途。签名主程序和五个项目 DLL 后，将已签名主程序复制到导入入口，再签名卸载与安装程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
 
 ## 安装与升级
 
@@ -71,10 +70,9 @@ Windows CI 只产出一个 artifact：`FurinaChronicle-windows-win-x64-<commit>`
 
 解压版使用以下流程。
 
-1. 将 zip 解压到独立版本目录（例如 `FurinaChronicle\0.10.0\`），不要覆盖正在运行的目录；
-2. 运行 `FurinaChronicle.Windows.exe`；
-3. 升级时保留旧版本目录一个发布周期，出现问题时可直接回退；
-4. 数据目录独立于程序目录；升级/回退不移动数据目录，迁移只在用户确认时发生。
+1. 退出两个入口，将 ZIP 解压到独立版本目录，升级前保留数据库一致备份。
+2. 运行 `FurinaChronicle.Windows.exe`。数据目录独立于程序目录，已知的主库升级由初始化流程执行。
+3. 保留旧版本目录。只有支持当前数据库版本的宿主才能继续打开该库。替换程序文件不会降级数据库。
 
 ## 首次启动与生产数据（同一数据库）
 
@@ -84,7 +82,7 @@ WinUI 宿主直接使用与旧 MAUI Windows 宿主**相同的生产数据库文�
 2. 首次使用现有生产库：只读校验（application_id / Schema / `quick_check`）→ **强制备份**到生产数据目录 → 写脱敏接管标记 → 以同一数据库启动；失败不写标记、不修改原库；
 3. 无现有生产库时按 MAUI 语义初始化新库（不播种合成数据）；
 4. 凭据不迁移：用户在新宿主“登录账号”重新授权；
-5. 回退：关闭 WinUI，继续使用旧 MAUI 宿主（同一数据库）；备份与接管标记保留。
+5. 切换到兼容宿主前，关闭 WinUI 并确认该宿主支持当前 Schema。备份与接管标记保留。
 6. **单库单写者**：两套 Windows 宿主在启动时独占同一数据库的 `.initialize.lock`。
    WinUI 保留旧版 MAUI 进程检测。遇到占用时关闭当前宿主，再启动另一宿主。
 
@@ -109,6 +107,5 @@ WinUI 宿主直接使用与旧 MAUI Windows 宿主**相同的生产数据库文�
   由用户确认后原子提交。分类导出支持 Portable JSON 与 Markdown。
 - “登录账号”支持米游社扫码、Cookie、短信验证码及 HoYoLAB 账号密码登录。
   凭据保存在当前 Windows 用户的加密存储中，首次使用 WinUI 时重新登录。
-- “角色与武器”和“周期挑战”提供主动采集入口。采集针对页面选定的档案账号，
-  服务会校验通行证与角色的关系。显示元数据使用 Snap.Metadata 与现有缓存回退。
-- Scoped Replace 恢复点仍只提供摘要。真实登录、需交互安全验证和官方采集成功路径待授权账号验收。
+- 在线采集默认使用「登录账号」中选择的通行证与角色，在当前档案定位账号副本。可在设置开启每次临时选择。见[采集规则](../architecture/DATA_ACQUISITION.md#windows-通行证与采集目标)。
+- Scoped Replace 恢复点仍只提供摘要。国服真实采集及待补证的分支见[官方接口核查](../development/OFFICIAL_API_FIELD_COVERAGE.md)。

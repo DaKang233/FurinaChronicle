@@ -2,6 +2,13 @@
 
 本目录是 FurinaChronicle 产品边界、数据语义和开发约束的规范来源。
 
+## 当前开发
+
+- [开发进度与验收范围](project/DEVELOPMENT_STATUS.md)汇总 Phase 11 正在推进的工作、已交付功能、平台差异和后续建议。
+- [格式与兼容说明](specifications/README.md)列出抽卡、角色与武器、挑战、成就、札记和完整逻辑备份的版本。
+- [官方接口字段覆盖](development/OFFICIAL_API_FIELD_COVERAGE.md)、[挑战整期验收](development/CHALLENGE_SEASON_ACCEPTANCE.md)和[角色详情验收](development/CHARACTER_DETAILS_ACCEPTANCE.md)分别记录真实来源与模拟测试的覆盖范围。
+- [源码生成与共享注册](architecture/SOURCE_GENERATION.md)解释哪些映射由编译器生成，哪些平台差异需要保留。
+
 ## 项目
 
 - [项目宪章](project/PROJECT_CHARTER.md)
@@ -15,6 +22,10 @@
 - [Phase 8C 实施计划](project/PHASE_8C_PLAN.md)
 - [Phase 8C 实施与交接](project/PHASE_8C_IMPLEMENTATION.md)
 - [Phase 8C 退出评审](project/PHASE_8C_EXIT_REVIEW.md)
+- [Phase 9 采集实施记录](project/PHASE_9_COLLECTION_IMPLEMENTATION.md)
+- [Phase 9 退出评审](project/PHASE_9_EXIT_REVIEW.md)
+- [Phase 10 实施记录](project/PHASE_10_PLAN.md)
+- [Phase 10 退出评审](project/PHASE_10_EXIT_REVIEW.md)
 - [UI 重构实施记录（UI-3/UI-4/UI-5）](project/UI_REDESIGN_UI3_IMPLEMENTATION.md)
 - [UI-4 管理闭环实施记录](project/UI_REDESIGN_UI4_IMPLEMENTATION.md)
 - [UI-5 领域页实施记录](project/UI_REDESIGN_UI5_IMPLEMENTATION.md)
@@ -58,6 +69,7 @@
 - [三种 AI 协议及全局提示词/工具验收](development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md)
 - [Chronicle 时间线](architecture/CHRONICLE_TIMELINE.md)
 - [页面选择状态与跨页刷新](architecture/PRESENTATION_SELECTION_STATE.md)
+- [Windows 抽卡展示](architecture/WINUI_GACHA_PRESENTATION.md)、[选择与筛选](architecture/WINUI_GACHA_SELECTION.md)、[导出](architecture/WINUI_GACHA_EXPORT.md)与[提瓦特小助手导入](architecture/WINUI_TEYVAT_HELPER_IMPORT.md)
 
 ## 决策与开发
 

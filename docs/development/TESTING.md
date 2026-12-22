@@ -133,7 +133,7 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 
 - 为同一账号准备跨年、闰日、未采集月、采集时未结束的月份和整月零收入样本。逐项核对原石和摩拉的覆盖范围、合计、收入天数、笔数和单日最高金额。确认两图各自分级，未覆盖和零收入可区分。
 - 在官方当地时间午夜前后分别放入明细，同一秒放入多笔相同奖励。切换设备时区后仍按原日期分组。按日查看超过一页的记录，核对翻页、切换币种、来源筛选和清除日期。整月 Markdown 应保留筛选之外的明细。
-- 依次切换年份、月份和同 UID 的其他档案，检查图表及日期条件。重采后检查月报替换，数据库重开及 Archive 1.1 往返后逐日比较两种货币的金额、笔数和覆盖状态。
+- 依次切换年份、月份和同 UID 的其他档案，检查图表及日期条件。重采后检查月报替换，数据库重开及 Archive 1.3 往返后逐日比较两种货币的金额、笔数和覆盖状态。另测 1.1、1.2 旧包读取和 1.0 未覆盖札记时的保留规则。
 - Windows 验证悬停提示、点击、窄窗口和深浅主题。Android 验证横向滑动、点按和按日期选择，确认两端图标和币种对应。
 
 回归入口包括 `DiaryCalendarTests`、`TravelersDiaryHistoryTests` 和 `ArchiveSemanticComparerTests.SelectedArchivePreservesEachRewardAndDistributionAcrossTwoReopenedDatabases`。
@@ -200,7 +200,20 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 ./eng/windows/Test-WindowsAchievements.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
 ~~~
 
-重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.2 的兼容性。Android 另用隔离模拟器验证成就列表和编辑。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
+重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.3 的兼容性。Android 另用隔离模拟器验证成就列表和编辑。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
+
+## 双系统抽卡与 Windows 采集选择
+
+在独立 WinUI 发布目录使用合成档案。验证默认选择、临时切换、取消不改变默认值、重开恢复，以及祈愿和颂愿的五个视图与首段计数。
+
+~~~powershell
+$exe = './artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe'
+./eng/windows/Test-WindowsPassportSelection.ps1 -Executable $exe
+./eng/windows/Test-WindowsGachaSystems.ps1 -Executable $exe -Theme Light
+./eng/windows/Test-WindowsGachaSystems.ps1 -Executable $exe -Theme Dark
+~~~
+
+另用合成数据核对 UIGF 4.2、抽卡分类 ZIP 2.0 和全备份 1.3 在两系统同号时的导入、重开、重复导入和再次导出。确认首段展示含第一抽，间隔统计逐账号逐池排除首段。实机文件交换与单机测试分开记录，见[当前证据](../project/DEVELOPMENT_STATUS.md#验证记录)。
 
 ## 源码生成
 

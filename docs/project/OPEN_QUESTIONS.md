@@ -1,6 +1,13 @@
 # 待确认事项
 
-状态：当前没有阻塞 Phase 8B.0 的产品方向确认项；工作包契约尚须按实施时点冻结
+当前为 [Phase 11](DEVELOPMENT_STATUS.md)。本页区分需要另行决定的规则、已有决定和验收留项。
+
+## 当前待定规则
+
+- **重要成就与游戏历程** 已有普通成就目录、系列和手动记录。哪些成就属于重要节点、如何维护版本化分类、缺失完成时间如何进入主时间线，仍待确定。沿用 [ADR 0035](../decisions/0035-achievement-records.md)，未标明重要性的成就不自动进入主时间线。
+- **主库恢复点回切** 限定范围替换前已建立本机恢复点。真正切回主库时如何确认、处理回切之后的数据和保障失败安全，仍需单独决策，见 [ADR 0023](../decisions/0023-scoped-archive-replace-and-recovery-point.md)。
+
+祈愿字段核验、新格式跨设备往返等属于[待验证工作](DEVELOPMENT_STATUS.md#建议的后续顺序)。既有身份、覆盖范围与旧包保护规则继续有效。
 
 ## 当前确认项与实施边界
 
@@ -10,7 +17,7 @@
 
 [身份模型](../architecture/IDENTITY_MODEL.md) 已由维护者接受。档案内副本、共享身份、自然身份组成和导入重映射规则不再开放。规范 `GameBiz`/Server 编码、固定命名空间 UUID v5、旧占位账号 `Unresolved` 迁移以及共享枚举与时间精度已于 2026-10-05 确认。覆盖范围和置信度的使用以 2026-12-17 修订的 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 为准。
 
-当前 Schema 11 及后续版本不提供数据库降级。项目目前尚未公开发布，只能保证实施未来版本保护之后的客户端遇到更高 Schema 时拒绝写入，不能追溯保证此前内部客户端的数据库行为。不得为了回开旧版而删除新表或重建数据库；发布升级前必须制作 SQLite 一致备份，不能在 WAL 活动时只复制主文件。
+当前主库为 [Schema 15](../architecture/OVERVIEW.md#当前实现与目标模型)，不提供数据库降级。只有实施未来版本保护之后的客户端才有遇到更高 Schema 拒绝写入的保证。不得为了回开旧版而删除新表或重建数据库。发布升级前必须制作 SQLite 一致备份，不能在 WAL 活动时只复制主文件。
 
 8B.4 的刷新抑制、UIGF 补空／冲突、新父实体导入 Undo 边界、人工纠正来源、
 父实体删除范围、Unresolved purge 以及重引入 Undo 已由维护者确认，并记录在
@@ -28,11 +35,9 @@
 
 具体退出条件和门槛由 [Phase 8B 实施计划](PHASE_8B_PLAN.md) 定义。未知版本保护是新增 Schema 前的硬要求，不能由阶段末验收替代。
 
-## 下放到对应工作包的契约与待确认项
+## 已有契约与后续适用范围
 
-以下是尚未闭合的实施问题，不是整个 8B.0 的产品方向 blocker。必须在首次影响持久化/公开格式或对应产品行为前闭合；fixture 无法给出可靠答案、或选择会改变 Accepted 用户语义时，提交维护者确认，不由 Agent 静默决定。
-
-| 项目 | 责任工作包 / 冻结时点 | 尚需明确 |
+| 项目 | 首次实施阶段 | 已有决定或后续扩展 |
 |---|---|---|
 | 首个领域 Dataset | 8B.2 / 发布门槛 | ADR 0012、Codec、Schema、示例、兼容测试、真实数据库 A→B→再导出 fixture、Windows/Android Release 编译及维护者双端真实文件流程均已完成；格式仍未公开发布 |
 | Revision/OperationHistory | 8B.3，持久化前 | 已由 ADR 0013 与 Phase 8B.3 实施契约闭合；后续只在引入外部附件或 Revision 清理策略时新增决策 |
@@ -42,9 +47,10 @@
 | 获取序号和五星间隔 | 8B.6 | ADR 0018 已接受：必须标明 Known／Unknown／Ambiguous 与适用范围；无覆盖证明不宣称真实首次、满命或 ExactPity |
 | Chronicle 子系统 | 8B.6 | ADR 0018 已接受：本地稳定 EntryId、Undated、有界 generation、严格游标绑定，以及纠正／Undo／删除后的显式失效 |
 | 完整 Archive | 8C | ADR 0021／0022／0023 已接受。双端文件和中断恢复功能验收已关闭，Archive v1 保持 internal / unpublished。资源测量留项见 [8C.7 退出评审](PHASE_8C_EXIT_REVIEW.md)。主库恢复点回切需独立决策 |
-| 重要成就元数据 | 成就及其 Chronicle 节点实施前 | 版本、分类键、来源及实际目录；8B 仅需虚构过滤 fixture |
+| 成就与札记 | Phase 11 及提前实施的经济数据 | [ADR 0033～0036](../decisions/README.md) 已明确收入、成就和逻辑备份。重要成就分类仍见本页待定规则 |
+| 祈愿与颂愿 | Phase 11 | [ADR 0038](../decisions/0038-genshin-odes.md) 确定系统隔离、首段计数、分类包 2.0 和全备份 1.3 的兼容策略 |
 
-Week 已由 ADR 0016 固定为周一 UTC+8 `[start,end)`；Chronicle 分页失效、获取证据退化和首批深境螺旋完成条件已由 ADR 0018／0019 闭合。未实施挑战模式、真实重要成就目录和完整 Archive 仍按各自实施时点冻结。
+三类周期挑战均已接入。整期展示与双期提交按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 和[挑战历史规范](../specifications/CHALLENGE_HISTORY_V1.md)执行。挑战观察进入领域时间线与生成主时间线完成节点各有独立条件。
 
 ## Phase 8C.0 已确认决定
 

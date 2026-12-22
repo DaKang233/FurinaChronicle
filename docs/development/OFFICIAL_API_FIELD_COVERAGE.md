@@ -120,13 +120,17 @@
 
 ## 已核对的入口
 
+2026-12-23 补记了札记与颂愿。以下真实样本覆盖国服相应分支，版本和平台边界见[开发进度](../project/DEVELOPMENT_STATUS.md)。
+
 | 路径 | 当前证据 | 下一步／验收缺口 |
 |---|---|---|
 | 米游社角色列表、详情及养成计算器 | 已加入强类型 Response、未知字段拒绝、角色 ID 集校验、不可变快照和便携保真机制。计算器有界分页按角色 ID 提供突破补充证据。 | 已有国服真实样例验收，其他版本和分支仍需补证。已装备武器汇总只覆盖装备。HoYoLAB 沿用概况采集。 |
 | `MiYouSheSpiralAbyssResponseReader.cs` | 国服两期均通过新读取器，覆盖纯免打、免打后实战、无楼层和楼层结算秒数占位 | 未实测全部低层、零星、未解锁和国际服分支 |
 | `MiYouSheRoleCombatResponseReader.cs` | 国服两期均通过新读取器，含普通幕和同幕号两次圣牌挑战。实测摘要与详情的四项计数可不同，已分开承载 | 未实测全部隐藏表现、无详情及国际服分支 |
 | `MiYouSheHardChallengeResponseReader.cs` | 国服两期均通过新读取器，覆盖单人三关及联机明确无成绩 | 联机有战绩、双分支均有战绩和国际服仍需实测 |
-| `src/FurinaChronicle.Infrastructure/Gacha/Refreshing/MiHoYoGachaLogClient.cs` | 祈愿和颂愿均拒绝缺 data/list 的成功响应。颂愿字段见上表，祈愿仍仅读取指定字段 | 对照祈愿正式响应记录和分页／控制字段，补齐全字段校验及后续字段承载 |
+| [旅行者札记](#旅行者札记) | 国服三个可查月份，原石和摩拉逐笔核平，重复明细在重开后仍保留 | 海外响应及未出现的可选字段仍需实测 |
+| `getBeyondGachaLog` | [原神颂愿](#原神颂愿)常驻多页、末页和活动空页已在国服核对 | 非空活动响应和国际服尚无真实样本覆盖 |
+| `getGachaLog` | 祈愿拒绝缺 data/list 的成功响应，仍仅读取指定字段 | 对照祈愿正式响应记录和分页、控制字段，补齐全字段校验及后续字段承载 |
 
 此表不宣称已审计全部官方接口。后续涉及其他游戏数据、账号资料或公共元数据的接入同样遵守 ADR 0032；登录／验证／凭据响应仍由安全适配器处理，秘密不能因全字段要求进入游戏事实或公开导出。
 
@@ -134,7 +138,7 @@
 
 1. **提交前复核。** `CollectChallengeMode`、`CollectSpiralAbyss` 使用 Core 的[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据)复核每份快照。单个模式的本轮检查完成后一次提交。缺少必要明细返回 `IncompleteSeason`，结构不兼容或字段冲突受控拒绝，既有观察不被改写。
 2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战 2.4 和 Archive 必需挑战子数据集往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
-3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选，Chronicle 投影版本 2 排除旧缓存。原始历史和机器导出保留未通过展示判据的观察。
+3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，[当前投影版本](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)为 3。原始历史和机器导出保留未通过展示判据的观察。
 4. **让证据决定结论。** 现有四类 Chronicle Contributor 均写入 `DataConfidence.Unknown`，界面隐藏该值，AI 仍将其写进资料。优先复用 `ChronicleEvidence`，去掉固定评级输出。拆分抽卡区间和全途径获取的覆盖判断，统一领域比较器与 Chronicle 对未知值的处理。
 
 ## 接口适配通则

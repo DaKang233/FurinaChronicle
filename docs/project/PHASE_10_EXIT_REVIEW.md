@@ -4,6 +4,8 @@
 日期：2026-11-12
 版本：`0.10.0 / 10.0`
 
+本页记录当期结论。后续的 [WinUI 正式入口](UI6_RELEASE_PACKAGING.md)、[挑战整期验收](../development/CHALLENGE_SEASON_ACCEPTANCE.md)和[当前开发进度](DEVELOPMENT_STATUS.md)分别记录宿主、证据要求及版本变化。
+
 ## 范围
 
 本阶段把 Phase 9 采到的角色／武器与三类挑战数据产品化：

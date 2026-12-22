@@ -26,16 +26,20 @@
 - [0020：平台专属 UI 宿主与最小展示边界](0020-platform-specific-ui-hosts.md)
 - [0021：跨端逻辑 Archive v1 的保真与本地状态边界](0021-logical-archive-v1-fidelity.md)
 - [0022：Archive Merge 的本地回执与设置状态](0022-archive-merge-receipt-and-settings.md)
+- [0023：限定范围替换与本机恢复点](0023-scoped-archive-replace-and-recovery-point.md)
+- [0024：挑战 Portable 1.1 与三类挑战](0024-challenge-portable-v1-1.md)
 - [0025：匿名化遥测与用户主动上传](0025-anonymous-telemetry-and-user-upload.md)
 - [0026：挑战详情兼容](0026-spiral-abyss-battle-details.md)
 - [0027：只读 AI 分析与去标识化发送](0027-read-only-ai-analysis.md)
-
 - [0028：本地 AI 聊天、附件及设置页](0028-local-ai-chat-and-attachments.md)
-
-多供应商与模型选择见 [ADR 0029](0029-multiple-ai-providers-and-models.md)。
-
-三种 AI 服务协议及旧配置兼容见 [ADR 0030](0030-ai-chat-responses-and-messages.md)。
-
-AI 全局提示词、称呼及受限本地只读工具见 [ADR 0031](0031-ai-chat-preferences-and-read-only-tools.md)。
-
+- [0029：多个 AI 供应商与模型选择](0029-multiple-ai-providers-and-models.md)
+- [0030：三种 AI 服务协议及旧配置兼容](0030-ai-chat-responses-and-messages.md)
+- [0031：AI 全局提示词、称呼及受限本地只读工具](0031-ai-chat-preferences-and-read-only-tools.md)
 - [0032：以官方 API 为基准判定覆盖范围和结论依据](0032-official-api-record-completeness.md)
+- [0033：旅行者札记的收入记录](0033-travelers-diary.md)
+- [0034：旅行者札记的逻辑备份与恢复](0034-travelers-diary-archive.md)
+- [0035：原神成就记录、UIAF 与本地采集](0035-achievement-records.md)
+- [0036：成就记录的逻辑备份与恢复](0036-achievement-archive.md)
+- [0037：Windows 第三方导入](0037-windows-third-party-import.md)
+- [0038：原神祈愿与千星奇域颂愿](0038-genshin-odes.md)
+- [0039：编译期源码生成与静态映射](0039-compile-time-source-generation.md)

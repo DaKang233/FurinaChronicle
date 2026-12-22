@@ -1,5 +1,7 @@
 # Phase 10 实施计划与进度
 
+本页保留 Phase 10 当期实现和验收记录。该阶段已[关闭](PHASE_10_EXIT_REVIEW.md)。当前为 [Phase 11](DEVELOPMENT_STATUS.md)，双端宿主、元数据读取、挑战展示和交换版本均有后续更新。
+
 2026-11-12。目标：把 Phase 9 采集到的角色／武器和三类挑战数据产品化。路线图见 [ROADMAP](ROADMAP.md)。
 
 ## 已确认的产品决策
