@@ -54,6 +54,8 @@ public sealed class GachaTeyvatAutomaticImportTests
     [InlineData("unusable")]
     [InlineData("overseas")]
     [InlineData("cookie-only")]
+    [InlineData("other-passport-same-uid")]
+    [InlineData("changed-copy")]
     [InlineData("archive")]
     public async Task StaleRoleOrTargetIsRecheckedBeforeUrlGeneration(string change)
     {
@@ -66,14 +68,42 @@ public sealed class GachaTeyvatAutomaticImportTests
             "unusable" => [summary with { IsUsable = false }],
             "overseas" => [summary with { BoundRoleUid = "800000001" }],
             "cookie-only" => [summary with { CanRefreshGacha = false }],
+            "other-passport-same-uid" => [summary with { Id = Guid.NewGuid() }],
             _ => h.Credentials.Rows,
         };
         if (change == "archive") h.Planning.Visible = false;
+        if (change == "changed-copy")
+            await new AddGameAccount(h.Context.Archives, h.Context.Accounts)
+                .ExecuteAsync(h.Archive.Id, Uid, GameServerRegion.ChinaOfficial, null);
         var outcome = await h.Coordinator.DownloadAutomaticAsync(plan);
         Assert.False(outcome.Succeeded);
         Assert.Empty(h.Network.Urls);
         Assert.Equal(0, h.Network.Downloads);
-        Assert.Empty(await h.Context.Accounts.GetByArchiveIdAsync(h.Archive.Id));
+        Assert.Equal(change == "changed-copy" ? 1 : 0, (await h.Context.Accounts.GetByArchiveIdAsync(h.Archive.Id)).Count);
+    }
+
+    [Fact]
+    public async Task RoleAppearingAfterPreviewOrImmediatelyBeforeWriteCannotRedirectImport()
+    {
+        await using var h = await Harness.CreateAsync();
+        var plan = await h.DownloadReadAndPlanAsync(GachaImportMode.Full);
+        Assert.Equal(Uid, plan.Request.ExpectedNewRole!.Uid);
+        var competitor = SqliteRepositoryTestContext.CreateAccount(
+            h.Archive.Id, Uid, GameServerRegion.ChinaOfficial);
+        var source = plan.Source.Source;
+        var delayed = source with
+        {
+            OpenReadAsync = async token =>
+            {
+                await h.Context.Accounts.AddAsync(competitor, token);
+                return await source.OpenReadAsync(token);
+            },
+        };
+        var result = await h.Import.ExecuteAsync(plan with { Source = plan.Source with { Source = delayed } });
+        Assert.False(result.IsSuccess);
+        Assert.Equal(competitor.Id, Assert.Single(await h.Context.Accounts.GetByArchiveIdAsync(h.Archive.Id)).Id);
+        Assert.False((await h.Import.ExecuteAsync(plan)).IsSuccess);
+        Assert.Equal(0, await h.Context.Gacha.CountAsync(competitor.Id));
     }
 
     [Fact]
@@ -152,6 +182,7 @@ public sealed class GachaTeyvatAutomaticImportTests
 
         // A later fresh file changes the same facts. The frozen Full plan corrects both, never duplicates.
         var full = await h.DownloadReadAndPlanAsync(GachaImportMode.Full);
+        Assert.Equal(account.Id, full.Target.GameAccountId);
         Assert.DoesNotContain(full.Accounts, item => item.WillCreateAccount);
         var overwritten = await h.Import.ExecuteAsync(full);
         Assert.True(overwritten.IsSuccess, overwritten.Message);
@@ -238,7 +269,8 @@ public sealed class GachaTeyvatAutomaticImportTests
 
         public async Task<GachaImportPlan> DownloadReadAndPlanAsync(GachaImportMode mode)
         {
-            var outcome = await Coordinator.DownloadAutomaticAsync(await PlanAsync(mode));
+            var plan = await PlanAsync(mode);
+            var outcome = await Coordinator.DownloadAutomaticAsync(plan);
             Assert.True(outcome.Succeeded, outcome.FailureMessage);
             var source = new GachaImportSource(outcome.FileName!,
                 _ => Task.FromResult<Stream>(new MemoryStream(outcome.Content!, false)));
@@ -246,8 +278,7 @@ public sealed class GachaTeyvatAutomaticImportTests
             Assert.True(read.Succeeded, read.FailureMessage);
             Assert.Equal("v2.2", read.Summary!.FormatVersion);
             Assert.True(GachaTeyvatHelperImportCoordinator.MatchesDownloadedRole(read.Summary, Uid));
-            var planned = await Import.PlanAsync(read.Summary,
-                new(GachaImportTargetScope.ArchiveAccounts, Archive.Id), mode);
+            var planned = await Import.PlanAsync(read.Summary, plan.AutomaticTarget!, mode);
             Assert.True(planned.Succeeded, planned.FailureMessage);
             Assert.True(planned.Plan!.CanExecute, planned.Plan.BlockMessage);
             return planned.Plan!;

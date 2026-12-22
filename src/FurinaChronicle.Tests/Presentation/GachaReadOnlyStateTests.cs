@@ -8,6 +8,28 @@ namespace FurinaChronicle.Tests.Presentation;
 public sealed class GachaReadOnlyStateTests
 {
     [Fact]
+    public async Task LoginPreferenceSelectsExistingCopyOnlyOnEntryAndKeepsOfflineBrowsingAvailable()
+    {
+        var source = new Source();
+        var state = new GachaReadOnlyState(source, new ImmediateDispatcher());
+        await state.EnterAsync((archive, _) => Task.FromResult<Guid?>(
+            archive == source.Archives[0].Id ? source.B.Id : null));
+        Assert.Equal(source.B.Id, state.Snapshot.AccountId);
+        Assert.Equal(1, source.PageCalls);
+        await state.SelectAccountAsync(source.A.Id);
+        await state.EnterAsync();
+        Assert.Equal(source.A.Id, state.Snapshot.AccountId);
+        await state.SelectAccountAsync(source.B.Id);
+        state.Leave();
+        await state.EnterAsync((_, _) => Task.FromResult<Guid?>(Guid.NewGuid()));
+        Assert.Equal(source.B.Id, state.Snapshot.AccountId);
+        state.Leave();
+        await state.EnterAsync((_, _) => throw new IOException("login unavailable"));
+        Assert.Equal(source.B.Id, state.Snapshot.AccountId);
+        Assert.Single(state.Snapshot.Rows);
+    }
+
+    [Fact]
     public async Task PagesKeepIndependentStableSelectionsAndRequeryOnReturn()
     {
         var source = new Source();

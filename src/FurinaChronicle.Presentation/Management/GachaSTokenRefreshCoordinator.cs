@@ -16,11 +16,12 @@ public sealed record GachaSTokenRefreshPlan(
     IsolatedCredentialSummary Credential)
 {
     public PreparedGachaRefreshTarget? TargetPreparation { get; init; }
+    public bool RequiresConfirmation => Mode == GachaImportMode.Full || TargetPreparation?.ArchiveToCreate is not null;
     public string ConfirmationText =>
         $"将通过本机 WinUI 登录凭据刷新：\n" +
         (TargetPreparation?.ArchiveName is { } archiveName ? $"目标档案：{archiveName}\n" : "") +
         $"目标账号：UID {TargetAccount.Uid}（{TargetAccount.ServerRegion}）\n" +
-        $"模式：{(Mode == GachaImportMode.Full ? "全量刷新（流程开始时快照）" : "增量刷新")}\n" +
+        $"模式：{(Mode == GachaImportMode.Full ? "全量刷新，覆盖本次返回的同一记录，保留未返回的记录" : "增量刷新")}\n" +
         $"凭据：{Credential.Label ?? "未命名"} · MID {Credential.MaskedMid} · " +
         $"绑定 UID {TargetAccount.Uid}\n" +
         "提交阶段不可取消；不会显示或记录凭据和完整链接。" +
@@ -101,7 +102,7 @@ public sealed class GachaSTokenRefreshCoordinator(
         }
 
         IsolatedCredentialSummary[] matching = stored
-            .Where(item => item.CanRefreshGacha && item.MatchesRole(account.Uid))
+            .Where(item => GachaPassportRoleChoices.Matches(item, account.Uid))
             .ToArray();
         if (matching.Length == 0)
         {
@@ -112,8 +113,10 @@ public sealed class GachaSTokenRefreshCoordinator(
                 "请在“登录账号”页添加或更新绑定。");
         }
 
-        IsolatedCredentialSummary? usable = matching.FirstOrDefault(item => item.IsUsable);
-        if (usable is null)
+        var available = matching.Where(item => item.IsUsable).ToArray();
+        if (available.Length > 1)
+            return new(false, null, "此角色关联了多个可用通行证，请先选定通行证和角色。");
+        if (available.Length == 0)
         {
             return new(
                 false,
@@ -124,10 +127,10 @@ public sealed class GachaSTokenRefreshCoordinator(
         return new(
             true,
             new GachaSTokenRefreshPlan(
-                usable.Id,
+                available[0].Id,
                 account,
                 mode,
-                usable),
+                available[0]),
             null);
     }
 
@@ -142,16 +145,24 @@ public sealed class GachaSTokenRefreshCoordinator(
         if (mode is not (GachaImportMode.Incremental or GachaImportMode.Full))
             throw new ArgumentOutOfRangeException(nameof(mode));
         if (targets is null) return new(false, null, "此宿主未配置自动创建账号功能。");
-        IsolatedCredentialSummary? credential = (await credentials.ListAsync(cancellationToken))
-            .FirstOrDefault(item => item.Id == passportAccountId && item.IsUsable &&
-                item.CanRefreshGacha && item.MatchesRole(uid));
-        if (credential is null) return new(false, null, "登录账号或角色已变化，请重新选择。");
         if (!GenshinGameRoleIdentity.TryCreate(uid, GameServerRegion.Unknown, out _))
             return new(false, null, "无法可靠识别角色区服；请先在档案与账号页建立账号。");
         if (GameServerRegionResolver.Resolve(uid) is not (GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili))
             return new(false, null, "当前自动生成抽卡链接仅支持国服角色；国际服请使用手动链接。");
-        PreparedGachaRefreshTarget target = await targets.ExecuteAsync(
-            new(uid, GameServerRegionResolver.Resolve(uid)), archiveId, cancellationToken: cancellationToken);
+        IsolatedCredentialSummary? credential = (await credentials.ListAsync(cancellationToken))
+            .FirstOrDefault(item => item.Id == passportAccountId && item.IsUsable &&
+                GachaPassportRoleChoices.Matches(item, uid));
+        if (credential is null) return new(false, null, "登录账号或角色已变化，请重新选择。");
+        PreparedGachaRefreshTarget target;
+        try
+        {
+            target = await targets.ExecuteAsync(
+                new(uid, GameServerRegionResolver.Resolve(uid)), archiveId, cancellationToken: cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            return new(false, null, "目标档案已变化或同 UID 的账号身份未解析，请在「档案与账号」中核对后重试。");
+        }
         return new(true, new(passportAccountId, target.Account, mode, credential)
         {
             TargetPreparation = target,
@@ -170,8 +181,7 @@ public sealed class GachaSTokenRefreshCoordinator(
             await credentials.ListAsync(CancellationToken.None);
         IsolatedCredentialSummary? current = stored.FirstOrDefault(item =>
             item.Id == plan.PassportAccountId &&
-            item.CanRefreshGacha &&
-            item.MatchesRole(plan.TargetAccount.Uid) &&
+            GachaPassportRoleChoices.Matches(item, plan.TargetAccount.Uid) &&
             item.IsUsable);
         if (current is null)
         {

@@ -3281,6 +3281,16 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 return false;
             }
 
+            if (connection.ExecuteScalar<int>(
+                    """
+                    SELECT COUNT(*) FROM GameAccounts
+                    WHERE PlayerArchiveId = ? AND Uid = ? AND GameRoleIdentityId IS NULL;
+                    """, account.PlayerArchiveId.ToString("D"), account.Uid) != 0)
+            {
+                conflict = "The target archive contains an unresolved account with the same UID.";
+                return false;
+            }
+
             GameRoleIdentity identity = account.RoleIdentity!;
             if (!GenshinGameRoleIdentity.TryCreate(
                     account.Uid,

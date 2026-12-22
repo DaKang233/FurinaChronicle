@@ -72,13 +72,25 @@ public sealed class ImportUigfGachaRecords(
             cancellationToken);
     }
 
+    public Task<GachaImportResult> ExecuteForNewRoleAsync(
+        Stream source,
+        Guid playerArchiveId,
+        GameRoleNaturalIdentity expectedNewRole,
+        GachaImportMode mode,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expectedNewRole);
+        return ExecuteCoreAsync(source, playerArchiveId, null, null, mode, cancellationToken, expectedNewRole);
+    }
+
     private async Task<GachaImportResult> ExecuteCoreAsync(
         Stream source,
         Guid playerArchiveId,
         Guid? targetGameAccountId,
         PlayerArchive? archiveToCreate,
         GachaImportMode mode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        GameRoleNaturalIdentity? expectedNewRole = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (playerArchiveId == Guid.Empty)
@@ -120,6 +132,9 @@ public sealed class ImportUigfGachaRecords(
         }
 
         GachaReadResult readResult = await reader.ReadAsync(source, cancellationToken);
+        if (expectedNewRole is not null &&
+            (readResult.Accounts.Count == 0 || readResult.Accounts.Any(item => item.Uid != expectedNewRole.Uid)))
+            throw new InvalidOperationException("The selected Gacha role changed after preview.");
         DateTimeOffset importedAt = DateTimeOffset.UtcNow;
         var importProvenance = new RecordProvenance(
             DataOrigin.StandardImport,
@@ -190,6 +205,8 @@ public sealed class ImportUigfGachaRecords(
 
             GameRoleNaturalIdentity naturalIdentity =
                 GenshinGameRoleIdentity.Create(uid, region);
+            if (expectedNewRole is not null && naturalIdentity != expectedNewRole)
+                throw new InvalidOperationException("The selected Gacha role changed after preview.");
 
             List<PreparedGachaRecord>? preparedRecords =
                 await PrepareAccountRecordsAsync(
@@ -242,6 +259,8 @@ public sealed class ImportUigfGachaRecords(
                 }
                 else
                 {
+                    if (expectedNewRole is not null)
+                        throw new InvalidOperationException("The selected Gacha role already exists.");
                     account = existingAccount;
                 }
 
@@ -295,7 +314,8 @@ public sealed class ImportUigfGachaRecords(
                     SuppressTombstonesAndContinue: false,
                     CaptureUndo: createdAccountCount == 0,
                     ArchiveToCreate: archiveToCreate,
-                    AccountsToCreate: accountsToCreate),
+                    AccountsToCreate: accountsToCreate,
+                    ExpectedTarget: targetAccount),
                 cancellationToken);
         if (saveResult.Status == ChangeExecutionStatus.Conflict)
         {

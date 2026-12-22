@@ -127,6 +127,13 @@ public sealed class GachaImportCoordinator(
             return FailedPlan("无法读取目标档案的账号副本，未写入任何数据。请稍后重试。");
         }
 
+        if (target.ExpectedNewRole is { } expected &&
+            (target.Scope != GachaImportTargetScope.ArchiveAccounts || target.GameAccountId is not null ||
+             source.Accounts is not [var single] ||
+             !GenshinGameRoleIdentity.TryCreate(single.Uid, single.Region, out var actual) ||
+             actual != expected || accounts.Any(account => account.Uid == expected.Uid)))
+            return FailedPlan("来源或目标角色已变化，请重新发起导入。");
+
         return target.Scope == GachaImportTargetScope.CurrentAccount
             ? PlanCurrentAccount(source, target, mode, archive, accounts)
             : PlanArchiveAccounts(source, target, mode, archive, accounts);
@@ -180,8 +187,7 @@ public sealed class GachaImportCoordinator(
             await using Stream stream = await OpenAsync(plan.Source.Source, cancellationToken).ConfigureAwait(false);
             GachaImportResult result = await importer.ExecuteAsync(
                 stream,
-                plan.Target.ArchiveId,
-                plan.Target.Scope == GachaImportTargetScope.CurrentAccount ? plan.Target.GameAccountId : null,
+                plan.Request,
                 plan.Mode,
                 cancellationToken).ConfigureAwait(false);
             return new(GachaImportExecutionStatus.Succeeded, result, GachaImportText.BuildSavedFacts(plan, result));

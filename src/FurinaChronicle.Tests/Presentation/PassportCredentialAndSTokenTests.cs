@@ -6,6 +6,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
@@ -409,6 +410,90 @@ public sealed class PassportCredentialAndSTokenTests
     }
 
     [Fact]
+    public async Task ExplicitPassportAndRoleSelectOnlyTheirCopyAndNeverFallBackToSameUid()
+    {
+        await using var c = FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite.SqliteRepositoryTestContext.Create();
+        var create = new CreatePlayerArchive(c.Archives);
+        var add = new AddGameAccount(c.Archives, c.Accounts);
+        var archive = await create.ExecuteAsync("目标档案");
+        var other = await create.ExecuteAsync("另一档案");
+        await add.ExecuteAsync(other.Id, BoundUid, GameServerRegion.ChinaOfficial, null);
+        await add.ExecuteAsync(archive.Id, "100000002", GameServerRegion.ChinaOfficial, null);
+        var target = await add.ExecuteAsync(archive.Id, BoundUid, GameServerRegion.ChinaOfficial, null);
+        var store = new FakeCredentialStore();
+        store.Add();
+        store.Add();
+        var chosen = store.Entries[1].Id;
+        var executor = new FakeExecutor();
+        var coordinator = new GachaSTokenRefreshCoordinator(store, c.Accounts, executor,
+            new PrepareGachaRefreshTarget(c.Archives, c.Accounts, TimeProvider.System));
+
+        Assert.False((await coordinator.PlanAsync(target.Id, GachaImportMode.Incremental)).Succeeded);
+        Assert.Equal(2, (await coordinator.GetRoleChoicesAsync()).Count);
+        var plan = (await coordinator.PlanRoleAsync(chosen, BoundUid, archive.Id, GachaImportMode.Incremental)).Plan!;
+        Assert.Equal(target.Id, plan.TargetAccount.Id);
+        Assert.False(plan.RequiresConfirmation);
+        Assert.True((await coordinator.PlanRoleAsync(chosen, BoundUid, archive.Id, GachaImportMode.Full)).Plan!.RequiresConfirmation);
+        Assert.True((await coordinator.ExecuteAsync(plan)).Succeeded);
+        Assert.Equal(chosen, executor.LastRequest!.PassportAccountId);
+        Assert.Equal(target.Id, executor.LastRequest.GameAccount.Id);
+
+        store.Entries[1] = store.Entries[1] with { Roles = [] };
+        Assert.False((await coordinator.ExecuteAsync(plan)).Succeeded);
+        Assert.False((await coordinator.PlanRoleAsync(chosen, BoundUid, archive.Id, GachaImportMode.Incremental)).Succeeded);
+        Assert.Equal(1, executor.CallCount);
+    }
+
+    [Fact]
+    public async Task VerifiedGenshinRoleTakesPrecedenceOverOldUidsAndRejectsMismatchedServers()
+    {
+        var store = new FakeCredentialStore();
+        store.Add();
+        store.Entries[0] = store.Entries[0] with
+        {
+            Roles =
+            [
+                new("hk4e_cn", "cn_qd01", "500000001", "合成角色", 55, "哔哩哔哩"),
+                new("hk4e_cn", "cn_qd01", BoundUid, "服区不匹配", 55, "哔哩哔哩"),
+                new("hkrpg_cn", "cn_gf01", BoundUid, "游戏不匹配", 55, "星穹铁道"),
+            ],
+        };
+        var coordinator = new GachaSTokenRefreshCoordinator(
+            store, new FakeAccountRepository(Account()), new FakeExecutor());
+        Assert.Equal("500000001", Assert.Single(await coordinator.GetRoleChoicesAsync()).Uid);
+        store.Entries[0] = store.Entries[0] with { Roles = [] };
+        Assert.Empty(await coordinator.GetRoleChoicesAsync());
+    }
+
+    [Fact]
+    public async Task FirstRefreshInExistingArchiveNeedsNoExtraPromptOrEarlyParentWrite()
+    {
+        await using var c = FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite.SqliteRepositoryTestContext.Create();
+        var archive = await new CreatePlayerArchive(c.Archives).ExecuteAsync("目标档案");
+        var store = new FakeCredentialStore();
+        store.Add();
+        var executor = new FakeExecutor();
+        var coordinator = new GachaSTokenRefreshCoordinator(store, c.Accounts, executor,
+            new PrepareGachaRefreshTarget(c.Archives, c.Accounts, TimeProvider.System));
+        var role = Assert.Single(await coordinator.GetRoleChoicesAsync());
+        var plan = (await coordinator.PlanRoleAsync(role.PassportAccountId, role.Uid, archive.Id,
+            GachaImportMode.Incremental)).Plan!;
+        Assert.False(plan.RequiresConfirmation);
+        Assert.Null(plan.TargetPreparation!.ArchiveToCreate);
+        Assert.Equal(archive.Id, plan.TargetPreparation.AccountToCreate!.PlayerArchiveId);
+        var full = await coordinator.PlanRoleAsync(role.PassportAccountId, role.Uid, archive.Id, GachaImportMode.Full);
+        Assert.True(full.Plan!.RequiresConfirmation);
+        Assert.Empty(await c.Accounts.GetByArchiveIdAsync(archive.Id));
+        var unresolved = FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite.SqliteRepositoryTestContext
+            .CreateAccount(archive.Id, BoundUid, GameServerRegion.ChinaOfficial, isPlaceholder: true);
+        await c.Accounts.AddAsync(unresolved);
+        var retry = await coordinator.PlanRoleAsync(role.PassportAccountId, role.Uid, archive.Id, GachaImportMode.Incremental);
+        Assert.False(retry.Succeeded);
+        Assert.Contains("未解析", retry.FailureMessage);
+        Assert.Equal(0, executor.CallCount);
+    }
+
+    [Fact]
     public async Task RoleSelectionPreparesParentsWithoutWritingAndPassesThemToExistingExecutor()
     {
         await using var c = FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite.SqliteRepositoryTestContext.Create();
@@ -425,6 +510,7 @@ public sealed class PassportCredentialAndSTokenTests
         var plan = (await coordinator.PlanRoleAsync(choice.PassportAccountId, choice.Uid, null,
             GachaImportMode.Incremental)).Plan!;
         Assert.Empty(await c.Archives.GetAllAsync());
+        Assert.True(plan.RequiresConfirmation);
         Assert.Contains("不能整体撤销", plan.ConfirmationText);
         Assert.NotNull(plan.TargetPreparation!.ArchiveToCreate);
         Assert.NotNull(plan.TargetPreparation.AccountToCreate);

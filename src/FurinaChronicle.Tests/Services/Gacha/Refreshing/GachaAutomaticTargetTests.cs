@@ -167,6 +167,49 @@ public sealed class GachaAutomaticTargetTests
     }
 
     [Fact]
+    public async Task ExistingTargetMovedAfterPlanningCannotReceiveRefreshInAnotherArchive()
+    {
+        await using var c = SqliteRepositoryTestContext.Create();
+        var create = new CreatePlayerArchive(c.Archives);
+        var archive = await create.ExecuteAsync("原档案");
+        var other = await create.ExecuteAsync("其他档案");
+        var account = await new AddGameAccount(c.Archives, c.Accounts)
+            .ExecuteAsync(archive.Id, Identity.Uid, Identity.ServerRegion, null);
+        using (var raw = c.OpenRawConnection())
+            raw.Execute("UPDATE GameAccounts SET PlayerArchiveId = ? WHERE Id = ?",
+                other.Id.ToString("D"), account.Id.ToString("D"));
+        var refresh = new RefreshGachaRecords(c.Gacha, new CommitGachaRecords(c.AtomicGacha), null!, null!,
+            new WindowsSource(), new Client(), new EmptyGachaItemMetadataProvider());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => refresh.ExecuteAsync(
+            new(account, GachaRefreshSource.ManualUrl, ManualUrl: Url)));
+        Assert.Equal(0, await c.Gacha.CountAsync(account.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SameUidAppearingAfterPreparationCannotCreateOrRedirectRefresh(bool unresolved)
+    {
+        await using var c = SqliteRepositoryTestContext.Create();
+        var archive = await new CreatePlayerArchive(c.Archives).ExecuteAsync("目标档案");
+        var plan = await new PrepareGachaRefreshTarget(c.Archives, c.Accounts, TimeProvider.System)
+            .ExecuteAsync(Identity, archive.Id);
+        Assert.NotNull(plan.AccountToCreate);
+        var competitor = SqliteRepositoryTestContext.CreateAccount(
+            archive.Id, Identity.Uid, Identity.ServerRegion, isPlaceholder: unresolved);
+        await c.Accounts.AddAsync(competitor);
+        var refresh = new RefreshGachaRecords(c.Gacha, new CommitGachaRecords(c.AtomicGacha), null!, null!,
+            new WindowsSource(), new Client(), new EmptyGachaItemMetadataProvider());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => refresh.ExecuteAsync(
+            new(plan.Account, GachaRefreshSource.ManualUrl, ManualUrl: Url, AccountToCreate: plan.AccountToCreate)));
+        Assert.Equal(competitor.Id, Assert.Single(await c.Accounts.GetByArchiveIdAsync(archive.Id)).Id);
+        Assert.Equal(0, await c.Gacha.CountAsync(competitor.Id));
+        using var raw = c.OpenRawConnection();
+        Assert.Equal(0, raw.ExecuteScalar<int>("SELECT count(*) FROM DataChangeSets"));
+        Assert.Equal(unresolved ? 0 : 1, raw.ExecuteScalar<int>("SELECT count(*) FROM GameRoleIdentities"));
+    }
+
+    [Fact]
     public async Task InvalidOrCancelledRequestCannotDiscoverOrCreateAnything()
     {
         await using var c = SqliteRepositoryTestContext.Create();

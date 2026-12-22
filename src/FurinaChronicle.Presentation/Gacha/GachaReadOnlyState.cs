@@ -31,10 +31,11 @@ public sealed class GachaReadOnlyState(
     public Task FlushSelectionAsync() => selectionPreferences?.FlushAsync() ?? Task.CompletedTask;
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public Task EnterAsync()
+    public Task EnterAsync(Func<Guid, CancellationToken, Task<Guid?>>? preferredAccount = null)
     {
         active = true;
-        return ReloadPageAsync(1);
+        return LoadAsync(Snapshot.ArchiveId, Snapshot.AccountId, 1, Snapshot.ArchiveAccountIds,
+            Snapshot.Filter, preferredAccount: preferredAccount);
     }
 
     public Task SelectArchiveAsync(Guid id) => LoadAsync(id, null, 1, null, Snapshot.Filter);
@@ -99,7 +100,8 @@ public sealed class GachaReadOnlyState(
 
     private async Task LoadAsync(Guid? requestedArchive, Guid? requestedAccount, int page,
         IReadOnlyList<Guid>? requestedAccounts, GachaReadOnlyFilter filter, GachaReadOnlyView? requestedView = null,
-        GachaCalendarFilter? requestedCalendar = null)
+        GachaCalendarFilter? requestedCalendar = null,
+        Func<Guid, CancellationToken, Task<Guid?>>? preferredAccount = null)
     {
         if (!active) return;
         pending?.Cancel();
@@ -131,6 +133,19 @@ public sealed class GachaReadOnlyState(
             IReadOnlyList<GachaScopeOption> accounts = archiveId is Guid id
                 ? await source.GetAccountsAsync(id, token).ConfigureAwait(false) : [];
             Guid? desiredAccount = requestedAccount;
+            if (preferredAccount is not null && requestedAccounts is null && accounts.Count > 0 &&
+                archiveId is Guid currentArchive)
+            {
+                try
+                {
+                    Guid? preferred = await preferredAccount(currentArchive, token).ConfigureAwait(false);
+                    if (accounts.Any(account => account.Id == preferred)) desiredAccount = preferred;
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    // Login information is optional for offline browsing.
+                }
+            }
             if (desiredAccount is null && archiveId is Guid rememberedArchive && remembered.TryGetValue(rememberedArchive, out Guid saved))
                 desiredAccount = saved;
             if (desiredAccount is null && archiveId is Guid storedArchive && selectionPreferences is not null)

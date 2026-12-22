@@ -155,7 +155,9 @@ public sealed class RefreshGachaRecords(
                     ArchiveToCreate: request.ArchiveToCreate,
                     AccountsToCreate: request.AccountToCreate is null
                         ? null
-                        : [request.AccountToCreate]),
+                        : [request.AccountToCreate],
+                    ExpectedTarget: request.AccountToCreate is null && request.GameAccount.RoleIdentity is not null
+                        ? request.GameAccount : null),
                 cancellationToken);
         if (saveResult.Status is ChangeExecutionStatus.Conflict or
             ChangeExecutionStatus.NeedsConfirmation)

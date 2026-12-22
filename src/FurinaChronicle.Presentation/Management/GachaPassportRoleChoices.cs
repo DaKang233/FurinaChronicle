@@ -2,17 +2,29 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Passport;
 
 namespace FurinaChronicle.Presentation.Management;
 
 internal static class GachaPassportRoleChoices
 {
     internal static IReadOnlyList<GachaSTokenRoleChoice> From(IReadOnlyList<IsolatedCredentialSummary> stored) =>
-        stored.Where(item => item.IsUsable && item.CanRefreshGacha)
-            .SelectMany(item => (item.RoleUids ?? []).Append(item.BoundRoleUid)
+        stored.Where(item => item.IsUsable)
+            .SelectMany(item => (item.Roles?.Select(role => role.Uid) ?? (item.RoleUids ?? []).Append(item.BoundRoleUid))
                 .Distinct(StringComparer.Ordinal)
-                .Where(uid => GenshinGameRoleIdentity.TryCreate(uid, GameServerRegion.Unknown, out _) &&
-                    GameServerRegionResolver.Resolve(uid) is GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili)
-                .Select(uid => new GachaSTokenRoleChoice(item.Id, uid, $"{item.Label ?? "通行证"} · UID {uid}")))
+                .Where(uid => Matches(item, uid))
+                .Select(uid => new GachaSTokenRoleChoice(item.Id, uid, $"{item.Nickname ?? item.Label ?? "通行证"} · UID {uid}")))
             .ToArray();
+
+    internal static bool Matches(IsolatedCredentialSummary item, string uid)
+    {
+        if (!item.CanRefreshGacha || item.Realm != PassportRealm.MainlandChina ||
+            !GenshinGameRoleIdentity.TryCreate(uid, GameServerRegion.Unknown, out var identity) ||
+            identity.GameBiz != GenshinGameRoleIdentity.MainlandGameBiz)
+            return false;
+        // A refreshed list (including an empty list) supersedes legacy UID-only bindings.
+        return item.Roles is { } roles
+            ? roles.Any(role => role.Uid == uid && role.GameBiz == identity.GameBiz && role.Region == identity.Server)
+            : item.MatchesRole(uid);
+    }
 }

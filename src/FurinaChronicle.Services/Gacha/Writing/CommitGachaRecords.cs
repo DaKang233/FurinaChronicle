@@ -23,7 +23,8 @@ public sealed record CommitGachaRecordsRequest(
     bool CaptureUndo = true,
     Guid? CleanupConfirmationId = null,
     PlayerArchive? ArchiveToCreate = null,
-    IReadOnlyCollection<GameAccount>? AccountsToCreate = null);
+    IReadOnlyCollection<GameAccount>? AccountsToCreate = null,
+    GameAccount? ExpectedTarget = null);
 
 public sealed record CommitGachaRecordsResult(
     ChangeExecutionStatus Status,
@@ -214,7 +215,10 @@ public sealed class CommitGachaRecords(IGachaAtomicChangeStore store)
                     ? null
                     : request.ArchiveToCreate,
                 accountsToCreate: accountsToCreate,
-                batchCounts: new GachaCommitCounts(inserted, updated, duplicates, suppressed));
+                batchCounts: new GachaCommitCounts(inserted, updated, duplicates, suppressed))
+            {
+                ExpectedTarget = request.ExpectedTarget,
+            };
             GachaAtomicChangeResult result = await store.CommitAsync(
                 atomicRequest,
                 cancellationToken);

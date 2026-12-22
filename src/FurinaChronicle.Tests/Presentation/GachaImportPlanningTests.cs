@@ -497,13 +497,12 @@ public sealed class GachaImportPlanningTests
 
         public Task<GachaImportResult> ExecuteAsync(
             Stream source,
-            Guid playerArchiveId,
-            Guid? targetGameAccountId,
+            GachaImportTargetRequest target,
             GachaImportMode mode,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Calls.Add(new(playerArchiveId, targetGameAccountId, mode));
+            Calls.Add(new(target.ArchiveId, target.GameAccountId, mode));
             return Task.FromResult(Result);
         }
     }

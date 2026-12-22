@@ -31,6 +31,7 @@ public sealed record GachaTeyvatHelperImportPlan(
     string ConfirmationText)
 {
     public Guid? PassportAccountId { get; init; }
+    public GachaImportTargetRequest? AutomaticTarget { get; init; }
 }
 
 public sealed record GachaTeyvatHelperImportPlanResult(

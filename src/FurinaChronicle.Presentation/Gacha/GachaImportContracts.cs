@@ -104,6 +104,8 @@ public sealed record GachaImportSource(string FileName, Func<CancellationToken, 
 public sealed record GachaImportTargetRequest(GachaImportTargetScope Scope, Guid ArchiveId)
 {
     public Guid? GameAccountId { get; init; }
+    // An automatic single-role import may create this missing copy, never redirect to a later copy.
+    public GameRoleNaturalIdentity? ExpectedNewRole { get; init; }
 }
 
 public sealed record GachaImportSourceAccountSummary(string Uid, int ParsedRecordCount, int ErrorCount)
@@ -241,8 +243,7 @@ public interface IGachaUigfImporter
 {
     Task<GachaImportResult> ExecuteAsync(
         Stream source,
-        Guid playerArchiveId,
-        Guid? targetGameAccountId,
+        GachaImportTargetRequest target,
         GachaImportMode mode,
         CancellationToken cancellationToken = default);
 }

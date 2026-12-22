@@ -12,9 +12,12 @@ public sealed class ServiceGachaUigfImporter(ImportUigfGachaRecords importer) : 
 {
     public Task<GachaImportResult> ExecuteAsync(
         Stream source,
-        Guid playerArchiveId,
-        Guid? targetGameAccountId,
+        GachaImportTargetRequest target,
         GachaImportMode mode,
         CancellationToken cancellationToken = default) =>
-        importer.ExecuteAsync(source, playerArchiveId, targetGameAccountId, mode, cancellationToken);
+        target.ExpectedNewRole is { } expected
+            ? importer.ExecuteForNewRoleAsync(source, target.ArchiveId, expected, mode, cancellationToken)
+            : importer.ExecuteAsync(source, target.ArchiveId,
+                target.Scope == GachaImportTargetScope.CurrentAccount ? target.GameAccountId : null,
+                mode, cancellationToken);
 }
