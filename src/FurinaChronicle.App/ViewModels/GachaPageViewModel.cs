@@ -848,17 +848,11 @@ public partial class GachaPageViewModel(
 		}
 	}
 
-	private static string FormatGachaPool(string gachaType) => gachaType switch
+	private static string FormatGachaPool(string gachaType)
 	{
-		"301" or "400" => "角色活动祈愿",
-		"302" => "武器活动祈愿",
-		"500" => "集录祈愿",
-		"100" => "新手祈愿",
-		"200" => "常驻祈愿",
-		"1000" => "常驻颂愿",
-		"2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
-		_ => $"卡池 {gachaType}"
-	};
+		var group = GachaPoolGroupResolver.FromType(gachaType);
+		return group == GachaPoolGroup.Unknown ? $"卡池 {gachaType}" : GachaPoolGroupResolver.GetDisplayName(group);
+	}
 
 	private async Task<RefreshTargetPlan> PrepareRefreshTargetAsync(
 		GachaRefreshSource source,

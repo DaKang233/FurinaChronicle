@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Collections.ObjectModel;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Gacha;
@@ -122,18 +123,36 @@ public sealed record GachaReadOnlyFilter(
     }
 
     public static IReadOnlyList<string> Ranks { get; } = ["全部星级", "三星", "四星", "五星"];
-    public static IReadOnlyList<string> Pools { get; } = ["全部卡池", .. Enum.GetValues<GachaPoolGroup>()
-        .Where(pool => pool <= GachaPoolGroup.Unknown).Select(GachaPoolGroupResolver.GetDisplayName)];
+    private static readonly ReadOnlyCollection<GachaPoolGroup> PrayerGroups = CreateGroups(GachaSystem.Prayer);
+    private static readonly ReadOnlyCollection<GachaPoolGroup> OdeGroups = CreateGroups(GachaSystem.Ode);
+
+    private static ReadOnlyCollection<GachaPoolGroup> CreateGroups(GachaSystem system) =>
+        Array.AsReadOnly(Enum.GetValues<GachaPoolGroup>()
+            .Where(pool => (GachaPoolGroupResolver.Definition(pool)?.System ?? GachaSystem.Prayer) == system)
+            .ToArray());
+
+    public static ReadOnlyCollection<GachaPoolGroup> GroupsFor(GachaSystem system) =>
+        system == GachaSystem.Ode ? OdeGroups : PrayerGroups;
+
+    private static IReadOnlyList<string> PoolLabels(IEnumerable<GachaPoolGroup> groups) =>
+        ["全部卡池", .. groups.Select(GachaPoolGroupResolver.GetDisplayName)];
+
+    public static IReadOnlyList<string> Pools { get; } = PoolLabels(PrayerGroups);
+    private static IReadOnlyList<string> OdePools { get; } = PoolLabels(OdeGroups);
     public IReadOnlyList<string> AvailableRanks => System == GachaSystem.Ode ? ["全部星级", "二星", "三星", "四星", "五星"] : Ranks;
-    public IReadOnlyList<string> AvailablePools => System == GachaSystem.Ode ? ["全部卡池", "常驻颂愿", "活动颂愿"] : Pools;
+    public IReadOnlyList<string> AvailablePools => System == GachaSystem.Ode ? OdePools : Pools;
     public static IReadOnlyList<string> SortOrders { get; } = ["最新在前", "最早在前"];
     public int RankIndex => Rank is int rank ? rank - (System == GachaSystem.Ode ? 1 : 2) : 0;
-    public int PoolIndex => Pool is GachaPoolGroup pool ? (int)pool + 1 - (System == GachaSystem.Ode ? (int)GachaPoolGroup.StandardOde : 0) : 0;
+    public int PoolIndex => Pool is GachaPoolGroup pool ? GroupsFor(System).IndexOf(pool) + 1 : 0;
 
-    public static GachaReadOnlyFilter FromIndices(int rank, int pool, int sort, GachaSystem system = GachaSystem.Prayer) => new(
-        rank > 0 ? rank + (system == GachaSystem.Ode ? 1 : 2) : null,
-        pool > 0 ? (GachaPoolGroup)(pool - 1 + (system == GachaSystem.Ode ? (int)GachaPoolGroup.StandardOde : 0)) : null,
-        sort == 1 ? GachaRecordSortOrder.OldestFirst : GachaRecordSortOrder.NewestFirst, System: system);
+    public static GachaReadOnlyFilter FromIndices(int rank, int pool, int sort, GachaSystem system = GachaSystem.Prayer)
+    {
+        var groups = GroupsFor(system);
+        return new(
+            rank > 0 ? rank + (system == GachaSystem.Ode ? 1 : 2) : null,
+            pool > 0 && pool <= groups.Count ? groups[pool - 1] : null,
+            sort == 1 ? GachaRecordSortOrder.OldestFirst : GachaRecordSortOrder.NewestFirst, System: system);
+    }
 }
 
 public sealed record GachaCalendarFilter(DateOnly? Month, bool UseChinaTime, bool YearView = false)

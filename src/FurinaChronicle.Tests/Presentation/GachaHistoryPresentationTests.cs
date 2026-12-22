@@ -19,6 +19,24 @@ namespace FurinaChronicle.Tests.Presentation;
 
 public sealed class GachaHistoryPresentationTests
 {
+    [Theory]
+    [InlineData(GachaSystem.Prayer, 6)]
+    [InlineData(GachaSystem.Ode, 2)]
+    public void SystemFilterUsesTheSameGroupsForLabelsAndSelection(GachaSystem system, int count)
+    {
+        var groups = GachaReadOnlyFilter.GroupsFor(system);
+        Assert.Equal(count, groups.Count);
+        Assert.Equal(system == GachaSystem.Prayer, groups.Contains(GachaPoolGroup.Unknown));
+        for (int i = 0; i < count; i++)
+        {
+            var filter = GachaReadOnlyFilter.FromIndices(0, i + 1, 0, system);
+            Assert.Equal(groups[i], filter.Pool);
+            Assert.Equal(i + 1, filter.PoolIndex);
+            Assert.Equal(GachaPoolGroupResolver.GetDisplayName(groups[i]), filter.AvailablePools[i + 1]);
+        }
+        Assert.Null(GachaReadOnlyFilter.FromIndices(0, count + 1, 0, system).Pool);
+    }
+
     [Fact]
     public async Task HistoryShowsIndependentZeroPullPeriodsAndMatchesFeaturedItemsById()
     {

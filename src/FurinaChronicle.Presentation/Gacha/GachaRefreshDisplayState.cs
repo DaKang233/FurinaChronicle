@@ -96,12 +96,11 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
         items.Add(item);
     }
 
-    private static string PoolName(string type) => type switch
+    private static string PoolName(string type)
     {
-        "301" or "400" => "角色活动祈愿", "302" => "武器活动祈愿", "500" => "集录祈愿",
-        "1000" => "常驻颂愿", "2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
-        "100" => "新手祈愿", "200" => "常驻祈愿", _ => "其他卡池",
-    };
+        var group = GachaPoolGroupResolver.FromType(type);
+        return group == GachaPoolGroup.Unknown ? "其他卡池" : GachaPoolGroupResolver.GetDisplayName(group);
+    }
 
     private void Changed() => PropertyChanged?.Invoke(this, new(string.Empty));
 }

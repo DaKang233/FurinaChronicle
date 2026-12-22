@@ -97,9 +97,7 @@ public partial class GachaAnalysisViewModel(
     private static IReadOnlyList<PoolFilterOption> CreatePoolFilters(GachaSystem system) =>
     [
         new(null, "全部卡池"),
-        .. Enum.GetValues<GachaPoolGroup>()
-            .Where(group => (group is GachaPoolGroup.StandardOde or GachaPoolGroup.EventOde)
-                == (system == GachaSystem.Ode))
+        .. GachaReadOnlyFilter.GroupsFor(system)
             .Select(group => new PoolFilterOption(
                 group,
                 GachaPoolGroupResolver.GetDisplayName(group)))

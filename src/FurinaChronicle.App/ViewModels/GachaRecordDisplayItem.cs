@@ -28,24 +28,17 @@ public sealed record GachaRecordDisplayItem(
             name,
             rank,
             record.Time.ToString("yyyy-MM-dd HH:mm:ss zzz"),
-            GetPoolName(record.UigfGachaType ?? record.GachaType),
+            GetPoolName(record),
             GetItemTypeName(record.ItemType));
     }
 
-    private static string GetPoolName(string? gachaType)
+    private static string GetPoolName(GachaRecord record)
     {
-        return gachaType switch
-        {
-            "100" => "新手祈愿",
-            "200" => "常驻祈愿",
-            "301" or "400" => "角色活动祈愿",
-            "302" => "武器活动祈愿",
-            "500" => "集录祈愿",
-            "1000" => "常驻颂愿",
-            "2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
-            null or "" => "未知卡池",
-            _ => $"未知卡池（{gachaType}）"
-        };
+        var group = GachaPoolGroupResolver.Resolve(record);
+        string? code = string.IsNullOrWhiteSpace(record.UigfGachaType) ? record.GachaType : record.UigfGachaType;
+        return group == GachaPoolGroup.Unknown && !string.IsNullOrWhiteSpace(code)
+            ? $"未知卡池（{code}）"
+            : GachaPoolGroupResolver.GetDisplayName(group);
     }
 
     private static string GetItemTypeName(string? itemType)
