@@ -3800,7 +3800,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
             request.ReceivedAt.UtcDateTime.Ticks,
             checked((int)request.ReceivedAt.Offset.TotalMinutes),
             (int)DataOrigin.FurinaImport,
-            "Apply Gacha Portable v1 package",
+            "Apply Gacha Portable package",
             affectedRecordCount);
         connection.Execute(
             "INSERT INTO DataChangeSetArchives (ChangeSetId, ArchiveId) " +
@@ -3920,7 +3920,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
             request.ReceivedAt.UtcDateTime.Ticks,
             checked((int)request.ReceivedAt.Offset.TotalMinutes),
             (int)DataOrigin.FurinaImport,
-            "Apply Gacha Portable v1 package",
+            "Apply Gacha Portable package",
             affectedRecordCount);
         connection.Execute(
             """
@@ -4625,6 +4625,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
         target.ItemType == source.ItemType &&
         target.GachaType == source.GachaType &&
         target.UigfGachaType == source.UigfGachaType &&
+        target.ScheduleId == source.ScheduleId && target.IsUp == source.IsUp &&
         target.RankType == source.RankType &&
         target.Count == source.Count &&
         target.Time.UtcDateTime.Ticks ==
@@ -4895,7 +4896,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
         string? SourceProvider,
         string? SourceRecordId,
         string? SourceSnapshotId,
-        long Version)
+        long Version,
+        string? ScheduleId = null,
+        int? IsUp = null)
     {
         public static GachaRevisionSnapshot FromRow(GachaRecordRow row) =>
             new(
@@ -4921,7 +4924,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 row.SourceProvider,
                 row.SourceRecordId,
                 row.SourceSnapshotId,
-                row.Version);
+                row.Version,
+                row.ScheduleId,
+                row.IsUp);
 
         public GachaRecordRow ToRow() =>
             new()
@@ -4933,6 +4938,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 ItemType = ItemType,
                 GachaType = GachaType,
                 UigfGachaType = UigfGachaType,
+                ScheduleId = ScheduleId,
+                IsUp = IsUp,
                 RankType = RankType,
                 Count = Count,
                 TimeUtcTicks = TimeUtcTicks,
@@ -4967,6 +4974,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 ItemType = ItemType,
                 GachaType = GachaType,
                 UigfGachaType = UigfGachaType,
+                ScheduleId = ScheduleId,
+                IsUp = IsUp,
                 RankType = RankType,
                 Count = Count,
                 TimeUtcTicks = TimeUtcTicks,

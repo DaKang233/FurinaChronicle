@@ -287,6 +287,8 @@ public sealed class CommitGachaRecords(IGachaAtomicChangeStore store)
                 current.UigfGachaType,
                 incoming.UigfGachaType),
             RankType = current.RankType ?? incoming.RankType,
+            ScheduleId = current.ScheduleId ?? incoming.ScheduleId,
+            IsUp = current.IsUp ?? incoming.IsUp,
         };
 
     private static GachaRecord MergeReplacing(
@@ -304,6 +306,8 @@ public sealed class CommitGachaRecords(IGachaAtomicChangeStore store)
                 incoming.UigfGachaType,
                 current.UigfGachaType),
             RankType = incoming.RankType ?? current.RankType,
+            ScheduleId = incoming.ScheduleId ?? current.ScheduleId,
+            IsUp = incoming.IsUp ?? current.IsUp,
         });
 
     private static GachaRecord PreserveProvenanceOnUnchangedFact(
@@ -324,6 +328,8 @@ public sealed class CommitGachaRecords(IGachaAtomicChangeStore store)
         DifferentNonBlank(current.ItemType, incoming.ItemType) ||
         DifferentNonBlank(current.GachaType, incoming.GachaType) ||
         DifferentNonBlank(current.UigfGachaType, incoming.UigfGachaType) ||
+        DifferentNonBlank(current.ScheduleId, incoming.ScheduleId) ||
+        current.IsUp is int up && incoming.IsUp is int other && up != other ||
         current.RankType is int currentRank &&
             incoming.RankType is int incomingRank &&
             currentRank != incomingRank ||

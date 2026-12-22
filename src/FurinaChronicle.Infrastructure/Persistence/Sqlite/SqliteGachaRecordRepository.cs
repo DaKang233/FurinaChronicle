@@ -63,6 +63,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                         ItemType,
                         GachaType,
                         UigfGachaType,
+                        ScheduleId, IsUp,
                         RankType,
                         Count,
                         TimeUtcTicks,
@@ -139,6 +140,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                     ItemType,
                     GachaType,
                     UigfGachaType,
+                    ScheduleId, IsUp,
                     RankType,
                     Count,
                     TimeUtcTicks,
@@ -257,6 +259,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                             ItemType,
                             GachaType,
                             UigfGachaType,
+                            ScheduleId, IsUp,
                             RankType,
                             Count,
                             TimeUtcTicks,
@@ -353,6 +356,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                                         ItemType = COALESCE(NULLIF(TRIM(?), ''), ItemType),
                                         GachaType = COALESCE(NULLIF(TRIM(?), ''), GachaType),
                                         UigfGachaType = COALESCE(NULLIF(TRIM(?), ''), UigfGachaType),
+                                        ScheduleId = ?, IsUp = ?,
                                         RankType = COALESCE(?, RankType),
                                         Count = ?,
                                         TimeUtcTicks = ?,
@@ -376,6 +380,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                                     merged.ItemType,
                                     merged.GachaType,
                                     merged.UigfGachaType,
+                                    merged.ScheduleId, merged.IsUp,
                                     merged.RankType,
                                     merged.Count,
                                     merged.TimeUtcTicks,
@@ -405,6 +410,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                                     ItemType = ?,
                                     GachaType = ?,
                                     UigfGachaType = ?,
+                                    ScheduleId = ?, IsUp = ?,
                                     RankType = ?,
                                     Version = Version + 1
                                 WHERE GameAccountId = ? AND ExternalRecordId = ?;
@@ -414,6 +420,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                                 merged.ItemType,
                                 merged.GachaType,
                                 merged.UigfGachaType,
+                                merged.ScheduleId, merged.IsUp,
                                 merged.RankType,
                                 row.GameAccountId,
                                 row.ExternalRecordId);
@@ -445,6 +452,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                     incoming.UigfGachaType,
                     current.UigfGachaType),
                 RankType = incoming.RankType ?? current.RankType,
+                ScheduleId = incoming.ScheduleId ?? current.ScheduleId,
+                IsUp = incoming.IsUp ?? current.IsUp,
                 Count = incoming.Count,
                 TimeUtcTicks = incoming.TimeUtcTicks,
                 TimeOffsetMinutes = incoming.TimeOffsetMinutes,
@@ -480,6 +489,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                     current.UigfGachaType,
                     incoming.UigfGachaType),
                 RankType = current.RankType ?? incoming.RankType,
+                ScheduleId = current.ScheduleId ?? incoming.ScheduleId,
+                IsUp = current.IsUp ?? incoming.IsUp,
                 Count = current.Count,
                 TimeUtcTicks = current.TimeUtcTicks,
                 TimeOffsetMinutes = current.TimeOffsetMinutes,
@@ -512,6 +523,9 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
             conditions.Add(
                 $"GameAccountId IN ({string.Join(", ", query.GameAccountIds.Select(_ => "?"))})");
             arguments.AddRange(query.GameAccountIds.Select(id => (object)id.ToString("D")));
+            if (query.System is { } system)
+                conditions.Add(system == GachaSystem.Ode
+                    ? "ExternalRecordId GLOB 'ugc:*'" : "ExternalRecordId NOT GLOB 'ugc:*'");
 
             if (query.RankTypes is { Count: > 0 })
             {
@@ -530,7 +544,7 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                     if (group == GachaPoolGroup.Unknown)
                     {
                         poolConditions.Add(
-                            $"({typeExpression} IS NULL OR {typeExpression} NOT IN ('100', '200', '301', '302', '400', '500'))");
+                            $"({typeExpression} IS NULL OR {typeExpression} NOT IN ('100', '200', '301', '302', '400', '500', '1000', '2000'))");
                     }
                     else
                     {
@@ -564,6 +578,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                 GachaPoolGroup.Standard => ["200"],
                 GachaPoolGroup.Novice => ["100"],
                 GachaPoolGroup.Chronicled => ["500"],
+                GachaPoolGroup.StandardOde => ["1000"],
+                GachaPoolGroup.EventOde => ["2000"],
                 _ => []
             };
         }

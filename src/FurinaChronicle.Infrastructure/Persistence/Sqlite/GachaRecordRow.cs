@@ -34,6 +34,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
         public string? GachaType { get; set; }
 
         public string? UigfGachaType { get; set; }
+        public string? ScheduleId { get; set; }
+        public int? IsUp { get; set; }
 
         public int? RankType { get; set; }
 
@@ -87,9 +89,10 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                 throw new ArgumentException("物品名称不能为空。", nameof(record));
             }
 
-            if (record.RankType is < 3 or > 5)
+            GachaSystems.Validate(record);
+            if (!GachaSystems.ValidRank(record.GachaType, record.RankType))
             {
-                throw new ArgumentOutOfRangeException(nameof(record), "星级必须处于 3 到 5 之间。");
+                throw new ArgumentOutOfRangeException(nameof(record), "星级与卡池不匹配。");
             }
 
             if (record.Count <= 0)
@@ -114,6 +117,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                 ItemType = record.ItemType,
                 GachaType = record.GachaType,
                 UigfGachaType = record.UigfGachaType,
+                ScheduleId = record.ScheduleId,
+                IsUp = record.IsUp,
                 RankType = record.RankType,
                 Count = record.Count,
                 TimeUtcTicks = record.Time.UtcDateTime.Ticks,
@@ -203,6 +208,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                 ItemType = ItemType,
                 GachaType = GachaType,
                 UigfGachaType = UigfGachaType,
+                ScheduleId = ScheduleId,
+                IsUp = IsUp,
                 Count = Count,
                 Provenance = provenance
             };

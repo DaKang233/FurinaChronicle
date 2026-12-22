@@ -9,7 +9,8 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite;
 
 public sealed class FurinaDatabase : IAsyncDisposable
 {
-    public const int CurrentSchemaVersion = AchievementSchemaVersion;
+    public const int CurrentSchemaVersion = OdeSchemaVersion;
+    private const int OdeSchemaVersion = 15;
     private const int AchievementSchemaVersion = 14;
     private const int TravelersDiarySchemaVersion = 13;
     private const int OperationSummarySchemaVersion = 12;
@@ -187,7 +188,18 @@ public sealed class FurinaDatabase : IAsyncDisposable
                         """) != 0)
                         throw new InvalidDataException($"Schema {schemaVersion} contains an unexpected achievement table.");
                     CreateAchievementTables(connection);
+                    AddOdeColumns(connection);
                     cancellationToken.ThrowIfCancellationRequested();
+                    connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
+                });
+            }
+            else if (applicationId == CurrentApplicationId && schemaVersion == AchievementSchemaVersion)
+            {
+                await ValidateSchemaAsync(cancellationToken, schemaVersion);
+                await Connection.RunInTransactionAsync(connection =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    AddOdeColumns(connection);
                     connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
                 });
             }
@@ -587,8 +599,16 @@ public sealed class FurinaDatabase : IAsyncDisposable
         MigrateVersionElevenToVersionTwelve(connection);
         CreateTravelersDiaryTable(connection);
         CreateAchievementTables(connection);
+        AddOdeColumns(connection);
         connection.Execute(
             $"PRAGMA user_version = {CurrentSchemaVersion};");
+    }
+
+    private static void AddOdeColumns(SQLiteConnection connection)
+    {
+        var columns = connection.GetTableInfo("GachaRecords").Select(column => column.Name).ToHashSet();
+        if (!columns.Contains("ScheduleId")) connection.Execute("ALTER TABLE GachaRecords ADD COLUMN ScheduleId TEXT;");
+        if (!columns.Contains("IsUp")) connection.Execute("ALTER TABLE GachaRecords ADD COLUMN IsUp INTEGER;");
     }
 
     private static void CreateTravelersDiaryTable(SQLiteConnection connection) =>
@@ -864,6 +884,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 "SourceRecordId",
                 "SourceSnapshotId",
                 "Version",
+                .. schemaVersion >= OdeSchemaVersion ? new[] { "ScheduleId", "IsUp" } : Array.Empty<string>(),
             ],
             cancellationToken);
         await ValidateTableColumnsAsync(
@@ -1291,6 +1312,8 @@ public sealed class FurinaDatabase : IAsyncDisposable
                     ItemType TEXT,
                     GachaType TEXT,
                     UigfGachaType TEXT,
+                    ScheduleId TEXT,
+                    IsUp INTEGER,
                     RankType INTEGER,
                     Count INTEGER NOT NULL,
                     TimeUtcTicks INTEGER NOT NULL,

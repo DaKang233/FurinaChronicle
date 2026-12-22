@@ -37,7 +37,7 @@ public sealed class AchievementSchemaMigrationTests
         {
             await migrated.InitializeAsync();
             using var raw = db.OpenRawConnection();
-            Assert.Equal(14, raw.ExecuteScalar<int>("PRAGMA user_version"));
+            Assert.Equal(FurinaDatabase.CurrentSchemaVersion, raw.ExecuteScalar<int>("PRAGMA user_version"));
             Assert.Equal(0, raw.ExecuteScalar<int>("SELECT COUNT(*) FROM AchievementRecords"));
             Assert.Equal(0, raw.ExecuteScalar<int>("SELECT COUNT(*) FROM AchievementCorrections"));
             raw.Execute("PRAGMA foreign_keys=ON");

@@ -74,6 +74,8 @@ public static class GachaRecordChangeClassifier
             current.UigfGachaType,
             proposed.UigfGachaType);
         AddDifference(substantive, "rank_type", current.RankType, proposed.RankType);
+        AddDifference(substantive, "schedule_id", current.ScheduleId, proposed.ScheduleId);
+        AddDifference(substantive, "is_up", current.IsUp, proposed.IsUp);
         AddDifference(substantive, "count", current.Count, proposed.Count);
         AddDifference(
             substantive,

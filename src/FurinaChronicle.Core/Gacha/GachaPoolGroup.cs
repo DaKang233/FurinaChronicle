@@ -10,7 +10,9 @@ public enum GachaPoolGroup
     Standard,
     Novice,
     Chronicled,
-    Unknown
+    Unknown,
+    StandardOde,
+    EventOde
 }
 
 public static class GachaPoolGroupResolver
@@ -36,6 +38,8 @@ public static class GachaPoolGroupResolver
             "301" or "400" => GachaPoolGroup.CharacterEvent,
             "302" => GachaPoolGroup.WeaponEvent,
             "500" => GachaPoolGroup.Chronicled,
+            "1000" => GachaPoolGroup.StandardOde,
+            "2000" or "20011" or "20012" or "20021" or "20022" => GachaPoolGroup.EventOde,
             _ => GachaPoolGroup.Unknown
         };
     }
@@ -49,6 +53,8 @@ public static class GachaPoolGroupResolver
             GachaPoolGroup.Standard => "常驻祈愿",
             GachaPoolGroup.Novice => "新手祈愿",
             GachaPoolGroup.Chronicled => "集录祈愿",
+            GachaPoolGroup.StandardOde => "常驻颂愿",
+            GachaPoolGroup.EventOde => "活动颂愿",
             _ => "未知卡池"
         };
     }

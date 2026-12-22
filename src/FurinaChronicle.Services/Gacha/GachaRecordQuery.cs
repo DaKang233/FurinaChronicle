@@ -19,7 +19,8 @@ public sealed record GachaRecordQuery(
     DateTimeOffset? EndTime = null,
     int Offset = 0,
     int? Limit = 50,
-    GachaRecordSortOrder SortOrder = GachaRecordSortOrder.NewestFirst)
+    GachaRecordSortOrder SortOrder = GachaRecordSortOrder.NewestFirst,
+    GachaSystem? System = null)
 {
     public void Validate()
     {
@@ -32,11 +33,11 @@ public sealed record GachaRecordQuery(
                 nameof(GameAccountIds));
         }
         if (RankTypes is not null &&
-            RankTypes.Any(rank => rank is < 3 or > 5))
+            RankTypes.Any(rank => rank is < 2 or > 5 || rank == 2 && System == GachaSystem.Prayer))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(RankTypes),
-                "星级筛选只能包含 3、4 或 5。");
+                "星级筛选不适用于当前抽卡系统。");
         }
         if (StartTime is not null &&
             EndTime is not null &&
@@ -56,6 +57,7 @@ public sealed record GachaRecordQuery(
                 nameof(Limit),
                 "查询数量必须大于零。");
         }
+        if (System is { } system && !Enum.IsDefined(system)) throw new ArgumentOutOfRangeException(nameof(System));
         if (!Enum.IsDefined(SortOrder))
         {
             throw new ArgumentOutOfRangeException(nameof(SortOrder));

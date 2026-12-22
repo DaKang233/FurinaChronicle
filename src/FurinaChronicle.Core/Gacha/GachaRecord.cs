@@ -23,6 +23,13 @@ namespace FurinaChronicle.Core.Gacha
 
         public string? UigfGachaType { get; init; }
 
+        public string? ScheduleId { get; init; }
+        public int? IsUp { get; init; }
+        public GachaSystem System => GachaSystems.SystemFor(GachaType);
+        public string SourceRecordId => GachaSystems.SourceId(ExternalRecordId);
+        public GachaGame MetadataGame => System == GachaSystem.Ode
+            ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+
         public int Count { get; init; } = 1;
 
         public RecordProvenance Provenance { get; init; } =

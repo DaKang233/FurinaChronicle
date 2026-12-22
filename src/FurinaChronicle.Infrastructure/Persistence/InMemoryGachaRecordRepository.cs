@@ -230,6 +230,8 @@ namespace FurinaChronicle.Infrastructure.Persistence
                 UigfGachaType = UseIncomingOrExisting(
                     incoming.UigfGachaType,
                     existing.UigfGachaType),
+                ScheduleId = incoming.ScheduleId ?? existing.ScheduleId,
+                IsUp = incoming.IsUp ?? existing.IsUp,
                 RankType = incoming.RankType ?? existing.RankType
             };
         }
@@ -262,6 +264,7 @@ namespace FurinaChronicle.Infrastructure.Persistence
             IEnumerable<GachaRecord> filtered = source.Where(
                 record => accountIds.Contains(record.GameAccountId));
 
+            if (query.System is { } system) filtered = filtered.Where(record => record.System == system);
             if (query.RankTypes is not null)
             {
                 filtered = filtered.Where(
