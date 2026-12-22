@@ -174,10 +174,8 @@ public sealed class GachaTableExportWriter(
                 cancellationToken.ThrowIfCancellationRequested();
                 index++;
 
-                string poolKey =
-                    record.UigfGachaType ??
-                    record.GachaType ??
-                    string.Empty;
+                var group = GachaPoolGroupResolver.Resolve(record);
+                string poolKey = GachaExportValueResolver.GetPoolKey(record);
                 int pullCount = Math.Max(1, record.Count);
                 int? pityCount = pityByPool.GetValueOrDefault(poolKey, 0) + pullCount;
 
@@ -190,13 +188,13 @@ public sealed class GachaTableExportWriter(
                     language,
                     cancellationToken);
                 string poolName =
-                    GachaExportValueResolver.GetPoolName(record, language);
+                    GachaExportValueResolver.GetPoolName(group, poolKey, language);
                 int? rankType =
                     await resolver.GetReadableRankTypeAsync(
                         record,
                         cancellationToken);
 
-                int topRank = poolKey == "1000" ? 4 : 5;
+                int topRank = group == GachaPoolGroup.StandardOde ? 4 : 5;
                 if (rankType == topRank && pullCount > 1)
                 {
                     pityCount = null;

@@ -150,51 +150,47 @@ internal sealed class GachaExportValueResolver(
         }
     }
 
-    public static string GetPoolName(
-        GachaRecord record,
-        string language)
+    public static string GetPoolKey(GachaRecord record)
     {
-        string type = record.UigfGachaType ??
-            record.GachaType ??
-            string.Empty;
-
-        return language switch
-        {
-            GachaExportLanguages.TraditionalChinese => type switch
-            {
-                "100" => "新手祈願",
-                "200" => "常駐祈願",
-                "301" => "角色活動祈願",
-                "302" => "武器活動祈願",
-                "500" => "集錄祈願",
-                "1000" => "常駐頌願",
-                "2000" or "20011" or "20012" or "20021" or "20022" => "活動頌願",
-                _ => $"未知卡池（{type}）"
-            },
-            GachaExportLanguages.English => type switch
-            {
-                "100" => "Beginners' Gacha",
-                "200" => "Wanderlust Invocation",
-                "301" => "Character Event Gacha",
-                "302" => "Weapon Event Gacha",
-                "500" => "Chronicled Gacha",
-                "1000" => "Standard Ode",
-                "2000" or "20011" or "20012" or "20021" or "20022" => "Event Ode",
-                _ => $"Unknown Gacha ({type})"
-            },
-            _ => type switch
-            {
-                "100" => "新手祈愿",
-                "200" => "常驻祈愿",
-                "301" => "角色活动祈愿",
-                "302" => "武器活动祈愿",
-                "500" => "集录祈愿",
-                "1000" => "常驻颂愿",
-                "2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
-                _ => $"未知卡池（{type}）"
-            }
-        };
+        // Use the effective code for unknown pools as well. A single Unknown enum
+        // bucket would incorrectly merge their counters and Markdown summaries.
+        string? type = string.IsNullOrWhiteSpace(record.UigfGachaType)
+            ? record.GachaType : record.UigfGachaType;
+        return GachaSystems.NormalizeType(type?.Trim() ?? string.Empty);
     }
+
+    public static string GetPoolName(GachaRecord record, string language) =>
+        GetPoolName(GachaPoolGroupResolver.Resolve(record), GetPoolKey(record), language);
+
+    public static string GetPoolName(GachaPoolGroup group, string poolKey, string language) =>
+        language switch
+        {
+            GachaExportLanguages.TraditionalChinese => group switch
+            {
+                GachaPoolGroup.Novice => "新手祈願",
+                GachaPoolGroup.Standard => "常駐祈願",
+                GachaPoolGroup.CharacterEvent => "角色活動祈願",
+                GachaPoolGroup.WeaponEvent => "武器活動祈願",
+                GachaPoolGroup.Chronicled => "集錄祈願",
+                GachaPoolGroup.StandardOde => "常駐頌願",
+                GachaPoolGroup.EventOde => "活動頌願",
+                _ => $"未知卡池（{poolKey}）"
+            },
+            GachaExportLanguages.English => group switch
+            {
+                GachaPoolGroup.Novice => "Beginners' Gacha",
+                GachaPoolGroup.Standard => "Wanderlust Invocation",
+                GachaPoolGroup.CharacterEvent => "Character Event Gacha",
+                GachaPoolGroup.WeaponEvent => "Weapon Event Gacha",
+                GachaPoolGroup.Chronicled => "Chronicled Gacha",
+                GachaPoolGroup.StandardOde => "Standard Ode",
+                GachaPoolGroup.EventOde => "Event Ode",
+                _ => $"Unknown Gacha ({poolKey})"
+            },
+            _ => group == GachaPoolGroup.Unknown
+                ? $"未知卡池（{poolKey}）"
+                : GachaPoolGroupResolver.GetDisplayName(group)
+        };
 
     private async ValueTask<GachaItemMetadata?> GetMetadataAsync(
         GachaRecord record,
