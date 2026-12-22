@@ -18,7 +18,7 @@ Portable Dataset 是数据库、UI 和平台无关的领域数据契约。事实
 
 - 领域导出不依赖 `ChronicleEntry`、`EntryId`、Profile、投影序列或游标；未进入时间线的事实仍可完整导出。
 - Chronicle 报告仅是选定事实的可读叙事，不承担领域数据完整导出职责。删除索引后领域 Portable 导出和重导入必须仍可用。
-- Archive 将多个领域载荷、可移植设置和附件组织为全量备份；完整容器在 Phase 8C 冻结，不阻塞领域单独导出。
+- [Archive](BACKUP_AND_RESTORE.md) 将多个领域载荷、账号目录和可移植设置组织为完整逻辑备份。当前不携带本机聊天附件、登录凭据或 SQLite 文件。
 - 未来同步可以消费领域载荷，但 Phase 8B 不冻结设备游标、网络冲突协议或完整 ChangeJournal。文件迁移不等于分布式同步。
 
 ## 小型独立数据集
@@ -90,6 +90,8 @@ Markdown 是不可导入的人类可读输出，分为：
 
 8B.0 冻结版本独立、引用重映射、稳定身份和兼容行为等最小原则。8B.2 及领域实施前冻结实际格式，并同时提供说明、Schema、最小/完整示例、迁移与兼容测试；发布要求遵守 [兼容策略](../principles/COMPATIBILITY_POLICY.md)。
 
-首个实际领域格式已经由 [ADR 0012](../decisions/0012-gacha-portable-v1.md) 冻结为 `furina-gacha-portable` v1：一个源档案的多个已解析原神账号副本使用单领域 ZIP，标准事实由 UIGF 4.2 承载，Furina 补充载荷保存账号引用、原始时间表示和来源。具体字段、支持范围和资源限制见 [Gacha Portable v1](../specifications/GACHA_PORTABLE_V1.md)。该格式当前为 Accepted、未发布，不预定完整 Archive 布局。
+[ADR 0012](../decisions/0012-gacha-portable-v1.md) 确定抽卡分类 ZIP 的范围。一个源档案中的多个已解析原神账号副本各自使用 UIGF 4.2 承载标准事实，补充载荷保存账号引用、原始时间表示和来源。
+
+按 [ADR 0038](../decisions/0038-genshin-odes.md)，当前写出 [Gacha Portable 2.0](../specifications/GACHA_PORTABLE_V2.md)。补充项按账号、系统区段与原始记录 ID 关联，祈愿和颂愿可以同号。旧 [1.x](../specifications/GACHA_PORTABLE_V1.md) 读取为仅覆盖祈愿。格式与验证范围见[支持矩阵](../specifications/GACHA_PORTABLE_SUPPORT.md)。
 
 验收必须覆盖不经过 SQLite 的格式往返、不启用 Chronicle 的领域导出、重导入幂等、未知 future major 拒绝且数据库不变，以及 Windows/Android 的语义一致。不得因为缩小 8B.0 范围而提前宣称格式稳定。

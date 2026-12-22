@@ -1,32 +1,30 @@
 # WinUI 抽卡文件导出
 
-状态：Implemented；真实文件保存已验证。2026-11-19。
+已支持祈愿和颂愿。系统与记录身份见 [ADR 0038](../decisions/0038-genshin-odes.md)。文末保留 2026-11-19 的文件保存验收。
 
 ## 范围与选项
 
-抽卡页“导出”冻结当前档案和账号列表。默认勾选当前账号／档案多选范围，用户可逐个勾选、恢复当前选择、全选或清空；没有选择时不能继续。输出所选账号的完整记录，当前视图、筛选和分页不截断导出。
+抽卡页「导出」冻结当前档案和账号列表，默认勾选当前账号或档案多选范围。用户可逐个勾选、恢复当前选择、全选或清空，没有选择时不能继续。三种格式均导出勾选账号的全部本地祈愿和颂愿，当前系统、视图、筛选和分页不截断导出。玩家的全部历史是否齐全仍由玩家判断。
 
-格式沿用 UIGF 4.2、CSV、XLSX。三种格式均提供简体中文、繁体中文、英文。UIGF 提供既有兼容预设、最小预设、恢复默认，以及 info.lang、账号 lang、count、name、item_type、rank_type、空 hk4e_ugc 七个高级选项；必要标准字段始终输出。恢复默认将语言还原为简体中文、字段还原为兼容预设。
+三种格式均可选简体中文、繁体中文、英文。UIGF 4.2 提供兼容预设、最小预设和七个高级选项。恢复默认将语言还原为简体中文、字段还原为兼容预设。
 
-没有新增列编辑器或第三套 UIGF 预设。当前表格写出器有 30 列，包含原先九个抽卡列和身份／来源／导出上下文；MAUI 原页面只列出九列的提示已修正。公开表格结构、Codec 和格式语义保持不变。
+- `info.lang` 和账号 `lang` 控制语言标记。`hk4e` 中祈愿记录可选 `count`、`name`、`item_type` 和 `rank_type`。
+- 「空 hk4e_ugc 兼容节点」仅控制没有颂愿时是否写出空数组。只要有颂愿，即使选择最小预设也会写出 `hk4e_ugc`，使用原始记录 ID、原始池号、期次、已保存的物品字段、星级和时间，已知时写出 `is_up`。两系统允许同号。
+- CSV 和 XLSX 固定为 30 列。「所选范围保底内计数」按账号和共享池分别累加，角色活动祈愿 301／400 共用计数，活动颂愿各子池共用计数。常驻颂愿遇到四星时重置，活动颂愿遇到五星时重置。表格没有独立的颂愿期次和 UP 标记列。需要保留这些字段时使用 UIGF 或[抽卡数据集](../specifications/GACHA_PORTABLE_SUPPORT.md)。
 
 ## 离线与安全
 
-生产 WinUI 注入 CachedGachaItemMetadataProvider，只查询现有 GachaMetadataDatabase 的多语言缓存，不触发过期刷新或首次联网。它与在线 SqliteGachaItemMetadataProvider 复用相同的行到领域元数据映射。缓存缺少目标语言时沿用现有导出器的原名称回退；缺少 UIGF 必需 item_id 时仍明确失败，不补造事实。
+生产 WinUI 注入 `CachedGachaItemMetadataProvider`，按物品目录和 ID 查询本地多语言缓存，颂愿 ID 未命中时还可查询内置目录。导出不触发联网更新。缺少目标语言时沿用已有名称。无法取得 UIGF 必需字段时明确失败。
 
 快照中的账号 GUID 在显示选项后冻结，再交给 LoadGachaExportData 验证归属。复用现有 UIGF／表格服务、暂存文件、系统文件保存器、目标目录同级临时文件和最终替换；没有新的事实写入、导入／覆盖或业务事务路径。取消选项不生成文件，取消系统保存不保存目标文件。
 
 ## 代码入口
 
-- Windows/Pages/Gacha/GachaPage.ExportOptions.cs：账号、语言、预设、高级字段和不可变选项捕获。
-- Windows/Pages/Gacha/GachaPage.Export.cs：既有后台生成、保存和通知流程。
-- Windows/Composition/GachaPageServices.cs、WindowsComposition.cs：生产注入只读缓存，隔离合成模式仍允许空元数据。
-- Infrastructure/Gacha/Metadata/CachedGachaItemMetadataProvider.cs：零网络查找。
-- Tests/Infrastructure/Gacha/Metadata/SqliteGachaItemMetadataProviderTests.Export.cs：空／过期缓存、取消、三语言实际 UIGF／CSV 输出和缺失翻译回退。
+- [导出选项](../../src/FurinaChronicle.Windows/Pages/Gacha/GachaPage.ExportOptions.cs)和[后台生成与保存](../../src/FurinaChronicle.Windows/Pages/Gacha/GachaPage.Export.cs)。
+- [UIGF 写出器](../../src/FurinaChronicle.Infrastructure/Gacha/Uigf/V4_2/UigfV42GachaWriter.cs)、[表格写出器](../../src/FurinaChronicle.Infrastructure/Gacha/Exporting/GachaTableExportWriter.cs)和[离线元数据提供者](../../src/FurinaChronicle.Infrastructure/Gacha/Metadata/CachedGachaItemMetadataProvider.cs)。
+- [双系统 UIGF 往返](../../src/FurinaChronicle.Tests/Infrastructure/Gacha/OdeGachaRoundTripTests.cs)、[表格共享计数](../../src/FurinaChronicle.Tests/Infrastructure/Gacha/Exporting/GachaPoolExportTests.cs)和[语言回退](../../src/FurinaChronicle.Tests/Infrastructure/Gacha/Metadata/SqliteGachaItemMetadataProviderTests.Export.cs)测试。
 
-上述路径均相对 src。数据库 Schema、UIGF／Portable／Archive 版本未改变。
-
-## 验证
+## 2026-11-19 文件保存验收（祈愿）
 
 - 全量 Release 1204/1204，0 失败／跳过。新增五例验证缓存与实际语言输出；原导出编码、预设及公式转义回归通过。
 - WinUI x64 Debug、Release 均 0 警告／错误。

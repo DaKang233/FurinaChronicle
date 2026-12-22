@@ -31,7 +31,8 @@ flowchart TD
 - `FurinaChronicle.Infrastructure`：SQLite、HTTP、JSON、压缩、文件格式和外部 Provider。
 - `FurinaChronicle.App`：MAUI Android 页面、平台文件选择、导航和用户交互；迁移期保留旧 MAUI Windows 业务宿主。
 - `FurinaChronicle.Windows`：独立 WinUI 3 业务宿主，默认直接使用与旧 MAUI Windows 相同的生产数据库；首次接管经校验、备份与确认，显式 `FURINA_UI1_DIRECTORY` 使用隔离测试库。接管与单写者规则见 UI-6 发布文档。
-- `FurinaChronicle.Presentation`：双端共用的抽卡只读状态、纯展示数据与调度端口；不依赖 MAUI、WinUI、SQLite 或 Infrastructure，不承担平台导航、图片对象或窗口生命周期。
+- `FurinaChronicle.Presentation` 提供抽卡、角色与武器、挑战、札记、成就、档案管理和 AI 等页面的展示状态与交互端口。该项目不依赖 MAUI、WinUI、SQLite 或 Infrastructure。平台导航、图片对象和窗口生命周期由各宿主负责。
+- [共享注册](../../src/Shared/Composition/SharedServiceCollectionExtensions.cs)由两个宿主分别编译。服务生命周期、实例归属和构造方式一致时才共用注册。平台存储、凭据和运行模式仍由各宿主决定，详见[源码生成与共享注册评估](SOURCE_GENERATION.md)。
 
 Core 不得引用 MAUI、SQLite、平台存储、HTTP 客户端或具体外部 DTO。
 
@@ -85,14 +86,22 @@ Phase 8B 先建立足以承载多个独立领域的最小共享基础，再证�
 
 ## 当前实现与目标模型
 
-当前数据库使用 `PlayerArchive → GameAccount → 领域事实`，所有事实通过 `GameAccountId` 归属档案内账号副本。Schema 3 增加了 `GameRoleIdentity` 与 `GameAccount.GameRoleIdentityId`：不同档案中的账号副本仍独立保存业务记录，但可以共享同一个稳定角色身份。无法形成合法自然身份的旧占位账号保留为空引用，并在领域模型中表现为 `Unresolved`。Schema 4 为 Gacha 增加最小来源、抓取/导入时间和采集批次承载；Schema 5 增加单调事实版本、DataChangeSet、Gacha Revision、有限 Undo、LocalOnlyTombstone、身份别名和 Gacha Portable 接收收据；Schema 6 增加角色／武器观察、手工获取、挑战观察的私有事实／修订表和独立 Portable Receipt；Schema 7 增加 Chronicle scope epoch、generation 缓存与失效触发器；Schema 8 增加可移植应用设置的权威值和 Archive Restore Receipt／映射；Schema 9 增加 Scoped Replace 模式、历史 Receipt 账号映射和设备本地恢复点元数据；Schema 10 补齐档案／账号时间偏移、Gacha 观察时间与来源引用，以及 Gacha／领域 Revision 创建时间偏移的持久化。Schema 11 保存账号未解析原因。Schema 12 保留已删除档案的历史 Archive Receipt 映射，并保存通用 Gacha 批次与 Portable 重试所需的原结果摘要。这些 Chronicle 表是可重建投影，不成为领域查询或 Portable 导出的事实源。现有发生时间及来源偏移仍只有一份真相。
+当前主数据库为 **Schema 15**，实现见 [FurinaDatabase](../../src/FurinaChronicle.Infrastructure/Persistence/Sqlite/FurinaDatabase.cs)。数据库使用 `PlayerArchive → GameAccount → 领域事实`。不同档案中的账号副本可共享稳定角色身份，业务记录仍通过 `GameAccountId` 分别归属。
 
-当前主数据库 Schema 版本为 14，抽卡表名为 `GachaRecords`。应用启动时会在同一事务中执行已知迁移：版本 1 的历史表 `WishRecords` 迁移为 `GachaRecords`，版本 2 的账号按规范自然身份迁移到共享身份表，版本 3 的抽卡记录补充来源承载，版本 4 增加原子变更集、修订、有限 Undo、LocalOnlyTombstone、身份别名和 Gacha Portable 接收收据，版本 5 增加新领域事实／修订与 Receipt 表，版本 6 增加 Chronicle generation 缓存和事务内失效触发器，版本 7 增加 Archive Restore Receipt／映射和可移植应用设置权威值，版本 8 增加 Replace 模式 Receipt、恢复点元数据及可在目标账号删除后保留的历史映射，版本 9 补齐 Archive 无损往返所需的时间偏移、Gacha 观察时间、来源引用和 Revision 时间偏移。旧记录的来源为 `Unknown`，未知抓取/导入／观察时间、来源引用和批次为空；迁移不从账号创建时间或迁移时间伪造历史，也不为旧库虚构角色／武器、挑战观察、Chronicle 事实或历史恢复点。迁移保留原业务记录和有效引用，历史名称不得扩散到迁移边界之外。 Schema 10→11 在同一事务中增加账号 UnresolvedReason 承载；来源说明原样保存，旧库只延续旧 exporter 可证明的占位／未解析诊断，不恢复已经丢失的来源说明。
+| Schema | 主要变化 |
+|---|---|
+| 1 → 2 | 历史表 `WishRecords` 迁移为 `GachaRecords`，旧名仅用于迁移。 |
+| 3 | 按自然身份建立 `GameRoleIdentity`，无法解析的旧账号保留空引用，领域状态为 `Unresolved`。 |
+| 4～5 | 为抽卡增加来源、时间和批次，再加入单调事实版本、变更集、修订、有限撤销、本地删除标记、身份别名和 Portable 收据。 |
+| 6～7 | 增加角色、武器和挑战的事实与修订表、领域收据，再增加 Chronicle 投影缓存和失效触发器。投影可重建，查询与导出仍使用领域事实。 |
+| 8～9 | 持久化全局可移植设置、Archive 恢复收据和映射，再增加范围替换、历史账号映射和本机恢复点元数据。 |
+| 10～12 | 补齐档案、账号和修订的时间偏移、抽卡观察时间和来源引用，再保存账号未解析原因、已删除档案的历史恢复映射以及操作重试所需的原结果摘要。 |
+| 13 | `TravelersDiaryMonths` 按账号副本、角色身份和年月保存月报及两种货币的有序明细。官方和 Starward 月报各自保留可证明的字段，见 [ADR 0033](../decisions/0033-travelers-diary.md) 和 [ADR 0037](../decisions/0037-windows-third-party-import.md)。 |
+| 14 | 成就按账号副本、角色身份和成就 ID 隔离。删除记录会清理从属的本机更正日志。空库和旧库都不预填未完成状态，见 [ADR 0035](../decisions/0035-achievement-records.md) 和 [ADR 0036](../decisions/0036-achievement-archive.md)。 |
+| 15 | `GachaRecords` 增加可空的 `ScheduleId` 和 `IsUp`。祈愿和颂愿共用原神账号副本。祈愿记录键不变，颂愿记录键采用 `ugc:` 加原始 ID，按卡池声明区分系统。见 [ADR 0038](../decisions/0038-genshin-odes.md)。 |
 
-Schema 12→13 在事务中增加 `TravelersDiaryMonths`。每条月度观察归属档案内账号副本，按角色身份与年月隔离，保留官方汇总和两类收入的有序明细。升级不补造历史月份，旧版本备份的恢复边界见 [ADR 0033](../decisions/0033-travelers-diary.md)。
+迁移保留已有记录和有效引用，旧数据未知来源仍为 `Unknown`，缺失的观察、采集、导入时间和批次保持为空。旧账号只延续可证实的占位或未解析原因。不得从账号创建或升级时间推算游戏历史，也不补造旧库没有的领域事实或恢复点。
 
-Schema 13→14 增加按账号副本、角色身份和成就 ID 隔离的成就记录，以及随记录级联清理的本地更正日志。空库和旧库都不预填未完成状态。交换和备份边界见 [ADR 0035](../decisions/0035-achievement-records.md) 和 [ADR 0036](../decisions/0036-achievement-archive.md)。
-
-未知/未来数据库版本或 application ID 不匹配时停止写入、保留原库；仅明确的新空库允许初始化。已知迁移在事务中执行，失败回滚且不删表重建。当前 Schema 13 不提供数据库降级。项目尚未公开发布，只保证采用未来版本保护的客户端能够拒绝更高 Schema，不能追溯保证更早内部客户端行为；发布升级前必须制作 SQLite 一致备份。
+仅确认的新空库允许初始化。已知迁移在事务中执行，失败回滚并保留原库。未知版本、未来版本或 application ID 不匹配时停止写入。当前不提供降级，早期内部版本不保证能识别未来 Schema，升级前须制作 SQLite 一致备份。主库 Schema 与[逻辑备份](BACKUP_AND_RESTORE.md)的格式版本独立。
 
 服务端能力通过端口扩展，Core 和本地数据库不依赖服务端存在。

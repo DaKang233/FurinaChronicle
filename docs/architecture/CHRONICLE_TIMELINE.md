@@ -171,10 +171,10 @@ IChronicleQueryService
 
 - 各领域直接提供标准、Furina 机器可读载荷和适用的人类可读导出；不经 Chronicle 也能带走完整领域数据；
 - Furina Dataset 和同步协议传输各数据域的规范化事实、来源和必要修订信息，不把 `ChronicleEntry` 当作唯一事实传输；
-- 全量 Archive 可以包含可丢弃的时间线索引，但导入端必须能忽略并重建；
+- 完整逻辑 Archive 排除本机时间线索引，导入端从领域事实重建；
 - Markdown 报告可以输出人类可读时间线，但不可再次导入；
 - 公共标准存在时优先导出 UIGF、UIAF 等标准格式，不用私有时间线格式替代它们。
 
 ## 当前实现差距
 
-现有 Chronicle 已有版本化投影和 `ChronicleEvidence`。2026-12-17 核查发现，抽卡间隔与获取序号仍共用完整历史开关，挑战投影仍会消费局部观察。待按 [ADR 0018](../decisions/0018-chronicle-generation-and-evidence.md) 分别验证每项结论并更新投影版本。具体路径见[实施建议](../development/OFFICIAL_API_FIELD_COVERAGE.md#从采集到读取的实施建议)。
+[当前投影版本为 3](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)。[挑战贡献者](../../src/FurinaChronicle.Services/Chronicle/ChallengeChronicleContributor.cs)先筛选整期合格快照，再派生挑战节点。抽卡首段可以展示从首条本地记录起算的抽数，不能由此推出准确保底或全途径首次获得。涉及获取序号、连续区间和 AI 引用的证据仍须分别核对，见[从采集到读取](../development/OFFICIAL_API_FIELD_COVERAGE.md#从采集到读取)。

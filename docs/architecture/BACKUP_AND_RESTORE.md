@@ -1,36 +1,43 @@
 # 备份与恢复
 
-状态：Target
+状态：Target。当前已实现逻辑备份、合并和范围替换。Archive v1 仍为内部格式，尚未公开发布。
 
 ## Archive 结构
 
 ```text
 manifest.json
-datasets/
-settings/portable.json
-attachments/
+datasets/catalog.v1.json
+datasets/gacha/<account_ref>/gacha.uigf.json
+datasets/gacha/history.v1.ndjson
+datasets/domain/<archive_ref>/character-weapon-history.v1.json
+datasets/domain/<archive_ref>/challenge-history.v1.json
+datasets/travelers-diary.v1.ndjson
+datasets/achievements.v1.ndjson
+settings/portable.v1.json
 checksums.sha256
 ```
 
-Manifest 至少记录格式版本、应用版本、导出时间、来源平台、数据集版本、路径、记录数量、哈希和可选加密信息。
+上述路径用于当前 `.fca` 逻辑备份。每个已解析账号有独立的 UIGF 条目，角色与武器、挑战历史按档案写入。空档案、空账号和身份未解析的账号由目录保留。札记和成就即使为空也须包含对应数据集。导出使用同一份 SQLite 一致快照，容器不携带数据库文件、附件、源设备的撤销栈或可重建缓存。
 
-Accepted [ADR 0021](../decisions/0021-logical-archive-v1-fidelity.md) 为避免两份哈希真相，规定由 `checksums.sha256` 统一保存条目哈希，而 Manifest 保存路径、版本、数量和长度。Archive v1 仍为 internal / unpublished。
+按 [ADR 0021](../decisions/0021-logical-archive-v1-fidelity.md)，`manifest.json` 记录生成信息、导出范围及各数据集的路径、版本、必需性、数量和长度。`checksums.sha256` 是唯一的条目哈希清单，覆盖清单自身以外的全部条目。实现见 [ArchivePackageWriter](../../src/FurinaChronicle.Infrastructure/Archives/Portable/ArchivePackageWriter.cs)。
 
-全量备份使用逻辑数据，不把 SQLite 文件作为跨平台公开契约。可重建缓存和设备设置默认不进入备份。
+## 版本与覆盖范围
 
-默认导出 Archive 1.3。同一原神账号内的祈愿和颂愿分别写入 UIGF 的 `hk4e` 和 `hk4e_ugc`，由 Gacha history 1.1 关联当前事实及修订。恢复 1.0～1.2 时保留本地颂愿及其修订，拒绝连带删除含有这些数据的账号。见 [ADR 0038](../decisions/0038-genshin-odes.md)。
+[版本分派](../../src/FurinaChronicle.Services/Archives/Portable/ArchiveVersionDispatcher.cs)接受 Archive 1.0、1.1、1.2 和 1.3。容器版本与内部数据集版本分开校验。旧包未覆盖的领域保留本地事实，不能按空集替换。
+
+默认写出 Archive 1.3。可标准化的祈愿和颂愿分别写入同一账号 UIGF 的 `hk4e` 和 `hk4e_ugc`。Gacha history 1.1 将扩展信息关联到标准记录，同时承载无法标准化的事实和修订。恢复 1.0～1.2 时保留本地颂愿及其修订，拒绝连带删除含有这些数据的账号。见 [ADR 0038](../decisions/0038-genshin-odes.md)。
 
 Archive 1.2 起，包含每个账号的已保存成就记录，保留进度、状态、时间、来源和版本。手动成就保留当前值和来源。更正前后快照只存于本机，恢复实际替换或删除成就时一并清除。合并时按账号及成就编号判断冲突。明确替换时预览将移除的本地记录。恢复 1.0、1.1 时保留本地成就，拒绝连带删除含成就的账号。见 [ADR 0036](../decisions/0036-achievement-archive.md)。
 
 Archive 1.1 起，包含范围内每个账号的全部旅行者札记月报和逐笔收入，离线恢复后可按原明细重算摩拉分布。合并时同月内容不同会报告冲突。选择札记领域替换会按备份重建该账号的所有月份，预览列明将移除的本地月份。旧版 1.0 没有札记覆盖，保留已有记录，并阻止会连带删除札记的账号移除。独立 Portable 仍不含札记，Markdown 月报仅供阅读。见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
+导出范围内存在 Starward 月报时写札记子数据集 1.1，否则写 1.0。仅 Archive 1.2 和 1.3 允许该子数据集采用 1.1。第三方月报保留来源和导入时刻，官方统计日、采集时间、当日和前日金额保持未知，见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
+
 ## 设置分类
 
-- Portable：语言、统计偏好、数据保留策略、`RequireUniqueArchiveNames`、撤销次数设置和可跨端布局。
-- Device-local：Windows 游戏路径、Android SAF URI、窗口位置、权限状态和 DeviceId。
-- Secret：Cookie、SToken、密钥和验证码。
-
-普通 Archive 只包含 Portable 设置。Secret 默认排除；未来如提供凭据保险库，必须独立加密、独立选择并明确风险。
+- 目前可迁移的设置只有全局档案名称唯一性 `RequireUniqueArchiveNames` 和各档案的撤销次数上限 `UndoLimit`。恢复默认保留目标设置，预览中可选择采用来源值。
+- Windows 游戏路径、Android SAF URI、窗口位置、通行证与角色选择、各页浏览范围、权限状态和 DeviceId 留在设备本地。
+- 普通 Archive 排除登录凭据、密钥和验证码。未来如提供凭据保险库，须独立加密、单独选择并明确风险。
 
 如果恢复的唯一名称设置与目标档案现状冲突，必须在恢复预览中解决，不能把应用直接置于无法正常启动的状态。
 
@@ -54,7 +61,7 @@ Replace 后才淘汰旧点。恢复点不进入 Archive，也不是公开交换�
 ## 完整性与真实性
 
 - SHA-256 用于发现损坏，不证明由谁创建，也不防止攻击者修改后重新计算哈希。
-- AES-GCM 在持有正确密钥时提供密文完整性，不证明创建者身份或备份新旧顺序。
+- 当前容器未加密，须妥善保管备份文件。
 - 数字签名和防回滚属于独立能力，当前离线备份不要求 PKI。
 
 ## 验收要求

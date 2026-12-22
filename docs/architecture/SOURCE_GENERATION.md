@@ -1,6 +1,6 @@
 # 源码生成与共享注册评估
 
-基线为 `935e858`。决策依据见 [ADR 0039](../decisions/0039-compile-time-source-generation.md)。选择方案时先看输入是否稳定、重复代码是否可以从一处声明推导，以及编译器能否发现有实际后果的错误。
+评估基线为 `935e858`，三个 P0 项目在 `761145c` 已全部实现。[ADR 0039](../decisions/0039-compile-time-source-generation.md) 规定生成器边界。下表的重复点来自改造前，P1 和 P2 仍为建议。
 
 ## 优先级
 
@@ -23,5 +23,9 @@
 - SettingsState 在 Windows 为瞬态，在 MAUI 为单例。档案查询、抽卡历史和刷新等 14 个服务则相反。保留原有生命周期。两个平台的 CompositeDomainMetadataService 还分别使用正式提供者与仅缓存提供者，不能仅按名称合并。
 
 ## 验证
+
+与基线对照，10 种启动配置的服务键、生命周期、工厂和别名绑定一致。共享注册提前执行，宿主其余注册的相对顺序保留。运行时的实例共享与延迟构造见[注册测试](../../src/FurinaChronicle.Tests/Composition/SharedServiceRegistrationTests.cs)。
+
+七个已知卡池都声明了 `HasEventPeriods`，漏填会触发 `FCG004`。公开元数据读取已为 8 个 Snap.Metadata 根类型和 1 个提瓦特小助手根类型生成 JSON 类型信息。关闭默认反射回退后的独立检查只覆盖这些路径。
 
 运行 [测试指南](../development/TESTING.md) 内的源码生成与组合测试，再分别构建 WinUI 和 MAUI Android。检查隔离 Windows 的离线活动目录、两端登录选择及抽卡页。元数据测试使用本地构造的响应，不能要求 CI 登录或访问在线服务。
