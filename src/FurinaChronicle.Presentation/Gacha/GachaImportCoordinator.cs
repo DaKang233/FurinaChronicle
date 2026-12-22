@@ -405,8 +405,7 @@ public sealed class GachaImportCoordinator(
     }
 
     private static string AccountIdentity(GameAccount account) =>
-        $"{account.DisplayName ?? "游戏账号"} · UID {account.Uid} · " +
-        GachaImportText.RegionLabel(account.ServerRegion);
+        Management.ManagementTexts.AccountLabel(account);
 
     private static GachaImportPlanResult FailedPlan(string message) => new(null, message);
 

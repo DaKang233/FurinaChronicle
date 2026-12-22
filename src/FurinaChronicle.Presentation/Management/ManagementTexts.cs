@@ -30,8 +30,8 @@ public static class ManagementTexts
     };
 
     public static string AccountLabel(GameAccount account) =>
-        $"{account.DisplayName ?? "游戏账号"} · UID {account.Uid} · " +
-        RegionLabel(account.ServerRegion);
+        (string.IsNullOrWhiteSpace(account.DisplayName) || account.DisplayName.Contains(account.Uid, StringComparison.Ordinal)
+            ? "" : $"{account.DisplayName} · ") + $"UID {account.Uid} · 原神 · {RegionLabel(account.ServerRegion)}";
 
     public static string IdentityStatus(
         GameAccount account,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
@@ -13,14 +14,14 @@ public interface IGachaManualRefreshGateway
 {
     Task<GachaRefreshIdentity> DiscoverIdentityAsync(
         string manualUrl,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, GachaSystem system = GachaSystem.Prayer);
 
     Task<GachaRefreshResult> RefreshAsync(
         GameAccount targetAccount,
         GachaImportMode mode,
         string manualUrl,
         CancellationToken cancellationToken = default,
-        IProgress<GachaRefreshProgress>? progress = null);
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer);
 }
 
 public sealed record GachaManualRefreshPlan(
@@ -122,7 +123,7 @@ public sealed class GachaManualRefreshCoordinator(
         GachaManualRefreshPlan plan,
         string manualUrl,
         CancellationToken cancellationToken = default,
-        IProgress<GachaRefreshProgress>? progress = null)
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (ValidateUrl(manualUrl) is string urlError)
@@ -153,7 +154,7 @@ public sealed class GachaManualRefreshCoordinator(
 
             GachaRefreshIdentity identity = await gateway.DiscoverIdentityAsync(
                 manualUrl,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, system).ConfigureAwait(false);
             if (!string.Equals(identity.Uid, account.Uid, StringComparison.Ordinal))
             {
                 return new(
@@ -167,7 +168,7 @@ public sealed class GachaManualRefreshCoordinator(
                 account,
                 plan.Mode,
                 manualUrl,
-                cancellationToken, progress).ConfigureAwait(false);
+                cancellationToken, progress, system).ConfigureAwait(false);
             string message =
                 $"刷新完成：获取 {result.FetchedCount} 条，新增 {result.InsertedCount} 条，" +
                 $"覆盖校正 {result.UpdatedCount} 条，保留重复 {result.DuplicateCount} 条，" +
@@ -223,6 +224,5 @@ public sealed class GachaManualRefreshCoordinator(
     };
 
     private static string AccountLabel(GameAccount account) =>
-        $"{account.DisplayName ?? "游戏账号"} · UID {account.Uid} · " +
-        GachaImportText.RegionLabel(account.ServerRegion);
+        Management.ManagementTexts.AccountLabel(account);
 }

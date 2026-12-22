@@ -56,6 +56,10 @@ public sealed class GachaReadOnlyState(
         selectedPageSize = value;
         return ReloadPageAsync(1);
     }
+    public Task SelectSystemAsync(GachaSystem system) =>
+        LoadAsync(Snapshot.ArchiveId, Snapshot.AccountId, 1, Snapshot.ArchiveAccountIds,
+            new(System: system), Snapshot.View, Snapshot.Calendar with { Month = null });
+
     public Task SelectViewAsync(GachaReadOnlyView view) =>
         LoadAsync(Snapshot.ArchiveId, Snapshot.AccountId, 1, Snapshot.ArchiveAccountIds, Snapshot.Filter, view);
     public Task ApplyCalendarAsync(GachaCalendarFilter calendar) =>
@@ -72,7 +76,7 @@ public sealed class GachaReadOnlyState(
     }
     public Task OpenCalendarDayAsync(DateOnly day) =>
         LoadAsync(Snapshot.ArchiveId, Snapshot.AccountId, 1, Snapshot.ArchiveAccountIds,
-            new GachaReadOnlyFilter(Day: day, DayOffset: Snapshot.Calendar.Offset), GachaReadOnlyView.Records);
+            new GachaReadOnlyFilter(Day: day, DayOffset: Snapshot.Calendar.Offset, System: Snapshot.System), GachaReadOnlyView.Records);
     public Task ChangePageAsync(int page) => Snapshot.View == GachaReadOnlyView.History
         ? Task.CompletedTask : ReloadPageAsync(Math.Max(1, page));
 
@@ -184,7 +188,7 @@ public sealed class GachaReadOnlyState(
                         fallback ? "原选择已不存在，已回退到首个可用范围。" : "") +
                         (archiveId is null ? "尚未创建本地档案" : accountId is null ? "此档案还没有游戏账号" :
                         scopeIds.Length == 0 ? "请为此档案范围选择账号" :
-                        result?.TotalCount == 0 ? (view == GachaReadOnlyView.Records && archiveAccountIds is null && filter == new GachaReadOnlyFilter()
+                        result?.TotalCount == 0 ? (view == GachaReadOnlyView.Records && archiveAccountIds is null && filter == new GachaReadOnlyFilter(System: filter.System)
                             ? "尚未记录此账号的抽卡数据" : "当前范围与筛选条件下暂无数据") : "本地读取完成；图片缺失时显示占位，不需要联网")
                 });
             }).ConfigureAwait(false);
@@ -215,8 +219,8 @@ public sealed class GachaReadOnlyState(
         if (view != GachaReadOnlyView.Records)
         {
             var analysisQuery = view == GachaReadOnlyView.Calendar
-                ? new GachaRecordQuery(scopeIds, StartTime: calendar.Start, EndTime: calendar.End)
-                : new GachaRecordQuery(scopeIds);
+                ? new GachaRecordQuery(scopeIds, StartTime: calendar.Start, EndTime: calendar.End, System: filter.System)
+                : new GachaRecordQuery(scopeIds, System: filter.System);
             return await scoped.GetAnalysisAsync(analysisQuery, view, accounts, page, pageSize, calendar,
                 archiveScope, token).ConfigureAwait(false);
         }
@@ -225,7 +229,7 @@ public sealed class GachaReadOnlyState(
             RankTypes: filter.Rank is int rank ? new HashSet<int> { rank } : null,
             PoolGroups: filter.Pool is { } pool ? new HashSet<GachaPoolGroup> { pool } : null,
             StartTime: filter.StartTime, EndTime: filter.EndTime,
-            SortOrder: filter.SortOrder);
+            SortOrder: filter.SortOrder, System: filter.System);
         IReadOnlyDictionary<Guid, string> labels = archiveScope
             ? accounts.ToDictionary(account => account.Id, account => account.Label)
             : new Dictionary<Guid, string>();

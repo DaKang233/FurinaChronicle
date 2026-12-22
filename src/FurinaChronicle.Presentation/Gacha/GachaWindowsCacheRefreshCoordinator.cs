@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
@@ -16,14 +17,14 @@ public interface IGachaWindowsCacheRefreshGateway
     Task<GachaRefreshIdentity> DiscoverIdentityAsync(
         string gameInstallationPath,
         GameServerRegion regionHint,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, GachaSystem system = GachaSystem.Prayer);
 
     Task<GachaRefreshResult> RefreshAsync(
         GameAccount targetAccount,
         GachaImportMode mode,
         string gameInstallationPath,
         CancellationToken cancellationToken = default,
-        IProgress<GachaRefreshProgress>? progress = null);
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer);
 }
 
 public sealed record GachaWindowsCacheRefreshPlan(
@@ -136,7 +137,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
     public async Task<GachaWindowsCacheRefreshOutcome> ExecuteAsync(
         GachaWindowsCacheRefreshPlan plan,
         CancellationToken cancellationToken = default,
-        IProgress<GachaRefreshProgress>? progress = null)
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (string.IsNullOrWhiteSpace(plan.GameInstallationPath))
@@ -169,7 +170,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
             GachaRefreshIdentity identity = await gateway.DiscoverIdentityAsync(
                 plan.GameInstallationPath,
                 account.ServerRegion,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, system).ConfigureAwait(false);
             if (!string.Equals(identity.Uid, account.Uid, StringComparison.Ordinal))
             {
                 return new(
@@ -183,7 +184,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
                 account,
                 plan.Mode,
                 plan.GameInstallationPath,
-                cancellationToken, progress).ConfigureAwait(false);
+                cancellationToken, progress, system).ConfigureAwait(false);
             string message =
                 $"网页缓存刷新完成：获取 {result.FetchedCount} 条，新增 {result.InsertedCount} 条，" +
                 $"覆盖校正 {result.UpdatedCount} 条，保留重复 {result.DuplicateCount} 条，" +
@@ -217,6 +218,5 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
     };
 
     private static string AccountLabel(GameAccount account) =>
-        $"{account.DisplayName ?? "游戏账号"} · UID {account.Uid} · " +
-        GachaImportText.RegionLabel(account.ServerRegion);
+        Management.ManagementTexts.AccountLabel(account);
 }

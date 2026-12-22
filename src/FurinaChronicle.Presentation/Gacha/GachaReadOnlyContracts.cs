@@ -17,10 +17,16 @@ public sealed record GachaScopeOption(Guid Id, string Label)
 {
     public GameServerRegion? Region { get; init; }
 }
-public sealed record GachaImageReference(string? ResourceKey, string? CachedPath, string? SourceUrl = null);
+public sealed record GachaImageReference(string? ResourceKey, string? CachedPath, string? SourceUrl = null)
+{
+    public GachaGame Game { get; init; } = GachaGame.GenshinImpact;
+}
 
 public sealed record GachaHistoryBannerVisual(
-    string Name, string Id, string? ImageUrl, string? BackupImageUrl);
+    string Name, string Id, string? ImageUrl, string? BackupImageUrl)
+{
+    public GachaGame Game { get; init; } = GachaGame.GenshinImpact;
+}
 public sealed record GachaReadOnlyRow(
     string ExternalRecordId, string Name, string Rank, string Time,
     string Pool, string Source, GachaImageReference Image)
@@ -76,8 +82,14 @@ public enum GachaReadOnlyView { Records, Overview, History, Calendar, Items }
 public sealed record GachaReadOnlyViewOption(GachaReadOnlyView View, string Label)
 {
     public static IReadOnlyList<GachaReadOnlyViewOption> Options { get; } =
-    [new(GachaReadOnlyView.Records, "明细"), new(GachaReadOnlyView.Overview, "总览"),
+    [new(GachaReadOnlyView.Overview, "总览"), new(GachaReadOnlyView.Records, "明细"),
         new(GachaReadOnlyView.History, "历史"), new(GachaReadOnlyView.Calendar, "日历"), new(GachaReadOnlyView.Items, "物品")];
+}
+
+public sealed record GachaSystemOption(GachaSystem System, string Label)
+{
+    public static IReadOnlyList<GachaSystemOption> Options { get; } =
+        [new(GachaSystem.Prayer, "原神·祈愿"), new(GachaSystem.Ode, "原神·颂愿")];
 }
 
 public sealed record GachaReadOnlyFilter(
@@ -88,7 +100,8 @@ public sealed record GachaReadOnlyFilter(
     TimeSpan DayOffset = default,
     DateOnly? StartDay = null,
     DateOnly? EndDay = null,
-    TimeSpan? RangeOffset = null)
+    TimeSpan? RangeOffset = null,
+    GachaSystem System = GachaSystem.Prayer)
 {
     public DateTimeOffset? StartTime => Boundary(Day ?? StartDay, false);
     public DateTimeOffset? EndTime => Boundary(Day ?? EndDay, true);
@@ -110,15 +123,17 @@ public sealed record GachaReadOnlyFilter(
 
     public static IReadOnlyList<string> Ranks { get; } = ["全部星级", "三星", "四星", "五星"];
     public static IReadOnlyList<string> Pools { get; } = ["全部卡池", .. Enum.GetValues<GachaPoolGroup>()
-        .Select(GachaPoolGroupResolver.GetDisplayName)];
+        .Where(pool => pool <= GachaPoolGroup.Unknown).Select(GachaPoolGroupResolver.GetDisplayName)];
+    public IReadOnlyList<string> AvailableRanks => System == GachaSystem.Ode ? ["全部星级", "二星", "三星", "四星", "五星"] : Ranks;
+    public IReadOnlyList<string> AvailablePools => System == GachaSystem.Ode ? ["全部卡池", "常驻颂愿", "活动颂愿"] : Pools;
     public static IReadOnlyList<string> SortOrders { get; } = ["最新在前", "最早在前"];
-    public int RankIndex => Rank is int rank ? rank - 2 : 0;
-    public int PoolIndex => Pool is GachaPoolGroup pool ? (int)pool + 1 : 0;
+    public int RankIndex => Rank is int rank ? rank - (System == GachaSystem.Ode ? 1 : 2) : 0;
+    public int PoolIndex => Pool is GachaPoolGroup pool ? (int)pool + 1 - (System == GachaSystem.Ode ? (int)GachaPoolGroup.StandardOde : 0) : 0;
 
-    public static GachaReadOnlyFilter FromIndices(int rank, int pool, int sort) => new(
-        rank > 0 ? rank + 2 : null,
-        pool > 0 ? (GachaPoolGroup)(pool - 1) : null,
-        sort == 1 ? GachaRecordSortOrder.OldestFirst : GachaRecordSortOrder.NewestFirst);
+    public static GachaReadOnlyFilter FromIndices(int rank, int pool, int sort, GachaSystem system = GachaSystem.Prayer) => new(
+        rank > 0 ? rank + (system == GachaSystem.Ode ? 1 : 2) : null,
+        pool > 0 ? (GachaPoolGroup)(pool - 1 + (system == GachaSystem.Ode ? (int)GachaPoolGroup.StandardOde : 0)) : null,
+        sort == 1 ? GachaRecordSortOrder.OldestFirst : GachaRecordSortOrder.NewestFirst, System: system);
 }
 
 public sealed record GachaCalendarFilter(DateOnly? Month, bool UseChinaTime, bool YearView = false)
@@ -173,6 +188,8 @@ public sealed record GachaReadOnlySnapshot
     public Guid? AccountId { get; init; }
     public IReadOnlyList<Guid>? ArchiveAccountIds { get; init; }
     public GachaReadOnlyFilter Filter { get; init; } = new();
+    public GachaSystem System => Filter.System;
+    public GachaGame MetadataGame => System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
     public GachaReadOnlyView View { get; init; }
     public GachaCalendarFilter Calendar { get; init; } = new(null, true);
     public DateOnly? VisibleMonth { get; init; }

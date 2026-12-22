@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Services.Gacha.Portable;
 
 namespace FurinaChronicle.Presentation.Gacha;
 
@@ -62,7 +63,7 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
                 "账号："
             };
             text.AddRange(options.Select(option => $"· {option.Label}"));
-            text.Add("格式：Furina Gacha Portable v1.0（ZIP 抽卡数据集）");
+            text.Add($"Furina Gacha Portable v{GachaPortablePackage.CurrentVersion}（ZIP 抽卡数据集，包含所选账号的祈愿和颂愿）");
             text.Add("内容：所选账号的抽卡事实与来源 provenance；本机接收信息写入独立 Receipt，不进入包内容。");
             text.Add("边界：这是抽卡数据集，不是完整应用备份；不包含档案设置、凭据或其他领域数据。");
             text.Add("导出说明：先在私有临时目录生成并校验，再打开系统保存对话框；取消保存会删除临时文件，不报告导出成功。");
@@ -81,13 +82,12 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
     }
 
     private static string AccountLabel(GameAccount account) =>
-        $"{account.DisplayName ?? "游戏账号"} · UID {account.Uid} · " +
-        GachaImportText.RegionLabel(account.ServerRegion);
+        Management.ManagementTexts.AccountLabel(account);
 }
 
 internal static class GachaPortableExportText
 {
     public static string FormatSaved(string fileName, int accountCount, int recordCount) =>
         $"已保存 {fileName}：{accountCount} 个账号、{recordCount} 条记录。" +
-        "这是 Furina 抽卡数据集（Portable v1），不是完整应用备份。";
+        $"已导出 Furina 抽卡数据集（Portable v{GachaPortablePackage.CurrentVersion}）。";
 }

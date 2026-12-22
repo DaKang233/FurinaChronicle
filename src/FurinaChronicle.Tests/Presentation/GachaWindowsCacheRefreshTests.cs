@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
@@ -283,7 +284,7 @@ public sealed class GachaWindowsCacheRefreshTests
         public Task<GachaRefreshIdentity> DiscoverIdentityAsync(
             string gameInstallationPath,
             GameServerRegion regionHint,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default, GachaSystem system = GachaSystem.Prayer)
         {
             DiscoverCalls++;
             LastPath = gameInstallationPath;
@@ -300,7 +301,7 @@ public sealed class GachaWindowsCacheRefreshTests
             GachaImportMode mode,
             string gameInstallationPath,
             CancellationToken cancellationToken = default,
-            IProgress<GachaRefreshProgress>? progress = null)
+            IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer)
         {
             RefreshCalls++;
             LastTarget = targetAccount;

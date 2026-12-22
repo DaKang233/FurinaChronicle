@@ -171,7 +171,7 @@ public sealed class GachaSTokenRefreshCoordinator(
 
     public async Task<GachaSTokenRefreshOutcome> ExecuteAsync(
         GachaSTokenRefreshPlan plan,
-        IProgress<GachaRefreshProgress>? progress = null)
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Mode is not (GachaImportMode.Incremental or GachaImportMode.Full))
@@ -202,7 +202,7 @@ public sealed class GachaSTokenRefreshCoordinator(
                     plan.Mode,
                     plan.PassportAccountId,
                     ArchiveToCreate: plan.TargetPreparation?.ArchiveToCreate,
-                    AccountToCreate: plan.TargetPreparation?.AccountToCreate),
+                    AccountToCreate: plan.TargetPreparation?.AccountToCreate, System: system),
                 progress,
                 CancellationToken.None);
             // The atomic refresh has committed. A credential-status write is ancillary and must

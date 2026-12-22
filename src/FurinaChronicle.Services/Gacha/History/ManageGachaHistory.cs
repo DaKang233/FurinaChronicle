@@ -40,7 +40,7 @@ public sealed class ManageGachaHistory(IGachaAtomicChangeStore store)
                 operationId,
                 DataChangeOperationKind.Correction,
                 DataOrigin.UserEntered,
-                $"人工纠正抽卡记录 {reference.ExternalRecordId}",
+                $"人工纠正抽卡记录 {GachaSystems.SourceId(reference.ExternalRecordId)}",
                 now,
                 now,
                 [new GachaFactMutation(
@@ -66,7 +66,7 @@ public sealed class ManageGachaHistory(IGachaAtomicChangeStore store)
                 operationId,
                 DataChangeOperationKind.Delete,
                 DataOrigin.UserEntered,
-                $"删除抽卡记录 {reference.ExternalRecordId}（可撤销）",
+                $"删除抽卡记录 {GachaSystems.SourceId(reference.ExternalRecordId)}（可撤销）",
                 now,
                 now,
                 [new GachaFactMutation(
@@ -93,7 +93,7 @@ public sealed class ManageGachaHistory(IGachaAtomicChangeStore store)
                 current.Version,
                 now,
                 now,
-                $"永久删除抽卡记录 {reference.ExternalRecordId}"),
+                $"永久删除抽卡记录 {GachaSystems.SourceId(reference.ExternalRecordId)}"),
             cancellationToken);
     }
 

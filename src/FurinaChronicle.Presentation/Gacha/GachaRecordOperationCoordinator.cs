@@ -259,7 +259,7 @@ public sealed class GachaRecordOperationCoordinator(
                 "所选记录没有需要保存的修改，未写入任何数据。");
         }
 
-        string summary = $"纠正记录 {reference.ExternalRecordId}：{string.Join("，", changes)}。";
+        string summary = $"纠正记录 {GachaSystems.SourceId(reference.ExternalRecordId)}：{string.Join("，", changes)}。";
         string impact =
             "影响范围：仅 1 条记录。" + Environment.NewLine +
             $"变更：{string.Join("；", changes)}。" + Environment.NewLine +
@@ -299,7 +299,7 @@ public sealed class GachaRecordOperationCoordinator(
             Correction: null,
             RequiresExplicitConfirmation: false,
             KindLabel: "删除记录（可撤销）",
-            Summary: $"删除记录 {reference.ExternalRecordId}（可撤销）。",
+            Summary: $"删除记录 {GachaSystems.SourceId(reference.ExternalRecordId)}（可撤销）。",
             ImpactText: impact);
     }
 
@@ -325,7 +325,7 @@ public sealed class GachaRecordOperationCoordinator(
             Correction: null,
             RequiresExplicitConfirmation: true,
             KindLabel: "永久删除记录（不可撤销）",
-            Summary: $"永久删除记录 {reference.ExternalRecordId}（不可撤销）。",
+            Summary: $"永久删除记录 {GachaSystems.SourceId(reference.ExternalRecordId)}（不可撤销）。",
             ImpactText: impact);
     }
 
@@ -340,9 +340,9 @@ public sealed class GachaRecordOperationCoordinator(
                     GachaRecordOperationOutcomeKind.Applied,
                     plan.Kind switch
                     {
-                        GachaRecordOperationKind.Correct => $"已保存纠正：记录 {plan.Reference.ExternalRecordId}。",
-                        GachaRecordOperationKind.Delete => $"已删除记录 {plan.Reference.ExternalRecordId}（可撤销）。",
-                        _ => $"已永久删除记录 {plan.Reference.ExternalRecordId}。"
+                        GachaRecordOperationKind.Correct => $"已保存纠正：记录 {GachaSystems.SourceId(plan.Reference.ExternalRecordId)}。",
+                        GachaRecordOperationKind.Delete => $"已删除记录 {GachaSystems.SourceId(plan.Reference.ExternalRecordId)}（可撤销）。",
+                        _ => $"已永久删除记录 {GachaSystems.SourceId(plan.Reference.ExternalRecordId)}。"
                     });
             case ChangeExecutionStatus.NoOp:
                 return new(

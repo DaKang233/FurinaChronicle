@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
@@ -15,9 +16,9 @@ public sealed class ServiceGachaManualRefreshGateway(RefreshGachaRecords refresh
 {
     public Task<GachaRefreshIdentity> DiscoverIdentityAsync(
         string manualUrl,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, GachaSystem system = GachaSystem.Prayer) =>
         refresher.DiscoverIdentityAsync(
-            new GachaRefreshDiscoveryRequest(GachaRefreshSource.ManualUrl, ManualUrl: manualUrl),
+            new GachaRefreshDiscoveryRequest(GachaRefreshSource.ManualUrl, ManualUrl: manualUrl, System: system),
             cancellationToken);
 
     public Task<GachaRefreshResult> RefreshAsync(
@@ -25,13 +26,13 @@ public sealed class ServiceGachaManualRefreshGateway(RefreshGachaRecords refresh
         GachaImportMode mode,
         string manualUrl,
         CancellationToken cancellationToken = default,
-        IProgress<GachaRefreshProgress>? progress = null) =>
+        IProgress<GachaRefreshProgress>? progress = null, GachaSystem system = GachaSystem.Prayer) =>
         refresher.ExecuteAsync(
             new GachaRefreshRequest(
                 targetAccount,
                 GachaRefreshSource.ManualUrl,
                 mode,
-                ManualUrl: manualUrl),
+                ManualUrl: manualUrl, System: system),
             progress,
             cancellationToken);
 }

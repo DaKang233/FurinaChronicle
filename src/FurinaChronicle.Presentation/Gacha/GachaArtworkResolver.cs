@@ -19,11 +19,11 @@ public static class GachaArtworkResolver
         try
         {
             var item = !string.IsNullOrWhiteSpace(image.ResourceKey)
-                ? await metadata.FindByIdAsync(GachaGame.GenshinImpact, image.ResourceKey, cancellationToken)
+                ? await metadata.FindByIdAsync(image.Game, image.ResourceKey, cancellationToken)
                 : !string.IsNullOrWhiteSpace(itemName)
-                    ? await metadata.FindByNameAsync(GachaGame.GenshinImpact, itemName, cancellationToken)
+                    ? await metadata.FindByNameAsync(image.Game, itemName, cancellationToken)
                     : null;
-            if (item is null || item.Game != GachaGame.GenshinImpact ||
+            if (item is null || item.Game != image.Game ||
                 (!string.IsNullOrWhiteSpace(image.ResourceKey) &&
                  !string.Equals(image.ResourceKey, item.ItemId, StringComparison.Ordinal))) return image;
             return image with { ResourceKey = item.ItemId, SourceUrl = image.SourceUrl ?? item.IconUrl };

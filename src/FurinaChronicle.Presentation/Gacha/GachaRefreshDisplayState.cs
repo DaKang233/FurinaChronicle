@@ -3,6 +3,7 @@
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
 namespace FurinaChronicle.Presentation.Gacha;
@@ -89,7 +90,8 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
             return;
         }
         var item = new GachaRefreshDisplayItem(record.ItemName, record.RankType,
-            new(itemId, cachedIconPath(itemId)), count);
+            new(itemId, cachedIconPath(itemId)) { Game = GachaSystems.SystemFor(record.GachaType) == GachaSystem.Ode
+                ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact }, count);
         byItem.Add(key, item);
         items.Add(item);
     }
@@ -97,6 +99,7 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
     private static string PoolName(string type) => type switch
     {
         "301" or "400" => "角色活动祈愿", "302" => "武器活动祈愿", "500" => "集录祈愿",
+        "1000" => "常驻颂愿", "2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
         "100" => "新手祈愿", "200" => "常驻祈愿", _ => "其他卡池",
     };
 

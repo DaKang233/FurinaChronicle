@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.ComponentModel;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Services.Gacha.Analytics;
 
@@ -13,12 +14,32 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
     private readonly IReadOnlyList<GachaReadOnlyRow> items;
     private int visibleCount = BatchSize;
 
+    private readonly GachaGame game;
+    public GachaHistoryCard(GachaHistoryPeriod period, Func<string?, string?> cachedIconPath)
+    {
+        game = GachaGame.GenshinBeyond;
+        LoadMoreCommand = new GachaActionCommand(LoadMore);
+        Id = $"ugc:{period.PoolGroup}:{period.ScheduleId}";
+        Title = period.PoolName;
+        Version = $"期次 {period.ScheduleId}";
+        ShortPeriod = $"记录 {period.StartTime:yyyy.MM.dd} ～ {period.EndTime:yyyy.MM.dd}";
+        Period = $"本地记录 {period.StartTime:yyyy-MM-dd HH:mm zzz} ～ {period.EndTime:yyyy-MM-dd HH:mm zzz}";
+        Total = $"{period.TotalPulls} 抽";
+        Metadata = $"按原始期次 {period.ScheduleId} 分组";
+        Banners = [];
+        FeaturedItems = [];
+        items = period.Items.Select(item =>
+            Item(item.ItemName, item.ItemId, item.IconUrl, item.RankType, item.Count, cachedIconPath)).ToArray();
+        ItemsText = string.Join(Environment.NewLine, period.Items.Select(item => $"{item.ItemName} × {item.Count}"));
+    }
+
     public GachaHistoryCard(
         GachaEventPeriod period,
         GachaHistoryPeriod? history,
         Func<string?, string?> cachedIconPath)
     {
         LoadMoreCommand = new GachaActionCommand(LoadMore);
+        game = period.Game;
         Id = period.Id;
         Version = $"v{period.Version}";
         Title = string.Join(" / ", period.Banners.Select(banner => banner.Name));
@@ -28,7 +49,7 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
         Metadata = $"元数据：{period.Source} · {period.SourceRevision}" +
             (history?.MatchQuality == GachaEventMatchQuality.RegionUnverified ? " · 区服未核实" : string.Empty);
         Banners = period.Banners.Select(banner =>
-            new GachaHistoryBannerVisual(banner.Name, banner.Id, banner.ImageUrl, banner.BackupImageUrl)).ToArray();
+            new GachaHistoryBannerVisual(banner.Name, banner.Id, banner.ImageUrl, banner.BackupImageUrl) { Game = game }).ToArray();
         IReadOnlyList<GachaHistoryItem> obtained = history?.Items ?? [];
         items = obtained.Select(item =>
             Item(item.ItemName, item.ItemId, item.IconUrl, item.RankType, item.Count, cachedIconPath)).ToArray();
@@ -79,8 +100,8 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
         banner.UpFiveStarItemIds.Select(id => new GachaEventFeaturedItem(id, "", 5, null))
             .Concat(banner.UpFourStarItemIds.Select(id => new GachaEventFeaturedItem(id, "", 4, null)));
 
-    private static GachaReadOnlyRow Item(
+    private GachaReadOnlyRow Item(
         string name, string? id, string? url, int? rank, int count, Func<string?, string?> cachedPath) =>
-        new("", name, rank is int rarity ? $"{rarity} 星" : "", "", "", "", new(id, cachedPath(id), url))
+        new("", name, rank is int rarity ? $"{rarity} 星" : "", "", "", "", new(id, cachedPath(id), url) { Game = game })
         { Rarity = rank, CountText = count.ToString(), Subtitle = string.Empty };
 }

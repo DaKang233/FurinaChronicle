@@ -33,7 +33,7 @@ public sealed class ServiceGachaReadOnlySource(
     public async Task<IReadOnlyList<GachaScopeOption>> GetAccountsAsync(Guid archiveId, CancellationToken cancellationToken) =>
         (await accounts.ExecuteAsync(archiveId, cancellationToken).ConfigureAwait(false))
             .OrderBy(a => a.DisplayName, StringComparer.Ordinal)
-            .Select(a => new GachaScopeOption(a.Id, $"{a.DisplayName ?? "游戏账号"} · {a.Uid} · {a.ServerRegion}")
+            .Select(a => new GachaScopeOption(a.Id, Management.ManagementTexts.AccountLabel(a))
             {
                 Region = a.ServerRegion
             }).ToArray();
@@ -94,6 +94,8 @@ public sealed class ServiceGachaReadOnlySource(
             return await GetHistoryPageAsync(report, query, accounts, cancellationToken).ConfigureAwait(false);
         }
 
+        var game = query.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+        Func<string?, string?> cache = game == GachaGame.GenshinBeyond ? _ => null : cachedIconPath;
         var labels = accounts.ToDictionary(account => account.Id, account => account.Label);
         int count = view switch
         {
@@ -106,7 +108,11 @@ public sealed class ServiceGachaReadOnlySource(
         IEnumerable<GachaReadOnlyRow> rows = view switch
         {
             GachaReadOnlyView.Overview => report.Pools.Skip(offset).Take(pageSize).Select(pool =>
-                AnalysisRow(pool.PoolName, $"本地 {pool.TotalPulls} 抽 · 五星 {pool.FiveStarCount} 次",
+                pool.Ode is { } ode
+                ? AnalysisRow(pool.PoolName, $"本地 {pool.TotalPulls} 抽 · {ode.TopRank} 星 {ode.History.Count} 次",
+                    GachaOverviewCard.OdeStatisticsText(pool, ode, archiveScope))
+                    with { Overview = new GachaOverviewCard(pool, archiveScope, cache) }
+                : AnalysisRow(pool.PoolName, $"本地 {pool.TotalPulls} 抽 · 五星 {pool.FiveStarCount} 次",
                     $"记录范围：{FormatTime(pool.StartTime)} ～ {FormatTime(pool.EndTime)}\n" +
                     $"星级分布：五星 {pool.FiveStarCount} · 四星 {pool.FourStarCount} · 三星 {pool.ThreeStarCount}\n" +
                     $"平均五星抽数：{FormatAverage(pool.AverageFiveStarPulls)} · UP 平均：{FormatAverage(pool.AverageUpFiveStarPulls)}\n" +
@@ -119,7 +125,7 @@ public sealed class ServiceGachaReadOnlySource(
                 with { Overview = new GachaOverviewCard(pool, archiveScope, cachedIconPath) }),
             _ => report.Items.Skip(offset).Take(pageSize).Select(item =>
             {
-                var card = new GachaItemCard(item, archiveScope, cachedIconPath);
+                var card = new GachaItemCard(item, archiveScope, cache, game);
                 return card.Icon with
                 {
                     Item = card,
@@ -135,16 +141,18 @@ public sealed class ServiceGachaReadOnlySource(
         GachaAnalyticsReport report, GachaRecordQuery query, IReadOnlyList<GachaScopeOption> accounts,
         CancellationToken cancellationToken)
     {
+        bool ode = query.System == GachaSystem.Ode;
+        Func<string?, string?> cache = ode ? _ => null : cachedIconPath;
         IReadOnlyList<GachaEventPeriod> catalog = eventCatalog is null
             ? report.History.Select(item => item.EventPeriod).OfType<GachaEventPeriod>().ToArray()
-            : await eventCatalog.GetAllAsync(GachaGame.GenshinImpact, cancellationToken).ConfigureAwait(false);
+            : await eventCatalog.GetAllAsync(ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact, cancellationToken).ConfigureAwait(false);
         var history = report.History.Where(item => item.EventPeriod is not null)
             .ToDictionary(item => item.EventPeriod!.Id, StringComparer.Ordinal);
         var scope = accounts.Where(account => query.GameAccountIds.Contains(account.Id))
             .Select(account => account.Region ?? FurinaChronicle.Core.Archives.GameServerRegion.Unknown).ToArray();
         DateTimeOffset now = DateTimeOffset.Now;
         GachaReadOnlyRow[] rows = catalog
-            .Where(period => period.PoolGroup is GachaPoolGroup.CharacterEvent or GachaPoolGroup.WeaponEvent or GachaPoolGroup.Chronicled)
+            .Where(period => period.PoolGroup is GachaPoolGroup.CharacterEvent or GachaPoolGroup.WeaponEvent or GachaPoolGroup.Chronicled or GachaPoolGroup.EventOde)
             .Where(period => period.StartsAt <= now && scope.Any(period.Supports))
             .DistinctBy(period => period.Id, StringComparer.Ordinal)
             .OrderByDescending(period => period.Contains(now))
@@ -154,10 +162,15 @@ public sealed class ServiceGachaReadOnlySource(
             .Select(period =>
             {
                 history.TryGetValue(period.Id, out GachaHistoryPeriod? obtained);
-                var card = new GachaHistoryCard(period, obtained, cachedIconPath);
+                var card = new GachaHistoryCard(period, obtained, cache);
                 return AnalysisRow(card.Title, $"{card.Version} · {card.Total}", card.ItemsText)
                     with { History = card, Banners = card.Banners };
-            }).ToArray();
+            }).Concat(report.History.Where(item => item.ScheduleId is not null).Select(item =>
+            {
+                var card = new GachaHistoryCard(item, cache);
+                return AnalysisRow(card.Title, $"{card.Version} · {card.Total}", card.ItemsText)
+                    with { History = card };
+            })).ToArray();
         return new GachaReadOnlyPage(rows, rows.Length, 1, 1);
     }
 
@@ -192,18 +205,19 @@ public sealed class ServiceGachaReadOnlySource(
         $"{record.RankType?.ToString() ?? "未知"} 星 · {FormatPool(record)} · {FormatTime(record.Time)} · {FormatOrigin(record.Provenance.Origin)}";
 
     private GachaReadOnlyRow ToRow(GachaRecord record) => new(
-        record.ExternalRecordId,
+        record.SourceRecordId,
         string.IsNullOrWhiteSpace(record.ItemName) ? $"物品 {record.ItemId ?? "未知"}" : record.ItemName,
         record.RankType is int rank ? $"{rank} 星" : "星级未知",
         record.Time.ToString("yyyy-MM-dd HH:mm:ss zzz"),
         FormatPool(record),
         FormatOrigin(record.Provenance.Origin),
-        new(record.ItemId, cachedIconPath(record.ItemId)))
+        new(record.ItemId, record.System == GachaSystem.Ode ? null : cachedIconPath(record.ItemId)) { Game = record.MetadataGame })
         {
             Reference = new(record.GameAccountId, record.ExternalRecordId),
             ItemType = record.ItemType,
             Rarity = record.RankType,
-            DetailText = $"记录 ID：{record.ExternalRecordId}\n物品 ID：{record.ItemId ?? "未知"}\n物品类型：{record.ItemType ?? "未知"}"
+            DetailText = $"记录 ID：{record.SourceRecordId}\n物品 ID：{record.ItemId ?? "未知"}\n物品类型：{record.ItemType ?? "未知"}" +
+                (record.ScheduleId is null ? "" : $"\n期次：{record.ScheduleId}\n卡池编号：{record.GachaType}")
         };
 
     private static string FormatPool(GachaRecord record) => GachaPoolGroupResolver.GetDisplayName(GachaPoolGroupResolver.Resolve(record));

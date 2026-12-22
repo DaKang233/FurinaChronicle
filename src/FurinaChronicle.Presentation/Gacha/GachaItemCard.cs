@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.ComponentModel;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Analytics;
 
 namespace FurinaChronicle.Presentation.Gacha;
@@ -14,7 +15,8 @@ public sealed class GachaItemCard : INotifyPropertyChanged
     private bool timesExpanded;
     private int visibleTimes = TimeBatchSize;
 
-    public GachaItemCard(GachaItemStatistics item, bool archiveMode, Func<string?, string?> cachedIconPath)
+    public GachaItemCard(GachaItemStatistics item, bool archiveMode, Func<string?, string?> cachedIconPath,
+        GachaGame game = GachaGame.GenshinImpact)
     {
         LoadMoreTimesCommand = new GachaActionCommand(LoadMoreTimes);
         IsArchiveMode = archiveMode;
@@ -22,7 +24,7 @@ public sealed class GachaItemCard : INotifyPropertyChanged
         acquisitionTimes = item.AcquisitionTimes.OrderByDescending(time => time).ToArray();
         timesExpanded = !archiveMode && Rank == 5;
         Icon = new("", item.ItemName, item.RankType is int rank ? $"{rank} 星" : "星级未知",
-            "", "", "", new(item.ItemId, cachedIconPath(item.ItemId), item.IconUrl))
+            "", "", "", new(item.ItemId, cachedIconPath(item.ItemId), item.IconUrl) { Game = game })
         {
             Rarity = item.RankType,
             CountText = item.Count.ToString(),
@@ -78,6 +80,6 @@ public sealed record GachaItemGroup(string Title, IReadOnlyList<GachaReadOnlyRow
         rows.GroupBy(row => row.Rarity).OrderByDescending(group => group.Key ?? -1)
             .Select(group => new GachaItemGroup(group.Key switch
             {
-                5 => "五星", 4 => "四星", 3 => "三星", null => "星级未知", _ => $"{group.Key} 星",
+                5 => "五星", 4 => "四星", 3 => "三星", 2 => "二星", null => "星级未知", _ => $"{group.Key} 星",
             }, group.ToArray())).ToArray();
 }

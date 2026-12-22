@@ -92,7 +92,7 @@ public static class HistoryLabels
     };
 
     public static string AccountLabel(GameAccount account) =>
-        $"UID {account.Uid} · {ServerRegion(account.ServerRegion)}";
+        $"UID {account.Uid} · 原神 · {ServerRegion(account.ServerRegion)}";
 
     public static string ArchiveChoice(PlayerArchive archive) => archive.Name;
 
