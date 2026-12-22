@@ -9,6 +9,14 @@ public static class GachaSystems
 {
     private const string OdePrefix = "ugc:";
 
+    // Ode and Prayer share a role, but item IDs and artwork belong to separate catalogs.
+    public static GachaGame GetMetadataGame(this GachaSystem system) => system switch
+    {
+        GachaSystem.Prayer => GachaGame.GenshinImpact,
+        GachaSystem.Ode => GachaGame.GenshinBeyond,
+        _ => throw new ArgumentOutOfRangeException(nameof(system))
+    };
+
     // Preserve the legacy fallback for unrecognized Prayer records.
     public static GachaSystem SystemFor(string? type) =>
         GachaPoolGroupResolver.Definition(GachaPoolGroupResolver.FromType(type))?.System ?? GachaSystem.Prayer;

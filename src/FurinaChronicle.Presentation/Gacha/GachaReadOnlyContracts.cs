@@ -208,7 +208,7 @@ public sealed record GachaReadOnlySnapshot
     public IReadOnlyList<Guid>? ArchiveAccountIds { get; init; }
     public GachaReadOnlyFilter Filter { get; init; } = new();
     public GachaSystem System => Filter.System;
-    public GachaGame MetadataGame => System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+    public GachaGame MetadataGame => System.GetMetadataGame();
     public GachaReadOnlyView View { get; init; }
     public GachaCalendarFilter Calendar { get; init; } = new(null, true);
     public DateOnly? VisibleMonth { get; init; }

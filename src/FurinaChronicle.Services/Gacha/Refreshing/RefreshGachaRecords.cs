@@ -393,7 +393,7 @@ public sealed class RefreshGachaRecords(
             try
             {
                 metadata = await metadataProvider.FindByNameAsync(
-                    record.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact,
+                    record.System.GetMetadataGame(),
                     itemName,
                     cancellationToken);
             }

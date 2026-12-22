@@ -62,6 +62,7 @@ public sealed class PreloadGachaBannerImagesTests
             period,
             period with { Game = GachaGame.GenshinImpact, PoolGroup = GachaPoolGroup.CharacterEvent,
                 Banners = [Banner("must-not-request")] },
+            period with { PoolGroup = GachaPoolGroup.CharacterEvent, Banners = [Banner("wrong-catalog")] },
             period with { PoolGroup = GachaPoolGroup.StandardOde, Banners = [Banner("ignored-standard")] }
         ]), new StubCache());
         var result = await service.ExecuteAsync(GachaGame.GenshinBeyond);

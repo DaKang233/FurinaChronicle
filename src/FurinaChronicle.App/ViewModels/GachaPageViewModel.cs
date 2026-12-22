@@ -813,7 +813,7 @@ public partial class GachaPageViewModel(
 		refreshItemsByKey.Add(key, item);
 		RefreshItems.Add(item);
 		_ = LoadRefreshItemIconAsync(item, record.ItemId,
-			record.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact);
+			record.System.GetMetadataGame());
 	}
 
 	private async Task LoadRefreshItemIconAsync(

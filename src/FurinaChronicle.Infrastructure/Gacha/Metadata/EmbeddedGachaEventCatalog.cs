@@ -76,9 +76,8 @@ public sealed partial class EmbeddedGachaEventCatalog : IGachaEventCatalog
                     sourcePeriod.PoolGroup,
                     ignoreCase: false,
                     out GachaPoolGroup poolGroup) ||
-                (ode ? poolGroup != GachaPoolGroup.EventOde || sourcePeriod.PhaseOrder is not (1 or 2)
-                    : poolGroup is not (GachaPoolGroup.CharacterEvent or GachaPoolGroup.WeaponEvent or
-                        GachaPoolGroup.Chronicled)))
+                !GachaPoolGroupResolver.HasEventPeriods(poolGroup, game) ||
+                (ode && sourcePeriod.PhaseOrder is not (1 or 2)))
             {
                 throw new InvalidDataException(
                     $"Unsupported gacha pool group: {sourcePeriod.PoolGroup}");

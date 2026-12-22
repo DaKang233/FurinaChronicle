@@ -27,8 +27,7 @@ namespace FurinaChronicle.Core.Gacha
         public int? IsUp { get; init; }
         public GachaSystem System => GachaSystems.SystemFor(GachaType);
         public string SourceRecordId => GachaSystems.SourceId(ExternalRecordId);
-        public GachaGame MetadataGame => System == GachaSystem.Ode
-            ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+        public GachaGame MetadataGame => System.GetMetadataGame();
 
         public int Count { get; init; } = 1;
 

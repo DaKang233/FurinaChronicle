@@ -10,11 +10,11 @@ namespace FurinaChronicle.Tests.SourceGeneration;
 public sealed class GachaPoolGeneratorTests
 {
     private const string ValidPools = """
-        [GachaPool(GachaSystem.Prayer, "301", "400")] CharacterEvent,
-        [GachaPool(GachaSystem.Prayer, "302")] WeaponEvent,
+        [GachaPool(GachaSystem.Prayer, "301", "400", HasEventPeriods = true)] CharacterEvent,
+        [GachaPool(GachaSystem.Prayer, "302", HasEventPeriods = true)] WeaponEvent,
         Unknown,
-        [GachaPool(GachaSystem.Ode, "1000")] StandardOde,
-        [GachaPool(GachaSystem.Ode, "2000", "20011", "20012", "20021", "20022")] EventOde
+        [GachaPool(GachaSystem.Ode, "1000", HasEventPeriods = false)] StandardOde,
+        [GachaPool(GachaSystem.Ode, "2000", "20011", "20012", "20021", "20022", HasEventPeriods = true)] EventOde
         """;
 
     [Fact]
@@ -48,28 +48,29 @@ public sealed class GachaPoolGeneratorTests
 
     [Theory]
     [InlineData("FCG001", "CharacterEvent")]
-    [InlineData("FCG002", """[GachaPool((GachaSystem)42, "300")] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "301", null)] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "301", (string)null)] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "")] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, null)] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "30x")] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "３０１")] CharacterEvent""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Ode, "2000", "2001A")] EventOde""")]
-    [InlineData("FCG002", """[GachaPool(GachaSystem.Ode, "2000", "")] EventOde""")]
-    [InlineData("FCG003", """[GachaPool(GachaSystem.Prayer, "301", "301")] CharacterEvent""")]
-    [InlineData("FCG003", """[GachaPool(GachaSystem.Ode, "2000", "20011", "20011")] EventOde""")]
+    [InlineData("FCG004", """[GachaPool(GachaSystem.Prayer, "301")] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool((GachaSystem)42, "300", HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "301", null, HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "301", (string)null, HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "", HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, null, HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "30x", HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Prayer, "３０１", HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Ode, "2000", "2001A", HasEventPeriods = true)] EventOde""")]
+    [InlineData("FCG002", """[GachaPool(GachaSystem.Ode, "2000", "", HasEventPeriods = true)] EventOde""")]
+    [InlineData("FCG003", """[GachaPool(GachaSystem.Prayer, "301", "301", HasEventPeriods = true)] CharacterEvent""")]
+    [InlineData("FCG003", """[GachaPool(GachaSystem.Ode, "2000", "20011", "20011", HasEventPeriods = true)] EventOde""")]
     [InlineData("FCG003", """
-        [GachaPool(GachaSystem.Prayer, "301")] CharacterEvent,
-        [GachaPool(GachaSystem.Ode, "301")] EventOde
+        [GachaPool(GachaSystem.Prayer, "301", HasEventPeriods = true)] CharacterEvent,
+        [GachaPool(GachaSystem.Ode, "301", HasEventPeriods = true)] EventOde
         """)]
     [InlineData("FCG003", """
-        [GachaPool(GachaSystem.Prayer, "301", "400")] CharacterEvent,
-        [GachaPool(GachaSystem.Prayer, "400")] WeaponEvent
+        [GachaPool(GachaSystem.Prayer, "301", "400", HasEventPeriods = true)] CharacterEvent,
+        [GachaPool(GachaSystem.Prayer, "400", HasEventPeriods = true)] WeaponEvent
         """)]
     [InlineData("FCG003", """
-        [GachaPool(GachaSystem.Prayer, "301", "400")] CharacterEvent,
-        [GachaPool(GachaSystem.Prayer, "302", "400")] WeaponEvent
+        [GachaPool(GachaSystem.Prayer, "301", "400", HasEventPeriods = true)] CharacterEvent,
+        [GachaPool(GachaSystem.Prayer, "302", "400", HasEventPeriods = true)] WeaponEvent
         """)]
     public void ReportsInvalidDefinitionsAtTheirSource(string diagnosticId, string members)
     {
@@ -77,6 +78,15 @@ public sealed class GachaPoolGeneratorTests
         Assert.Empty(result.GeneratedSources);
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == diagnosticId &&
             diagnostic.Severity == DiagnosticSeverity.Error && diagnostic.Location.IsInSource);
+    }
+
+    [Fact]
+    public void ChangingOnlyTheEventFlagUpdatesTheGeneratedDefinition()
+    {
+        var driver = CreateDriver().RunGenerators(Input(ValidPools));
+        Assert.Contains("hasEventPeriods: false, \"1000\"", Resolver(driver));
+        driver = driver.RunGenerators(Input(ValidPools.Replace("= false", "= true", StringComparison.Ordinal)));
+        Assert.Contains("hasEventPeriods: true, \"1000\"", Resolver(driver));
     }
 
     [Fact]
@@ -122,10 +132,11 @@ public sealed class GachaPoolGeneratorTests
             public sealed class GachaPoolAttribute : System.Attribute
             {
                 public GachaPoolAttribute(GachaSystem system, string queryType, params string[] aliases) { }
+                public bool HasEventPeriods { get; set; }
             }
             public sealed class GachaPoolDefinition
             {
-                internal GachaPoolDefinition(GachaSystem system, params string[] types) { }
+                internal GachaPoolDefinition(GachaSystem system, bool hasEventPeriods, params string[] types) { }
             }
             public enum GachaPoolGroup
             {

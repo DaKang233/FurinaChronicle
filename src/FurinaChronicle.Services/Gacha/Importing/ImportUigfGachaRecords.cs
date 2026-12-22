@@ -142,7 +142,7 @@ public sealed class ImportUigfGachaRecords(
             acquisitionBatchId: AcquisitionBatchId.New());
         Dictionary<Guid, List<GachaRecord>> recordsByAccount = [];
         Dictionary<string, GameAccount> accountsByUid = new(StringComparer.Ordinal);
-        Dictionary<string, GachaItemMetadata?> metadataByItemId = new(StringComparer.Ordinal);
+        Dictionary<(GachaGame Game, string ItemId), GachaItemMetadata?> metadataByItemId = [];
         ILookup<string, GachaReadError> readErrorsByUid = readResult.Errors
             .Where(error => !string.IsNullOrWhiteSpace(error.Uid))
             .ToLookup(error => error.Uid!, StringComparer.Ordinal);
@@ -350,7 +350,7 @@ public sealed class ImportUigfGachaRecords(
 
     private async Task<List<PreparedGachaRecord>?> PrepareAccountRecordsAsync(
         IReadOnlyCollection<GachaSourceRecord> sourceRecords,
-        IDictionary<string, GachaItemMetadata?> metadataByItemId,
+        IDictionary<(GachaGame Game, string ItemId), GachaItemMetadata?> metadataByItemId,
         CancellationToken cancellationToken)
     {
         var preparedRecords = new List<PreparedGachaRecord>(sourceRecords.Count);
@@ -359,8 +359,8 @@ public sealed class ImportUigfGachaRecords(
             cancellationToken.ThrowIfCancellationRequested();
 
             GachaItemMetadata? metadata = null;
-            bool ode = GachaSystems.SystemFor(sourceRecord.GachaType) == GachaSystem.Ode;
-            string key = ode ? "ugc:" + sourceRecord.ItemId : sourceRecord.ItemId;
+            var game = GachaSystems.SystemFor(sourceRecord.GachaType).GetMetadataGame();
+            var key = (game, sourceRecord.ItemId);
             if (string.IsNullOrWhiteSpace(sourceRecord.ItemName) ||
                 string.IsNullOrWhiteSpace(sourceRecord.ItemType) ||
                 sourceRecord.RankType is null)
@@ -368,7 +368,7 @@ public sealed class ImportUigfGachaRecords(
                 if (!metadataByItemId.TryGetValue(key, out metadata))
                 {
                     metadata = await metadataProvider.FindByIdAsync(
-                        ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact,
+                        game,
                         sourceRecord.ItemId,
                         cancellationToken);
                     metadataByItemId.Add(key, metadata);

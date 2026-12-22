@@ -94,7 +94,7 @@ public sealed class ServiceGachaReadOnlySource(
             return await GetHistoryPageAsync(report, query, accounts, cancellationToken).ConfigureAwait(false);
         }
 
-        var game = query.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+        var game = (query.System ?? GachaSystem.Prayer).GetMetadataGame();
         Func<string?, string?> cache = game == GachaGame.GenshinBeyond ? _ => null : cachedIconPath;
         var labels = accounts.ToDictionary(account => account.Id, account => account.Label);
         int count = view switch
@@ -141,18 +141,18 @@ public sealed class ServiceGachaReadOnlySource(
         GachaAnalyticsReport report, GachaRecordQuery query, IReadOnlyList<GachaScopeOption> accounts,
         CancellationToken cancellationToken)
     {
-        bool ode = query.System == GachaSystem.Ode;
-        Func<string?, string?> cache = ode ? _ => null : cachedIconPath;
+        var game = (query.System ?? GachaSystem.Prayer).GetMetadataGame();
+        Func<string?, string?> cache = game == GachaGame.GenshinBeyond ? _ => null : cachedIconPath;
         IReadOnlyList<GachaEventPeriod> catalog = eventCatalog is null
             ? report.History.Select(item => item.EventPeriod).OfType<GachaEventPeriod>().ToArray()
-            : await eventCatalog.GetAllAsync(ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact, cancellationToken).ConfigureAwait(false);
+            : await eventCatalog.GetAllAsync(game, cancellationToken).ConfigureAwait(false);
         var history = report.History.Where(item => item.EventPeriod is not null)
             .ToDictionary(item => item.EventPeriod!.Id, StringComparer.Ordinal);
         var scope = accounts.Where(account => query.GameAccountIds.Contains(account.Id))
             .Select(account => account.Region ?? FurinaChronicle.Core.Archives.GameServerRegion.Unknown).ToArray();
         DateTimeOffset now = DateTimeOffset.Now;
         GachaReadOnlyRow[] rows = catalog
-            .Where(period => period.PoolGroup is GachaPoolGroup.CharacterEvent or GachaPoolGroup.WeaponEvent or GachaPoolGroup.Chronicled or GachaPoolGroup.EventOde)
+            .Where(period => GachaPoolGroupResolver.HasEventPeriods(period.PoolGroup, game))
             .Where(period => period.StartsAt <= now && scope.Any(period.Supports))
             .DistinctBy(period => period.Id, StringComparer.Ordinal)
             .OrderByDescending(period => period.Contains(now))

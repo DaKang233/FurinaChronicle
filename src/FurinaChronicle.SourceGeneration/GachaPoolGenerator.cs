@@ -27,6 +27,10 @@ public sealed class GachaPoolGenerator : IIncrementalGenerator
         "FCG003", "Duplicate pool code", "Pool code '{0}' on '{1}' is already declared on '{2}'",
         "Gacha", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor MissingSchedule = new(
+        "FCG004", "Missing event metadata policy", "Set HasEventPeriods explicitly on pool '{0}'",
+        "Gacha", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         // Discover the enum even when all of its member attributes are missing.
@@ -41,7 +45,7 @@ public sealed class GachaPoolGenerator : IIncrementalGenerator
     private static void Generate(SourceProductionContext output, INamedTypeSymbol groups)
     {
         var owners = new Dictionary<string, string>(StringComparer.Ordinal);
-        var pools = new List<(string Name, string System, string[] Codes)>();
+        var pools = new List<(string Name, string System, bool HasEventPeriods, string[] Codes)>();
         bool failed = false;
         foreach (var member in groups.GetMembers().OfType<IFieldSymbol>()
             .Where(field => field.HasConstantValue && field.Name != "Unknown")
@@ -82,7 +86,14 @@ public sealed class GachaPoolGenerator : IIncrementalGenerator
                     owners.Add(code, member.Name);
                 }
             }
-            pools.Add((member.Name, system, codes));
+            var schedule = attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "HasEventPeriods");
+            if (schedule.Value.Value is not bool hasEventPeriods)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(MissingSchedule, location, member.Name));
+                failed = true;
+                continue;
+            }
+            pools.Add((member.Name, system, hasEventPeriods, codes));
         }
 
         if (failed) return;
@@ -117,7 +128,8 @@ public sealed class GachaPoolGenerator : IIncrementalGenerator
         foreach (var pool in pools)
         {
             source.AppendLine($"    private static readonly GachaPoolDefinition Pool_{pool.Name} =");
-            source.AppendLine($"        new(GachaSystem.@{pool.System}, {string.Join(", ", pool.Codes.Select(Quote))});");
+            string scheduled = pool.HasEventPeriods ? "true" : "false";
+            source.AppendLine($"        new(GachaSystem.@{pool.System}, hasEventPeriods: {scheduled}, {string.Join(", ", pool.Codes.Select(Quote))});");
         }
         source.AppendLine("}");
         output.AddSource("GachaPoolGroupResolver.g.cs",

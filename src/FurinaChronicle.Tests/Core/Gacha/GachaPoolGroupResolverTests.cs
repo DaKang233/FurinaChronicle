@@ -8,6 +8,21 @@ namespace FurinaChronicle.Tests.Core.Gacha;
 public sealed class GachaPoolGroupResolverTests
 {
     [Fact]
+    public void EventCatalogsAcceptOnlyTheirOwnScheduledPools()
+    {
+        static GachaPoolGroup[] Groups(GachaGame game) => Enum.GetValues<GachaPoolGroup>()
+            .Where(group => GachaPoolGroupResolver.HasEventPeriods(group, game)).ToArray();
+
+        Assert.Equal(GachaGame.GenshinImpact, GachaSystem.Prayer.GetMetadataGame());
+        Assert.Equal(GachaGame.GenshinBeyond, GachaSystem.Ode.GetMetadataGame());
+        Assert.Equal([GachaPoolGroup.CharacterEvent, GachaPoolGroup.WeaponEvent, GachaPoolGroup.Chronicled],
+            Groups(GachaGame.GenshinImpact));
+        Assert.Equal([GachaPoolGroup.EventOde], Groups(GachaGame.GenshinBeyond));
+        Assert.Empty(Groups(GachaGame.HonkaiStarRail));
+        Assert.Empty(Groups(GachaGame.ZenlessZoneZero));
+    }
+
+    [Fact]
     public void EveryDeclaredCodeRoundTripsWithinItsOwnSystem()
     {
         var unique = new HashSet<string>(StringComparer.Ordinal);

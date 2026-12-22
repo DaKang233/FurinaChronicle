@@ -90,8 +90,7 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
             return;
         }
         var item = new GachaRefreshDisplayItem(record.ItemName, record.RankType,
-            new(itemId, cachedIconPath(itemId)) { Game = GachaSystems.SystemFor(record.GachaType) == GachaSystem.Ode
-                ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact }, count);
+            new(itemId, cachedIconPath(itemId)) { Game = record.System.GetMetadataGame() }, count);
         byItem.Add(key, item);
         items.Add(item);
     }

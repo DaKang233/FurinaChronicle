@@ -71,7 +71,7 @@ public partial class GachaAnalysisViewModel(
         ? "按活动查看套装与获取数量。未匹配公告的记录按原始期次列出。"
         : "按版本浏览独立卡池，侧栏显示 UP 物品及已抽取数量。";
     public string MobileHistoryHint => IsOde ? HistoryHint : "点击卡池条目进入详情。";
-    private GachaGame MetadataGame => IsOde ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+    private GachaGame MetadataGame => ActiveSystem.GetMetadataGame();
 
     public void SetSystem(GachaSystem system)
     {
@@ -869,7 +869,7 @@ public partial class GachaAnalysisViewModel(
         historyPeriodsByEventId = history
             .Where(period =>
                 period.EventPeriod is not null &&
-                IsLimitedHistoryPool(period.PoolGroup))
+                GachaPoolGroupResolver.HasEventPeriods(period.PoolGroup, MetadataGame))
             .ToDictionary(
                 period => period.EventPeriod!.Id,
                 StringComparer.Ordinal);
@@ -884,7 +884,7 @@ public partial class GachaAnalysisViewModel(
             await eventCatalog.GetAllAsync(MetadataGame);
         GachaHistoryVersionOption[] versions = allPeriods
             .Where(period =>
-                IsLimitedHistoryPool(period.PoolGroup) &&
+                GachaPoolGroupResolver.HasEventPeriods(period.PoolGroup, MetadataGame) &&
                 period.StartsAt <= now &&
                 SupportsAnyHistoryRegion(period, scopeRegions))
             .GroupBy(period => period.Version, StringComparer.Ordinal)
@@ -1142,12 +1142,6 @@ public partial class GachaAnalysisViewModel(
             $"五星 UP {banner.UpFiveStarItemIds.Count} · " +
                 $"四星 UP {banner.UpFourStarItemIds.Count}");
     }
-
-    private static bool IsLimitedHistoryPool(GachaPoolGroup pool) =>
-        pool is GachaPoolGroup.CharacterEvent or
-            GachaPoolGroup.WeaponEvent or
-            GachaPoolGroup.Chronicled or
-            GachaPoolGroup.EventOde;
 
     private static bool SupportsAnyHistoryRegion(
         GachaEventPeriod period,

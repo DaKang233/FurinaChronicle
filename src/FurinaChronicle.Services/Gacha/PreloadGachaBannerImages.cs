@@ -18,7 +18,7 @@ public sealed class PreloadGachaBannerImages(
         IReadOnlyList<GachaEventPeriod> periods =
             await eventCatalog.GetAllAsync(game, cancellationToken);
         GachaEventBanner[] banners = periods
-            .Where(period => period.Game == game && IsLimitedPool(period.PoolGroup))
+            .Where(period => period.Game == game && GachaPoolGroupResolver.HasEventPeriods(period.PoolGroup, game))
             .SelectMany(period => period.Banners)
             .DistinctBy(banner => banner.Id, StringComparer.Ordinal)
             .ToArray();
@@ -65,12 +65,6 @@ public sealed class PreloadGachaBannerImages(
             succeeded,
             failed);
     }
-
-    private static bool IsLimitedPool(GachaPoolGroup pool) =>
-        pool is GachaPoolGroup.CharacterEvent or
-            GachaPoolGroup.WeaponEvent or
-            GachaPoolGroup.Chronicled or
-            GachaPoolGroup.EventOde;
 }
 
 public sealed record GachaBannerImagePreloadResult(
