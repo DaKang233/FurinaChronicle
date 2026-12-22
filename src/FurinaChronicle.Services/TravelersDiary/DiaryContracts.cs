@@ -4,6 +4,7 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Services.Archives;
 
 namespace FurinaChronicle.Services.TravelersDiary;
 
@@ -26,5 +27,6 @@ public interface ITravelersDiaryStore
 {
     Task<IReadOnlyList<DiaryMonth>> ReadAsync(Guid accountId, CancellationToken cancellationToken = default);
     Task SaveAsync(Guid archiveId, Guid accountId, IReadOnlyList<DiaryMonth> months,
-        CancellationToken cancellationToken = default, GameRoleNaturalIdentity? expectedRole = null);
+        CancellationToken cancellationToken = default, GameRoleNaturalIdentity? expectedRole = null,
+        PreparedCollectionTarget? target = null);
 }

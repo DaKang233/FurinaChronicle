@@ -781,10 +781,12 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 return;
             }
 
+            GameAccount? proposed = envelope.CreateAccount ? envelope.ExpectedTarget : null;
             if (envelope.ExpectedTarget is { } expected)
             {
                 string roleId = expected.RoleIdentity!.Id.ToString();
-                if (connection.ExecuteScalar<int>(
+                if (proposed is not null ? !SqliteCollectionAccount.CanInsert(connection, proposed)
+                    : connection.ExecuteScalar<int>(
                         """
                         SELECT EXISTS(SELECT 1 FROM GameAccounts
                             WHERE Id = ? AND PlayerArchiveId = ? AND GameRoleIdentityId = ?);
@@ -794,21 +796,25 @@ public sealed partial class SqliteGachaAtomicChangeStore
                         roleId) != 1)
                 {
                     result = DomainConflict(
-                        "The selected challenge account changed before the refresh was committed.");
+                        "The selected account changed before the refresh was committed.");
                     return;
                 }
+            }
 
+            if (envelope.ExpectedTarget is { } challengeTarget &&
+                proposals.Any(item => item.DomainKind == ChallengeObservationEntityKind))
+            {
                 // Live observations lack a stable source ID. A new observation ID
                 // cannot prove it is unrelated to data permanently removed here.
                 string challengeScope = CreateDomainTombstoneKey(
-                    expected.PlayerArchiveId, expected.Id, roleId,
+                    challengeTarget.PlayerArchiveId, challengeTarget.Id, challengeTarget.GameRoleIdentityId!.Value.ToString(),
                     ChallengeObservationEntityKind, "*");
                 if (connection.ExecuteScalar<int>(
                         """
                         SELECT EXISTS(SELECT 1 FROM LocalOnlyTombstones
                             WHERE ArchiveId = ? AND IsActive = 1 AND TombstoneKey GLOB ?);
                         """,
-                        expected.PlayerArchiveId.ToString("D"),
+                        challengeTarget.PlayerArchiveId.ToString("D"),
                         challengeScope) == 1)
                 {
                     result = DomainConflict(
@@ -865,9 +871,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
             int skipped = 0;
             foreach (DomainProposal proposal in proposals)
             {
-                Guid archiveId = envelope.Portable?.TargetArchiveId ??
+                Guid archiveId = proposed?.PlayerArchiveId ?? envelope.Portable?.TargetArchiveId ??
                     ReadArchiveId(connection, proposal.GameAccountId);
-                string? roleIdentityId = envelope.Portable?
+                string? roleIdentityId = proposed?.GameRoleIdentityId?.ToString() ?? envelope.Portable?
                     .FindAccount(proposal.GameAccountId)?
                     .Account.RoleIdentity?.Id.ToString();
                 if (ReadActiveDomainTombstone(
@@ -1164,10 +1170,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
                     cleanupPlan.Candidates.Select(item => item.ChangeSetId));
             }
 
-            if (envelope.Portable is not null)
-            {
-                InsertPortableParents(connection, envelope.Portable);
-            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (proposed is not null) SqliteCollectionAccount.Insert(connection, proposed);
+            if (envelope.Portable is not null) InsertPortableParents(connection, envelope.Portable);
             Guid changeSetId = Guid.NewGuid();
             InsertDomainChangeSet(
                 connection,
@@ -2078,7 +2083,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
         bool CaptureUndo,
         Guid? CleanupConfirmationId,
         PortableApplyContext? Portable = null,
-        GameAccount? ExpectedTarget = null)
+        GameAccount? ExpectedTarget = null,
+        bool CreateAccount = false)
     {
         public static DomainCommitEnvelope From(
             ItemObservationCommitRequest request) =>
@@ -2090,7 +2096,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 request.StartedAt,
                 request.CommittedAt,
                 request.CaptureUndo,
-                request.CleanupConfirmationId);
+                request.CleanupConfirmationId,
+                ExpectedTarget: request.ExpectedTarget,
+                CreateAccount: request.CreateAccount);
 
         public static DomainCommitEnvelope From(
             ManualAcquisitionCommitRequest request) =>
@@ -2115,7 +2123,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 request.CommittedAt,
                 request.CaptureUndo,
                 request.CleanupConfirmationId,
-                ExpectedTarget: request.ExpectedTarget);
+                ExpectedTarget: request.ExpectedTarget,
+                CreateAccount: request.CreateAccount);
     }
 
     private sealed record PortableApplyContext(

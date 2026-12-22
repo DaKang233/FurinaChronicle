@@ -4,6 +4,7 @@
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 
@@ -11,6 +12,84 @@ namespace FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
 
 public sealed partial class SpiralAbyssCollectionTests
 {
+    [Fact]
+    public async Task FirstAbyssCollectionCreatesOneCopyWithBothPeriodsAndReusesIt()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var other = await AddAccountAsync(context, "other");
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        var account = target.Account;
+        using var source = new TestSource();
+        source.FetchOverride = (period, _) => Task.FromResult(RecentSnapshot(period, source.Time));
+        var collector = CreateCollector(context, source, account);
+        var passport = CreatePassport();
+
+        var result = await collector.ExecuteRecentAsync(account.PlayerArchiveId, account.Id, passport, target: target);
+        var next = await FirstCollectionFixture.AssertCreatedAsync(context, target, result.Commit);
+        var replay = await collector.ExecuteRecentAsync(account.PlayerArchiveId, account.Id, passport, target: next);
+        Assert.Equal(ChangeExecutionStatus.NoOp, replay.Commit?.Status);
+        await FirstCollectionFixture.AssertSeasonsAfterReopenAsync(
+            context, target, ChallengeMode.SpiralAbyss, other.Id, "900", "901");
+    }
+
+    [Fact]
+    public async Task SameRoleAddedDuringFirstAbyssCollectionRejectsStaleTargetUntilRetry()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        var account = target.Account;
+        var prepare = new PrepareCollectionTarget(context.Archives, context.Accounts);
+        var identity = account.RoleIdentity!.NaturalIdentity;
+        var competing = await prepare.ExecuteAsync(account.PlayerArchiveId, identity);
+        Assert.True(competing.CreateAccount);
+        Assert.NotEqual(account.Id, competing.Account.Id);
+        using var source = new TestSource();
+        source.FetchOverride = async (period, _) =>
+        {
+            if (period == SpiralAbyssPeriod.Previous)
+            {
+                await FirstCollectionFixture.AssertEmptyAsync(context, target);
+                await context.Accounts.AddAsync(competing.Account);
+            }
+            return RecentSnapshot(period, source.Time);
+        };
+        var collector = CreateCollector(context, source, account);
+        var passport = CreatePassport();
+        var lost = await collector.ExecuteRecentAsync(account.PlayerArchiveId, account.Id, passport, target: target);
+        Assert.Equal(ChangeExecutionStatus.Conflict, lost.Commit?.Status);
+        Assert.Null(await context.Accounts.GetByIdAsync(account.Id));
+        Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(account.Id));
+        Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(competing.Account.Id));
+
+        source.FetchOverride = (period, _) => Task.FromResult(RecentSnapshot(period, source.Time));
+        var next = await prepare.ExecuteAsync(account.PlayerArchiveId, identity);
+        Assert.False(next.CreateAccount);
+        Assert.Equal(competing.Account.Id, next.Account.Id);
+        var retry = await collector.ExecuteRecentAsync(account.PlayerArchiveId, next.Account.Id, passport, target: next);
+        Assert.Equal(ChangeExecutionStatus.Applied, retry.Commit?.Status);
+        Assert.Single(await context.Accounts.GetByArchiveIdAsync(account.PlayerArchiveId));
+        Assert.Equal(2, (await context.AtomicGacha.GetChallengeObservationsAsync(next.Account.Id)).Count);
+    }
+
+    [Theory]
+    [InlineData(SpiralAbyssCollectionStatus.NotUnlocked)]
+    [InlineData(SpiralAbyssCollectionStatus.VerificationCanceled)]
+    [InlineData(SpiralAbyssCollectionStatus.AuthenticationRequired)]
+    public async Task NoValidFirstAbyssBatchLeavesNoAccount(SpiralAbyssCollectionStatus expected)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        using var source = new TestSource();
+        source.FetchOverride = (period, _) => Task.FromResult(
+            period == SpiralAbyssPeriod.Current && expected != SpiralAbyssCollectionStatus.NotUnlocked
+                ? RecentSnapshot(period, source.Time) : new SpiralAbyssSourceResult(expected));
+        var result = await CreateCollector(context, source, target.Account).ExecuteRecentAsync(
+            target.Account.PlayerArchiveId, target.Account.Id, CreatePassport(), target: target);
+        Assert.Equal(expected, result.Status);
+        Assert.Null(result.Commit);
+        await FirstCollectionFixture.AssertEmptyAsync(context, target);
+    }
+
     [Fact]
     public async Task BothPeriodsShareOneCommitAndUndoWithoutCreatingReplayObservations()
     {
@@ -106,11 +185,14 @@ public sealed partial class SpiralAbyssCollectionTests
         Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
     }
 
-    [Fact]
-    public async Task CancellationBetweenRequestsLeavesNoPartialHistory()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationBetweenRequestsLeavesNoPartialHistory(bool firstCollection)
     {
         await using var context = SqliteRepositoryTestContext.Create();
-        var target = await AddAccountAsync(context, "cancel-between-periods");
+        var prepared = firstCollection ? await FirstCollectionFixture.PrepareAsync(context) : null;
+        var target = prepared?.Account ?? await AddAccountAsync(context, "cancel-between-periods");
         using var source = new TestSource();
         using var cancel = new CancellationTokenSource();
         source.FetchOverride = (period, token) =>
@@ -119,7 +201,8 @@ public sealed partial class SpiralAbyssCollectionTests
             return Task.FromResult(RecentSnapshot(period, source.Time));
         };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateCollector(context, source, target)
-            .ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport(), cancel.Token));
+            .ExecuteRecentAsync(target.PlayerArchiveId, target.Id, CreatePassport(), cancel.Token, target: prepared));
+        if (prepared is not null) await FirstCollectionFixture.AssertEmptyAsync(context, prepared);
         Assert.Empty(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
     }
 

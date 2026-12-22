@@ -7,6 +7,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Passport;
 
@@ -74,7 +75,8 @@ public sealed class CollectChallengeMode(
         Guid gameAccountId,
         PassportAccount passport,
         ChallengeMode mode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        PreparedCollectionTarget? target = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         if (mode is not (
@@ -85,8 +87,8 @@ public sealed class CollectChallengeMode(
         }
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset startedAt = timeProvider.GetUtcNow();
-        GameAccount? account = await accounts.GetByIdAsync(
-            gameAccountId, cancellationToken);
+        GameAccount? account = await PreparedCollectionTarget.ResolveAsync(
+            accounts, archiveId, gameAccountId, target, cancellationToken);
         if (account?.PlayerArchiveId != archiveId ||
             account.RoleIdentity is not { } identity)
         {
@@ -174,7 +176,8 @@ public sealed class CollectChallengeMode(
                     startedAt,
                     timeProvider.GetUtcNow(),
                     observations,
-                    expectedTarget: account),
+                    expectedTarget: account,
+                    createAccount: target?.CreateAccount == true),
                 cancellationToken);
 
         return new(SpiralAbyssCollectionStatus.Received, committed);

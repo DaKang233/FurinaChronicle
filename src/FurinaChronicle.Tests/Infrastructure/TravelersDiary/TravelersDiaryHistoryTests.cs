@@ -150,6 +150,136 @@ public sealed class TravelersDiaryHistoryTests
     }
 
     [Fact]
+    public async Task FirstCollectionCreatesAndSelectsAnIndependentCopyOnlyWithCompleteMonths()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var elsewhere = await AddAsync(db, "other archive");
+        var archive = SqliteRepositoryTestContext.CreateArchive("empty");
+        await db.Archives.AddAsync(archive);
+        var prepare = new PrepareCollectionTarget(db.Archives, db.Accounts);
+        var target = await prepare.ExecuteAsync(archive.Id, elsewhere.RoleIdentity!.NaturalIdentity);
+        Assert.True(target.CreateAccount);
+        var account = target.Account;
+        var api = new FakeApi();
+        using var auth = new MiHoYoPassportClient();
+        var store = new SqliteTravelersDiaryStore(db.Database);
+        var state = CreateState(db, store, api, auth);
+        var login = CreateLogin();
+        await state.SelectArchiveAsync(archive.Id);
+        Assert.Null(state.Snapshot.SelectedAccountId);
+        Assert.Empty(state.Snapshot.Accounts);
+
+        await state.CollectAsync(login, target: target);
+        Assert.NotNull(state.Snapshot.Error);
+        Assert.Equal(0, api.Calls);
+        api.Bound = true;
+        api.NoData = true;
+        await state.CollectAsync(login, target: target);
+        Assert.NotNull(state.Snapshot.Error);
+        api.NoData = false;
+        api.Invalid = true;
+        await state.CollectAsync(login, target: target);
+        Assert.NotNull(state.Snapshot.Error);
+        api.Invalid = false;
+        using var cancel = new CancellationTokenSource();
+        api.OnFetched = cancel.Cancel;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => state.CollectAsync(login, cancel.Token, target));
+        Assert.False(state.Snapshot.IsBusy);
+        Assert.Null(state.Snapshot.SelectedAccountId);
+        Assert.Empty(await db.Accounts.GetByArchiveIdAsync(archive.Id));
+
+        api.OnFetched = null;
+        await state.CollectAsync(login, target: target);
+        Assert.Null(state.Snapshot.Error);
+        Assert.Equal(account.Id, state.Snapshot.SelectedAccountId);
+        Assert.Equal(account.Id, Assert.Single(state.Snapshot.Accounts).Id);
+        Assert.Equal(202610, state.Snapshot.SelectedMonth);
+        Assert.Equal(74, state.Snapshot.TotalCount);
+        Assert.Empty(await store.ReadAsync(elsewhere.Id));
+        var repeat = await prepare.ExecuteAsync(archive.Id, elsewhere.RoleIdentity.NaturalIdentity);
+        Assert.False(repeat.CreateAccount);
+        Assert.Equal(account.Id, repeat.Account.Id);
+        await state.CollectAsync(login, target: repeat);
+        Assert.Null(state.Snapshot.Error);
+        Assert.Single(state.Snapshot.Accounts);
+        await db.Database.DisposeAsync();
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(db.DatabasePath));
+        var saved = Assert.Single(await new SqliteGameAccountRepository(reopened).GetByArchiveIdAsync(archive.Id));
+        Assert.Equal(account.Id, saved.Id);
+        Assert.Equal(elsewhere.RoleIdentity, saved.RoleIdentity);
+        Assert.Equal([202610, 202609], (await new SqliteTravelersDiaryStore(reopened).ReadAsync(saved.Id))
+            .Select(month => month.YearMonth));
+    }
+
+    [Fact]
+    public async Task SecondMonthWriteFailureRollsBackNewAccountIdentityAndFirstMonth()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var archive = SqliteRepositoryTestContext.CreateArchive("rollback");
+        await db.Archives.AddAsync(archive);
+        var original = SqliteRepositoryTestContext.CreateAccount(archive.Id);
+        await db.Accounts.AddAsync(original);
+        var account = SqliteRepositoryTestContext.CreateAccount(archive.Id, "100000001", GameServerRegion.ChinaOfficial);
+        var target = new PreparedCollectionTarget(account, CreateAccount: true);
+        var api = new FakeApi { Bound = true };
+        using var auth = new MiHoYoPassportClient();
+        var store = new SqliteTravelersDiaryStore(db.Database);
+        var state = CreateState(db, store, api, auth);
+        var login = CreateLogin();
+        await state.SelectArchiveAsync(archive.Id);
+        using var raw = db.OpenRawConnection();
+        raw.Execute("""
+            CREATE TRIGGER RejectSecondMonth BEFORE INSERT ON TravelersDiaryMonths
+            WHEN NEW.YearMonth = 202610 BEGIN SELECT RAISE(ABORT, 'rejected'); END
+            """);
+        await state.CollectAsync(login, target: target);
+
+        Assert.NotNull(state.Snapshot.Error);
+        Assert.Equal(1, api.Calls);
+        Assert.Equal(original.Id, state.Snapshot.SelectedAccountId);
+        Assert.Equal(original.Id, Assert.Single(await db.Accounts.GetByArchiveIdAsync(archive.Id)).Id);
+        Assert.Equal(1, raw.ExecuteScalar<int>("SELECT COUNT(*) FROM GameRoleIdentities"));
+        Assert.Equal(0, raw.ExecuteScalar<int>("SELECT COUNT(*) FROM TravelersDiaryMonths"));
+        raw.Execute("DROP TRIGGER RejectSecondMonth");
+        await state.CollectAsync(login, target: target);
+        Assert.Null(state.Snapshot.Error);
+        Assert.Equal(account.Id, state.Snapshot.SelectedAccountId);
+        Assert.Equal(2, state.Snapshot.Accounts.Count);
+        Assert.Equal(2, state.Snapshot.Months.Count);
+    }
+
+    [Fact]
+    public async Task ConcurrentCopyOrMismatchedTargetCannotAbsorbAnotherAccountsDiary()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var existing = await AddAsync(db, "race");
+        var pending = existing with { Id = Guid.NewGuid() };
+        var store = new SqliteTravelersDiaryStore(db.Database);
+        var role = pending.RoleIdentity!.NaturalIdentity;
+        var target = new PreparedCollectionTarget(pending, CreateAccount: true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(
+            pending.PlayerArchiveId, pending.Id, [DiarySample.Create()], expectedRole: role, target: target));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveAsync(
+            existing.PlayerArchiveId, existing.Id, [DiarySample.Create()], expectedRole: role, target: target));
+        Assert.Null(await db.Accounts.GetByIdAsync(pending.Id));
+        Assert.Empty(await store.ReadAsync(existing.Id));
+    }
+
+    private static TravelersDiaryState CreateState(SqliteRepositoryTestContext db,
+        SqliteTravelersDiaryStore store, FakeApi source, MiHoYoPassportClient auth)
+    {
+        var collect = new CollectTravelersDiary(db.Accounts, source, source, store,
+            new MainlandPassportClient(auth), new HoYoLabPassportClient(auth), TimeProvider.System);
+        return new TravelersDiaryState(new GetPlayerArchives(db.Archives),
+            new GetGameAccounts(db.Archives, db.Accounts), store, collect);
+    }
+
+    private static PassportAccount CreateLogin() =>
+        new(Guid.NewGuid(), "fixture", null, null, PassportLoginMethod.ManualCookie,
+            new PassportCredentials(null, null, Guid.NewGuid().ToString("N"), null, null, null, null),
+            PassportDeviceIdentity.Create(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+
+    [Fact]
     public async Task OfflineSelectionPagingFilteringAndExportAlwaysRespectAccountAndFullMonth()
     {
         await using var db = SqliteRepositoryTestContext.Create();
@@ -158,13 +288,8 @@ public sealed class TravelersDiaryHistoryTests
         var source = new FakeApi();
         var store = new SqliteTravelersDiaryStore(db.Database);
         using var auth = new MiHoYoPassportClient();
-        var collect = new CollectTravelersDiary(db.Accounts, source, source, store,
-            new MainlandPassportClient(auth), new HoYoLabPassportClient(auth), TimeProvider.System);
-        var state = new TravelersDiaryState(new GetPlayerArchives(db.Archives),
-            new GetGameAccounts(db.Archives, db.Accounts), store, collect);
-        var login = new PassportAccount(Guid.NewGuid(), "fixture", null, null, PassportLoginMethod.ManualCookie,
-            new PassportCredentials(null, null, "fixture", null, null, null, null),
-            PassportDeviceIdentity.Create(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+        var state = CreateState(db, store, source, auth);
+        var login = CreateLogin();
         await state.EnterAsync();
         await state.SelectArchiveAsync(a.PlayerArchiveId);
         Assert.Null(state.Snapshot.Current);
@@ -379,6 +504,8 @@ public sealed class TravelersDiaryHistoryTests
         public int Calls { get; private set; }
         public bool Bound { get; set; }
         public bool Invalid { get; set; }
+        public bool NoData { get; set; }
+        public Action? OnFetched { get; set; }
         public bool Expire { get; init; }
         public bool FailAgain { get; init; }
         public Task<PassportAccountProfile> GetAsync(PassportAccount account, CancellationToken cancellationToken = default)
@@ -402,7 +529,9 @@ public sealed class TravelersDiaryHistoryTests
                 if (FailAgain)
                     return Task.FromResult(new DiaryFetchResult(DiaryStatus.AuthenticationRequired));
             }
+            if (NoData) return Task.FromResult(new DiaryFetchResult(DiaryStatus.NoData));
             var m = DiarySample.Create();
+            OnFetched?.Invoke();
             return Task.FromResult(new DiaryFetchResult(DiaryStatus.Received,
                 [Previous(m), Invalid ? m with { Entries = [] } : m]));
         }

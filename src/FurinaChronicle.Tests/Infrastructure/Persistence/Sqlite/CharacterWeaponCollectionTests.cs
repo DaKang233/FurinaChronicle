@@ -10,6 +10,7 @@ using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
@@ -46,6 +47,85 @@ public sealed class CharacterWeaponCollectionTests
           }
         }
         """;
+
+    [Fact]
+    public async Task FirstRosterCreatesOnlyTheSelectedArchiveCopyAndReplaysAfterReopen()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var other = await AddAccountAsync(context, "other");
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        var account = target.Account;
+        Assert.NotEqual(other.Id, account.Id);
+        Assert.Equal(other.RoleIdentity, account.RoleIdentity);
+        var source = new TestSource(RosterBody);
+        var collector = CreateCollector(context, source, account);
+        var passport = CreatePassport();
+
+        var first = await collector.ExecuteAsync(account.PlayerArchiveId, account.Id, passport, target: target);
+        await FirstCollectionFixture.AssertCreatedAsync(context, target, first.Commit);
+        await context.Database.Connection.CloseAsync();
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(context.DatabasePath));
+        await FirstCollectionFixture.AssertAccountAsync(reopened, target);
+        var store = new SqliteGachaAtomicChangeStore(reopened);
+        var accounts = new SqliteGameAccountRepository(reopened);
+        var next = await new PrepareCollectionTarget(new SqlitePlayerArchiveRepository(reopened), accounts)
+            .ExecuteAsync(account.PlayerArchiveId, account.RoleIdentity!.NaturalIdentity);
+        Assert.False(next.CreateAccount);
+        var profile = new TestProfile(new("hk4e_cn", "cn_gf01", account.Uid, "fixture", 60, "fixture"));
+        var replay = await new CollectCharacterWeapon(accounts, profile, source, store, source.Time)
+            .ExecuteAsync(account.PlayerArchiveId, account.Id, passport, target: next);
+        Assert.Equal(ChangeExecutionStatus.NoOp, replay.Commit?.Status);
+        Assert.Empty(await store.GetItemObservationsAsync(other.Id));
+        var rows = await store.GetItemObservationsAsync(account.Id);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(3, Assert.Single(rows, row => row.Kind == InventoryItemKind.Character).Entries.Count);
+        Assert.Equal(2, Assert.Single(rows, row => row.Kind == InventoryItemKind.Weapon).Entries.Count);
+        Assert.All(rows, row => Assert.Equal(account.Id, row.GameAccountId));
+    }
+
+    [Theory]
+    [InlineData("""{"retcode":0,"data":{"list":[]}}""", CharacterWeaponCollectionStatus.Empty)]
+    [InlineData("""{"retcode":5003}""", CharacterWeaponCollectionStatus.AccessDenied)]
+    [InlineData("""{"retcode":0,"data":{"list":[{"id":0}]}}""", CharacterWeaponCollectionStatus.InvalidResponse)]
+    [InlineData(null, CharacterWeaponCollectionStatus.RoleNotBound)]
+    public async Task FailedFirstRosterLeavesNoAccount(string? body, CharacterWeaponCollectionStatus expected)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        var source = new TestSource(body ?? RosterBody);
+        var mismatch = expected == CharacterWeaponCollectionStatus.RoleNotBound;
+        var collector = CreateCollector(context, source, target.Account, mismatch ? "cn_qd01" : "cn_gf01");
+        var result = await collector.ExecuteAsync(
+            target.Account.PlayerArchiveId, target.Account.Id, CreatePassport(), target: target);
+
+        Assert.Equal(expected, result.Status);
+        Assert.Null(result.Commit);
+        Assert.Equal(mismatch ? 0 : 1, source.RequestCount);
+        await FirstCollectionFixture.AssertEmptyAsync(context, target);
+    }
+
+    [Fact]
+    public async Task SameUidUnresolvedAccountPreventsFirstRosterFromAttachingOrCreatingACopy()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await FirstCollectionFixture.PrepareAsync(context);
+        var account = target.Account;
+        var unresolved = SqliteRepositoryTestContext.CreateAccount(
+            account.PlayerArchiveId, account.Uid, GameServerRegion.Unknown, isPlaceholder: true);
+        await context.Accounts.AddAsync(unresolved);
+
+        var prepare = new PrepareCollectionTarget(context.Archives, context.Accounts);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            prepare.ExecuteAsync(account.PlayerArchiveId, account.RoleIdentity!.NaturalIdentity));
+        var stale = await CreateCollector(context, new TestSource(RosterBody), account)
+            .ExecuteAsync(account.PlayerArchiveId, account.Id, CreatePassport(), target: target);
+        Assert.Equal(ChangeExecutionStatus.Conflict, stale.Commit?.Status);
+        var remaining = Assert.Single(await context.Accounts.GetByArchiveIdAsync(account.PlayerArchiveId));
+        Assert.Equal(unresolved.Id, remaining.Id);
+        Assert.Null(remaining.RoleIdentity);
+        Assert.Empty(await context.AtomicGacha.GetItemObservationsAsync(remaining.Id));
+        Assert.Empty(await context.AtomicGacha.GetItemObservationsAsync(account.Id));
+    }
 
     [Fact]
     public async Task SyntheticHttp_StoresCharacterAndAggregatedWeaponObservations()

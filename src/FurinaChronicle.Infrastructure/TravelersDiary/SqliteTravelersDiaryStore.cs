@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.TravelersDiary;
 
 namespace FurinaChronicle.Infrastructure.TravelersDiary;
@@ -64,9 +65,13 @@ public sealed class SqliteTravelersDiaryStore(FurinaDatabase database) : ITravel
 
     public async Task SaveAsync(
         Guid archiveId, Guid accountId, IReadOnlyList<DiaryMonth> months,
-        CancellationToken cancellationToken = default, GameRoleNaturalIdentity? expectedRole = null)
+        CancellationToken cancellationToken = default, GameRoleNaturalIdentity? expectedRole = null,
+        PreparedCollectionTarget? target = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (target is not null && (target.Account.Id != accountId || target.Account.PlayerArchiveId != archiveId ||
+            expectedRole is null || target.Account.RoleIdentity?.NaturalIdentity != expectedRole))
+            throw new InvalidOperationException("札记采集目标与所选档案或角色不一致。");
         if (months.Count == 0 || months.Any(m => m is null || !m.IsComplete()) ||
             months.DistinctBy(m => m.YearMonth).Count() != months.Count)
             throw new InvalidDataException("札记月份或明细校验失败。");
@@ -75,6 +80,9 @@ public sealed class SqliteTravelersDiaryStore(FurinaDatabase database) : ITravel
         await database.InitializeAsync(cancellationToken);
         await database.Connection.RunInTransactionAsync(connection =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (target is { CreateAccount: true })
+                SqliteCollectionAccount.Insert(connection, target.Account);
             string account = accountId.ToString("D");
             string? identity = connection.ExecuteScalar<string>(
                 """
@@ -83,7 +91,8 @@ public sealed class SqliteTravelersDiaryStore(FurinaDatabase database) : ITravel
                   AND (? IS NULL OR (r.GameBiz = ? AND r.Server = ? AND r.Uid = ?))
                 """, account, archiveId.ToString("D"), expectedRole?.GameBiz,
                 expectedRole?.GameBiz, expectedRole?.Server, expectedRole?.Uid);
-            if (string.IsNullOrEmpty(identity))
+            if (string.IsNullOrEmpty(identity) ||
+                target is not null && identity != target.Account.GameRoleIdentityId?.ToString())
                 throw new InvalidOperationException("采集期间档案或账号身份已变更。");
 
             foreach (var row in rows)

@@ -8,6 +8,7 @@ using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Passport;
 
@@ -82,13 +83,14 @@ public sealed class CollectCharacterWeapon(
         Guid archiveId,
         Guid gameAccountId,
         PassportAccount passport,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        PreparedCollectionTarget? target = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset startedAt = timeProvider.GetUtcNow();
-        GameAccount? account = await accounts.GetByIdAsync(
-            gameAccountId, cancellationToken);
+        GameAccount? account = await PreparedCollectionTarget.ResolveAsync(
+            accounts, archiveId, gameAccountId, target, cancellationToken);
         if (account?.PlayerArchiveId != archiveId ||
             account.RoleIdentity is not { } identity)
         {
@@ -233,7 +235,9 @@ public sealed class CollectCharacterWeapon(
                 "Refresh character and weapon state",
                 startedAt,
                 timeProvider.GetUtcNow(),
-                observations),
+                observations,
+                expectedTarget: account,
+                createAccount: target?.CreateAccount == true),
             cancellationToken);
 
         return new(

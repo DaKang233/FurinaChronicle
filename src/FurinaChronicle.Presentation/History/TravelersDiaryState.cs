@@ -183,16 +183,20 @@ public sealed class TravelersDiaryState(
     private void SetPage(int offset) =>
         Snapshot = Snapshot with { Offset = offset, Entries = filtered.Skip(offset).Take(PageSize).ToArray() };
 
-    public async Task<string> CollectAsync(PassportAccount passport, CancellationToken cancellationToken = default)
+    public async Task<string> CollectAsync(PassportAccount passport, CancellationToken cancellationToken = default,
+        PreparedCollectionTarget? target = null)
     {
         if (Snapshot.IsBusy) return "正在处理札记。";
-        if (Snapshot.SelectedArchiveId is not Guid archiveId || Snapshot.SelectedAccountId is not Guid accountId)
+        if (Snapshot.SelectedArchiveId is not Guid archiveId ||
+            (target?.Account.Id ?? Snapshot.SelectedAccountId) is not Guid accountId)
             return Fail("请先选择档案与游戏账号。");
+        if (target is not null && target.Account.PlayerArchiveId != archiveId)
+            return Fail("档案已变化，请重新选择。");
         int request = ++generation;
         Snapshot = Snapshot with { IsBusy = true, Error = null };
         try
         {
-            var result = await collect.ExecuteAsync(archiveId, accountId, passport, cancellationToken);
+            var result = await collect.ExecuteAsync(archiveId, accountId, passport, cancellationToken, target);
             if (request != generation) return "账号已切换，请在原账号查看采集结果。";
             if (result.Status != DiaryStatus.Saved)
             {
@@ -212,9 +216,11 @@ public sealed class TravelersDiaryState(
                 return Fail(reason + "本地记录未变更。");
             }
             string message = $"已保存 {result.Months!.Count} 个月、{result.Months.Sum(m => m.Entries.Count):N0} 条明细。";
+            if (target is { CreateAccount: true }) message = "已在当前档案添加游戏账号。" + message;
             Snapshot = Snapshot with { IsBusy = false };
-            // A cancellation after commit must not turn a successful collection into a failure.
-            await ReloadAsync(CancellationToken.None);
+            // Switch the displayed account only after the account and all months commit.
+            int? month = Snapshot.SelectedAccountId == accountId ? Snapshot.SelectedMonth : null;
+            await LoadAsync(archiveId, accountId, month, CancellationToken.None);
             if (generation != request + 1) return message;
             return Snapshot.Error is null ? message : Fail(message + "请刷新页面重新载入。");
         }

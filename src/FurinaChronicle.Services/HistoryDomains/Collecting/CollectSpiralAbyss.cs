@@ -7,6 +7,7 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Passport;
 
@@ -123,20 +124,21 @@ public sealed class CollectSpiralAbyss(
     public Task<SpiralAbyssCollectionResult> ExecuteRecentAsync(
         Guid archiveId, Guid gameAccountId, PassportAccount passport,
         CancellationToken cancellationToken = default,
-        GameRecordVerificationPrompt? verificationPrompt = null) =>
+        GameRecordVerificationPrompt? verificationPrompt = null,
+        PreparedCollectionTarget? target = null) =>
         ExecuteCoreAsync(archiveId, gameAccountId, passport,
-            [SpiralAbyssPeriod.Current, SpiralAbyssPeriod.Previous], cancellationToken, verificationPrompt);
+            [SpiralAbyssPeriod.Current, SpiralAbyssPeriod.Previous], cancellationToken, verificationPrompt, target);
 
     private async Task<SpiralAbyssCollectionResult> ExecuteCoreAsync(
         Guid archiveId, Guid gameAccountId, PassportAccount passport,
         IReadOnlyList<SpiralAbyssPeriod> periods, CancellationToken cancellationToken,
-        GameRecordVerificationPrompt? verificationPrompt)
+        GameRecordVerificationPrompt? verificationPrompt, PreparedCollectionTarget? target = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset startedAt = timeProvider.GetUtcNow();
-        GameAccount? account = await accounts.GetByIdAsync(
-            gameAccountId, cancellationToken);
+        GameAccount? account = await PreparedCollectionTarget.ResolveAsync(
+            accounts, archiveId, gameAccountId, target, cancellationToken);
         if (account?.PlayerArchiveId != archiveId ||
             account.RoleIdentity is not { } identity)
         {
@@ -210,7 +212,8 @@ public sealed class CollectSpiralAbyss(
                 startedAt,
                 timeProvider.GetUtcNow(),
                 observations,
-                expectedTarget: account),
+                expectedTarget: account,
+                createAccount: target?.CreateAccount == true),
             cancellationToken);
 
         return new(SpiralAbyssCollectionStatus.Received, committed, VerificationStage: verificationStage,

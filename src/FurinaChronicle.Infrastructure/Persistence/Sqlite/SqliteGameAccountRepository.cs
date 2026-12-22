@@ -224,7 +224,7 @@ public sealed class SqliteGameAccountRepository(FurinaDatabase database)
         return rows.Select(row => row.ToDomain()).ToArray();
     }
 
-    private static void EnsureRoleIdentity(
+    internal static void EnsureRoleIdentity(
         SQLiteConnection connection,
         GameRoleIdentity? roleIdentity)
     {
@@ -280,7 +280,7 @@ public sealed class SqliteGameAccountRepository(FurinaDatabase database)
         connection.Insert(requested);
     }
 
-    private static void ValidateRoleIdentity(GameAccount gameAccount)
+    internal static void ValidateRoleIdentity(GameAccount gameAccount)
     {
         if (gameAccount.Id == Guid.Empty)
         {

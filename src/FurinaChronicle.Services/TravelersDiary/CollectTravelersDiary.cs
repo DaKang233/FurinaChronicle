@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Passport;
 
 namespace FurinaChronicle.Services.TravelersDiary;
@@ -19,10 +20,12 @@ public sealed class CollectTravelersDiary(
     TimeProvider clock)
 {
     public async Task<DiaryFetchResult> ExecuteAsync(
-        Guid archiveId, Guid accountId, PassportAccount passport, CancellationToken cancellationToken = default)
+        Guid archiveId, Guid accountId, PassportAccount passport, CancellationToken cancellationToken = default,
+        PreparedCollectionTarget? target = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
-        GameAccount? account = await accounts.GetByIdAsync(accountId, cancellationToken);
+        GameAccount? account = await PreparedCollectionTarget.ResolveAsync(
+            accounts, archiveId, accountId, target, cancellationToken);
         if (account?.PlayerArchiveId != archiveId || account.RoleIdentity is not { NaturalIdentity: var role })
             return new(DiaryStatus.TargetUnavailable);
 
@@ -78,7 +81,7 @@ public sealed class CollectTravelersDiary(
             months.DistinctBy(m => m.YearMonth).Count() != months.Count)
             return new(DiaryStatus.Incomplete);
 
-        await store.SaveAsync(archiveId, accountId, months, cancellationToken, role);
+        await store.SaveAsync(archiveId, accountId, months, cancellationToken, role, target);
         return new(DiaryStatus.Saved, months);
     }
 }

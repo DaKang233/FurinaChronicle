@@ -21,7 +21,9 @@ public sealed class ItemObservationCommitRequest
         DateTimeOffset committedAt,
         IEnumerable<ItemStateObservation> observations,
         bool captureUndo = true,
-        Guid? cleanupConfirmationId = null)
+        Guid? cleanupConfirmationId = null,
+        GameAccount? expectedTarget = null,
+        bool createAccount = false)
     {
         ValidateOperation(
             operationKind,
@@ -42,6 +44,9 @@ public sealed class ItemObservationCommitRequest
                 nameof(observations));
         }
 
+        ValidateTarget(expectedTarget, createAccount, operationKind, origin, normalized.Select(item => item.GameAccountId));
+        ExpectedTarget = expectedTarget;
+        CreateAccount = createAccount;
         OperationId = operationId;
         OperationKind = operationKind;
         Origin = origin;
@@ -49,7 +54,7 @@ public sealed class ItemObservationCommitRequest
         StartedAt = startedAt;
         CommittedAt = committedAt;
         Observations = normalized;
-        CaptureUndo = captureUndo;
+        CaptureUndo = captureUndo && !createAccount;
         CleanupConfirmationId = cleanupConfirmationId;
     }
 
@@ -60,8 +65,20 @@ public sealed class ItemObservationCommitRequest
     public DateTimeOffset StartedAt { get; }
     public DateTimeOffset CommittedAt { get; }
     public IReadOnlyList<ItemStateObservation> Observations { get; }
+    public GameAccount? ExpectedTarget { get; }
+    public bool CreateAccount { get; }
     public bool CaptureUndo { get; }
     public Guid? CleanupConfirmationId { get; }
+
+    internal static void ValidateTarget(GameAccount? target, bool createAccount,
+        DataChangeOperationKind operation, DataOrigin origin, IEnumerable<Guid> accountIds)
+    {
+        if (createAccount && (target is null || operation != DataChangeOperationKind.Refresh ||
+            origin != DataOrigin.OfficialApi))
+            throw new ArgumentException("Only a validated official refresh can create an account.");
+        if (target is not null && (target.RoleIdentity is null || accountIds.Any(id => id != target.Id)))
+            throw new ArgumentException("The resolved target must own all observations.", nameof(target));
+    }
 
     internal static void ValidateOperation(
         DataChangeOperationKind kind,
@@ -169,7 +186,8 @@ public sealed class ChallengeObservationCommitRequest
         IEnumerable<ChallengeObservation> observations,
         bool captureUndo = true,
         Guid? cleanupConfirmationId = null,
-        GameAccount? expectedTarget = null)
+        GameAccount? expectedTarget = null,
+        bool createAccount = false)
     {
         ItemObservationCommitRequest.ValidateOperation(
             operationKind,
@@ -190,14 +208,9 @@ public sealed class ChallengeObservationCommitRequest
                 nameof(observations));
         }
 
-        if (expectedTarget is not null &&
-            (expectedTarget.RoleIdentity is null ||
-             normalized.Any(item => item.GameAccountId != expectedTarget.Id)))
-        {
-            throw new ArgumentException(
-                "The expected target must be the resolved account for all observations.",
-                nameof(expectedTarget));
-        }
+        ItemObservationCommitRequest.ValidateTarget(expectedTarget, createAccount, operationKind, origin,
+            normalized.Select(item => item.GameAccountId));
+        CreateAccount = createAccount;
         ExpectedTarget = expectedTarget;
         OperationId = operationId;
         OperationKind = operationKind;
@@ -206,7 +219,7 @@ public sealed class ChallengeObservationCommitRequest
         StartedAt = startedAt;
         CommittedAt = committedAt;
         Observations = normalized;
-        CaptureUndo = captureUndo;
+        CaptureUndo = captureUndo && !createAccount;
         CleanupConfirmationId = cleanupConfirmationId;
     }
 
@@ -218,6 +231,7 @@ public sealed class ChallengeObservationCommitRequest
     public DateTimeOffset CommittedAt { get; }
     public IReadOnlyList<ChallengeObservation> Observations { get; }
     public GameAccount? ExpectedTarget { get; }
+    public bool CreateAccount { get; }
     public bool CaptureUndo { get; }
     public Guid? CleanupConfirmationId { get; }
 }
