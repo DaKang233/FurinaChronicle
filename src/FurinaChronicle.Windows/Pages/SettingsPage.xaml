@@ -88,7 +88,7 @@
                     <ToggleSwitch x:Name="DeveloperModeSwitch" Header="开发者模式"
                         OnContent="开启" OffContent="关闭" Toggled="OnDeveloperModeToggled"
                         AutomationProperties.AutomationId="SettingsDeveloperMode" />
-                    <TextBlock Text="在角色详情显示固有天赋及其他额外天赋。仅影响本机显示。"
+                    <TextBlock Text="角色详情默认显示所有带等级的天赋。开启后也显示没有等级的天赋，仅影响本机。"
                         FontSize="12" TextWrapping="Wrap"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>

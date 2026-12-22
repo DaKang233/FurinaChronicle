@@ -44,7 +44,7 @@ public static class CharacterDetailPresentation
     public static string Level(int? level) => level is int number ? $"Lv. {number}" : "等级未知";
 
     public static IEnumerable<CharacterTalent> VisibleTalents(CharacterDetail detail, bool developerMode) =>
-        PreferLeveledTalents(detail.Talents ?? []).Where(item => developerMode || item.Type == CharacterTalent.CombatType);
+        PreferLeveledTalents(detail.Talents ?? []).Where(item => developerMode || item.Level is not null);
 
     private static IEnumerable<CharacterTalent> PreferLeveledTalents(IEnumerable<CharacterTalent> talents) =>
         talents.GroupBy(item => item.Id).Select(group => group.FirstOrDefault(item => item.Level is not null) ?? group.First());

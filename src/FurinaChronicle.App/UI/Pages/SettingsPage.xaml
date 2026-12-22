@@ -35,7 +35,7 @@
                     <VerticalStackLayout Spacing="4">
                         <Label FontAttributes="Bold" FontSize="18" Text="开发者模式" />
                         <Label FontSize="12" Opacity="0.72"
-                            Text="在角色详情显示固有天赋及其他额外天赋。仅影响本机显示。" />
+                            Text="角色详情默认显示所有带等级的天赋。开启后也显示没有等级的天赋，仅影响本机。" />
                     </VerticalStackLayout>
                     <Switch x:Name="DeveloperModeSwitch" Grid.Column="1" VerticalOptions="Center"
                         Toggled="OnDeveloperModeToggled" AutomationId="SettingsDeveloperMode"
