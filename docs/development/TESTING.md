@@ -201,3 +201,14 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 ~~~
 
 重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.2 的兼容性。Android 另用隔离模拟器验证成就列表和编辑。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
+
+## 源码生成
+
+按 [ADR 0039](../decisions/0039-compile-time-source-generation.md) 验证编译诊断、增量修复和生成结果。检查生成的实现时可以使用以下命令。
+
+~~~powershell
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~SourceGeneration|FullyQualifiedName~GachaPoolGroupResolver"
+dotnet build src/FurinaChronicle.Core -t:Rebuild -p:EmitCompilerGeneratedFiles=true
+~~~
+
+在 Core 的 `obj` 目录下查看 `GachaPoolGroupResolver.g.cs`。修改池号声明时还需验证真实消费方的查询、导出、筛选和共享计数。发布包不得包含自定义生成器或其编译器依赖。

@@ -26,6 +26,7 @@ flowchart TD
 ## 项目职责
 
 - `FurinaChronicle.Core`：身份、领域记录、值对象和纯领域规则。
+- `FurinaChronicle.SourceGeneration` 仅作为编译期分析器，把声明推导为静态映射并报告定义错误，见 [ADR 0039](../decisions/0039-compile-time-source-generation.md)。
 - `FurinaChronicle.Services`：用例、端口、导入计划、合并策略和事务边界。
 - `FurinaChronicle.Infrastructure`：SQLite、HTTP、JSON、压缩、文件格式和外部 Provider。
 - `FurinaChronicle.App`：MAUI Android 页面、平台文件选择、导航和用户交互；迁移期保留旧 MAUI Windows 业务宿主。

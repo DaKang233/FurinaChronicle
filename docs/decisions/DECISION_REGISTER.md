@@ -65,3 +65,5 @@ Archive 1.2 对成就记录的保真备份和旧包保护见 [ADR 0036](0036-ach
 Windows 第三方导入和第三方札记的兼容边界见 [ADR 0037](0037-windows-third-party-import.md)。
 
 原神祈愿和千星奇域颂愿的采集、记录身份及统计口径见 [ADR 0038](0038-genshin-odes.md)。
+
+编译期静态映射、生成器项目的依赖边界与编译诊断见 [ADR 0039](0039-compile-time-source-generation.md)。
