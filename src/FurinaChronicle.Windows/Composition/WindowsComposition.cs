@@ -221,7 +221,11 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddSingleton<CollectSpiralAbyss>();
         services.AddSingleton<CollectChallengeMode>();
         services.AddSingleton<CollectCharacterWeapon>();
-        services.AddTransient<WindowsCollectionPassport>();
+        services.AddSingleton(sp => new WindowsPassportSelection(paths.SettingsDirectory,
+            message => sp.GetRequiredService<INotificationCenter>().Publish(new(
+                NotificationSeverity.Warning, NotificationCategory.Passport, "通行证选择", message))));
+        services.AddSingleton<PrepareCollectionTarget>();
+        services.AddSingleton<WindowsCollectionPassport>();
         services.AddTransient<WindowsHistoryCollection>();
         services.AddSingleton<ITravelersDiarySource, HoYoTravelersDiarySource>();
         services.AddSingleton<ITravelersDiaryStore>(sp =>
@@ -299,6 +303,7 @@ public sealed class WindowsComposition : IAsyncDisposable
             sp.GetService<CachedGachaItemMetadataProvider>(),
             sp.GetRequiredService<INotificationCenter>(),
             sp.GetRequiredService<IDiagnosticService>(),
+            sp.GetRequiredService<WindowsCollectionPassport>(),
             new GachaSelectionPreferences(new JsonFileArchiveSelectionStore(
                 Path.Combine(Path.GetDirectoryName(paths.SelectionFilePath)!, "gacha-selection.json")))));
 
@@ -359,6 +364,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         IGachaItemMetadataProvider? exportMetadata,
         INotificationCenter notifications,
         IDiagnosticService diagnostics,
+        WindowsCollectionPassport passports,
         GachaSelectionPreferences selectionPreferences)
     {
         var planning = new ServiceGachaImportPlanningSource(
@@ -412,6 +418,7 @@ public sealed class WindowsComposition : IAsyncDisposable
             new PreloadGachaBannerImages(eventCatalog, environment.GachaBannerCache),
             notifications,
             diagnostics,
+            passports,
             exportMetadata,
             selectionPreferences);
     }

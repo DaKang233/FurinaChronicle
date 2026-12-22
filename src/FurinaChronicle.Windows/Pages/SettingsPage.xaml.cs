@@ -22,6 +22,7 @@ public sealed partial class SettingsPage : UserControl
     private readonly SettingsState state;
     private readonly IDeveloperModeSettings developerMode;
     private readonly WindowsTraySettings traySettings;
+    private readonly WindowsPassportSelection passports;
     private readonly WindowsGamePaths gamePaths;
     private readonly IFilePickerService files;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
@@ -37,6 +38,7 @@ public sealed partial class SettingsPage : UserControl
         FurinaChronicle.Presentation.Ai.AiSettingsState aiState,
         IDeveloperModeSettings developerMode,
         WindowsTraySettings traySettings,
+        WindowsPassportSelection passports,
         WindowsGamePaths gamePaths,
         IFilePickerService files)
     {
@@ -46,6 +48,7 @@ public sealed partial class SettingsPage : UserControl
         this.applyTheme = applyTheme;
         this.developerMode = developerMode;
         this.traySettings = traySettings;
+        this.passports = passports;
         this.gamePaths = gamePaths;
         this.files = files;
         InitializeComponent();
@@ -97,6 +100,7 @@ public sealed partial class SettingsPage : UserControl
             ReportLoadError(snapshot.Error);
             ThemePicker.SelectedIndex = (int)snapshot.Theme;
             DeveloperModeSwitch.IsOn = developerMode.IsEnabled;
+            AskPassportSwitch.IsOn = passports.AlwaysAsk;
             RenderLogonSetting();
             StartToTraySwitch.IsOn = traySettings.StartToTray;
             CloseToTraySwitch.IsOn = traySettings.CloseToTray;
@@ -161,6 +165,11 @@ public sealed partial class SettingsPage : UserControl
                 ReportFailure("无法保存窗口行为", "无法写入本机设置，请重试。");
             Render();
         }
+    }
+
+    private void OnAskPassportToggled(object sender, RoutedEventArgs e)
+    {
+        if (!renderGuard) passports.AlwaysAsk = AskPassportSwitch.IsOn;
     }
 
     private void OnDeveloperModeToggled(object sender, RoutedEventArgs e)

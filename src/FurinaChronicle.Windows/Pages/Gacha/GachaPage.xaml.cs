@@ -18,6 +18,7 @@ public sealed partial class GachaPage : UserControl
     private IFilePickerService? filePicker;
     private GachaReadOnlyState? state;
     private GachaSelectionPreferences? selectionPreferences;
+    private WindowsCollectionPassport? passports;
     private CancellationTokenSource? detailLoad;
     private bool rendering;
 
@@ -38,6 +39,7 @@ public sealed partial class GachaPage : UserControl
         environment = services.Environment;
         source = services.Source;
         selectionPreferences = services.SelectionPreferences;
+        passports = services.Passports;
         Artwork.Configure(services.Environment, services.ItemMetadata);
         exportMetadata = services.ExportMetadata;
         bannerPreloader = services.BannerPreloader;
@@ -79,8 +81,9 @@ public sealed partial class GachaPage : UserControl
                 EnsureImportComposition(environment);
                 EnsureDataOperationComposition(environment);
             }
+            bool entering = !entered;
             entered = true;
-            await state.EnterAsync();
+            await state.EnterAsync(entering && passports is not null ? passports.DefaultTargetAsync : null);
             ClearInlineValidation();
         }
         catch (Exception exception)

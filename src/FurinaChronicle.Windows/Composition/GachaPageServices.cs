@@ -33,5 +33,6 @@ public sealed record GachaPageServices(
     PreloadGachaBannerImages BannerPreloader,
     INotificationCenter Notifications,
     IDiagnosticService Diagnostics,
+    WindowsCollectionPassport Passports,
     IGachaItemMetadataProvider? ExportMetadata = null,
     GachaSelectionPreferences? SelectionPreferences = null);

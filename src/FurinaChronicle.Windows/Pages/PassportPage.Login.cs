@@ -20,7 +20,7 @@ public sealed partial class PassportPage
     {
         if (signingIn) return;
         signingIn = true;
-        Render();
+        UpdateActions();
         try
         {
             var choices = new ComboBox { Header = "登录方式", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -40,17 +40,17 @@ public sealed partial class PassportPage
                 _ => await SignInOverseasAsync()
             };
             if (account is null) return;
-            await EnterAsync();
+            await LoadAsync(account.Id);
             try
             {
-                PassportAccountProfile profile = await profiles.GetAsync(account);
-                await credentials.UpdateRolesAsync(account, profile.Roles);
+                PassportAccountProfile profile = await profiles.GetWithRoleAvatarsAsync(account);
+                await credentials.UpdateProfileAsync(account, profile);
                 await EnterAsync();
                 notifications.Publish(new(
                     NotificationSeverity.Information,
                     NotificationCategory.Passport,
                     "登录完成",
-                    $"已读取 {profile.Roles.Count} 个角色。")
+                    $"已读取 {selection.Roles.Count} 个原神角色。")
                 {
                     TaskKey = NotificationTaskKeys.PassportRefresh,
                 });
@@ -60,8 +60,8 @@ public sealed partial class PassportPage
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.Passport,
                     "passport-login",
-                    "登录后读取角色失败",
-                    "凭据已加密保存，角色列表暂未读取；可稍后刷新列表。",
+                    "登录后读取资料失败",
+                    "凭据已加密保存，可稍后点击“刷新资料”读取社群和角色信息。",
                     DiagnosticSeverity.Warning,
                     exception)
                 {
@@ -86,7 +86,7 @@ public sealed partial class PassportPage
         finally
         {
             signingIn = false;
-            Render();
+            UpdateActions();
         }
     }
 
@@ -182,6 +182,7 @@ public sealed partial class PassportPage
         new()
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = title,
             Content = content,
             PrimaryButtonText = primary ?? string.Empty,

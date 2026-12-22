@@ -244,7 +244,7 @@ public sealed partial class GachaPage
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = plan.PrivacyNotice +
+                Text = (plan.AutomaticTarget is not null ? plan.ConfirmationText : plan.PrivacyNotice) +
                     Environment.NewLine + Environment.NewLine +
                     "确认后才会发出请求；取消不会向第三方发送任何内容，也不会改变本地数据库。",
                 TextWrapping = TextWrapping.Wrap

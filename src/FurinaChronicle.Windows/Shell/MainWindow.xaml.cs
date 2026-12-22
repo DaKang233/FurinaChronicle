@@ -8,11 +8,13 @@ using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.HistoryDomains.Portable;
 using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Windows.Composition;
+using FurinaChronicle.Windows.Controls;
 using FurinaChronicle.Windows.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
@@ -37,6 +39,7 @@ public sealed partial class MainWindow : Window
     private AchievementPage? achievementPage;
     private AiPage? aiPage;
     private PassportPage? passportPage;
+    private WindowsPassportSelection? passports;
     private NotificationCenterPanel? notificationCenterPanel;
     private HostAdoptionPage? adoptionPage;
     private bool shellReady;
@@ -179,6 +182,7 @@ public sealed partial class MainWindow : Window
             }
 
             BuildShell();
+            await LoadPassportSelectionAsync();
             await ApplyPersistedThemeAsync();
             StartupHost.Visibility = Visibility.Collapsed;
             Navigation.Visibility = Visibility.Visible;
@@ -294,6 +298,8 @@ public sealed partial class MainWindow : Window
         };
         PageHost.Children.Add(historyPage);
 
+        passports = composition.Services.GetRequiredService<WindowsPassportSelection>();
+        passports.Changed += OnPassportChanged;
         settingsPage = new SettingsPage(
             composition.Services.GetRequiredService<SettingsState>(),
             ApplyTheme,
@@ -302,6 +308,7 @@ public sealed partial class MainWindow : Window
             composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiSettingsState>(),
             composition.Services.GetRequiredService<IDeveloperModeSettings>(),
             composition.Services.GetRequiredService<WindowsTraySettings>(),
+            passports,
             composition.Services.GetRequiredService<WindowsGamePaths>(),
             composition.Services.GetRequiredService<IFilePickerService>())
         {
@@ -376,13 +383,44 @@ public sealed partial class MainWindow : Window
             composition.Services.GetRequiredService<IMiHoYoAccountProfileClient>(),
             composition.Services.GetRequiredService<DpapiPassportCredentialStore>(),
             notificationCenter,
-            diagnostics)
+            diagnostics,
+            passports)
         {
             Visibility = Visibility.Collapsed
         };
         passportPage.RefreshRequested += OnPassportRefreshRequested;
         PageHost.Children.Add(passportPage);
         shellBuilt = true;
+    }
+
+    private async Task LoadPassportSelectionAsync()
+    {
+        try
+        {
+            var store = composition.Services.GetRequiredService<IIsolatedCredentialStore>();
+            var accounts = await store.ListAsync();
+            if (!disposed && store.LoadWarning is null) passports?.Sync(accounts);
+        }
+        catch (Exception)
+        {
+            notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.Passport,
+                "通行证选择", "无法读取已保存的通行证，请到「登录账号」检查。"));
+        }
+    }
+
+    private async void OnPassportChanged(object? sender, EventArgs args)
+    {
+        var account = passports?.Account;
+        string title = account is null ? "登录账号" : PassportVisuals.AccountName(account);
+        string hint = account is null ? title : $"登录账号 · {title} | {PassportVisuals.AccountType(account)}";
+        if (passports?.Role is { } role) hint += $"\n{role.Nickname} | {role.Uid} | {role.RegionName}";
+        PassportDestination.Icon = new SymbolIcon(Symbol.Contact);
+        PassportDestination.Content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+        ToolTipService.SetToolTip(PassportDestination, hint);
+        AutomationProperties.SetName(PassportDestination, hint);
+        if (account?.AvatarUrl is not { } source) return;
+        var icon = await PassportVisuals.NavigationIconAsync(source);
+        if (!disposed && passports?.Account?.AvatarUrl == source) PassportDestination.Icon = icon;
     }
 
     private void OnGachaRefreshInteractionChanged(object? sender, EventArgs args)
@@ -589,6 +627,7 @@ public sealed partial class MainWindow : Window
     {
         if (disposed) return;
         disposed = true;
+        if (passports is not null) passports.Changed -= OnPassportChanged;
         tray?.Dispose();
         DetachWindowSizing();
         try

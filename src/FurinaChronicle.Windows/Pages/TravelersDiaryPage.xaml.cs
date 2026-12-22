@@ -52,7 +52,19 @@ public sealed partial class TravelersDiaryPage : UserControl
         rendering = false;
     }
 
-    public Task EnterAsync() => ReadAsync(token => state.EnterAsync(token));
+    public Task EnterAsync() => ReadAsync(async token =>
+    {
+        await state.EnterAsync(token);
+        await SelectDefaultAsync(token);
+    });
+
+    private async Task SelectDefaultAsync(CancellationToken token)
+    {
+        if (state.Snapshot.SelectedArchiveId is Guid archive &&
+            await passports.DefaultTargetAsync(archive, token) is Guid target &&
+            target != state.Snapshot.SelectedAccountId)
+            await state.SelectAccountAsync(target, token);
+    }
 
     public void Leave()
     {
@@ -104,8 +116,8 @@ public sealed partial class TravelersDiaryPage : UserControl
 
     private async void OnCollect(object sender, RoutedEventArgs e)
     {
-        if (active is not null || state.Snapshot.SelectedArchiveId is not Guid archive ||
-            state.Snapshot.SelectedAccountId is not Guid account) return;
+        if (active is not null || ArchivePicker.SelectedItem is not HistoryChoice { Id: var archive } ||
+            state.Snapshot.SelectedArchiveId != archive) return;
 
         using var request = new CancellationTokenSource();
         active = request;
@@ -114,18 +126,24 @@ public sealed partial class TravelersDiaryPage : UserControl
         const string key = NotificationTaskKeys.HistoryCollectDiary;
         try
         {
-            var (passport, error) = await passports.ChooseAsync(
-                XamlRoot, archive, account, "将获取官方可查月份的原石和摩拉汇总及全部收入明细",
+            var (passport, target, error) = await passports.ChooseAsync(
+                XamlRoot, archive, "将获取官方可查月份的原石和摩拉汇总及全部收入明细",
                 request.Token, acceptsCookieToken: true);
-            if (passport is null)
+            if (passport is null || target is null)
             {
                 if (error is not null) ReportProblem("无法开始采集", error, key);
                 return;
             }
+            request.Token.ThrowIfCancellationRequested();
+            if (state.Snapshot.SelectedArchiveId != archive || target.Account.PlayerArchiveId != archive)
+            {
+                ReportProblem("无法开始采集", "档案或游戏账号已变化，请重新载入。", key);
+                return;
+            }
             notifications.Publish(new(NotificationSeverity.Information, NotificationCategory.Collection,
                 "旅行者札记", "正在读取各月汇总和收入明细…") { TaskKey = key, IsInProgress = true });
-            string message = await state.CollectAsync(passport, request.Token);
-            request.Token.ThrowIfCancellationRequested();
+            string message = await state.CollectAsync(passport, request.Token, target);
+            if (!ReferenceEquals(active, request)) return;
             if (state.Snapshot.Error is { } problem)
                 ReportProblem("札记采集未完成", problem, key);
             else
@@ -233,7 +251,7 @@ public sealed partial class TravelersDiaryPage : UserControl
         ViewPicker.IsEnabled = ClearDayButton.IsEnabled = CurrencyPicker.IsEnabled = SearchBox.IsEnabled = !busy;
         ReloadButton.IsEnabled = !busy;
         YearPicker.IsEnabled = MonthPicker.IsEnabled = ExportButton.IsEnabled = !busy && state.Snapshot.Current is not null;
-        CollectButton.IsEnabled = !busy && state.Snapshot.SelectedAccountId is not null && state.Snapshot.Realm is not null;
+        CollectButton.IsEnabled = !busy && state.Snapshot.SelectedArchiveId is not null;
     }
 
     private void Render(bool openDetails = false)
@@ -258,8 +276,12 @@ public sealed partial class TravelersDiaryPage : UserControl
             OriginText.Visibility = DiaryPanel.Visibility;
             if (month is null)
             {
-                EmptyText.Text = snapshot.Error ?? snapshot.Status;
-                EmptyHint.Visibility = snapshot.SelectedAccountId is not null && snapshot.Error is null
+                EmptyText.Text = snapshot.Error ?? (snapshot.SelectedArchiveId is null
+                    ? "请先创建或选择档案。"
+                    : snapshot.SelectedAccountId is null
+                        ? "点击「采集札记」，采集成功后会在此档案中添加所选角色的游戏账号。"
+                        : snapshot.Status);
+                EmptyHint.Visibility = snapshot.SelectedArchiveId is not null && snapshot.Error is null
                     ? Visibility.Visible : Visibility.Collapsed;
                 displayedMonth = null;
                 EntryList.ItemsSource = null;
@@ -371,7 +393,11 @@ public sealed partial class TravelersDiaryPage : UserControl
     private async void OnArchiveChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!rendering && ArchivePicker.SelectedItem is HistoryChoice choice)
-            await ReadAsync(token => state.SelectArchiveAsync(choice.Id, token));
+            await ReadAsync(async token =>
+            {
+                await state.SelectArchiveAsync(choice.Id, token);
+                await SelectDefaultAsync(token);
+            });
     }
 
     private async void OnAccountChanged(object sender, SelectionChangedEventArgs e)

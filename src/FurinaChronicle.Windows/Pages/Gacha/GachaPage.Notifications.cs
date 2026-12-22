@@ -142,13 +142,20 @@ public sealed partial class GachaPage
     }
 
     private async Task<(bool Active, bool Success, string Detail)> ReloadAfterCommitAsync(
-        Guid? selectArchiveId = null, Guid? selectAccountId = null)
+        Guid? selectArchiveId = null, Guid? selectAccountId = null, string? importedUid = null)
     {
         if (state is null) return (false, false, "抽卡页状态不可用");
         if (!entered) return (false, false, "抽卡页已离开");
         try
         {
             // Read-only refresh; never repeats the committed write.
+            if (selectArchiveId is Guid archiveId && selectAccountId is null && importedUid is not null &&
+                teyvatImport is not null)
+            {
+                var target = await teyvatImport.GetRoleTargetAsync(archiveId, importedUid);
+                selectAccountId = target?.GameAccountId;
+                if (selectAccountId is null) return (true, false, "未找到导入的账号副本");
+            }
             if (selectArchiveId.HasValue)
                 await state.SelectScopeAsync(selectArchiveId, selectAccountId, null);
             else await state.EnterAsync();
@@ -166,9 +173,11 @@ public sealed partial class GachaPage
         string title,
         string message,
         Guid? selectArchiveId = null,
-        Guid? selectAccountId = null)
+        Guid? selectAccountId = null,
+        string? importedUid = null)
     {
-        (bool active, bool success, string detail) = await ReloadAfterCommitAsync(selectArchiveId, selectAccountId);
+        (bool active, bool success, string detail) =
+            await ReloadAfterCommitAsync(selectArchiveId, selectAccountId, importedUid);
         if (!active)
         {
             PublishSuccess(

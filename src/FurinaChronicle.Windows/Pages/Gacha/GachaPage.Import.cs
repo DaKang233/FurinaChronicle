@@ -151,7 +151,7 @@ public sealed partial class GachaPage
         }
     }
 
-    // Shared by the file picker flow and the Teyvat Helper manual flow: an already materialized
+    // Shared by the file picker flow and both Teyvat Helper flows: an already materialized
     // import source goes through read -> target -> preview -> atomic commit, with the display
     // surface supplied by the caller.
     private async Task ImportPreparedSourceAsync(
@@ -163,7 +163,8 @@ public sealed partial class GachaPage
         string taskKey,
         string operationTitle,
         GachaImportTargetRequest? preselectedTarget = null,
-        string? expectedSourceUid = null)
+        string? expectedSourceUid = null,
+        bool automatic = false)
     {
         if (importCoordinator is null) return;
         importBusy = true;
@@ -235,9 +236,9 @@ public sealed partial class GachaPage
                     return;
                 }
 
-                ContentDialogResult decision = await ShowImportPreviewAsync(plan);
+                ContentDialogResult decision = await ShowImportPreviewAsync(plan, allowTargetChange: !automatic);
                 if (decision == ContentDialogResult.Primary) break;
-                if (decision != ContentDialogResult.Secondary)
+                if (automatic || decision != ContentDialogResult.Secondary)
                 {
                     ClearProgress(taskKey);
                     return;
@@ -269,7 +270,9 @@ public sealed partial class GachaPage
                     $"跳过 {result.DuplicateCount + result.IgnoredCount} 条、" +
                     $"冲突/无效 {result.InvalidCount} 条。"
                 : execution.Message;
-            await PublishCommittedResultAsync(taskKey, "导入完成", message);
+            await PublishCommittedResultAsync(taskKey, "导入完成", message,
+                automatic ? archiveId : null, automatic ? plan.Target.GameAccountId : null,
+                automatic ? expectedSourceUid : null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -379,14 +382,14 @@ public sealed partial class GachaPage
             : new GachaImportTargetRequest(GachaImportTargetScope.ArchiveAccounts, archiveId);
     }
 
-    private async Task<ContentDialogResult> ShowImportPreviewAsync(GachaImportPlan plan)
+    private async Task<ContentDialogResult> ShowImportPreviewAsync(GachaImportPlan plan, bool allowTargetChange)
     {
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = "导入预览与确认",
             PrimaryButtonText = "开始导入",
-            SecondaryButtonText = "更改目标",
+            SecondaryButtonText = allowTargetChange ? "更改目标" : "",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer

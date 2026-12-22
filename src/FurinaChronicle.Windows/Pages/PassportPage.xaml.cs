@@ -6,6 +6,7 @@ using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Windows.Composition;
+using FurinaChronicle.Windows.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -22,6 +23,7 @@ public sealed partial class PassportPage : UserControl
     private readonly PassportCredentialMaintenanceService credentialMaintenance;
     private readonly DpapiPassportCredentialStore credentials;
     private readonly INotificationCenter notifications;
+    private readonly WindowsPassportSelection selection;
     private bool rendering;
     private bool signingIn;
     private string? lastLoadIssue;
@@ -30,7 +32,7 @@ public sealed partial class PassportPage : UserControl
         HoYoLabPassportLoginService overseas, PassportCredentialMaintenanceService credentialMaintenance,
         IMiHoYoAccountProfileClient profiles,
         DpapiPassportCredentialStore credentials, INotificationCenter notifications,
-        IDiagnosticService diagnostics)
+        IDiagnosticService diagnostics, WindowsPassportSelection selection)
     {
         this.state = state;
         this.mainland = mainland;
@@ -40,17 +42,21 @@ public sealed partial class PassportPage : UserControl
         this.credentials = credentials;
         this.notifications = notifications;
         this.diagnostics = diagnostics;
+        this.selection = selection;
         InitializeComponent();
     }
 
     public event EventHandler? RefreshRequested;
 
-    public async Task EnterAsync(CancellationToken cancellationToken = default)
+    public Task EnterAsync(CancellationToken cancellationToken = default) =>
+        LoadAsync(null, cancellationToken);
+
+    private async Task LoadAsync(Guid? preferredId, CancellationToken cancellationToken = default)
     {
         try
         {
             await state.EnterAsync(cancellationToken);
-            Render();
+            await SyncSelectionAsync(preferredId);
         }
         catch (Exception exception)
         {
@@ -64,26 +70,77 @@ public sealed partial class PassportPage : UserControl
         }
     }
 
-    private void Render()
+    private async Task SyncSelectionAsync(Guid? preferredId = null)
+    {
+        if (state.Snapshot.LoadWarning is null && state.Snapshot.Error is null)
+        {
+            selection.Sync(state.Snapshot.Credentials, preferredId);
+        }
+        if (selection.Account is { } account && account.Id != state.Snapshot.SelectedCredentialId)
+        {
+            await state.SelectAsync(account.Id);
+        }
+        Render();
+    }
+
+    private void OnColumnsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 680;
+        var fill = new GridLength(1, GridUnitType.Star);
+        AccountColumn.Width = narrow ? fill : new GridLength(310);
+        DetailsColumn.Width = narrow ? new GridLength(0) : fill;
+        PassportColumns.ColumnSpacing = narrow ? 0 : 16;
+        Grid.SetColumn(DetailsPane, narrow ? 0 : 1);
+        Grid.SetRow(DetailsPane, narrow ? 1 : 0);
+    }
+
+    private void Render(bool rebuildAccounts = true)
     {
         rendering = true;
         try
         {
             PassportCredentialSnapshot snapshot = state.Snapshot;
             ReportLoadIssue(snapshot.Error, snapshot.LoadWarning);
-            CredentialRow[] rows = snapshot.Credentials
-                .Select(item => new CredentialRow(item))
-                .ToArray();
-            CredentialList.ItemsSource = rows;
-            CredentialList.SelectedItem = rows.FirstOrDefault(
-                row => row.Credential.Id == snapshot.SelectedCredentialId);
-            IsolatedCredentialSummary? selected = snapshot.SelectedCredential;
+            IsolatedCredentialSummary? selected = selection.Account;
+            if (rebuildAccounts)
+            {
+                CredentialList.Items.Clear();
+                foreach (var account in snapshot.Credentials)
+                {
+                    var item = PassportVisuals.Item(account, PassportVisuals.Account(account));
+                    CredentialList.Items.Add(item);
+                    if (account.Id == selected?.Id) CredentialList.SelectedItem = item;
+                }
+                EmptyAccountsText.Visibility = snapshot.HasCredentials ? Visibility.Collapsed : Visibility.Visible;
+            }
+            RoleList.Items.Clear();
+            foreach (var role in selection.Roles)
+            {
+                var item = PassportVisuals.Item(role, PassportVisuals.Role(role));
+                RoleList.Items.Add(item);
+                if (selection.Role is { } current &&
+                    WindowsPassportSelection.Identity(role) == WindowsPassportSelection.Identity(current))
+                {
+                    RoleList.SelectedItem = item;
+                }
+            }
+            RoleHintText.Text = selected switch
+            {
+                null => snapshot.HasCredentials ? "请先选择通行证。" : "请先登录并选择通行证。",
+                { IsManualBinding: true } => "手动添加的凭据仅可用于所绑定角色的抽卡刷新。",
+                { Roles: null } => "点击“刷新资料”读取社群昵称、头像和角色资料。",
+                { Roles.Count: 0 } => "未读取到绑定的原神角色。",
+                _ when selection.Role is null => "请重新选择用于采集的角色。",
+                _ => string.Empty
+            };
+            RoleHintText.Visibility = RoleHintText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             DetailTitleText.Text = selected is null
-                ? "未选择凭据"
-                : selected.Label ?? "通行证";
+                ? "账号详情"
+                : PassportVisuals.AccountName(selected);
             DetailBodyText.Text = selected is null
-                ? "添加凭据后在此查看绑定角色 UID、脱敏 MID、更新时间和可用状态；不显示 SToken。"
-                : $"MID：{selected.MaskedMid}（脱敏）\n" +
+                ? "登录后可查看绑定角色 UID、脱敏 MID、更新时间和可用状态。"
+                : $"账号类型：{PassportVisuals.AccountType(selected)}\n" +
+                    $"MID：{selected.MaskedMid}（脱敏）\n" +
                     $"绑定角色 UID：{selected.RoleLabel}\n" +
                     $"更新时间：{selected.UpdatedAt:yyyy-MM-dd HH:mm:ss zzz}\n" +
                     $"状态：{(selected.IsUsable ? "可用" : "失效")}" +
@@ -91,12 +148,7 @@ public sealed partial class PassportPage : UserControl
                         ? string.Empty
                         : $"\n原因：{selected.FailureReason}") +
                     "\nSToken：不在界面显示。";
-            bool canEdit = !snapshot.IsBusy && !signingIn;
-            DeleteButton.IsEnabled = canEdit && selected is not null;
-            ClearButton.IsEnabled = canEdit && snapshot.HasCredentials;
-            AddButton.IsEnabled = canEdit;
-            LoginButton.IsEnabled = canEdit;
-            RefreshButton.IsEnabled = canEdit;
+            UpdateActions();
         }
         finally
         {
@@ -104,11 +156,32 @@ public sealed partial class PassportPage : UserControl
         }
     }
 
+    private void UpdateActions()
+    {
+        var snapshot = state.Snapshot;
+        bool canEdit = !snapshot.IsBusy && !signingIn;
+        CredentialList.IsEnabled = canEdit;
+        RoleList.IsEnabled = canEdit;
+        DeleteButton.IsEnabled = canEdit && selection.Account is not null;
+        ClearButton.IsEnabled = canEdit && snapshot.HasCredentials;
+        AddButton.IsEnabled = canEdit;
+        LoginButton.IsEnabled = canEdit;
+        RefreshButton.IsEnabled = canEdit && selection.Account is { IsManualBinding: false };
+    }
+
     private async void OnCredentialSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (rendering || CredentialList.SelectedItem is not CredentialRow row) return;
-        await state.SelectAsync(row.Credential.Id);
-        Render();
+        if (rendering || CredentialList.SelectedItem is not ListViewItem { Tag: IsolatedCredentialSummary account }) return;
+        selection.SelectAccount(account);
+        await state.SelectAsync(account.Id);
+        Render(rebuildAccounts: false);
+    }
+
+    private void OnRoleSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (rendering || RoleList.SelectedItem is not ListViewItem { Tag: PassportGameRole role }) return;
+        selection.SelectRole(role);
+        if (selection.Account?.Roles is { Count: > 0 }) RoleHintText.Visibility = Visibility.Collapsed;
     }
 
     private async void OnAddCredential(object sender, RoutedEventArgs e)
@@ -138,6 +211,7 @@ public sealed partial class PassportPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = "手动添加抽卡刷新凭据",
             PrimaryButtonText = "保存",
             CloseButtonText = "取消",
@@ -171,30 +245,31 @@ public sealed partial class PassportPage : UserControl
             midBox.Password,
             uidBox.Text,
             labelBox.Text);
-        Render();
+        await SyncSelectionAsync(result.Succeeded ? state.Snapshot.SelectedCredentialId : null);
         Report("保存登录凭据", NotificationTaskKeys.PassportSave, result);
     }
 
     private async void OnDeleteCredential(object sender, RoutedEventArgs e)
     {
-        if (state.Snapshot.SelectedCredentialId is null) return;
+        if (selection.Account is not { } account || state.Snapshot.SelectedCredentialId != account.Id) return;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = "删除本机凭据",
             PrimaryButtonText = "删除凭据",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只删除本机隔离宿主的这一条登录凭据，不删除档案、账号或抽卡事实。",
+                Text = "只删除本机的这一条登录凭据，保留档案、游戏账号和历史记录。",
                 TextWrapping = TextWrapping.Wrap
             }
         };
         AutomationProperties.SetAutomationId(dialog, "Ui4PassportDeleteDialog");
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         PassportCredentialActionResult result = await state.DeleteSelectedAsync();
-        Render();
+        await SyncSelectionAsync();
         Report("删除登录凭据", NotificationTaskKeys.PassportDelete, result);
     }
 
@@ -203,67 +278,69 @@ public sealed partial class PassportPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = "清除全部本机凭据",
             PrimaryButtonText = "清除全部",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只清除本机隔离宿主的全部登录凭据，不删除档案、账号或抽卡事实。",
+                Text = "只清除本机的全部登录凭据，保留档案、游戏账号和历史记录。",
                 TextWrapping = TextWrapping.Wrap
             }
         };
         AutomationProperties.SetAutomationId(dialog, "Ui4PassportClearDialog");
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         PassportCredentialActionResult result = await state.ClearAsync();
-        Render();
+        await SyncSelectionAsync();
         Report("清除全部登录凭据", NotificationTaskKeys.PassportClear, result);
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
-        Guid? selected = state.Snapshot.SelectedCredentialId;
+        if (signingIn || selection.Account is not { IsManualBinding: false } selected) return;
         signingIn = true;
-        Render();
-        string? notice = null;
+        UpdateActions();
+        RefreshButton.Content = "刷新中…";
+        bool? hasSession = null;
         try
         {
-            if (selected is Guid id && await credentialMaintenance.MaintainAccountAsync(id) is { } account)
+            if (await credentialMaintenance.MaintainAccountAsync(selected.Id) is { } account)
             {
-                var roles = await profiles.GetGameRolesAsync(account);
-                await credentials.UpdateRolesAsync(account, roles);
-                notice = account.Credentials.LToken is null
-                    ? $"已更新 {roles.Count} 个角色。战绩查询凭据暂不可用。"
-                    : $"已更新 {roles.Count} 个角色。";
+                var profile = await profiles.GetWithRoleAvatarsAsync(account);
+                await credentials.UpdateProfileAsync(account, profile);
+                hasSession = account.Credentials.LToken is not null;
             }
-            await state.RefreshAsync();
         }
         catch (Exception exception)
         {
-            notice = "角色列表暂未更新，请检查网络或重新登录。";
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Passport,
                 "passport-refresh",
-                "刷新角色列表失败",
-                notice,
+                "刷新通行证资料失败",
+                "资料暂未更新，请检查网络或重新登录。",
                 DiagnosticSeverity.Warning,
                 exception));
         }
         finally
         {
+            await EnterAsync();
             signingIn = false;
-            Render();
-            if (notice is not null && notice.StartsWith("已更新", StringComparison.Ordinal))
+            RefreshButton.Content = "刷新资料";
+            UpdateActions();
+        }
+        if (hasSession is bool available && selection.Account?.Id == selected.Id)
+        {
+            string notice = $"已更新 {selection.Roles.Count} 个原神角色。";
+            if (!available) notice += "战绩查询凭据暂不可用。";
+            notifications.Publish(new(
+                NotificationSeverity.Information,
+                NotificationCategory.Passport,
+                "刷新通行证资料",
+                notice)
             {
-                notifications.Publish(new(
-                    NotificationSeverity.Information,
-                    NotificationCategory.Passport,
-                    "刷新角色列表",
-                    notice)
-                {
-                    TaskKey = NotificationTaskKeys.PassportRefresh,
-                });
-            }
+                TaskKey = NotificationTaskKeys.PassportRefresh,
+            });
         }
     }
 
@@ -311,15 +388,4 @@ public sealed partial class PassportPage : UserControl
 
     private void OnOpenGachaRefresh(object sender, RoutedEventArgs e) =>
         RefreshRequested?.Invoke(this, EventArgs.Empty);
-
-    public sealed record CredentialRow(IsolatedCredentialSummary Credential)
-    {
-        public string DisplayLabel =>
-            Credential.Label ?? "通行证";
-
-        public string DetailLabel =>
-            $"MID {Credential.MaskedMid} · 角色 {Credential.RoleLabel} · " +
-            $"{(Credential.IsUsable ? "可用" : "失效")} · " +
-            $"{Credential.UpdatedAt:yyyy-MM-dd HH:mm:ss}";
-    }
 }

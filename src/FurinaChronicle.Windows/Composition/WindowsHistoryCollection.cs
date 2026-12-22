@@ -1,70 +1,14 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.History;
-using FurinaChronicle.Core.Passport;
-using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Presentation.Notifications;
-using FurinaChronicle.Services.Passport;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 
 namespace FurinaChronicle.Windows.Composition;
-
-public sealed class WindowsCollectionPassport(
-    IGameAccountRepository accounts,
-    IPassportAccountStore credentials)
-{
-    public async Task<(PassportAccount? Selected, string? Error)> ChooseAsync(
-        XamlRoot root, Guid archiveId, Guid accountId, string description, CancellationToken token,
-        bool acceptsCookieToken = false)
-    {
-        GameAccount? account = await accounts.GetByIdAsync(accountId, token);
-        if (account?.PlayerArchiveId != archiveId || account.RoleIdentity is null)
-            return (null, "请选择身份已确认的档案账号。");
-
-        string gameBiz = account.RoleIdentity.NaturalIdentity.GameBiz;
-        PassportRealm realm = gameBiz == GenshinGameRoleIdentity.GlobalGameBiz
-            ? PassportRealm.Oversea : PassportRealm.MainlandChina;
-        PassportAccount[] available = (await credentials.GetAllAsync(token))
-            .Where(item => item.Realm == realm &&
-                (item.Credentials.LToken is not null || acceptsCookieToken && item.Credentials.CookieToken is not null))
-            .ToArray();
-        if (available.Length == 0)
-            return (null, "请在“登录账号”中登录与当前角色区服匹配的通行证。");
-
-        var picker = new ComboBox { Header = "通行证", HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (PassportAccount item in available)
-        {
-            picker.Items.Add(item.DisplayName ?? $"通行证 {item.Aid}");
-        }
-        picker.SelectedIndex = 0;
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(new TextBlock
-        {
-            Text = $"{description}，并保存到当前档案的角色 {account.Uid}。",
-            TextWrapping = TextWrapping.Wrap
-        });
-        content.Children.Add(picker);
-        var dialog = new ContentDialog
-        {
-            XamlRoot = root,
-            Title = "采集最新记录",
-            PrimaryButtonText = "开始采集",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            Content = content
-        };
-        token.ThrowIfCancellationRequested();
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return (null, null);
-        token.ThrowIfCancellationRequested();
-        return (available[picker.SelectedIndex], null);
-    }
-}
 
 public sealed class WindowsHistoryCollection(
     WindowsCollectionPassport passports,
@@ -73,13 +17,22 @@ public sealed class WindowsHistoryCollection(
     CollectChallengeMode challenge,
     INotificationCenter notifications)
 {
-    public async Task<string?> RunAsync(
-        XamlRoot root, Guid archiveId, Guid accountId, ChallengeMode? mode, CancellationToken token)
+    public Task<Guid?> DefaultTargetAsync(Guid archiveId, CancellationToken token = default) =>
+        passports.DefaultTargetAsync(archiveId, token);
+
+    public async Task<Guid?> RunAsync(
+        XamlRoot root, Guid archiveId, ChallengeMode? mode, CancellationToken token)
     {
-        var (selected, error) = await passports.ChooseAsync(
-            root, archiveId, accountId,
-            mode is null ? "将查询官方服务" : "将检查本期和上期的官方记录", token);
-        if (selected is null) return error;
+        var (selected, target, error) = await passports.ChooseAsync(
+            root, archiveId,
+            mode is null ? "将获取角色与武器记录" : "将检查本期和上期的官方记录", token);
+        if (selected is null || target is null)
+        {
+            if (error is not null) notifications.Publish(new(NotificationSeverity.Warning,
+                NotificationCategory.Collection, "无法开始采集", error));
+            return null;
+        }
+        Guid accountId = target.Account.Id;
         string subject = mode switch
         {
             null => "角色与武器",
@@ -107,8 +60,8 @@ public sealed class WindowsHistoryCollection(
             if (mode is null)
             {
                 CharacterWeaponCollectionResult result =
-                    await characterWeapon.ExecuteAsync(archiveId, accountId, selected, token);
-                return Report(result.Commit, result.Status.ToString(), subject, taskKey, result.ProviderCode, result.HttpStatus);
+                    await characterWeapon.ExecuteAsync(archiveId, accountId, selected, token, target);
+                return Finish(result.Commit, result.Status.ToString(), result.ProviderCode, result.HttpStatus);
             }
             if (mode == ChallengeMode.SpiralAbyss)
             {
@@ -117,22 +70,25 @@ public sealed class WindowsHistoryCollection(
                     accountId,
                     selected,
                     token,
-                    verificationPrompt: new WindowsPassportVerification(root).VerifyGeetestAsync);
-                return Report(result.Commit, result.Status.ToString(), subject, taskKey, result.ProviderCode, result.HttpStatus);
+                    verificationPrompt: new WindowsPassportVerification(root).VerifyGeetestAsync, target: target);
+                return Finish(result.Commit, result.Status.ToString(), result.ProviderCode, result.HttpStatus);
             }
             ChallengeModeCollectionResult other =
-                await challenge.ExecuteAsync(archiveId, accountId, selected, mode.Value, token);
-            return Report(other.Commit, other.Status.ToString(), subject, taskKey, other.ProviderCode, other.HttpStatus);
-        }
-        catch (OperationCanceledException)
-        {
-            ClearProgress(taskKey);
-            throw;
+                await challenge.ExecuteAsync(archiveId, accountId, selected, mode.Value, token, target);
+            return Finish(other.Commit, other.Status.ToString(), other.ProviderCode, other.HttpStatus);
         }
         catch (Exception)
         {
             ClearProgress(taskKey);
             throw;
+        }
+
+        Guid? Finish(ArchiveOperationResult? commit, string status, int? code, int? httpStatus)
+        {
+            bool created = target.CreateAccount && commit?.Status == ChangeExecutionStatus.Applied;
+            Report(commit, status, subject, taskKey, created, code, httpStatus);
+            return created || !target.CreateAccount && commit?.Status is ChangeExecutionStatus.Applied or ChangeExecutionStatus.NoOp
+                ? accountId : null;
         }
     }
 
@@ -144,15 +100,17 @@ public sealed class WindowsHistoryCollection(
         }
     }
 
-    private string Report(
+    private void Report(
         ArchiveOperationResult? commit,
         string status,
         string subject,
         string taskKey,
+        bool created,
         int? providerCode = null,
         int? httpStatus = null)
     {
         string message = Describe(commit, status);
+        if (created) message += " 已在当前档案中新建游戏账号，本次操作无法整体撤销。";
         if (commit is null)
         {
             if (providerCode is int code) message += $"（业务码 {code}）";
@@ -172,7 +130,6 @@ public sealed class WindowsHistoryCollection(
         {
             TaskKey = taskKey,
         });
-        return message;
     }
 
     private static string Describe(ArchiveOperationResult? commit, string status) => commit?.Status switch
@@ -184,6 +141,7 @@ public sealed class WindowsHistoryCollection(
         _ => status switch
         {
             "AuthenticationRequired" => "登录已过期，请重新登录。",
+            "TargetUnavailable" => "所选档案或账号已变化，请重新载入后重试。",
             "RoleNotBound" or "ResponseRoleMismatch" => "所选通行证与当前档案角色不匹配。",
             "AccessDenied" => "官方服务限制了此角色的数据访问。",
             "VerificationRequired" => "官方服务要求额外安全验证，请完成验证后重试。",

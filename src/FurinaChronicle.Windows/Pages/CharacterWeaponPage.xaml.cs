@@ -42,6 +42,10 @@ public sealed partial class CharacterWeaponPage : UserControl
             throw new ArgumentNullException(nameof(diagnostics));
         InitializeComponent();
         KindPicker.ItemsSource = new[] { "角色", "武器" };
+        ArchivePicker.SelectionChanged += OnArchiveSelectionChanged;
+        AccountPicker.SelectionChanged += OnAccountSelectionChanged;
+        KindPicker.SelectionChanged += OnKindSelectionChanged;
+        ObservationList.SelectionChanged += OnObservationSelectionChanged;
         AutomationProperties.SetName(this, "角色与武器");
     }
 
@@ -51,6 +55,7 @@ public sealed partial class CharacterWeaponPage : UserControl
         try
         {
             await state.EnterAsync(cancellationToken);
+            await SelectDefaultAsync(cancellationToken);
         }
         finally
         {
@@ -68,9 +73,9 @@ public sealed partial class CharacterWeaponPage : UserControl
 
     private async void OnCollect(object sender, RoutedEventArgs e)
     {
-        if (activeCollection is not null ||
-            state.Snapshot.SelectedArchiveId is not Guid archive ||
-            state.Snapshot.SelectedAccountId is not Guid account)
+        if (activeCollection is not null || state.Snapshot.IsBusy ||
+            ArchivePicker.SelectedItem is not HistoryChoice { Id: var archive } ||
+            state.Snapshot.SelectedArchiveId != archive)
         {
             return;
         }
@@ -81,16 +86,16 @@ public sealed partial class CharacterWeaponPage : UserControl
         SetLoading(true);
         try
         {
-            string? result = await collection.RunAsync(
+            Guid? target = await collection.RunAsync(
                 XamlRoot,
                 archive,
-                account,
                 null,
                 cancellation.Token);
-            if (result is not null)
+            if (target is Guid selected)
             {
-                ReportStartRejection(result);
-                await state.ReloadAsync(cancellation.Token);
+                if (selected != state.Snapshot.SelectedAccountId)
+                    await state.SelectAccountAsync(selected, cancellation.Token);
+                else await state.ReloadAsync(cancellation.Token);
             }
         }
         catch (OperationCanceledException)
@@ -115,18 +120,13 @@ public sealed partial class CharacterWeaponPage : UserControl
         }
     }
 
-    private void ReportStartRejection(string result)
+    private async Task SelectDefaultAsync(CancellationToken token = default)
     {
-        if (result.StartsWith("请选择身份已确认", StringComparison.Ordinal) ||
-            result.StartsWith("请在“登录账号”", StringComparison.Ordinal))
-        {
-            SafeReport(new DiagnosticEvent(
-                NotificationCategory.Collection,
-                "采集最新记录",
-                "无法开始采集",
-                result,
-                DiagnosticSeverity.Warning));
-        }
+        if (!state.Snapshot.IsBusy && state.Snapshot.SelectedArchiveId is Guid archive &&
+            await collection.DefaultTargetAsync(archive, token) is Guid target &&
+            !state.Snapshot.IsBusy && state.Snapshot.SelectedArchiveId == archive &&
+            target != state.Snapshot.SelectedAccountId)
+            await state.SelectAccountAsync(target, token);
     }
 
     private void Render()
@@ -135,11 +135,13 @@ public sealed partial class CharacterWeaponPage : UserControl
         rendering = true;
         try
         {
-            ArchivePicker.ItemsSource = snapshot.Archives;
+            if (ArchivePicker.ItemsSource is not IReadOnlyList<HistoryChoice> oldArchives || !oldArchives.SequenceEqual(snapshot.Archives))
+                ArchivePicker.ItemsSource = snapshot.Archives;
             ArchivePicker.SelectedIndex = IndexOf(
                 snapshot.Archives,
                 snapshot.SelectedArchiveId);
-            AccountPicker.ItemsSource = snapshot.Accounts;
+            if (AccountPicker.ItemsSource is not IReadOnlyList<HistoryChoice> oldAccounts || !oldAccounts.SequenceEqual(snapshot.Accounts))
+                AccountPicker.ItemsSource = snapshot.Accounts;
             AccountPicker.SelectedIndex = IndexOf(
                 snapshot.Accounts,
                 snapshot.SelectedAccountId);
@@ -147,7 +149,9 @@ public sealed partial class CharacterWeaponPage : UserControl
                 snapshot.Kind == InventoryItemKind.Weapon ? 1 : 0;
             ObservationList.ItemsSource = snapshot.Observations;
             ObservationList.SelectedItem = snapshot.SelectedObservation;
-            EmptyText.Text = snapshot.EmptyMessage;
+            EmptyText.Text = snapshot.SelectedArchiveId is not null && snapshot.SelectedAccountId is null
+                ? "当前档案还没有游戏账号。采集成功后会自动添加所选角色的游戏账号。"
+                : snapshot.EmptyMessage;
             EmptyText.Visibility = string.IsNullOrWhiteSpace(snapshot.Error) &&
                 !string.IsNullOrWhiteSpace(snapshot.EmptyMessage)
                     ? Visibility.Visible
@@ -157,7 +161,7 @@ public sealed partial class CharacterWeaponPage : UserControl
             ReloadButton.IsEnabled = !snapshot.IsBusy;
             CollectButton.IsEnabled = !snapshot.IsBusy &&
                 activeCollection is null &&
-                snapshot.SelectedAccountId is not null;
+                snapshot.SelectedArchiveId is not null;
             PageText.Text = snapshot.PageText;
             ReportFailureState(snapshot);
             RenderDetail();
@@ -230,6 +234,8 @@ public sealed partial class CharacterWeaponPage : UserControl
 
     private void SetLoading(bool loading)
     {
+        ArchivePicker.IsEnabled = AccountPicker.IsEnabled = KindPicker.IsEnabled =
+            ObservationList.IsEnabled = activeCollection is null;
         LoadingRing.IsActive = loading;
         LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         ReloadButton.IsEnabled = !loading;
@@ -237,7 +243,7 @@ public sealed partial class CharacterWeaponPage : UserControl
         NextButton.IsEnabled = !loading && state.Snapshot.HasNext;
         CollectButton.IsEnabled = !loading &&
             activeCollection is null &&
-            state.Snapshot.SelectedAccountId is not null;
+            state.Snapshot.SelectedArchiveId is not null;
     }
 
     private async void OnArchiveSelectionChanged(
@@ -253,8 +259,11 @@ public sealed partial class CharacterWeaponPage : UserControl
         {
             return;
         }
-        await RunAsync(() => state.SelectArchiveAsync(
-            state.Snapshot.Archives[index].Id));
+        await RunAsync(async () =>
+        {
+            await state.SelectArchiveAsync(state.Snapshot.Archives[index].Id);
+            await SelectDefaultAsync();
+        });
     }
 
     private async void OnAccountSelectionChanged(

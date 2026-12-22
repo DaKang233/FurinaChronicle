@@ -609,17 +609,13 @@ public sealed partial class GachaPage
             ShowInlineValidation("请等待当前读取结束。");
             return;
         }
-        if (snapshot.AccountId is not Guid accountId)
-        {
-            await RefreshSTokenWithoutAccountAsync(snapshot);
-            return;
-        }
-
-        ClearInlineValidation();
-        // The selected mode is frozen here; the coordinator snapshots target account and mode before any
-        // credential/network work.
-        GachaSTokenRefreshPlanResult planned = await stokenRefresh.PlanAsync(accountId, importMode.Snapshot());
-        if (!planned.Succeeded || planned.Plan is null)
+        // The archive selects the destination. The browsing filter never selects a credential or role.
+        GachaImportMode mode = importMode.Snapshot();
+        var role = await ChooseGachaRoleAsync(await stokenRefresh.GetRoleChoicesAsync(), "刷新抽卡记录");
+        if (role is null) return;
+        var planned = await stokenRefresh.PlanRoleAsync(role.PassportAccountId, role.Uid, snapshot.ArchiveId, mode);
+        if (!entered) return;
+        if (!planned.Succeeded || planned.Plan is not { TargetPreparation: { } target } plan)
         {
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshSToken,
@@ -629,27 +625,28 @@ public sealed partial class GachaPage
             return;
         }
 
-        GachaSTokenRefreshPlan plan = planned.Plan;
-        var confirmDialog = new ContentDialog
+        if (plan.RequiresConfirmation)
         {
-            XamlRoot = XamlRoot,
-            Title = "通过登录账号刷新",
-            PrimaryButtonText = "开始刷新",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            Content = new ScrollViewer
+            var confirmDialog = new ContentDialog
             {
-                MaxHeight = 420,
-                Content = new TextBlock
+                XamlRoot = XamlRoot,
+                Title = "通过登录账号刷新",
+                PrimaryButtonText = "开始刷新",
+                CloseButtonText = "取消",
+                Content = new ScrollViewer
                 {
-                    Text = plan.ConfirmationText,
-                    TextWrapping = TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true
+                    MaxHeight = 420,
+                    Content = new TextBlock
+                    {
+                        Text = plan.ConfirmationText,
+                        TextWrapping = TextWrapping.Wrap,
+                        IsTextSelectionEnabled = true
+                    }
                 }
-            }
-        };
-        AutomationProperties.SetAutomationId(confirmDialog, "GachaSTokenRefreshDialog");
-        if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary) return;
+            };
+            AutomationProperties.SetAutomationId(confirmDialog, "GachaSTokenRefreshDialog");
+            if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary || !entered) return;
+        }
 
         PublishProgress(
             NotificationTaskKeys.GachaRefreshSToken,
@@ -672,7 +669,7 @@ public sealed partial class GachaPage
             return;
         }
 
-        if (!outcome.Succeeded)
+        if (!outcome.Succeeded || outcome.Result is null)
         {
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshSToken,
@@ -682,10 +679,8 @@ public sealed partial class GachaPage
             return;
         }
 
-        await PublishCommittedResultAsync(
-            NotificationTaskKeys.GachaRefreshSToken,
-            "登录账号刷新完成",
-            outcome.Message);
+        await PublishTargetRefreshResultAsync(NotificationTaskKeys.GachaRefreshSToken,
+            "登录账号刷新", outcome.Result, target, outcome.Message);
     }
 
     private async Task ClearIconCacheAsync()

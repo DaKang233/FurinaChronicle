@@ -65,6 +65,25 @@
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="采集前始终询问通行证和角色" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="默认使用「登录账号」中选定的通行证和角色。开启后可以在每次采集时临时改选。"
+                            FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="AskPassportSwitch" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="开启" OffContent="关闭" Toggled="OnAskPassportToggled"
+                        AutomationProperties.Name="采集前始终询问通行证和角色"
+                        AutomationProperties.AutomationId="SettingsAlwaysAskPassport" />
+                </Grid>
+            </Border>
+
+            <Border Padding="16" CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
                     <TextBlock Text="原神程序" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock Text="可添加多个国服 YuanShen.exe 或国际服 GenshinImpact.exe。选中的程序将作为对应区服的默认目标，采集前仍需确认。"

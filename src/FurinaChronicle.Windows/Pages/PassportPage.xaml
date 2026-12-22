@@ -13,77 +13,88 @@
             <StackPanel Spacing="4">
                 <TextBlock Text="登录账号" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="凭据由 Windows 加密保存在本机；不会显示 SToken。"
+                    Text="采集默认使用所选通行证和角色。当前档案中没有该角色时，首次保存记录会自动新建游戏账号。凭据由 Windows 在本机加密保存。"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap"
                     AutomationProperties.AutomationId="Ui4PassportIsolationNotice" />
             </StackPanel>
 
-            <Grid ColumnSpacing="16">
+            <Grid x:Name="PassportColumns" ColumnSpacing="16" RowSpacing="16"
+                SizeChanged="OnColumnsSizeChanged">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="380" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="AccountColumn" Width="310" />
+                    <ColumnDefinition x:Name="DetailsColumn" Width="*" />
                 </Grid.ColumnDefinitions>
-
-                <Grid RowSpacing="8">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="LoginButton" Content="登录" Click="OnLogin"
-                            AutomationProperties.AutomationId="PassportLogin" />
-                        <Button x:Name="AddButton" Content="手动添加凭据" Click="OnAddCredential"
-                            AutomationProperties.AutomationId="Ui4PassportAdd" />
-                        <Button x:Name="RefreshButton" Content="刷新列表" Click="OnRefresh"
-                            AutomationProperties.AutomationId="Ui4PassportRefresh" />
-                    </StackPanel>
-                    <ListView x:Name="CredentialList" Grid.Row="1" SelectionMode="Single"
-                        SelectionChanged="OnCredentialSelectionChanged"
-                        AutomationProperties.AutomationId="Ui4PassportCredentialList">
-                        <ListView.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Padding="8,6" Spacing="2">
-                                    <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold"
-                                        TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding DetailLabel}" FontSize="12"
-                                        TextWrapping="Wrap"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Grid>
-
-                <Border Grid.Column="1" Padding="16" CornerRadius="8"
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Padding="16" CornerRadius="8" VerticalAlignment="Top"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                    <StackPanel Spacing="8">
-                        <TextBlock x:Name="DetailTitleText" FontSize="20" FontWeight="SemiBold"
-                            TextWrapping="Wrap"
-                            AutomationProperties.AutomationId="Ui4PassportDetailTitle" />
-                        <TextBlock x:Name="DetailBodyText" TextWrapping="Wrap"
-                            AutomationProperties.AutomationId="Ui4PassportDetail" />
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="选择通行证" FontSize="18" FontWeight="SemiBold" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="DeleteButton" Content="删除所选凭据"
-                                Click="OnDeleteCredential"
-                                AutomationProperties.AutomationId="Ui4PassportDelete" />
-                            <Button x:Name="ClearButton" Content="清除全部凭据"
-                                Click="OnClearCredentials"
-                                AutomationProperties.AutomationId="Ui4PassportClear" />
+                            <Button x:Name="LoginButton" Content="登录" Click="OnLogin"
+                                Style="{ThemeResource AccentButtonStyle}"
+                                AutomationProperties.AutomationId="PassportLogin" />
+                            <Button x:Name="AddButton" Content="手动添加凭据" Click="OnAddCredential"
+                                AutomationProperties.AutomationId="Ui4PassportAdd" />
+                        </StackPanel>
+                        <TextBlock x:Name="EmptyAccountsText" Text="尚未登录通行证。" TextWrapping="Wrap"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <ListView x:Name="CredentialList" SelectionMode="Single" MaxHeight="520"
+                            SelectionChanged="OnCredentialSelectionChanged"
+                            AutomationProperties.Name="选择通行证"
+                            AutomationProperties.AutomationId="Ui4PassportCredentialList" />
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="DetailsPane" Grid.Column="1" Spacing="16">
+                    <Border Padding="16" CornerRadius="8"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel Spacing="8">
+                            <Grid>
+                                <TextBlock Text="选择角色" FontSize="18" FontWeight="SemiBold"
+                                    VerticalAlignment="Center" />
+                                <Button x:Name="RefreshButton" HorizontalAlignment="Right"
+                                    Content="刷新资料" Click="OnRefresh"
+                                    AutomationProperties.AutomationId="Ui4PassportRefresh" />
+                            </Grid>
+                            <ListView x:Name="RoleList" SelectionMode="Single" MaxHeight="340"
+                                SelectionChanged="OnRoleSelectionChanged"
+                                AutomationProperties.Name="选择角色"
+                                AutomationProperties.AutomationId="Ui4PassportRoleList" />
+                            <TextBlock x:Name="RoleHintText" FontSize="12" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                AutomationProperties.AutomationId="Ui4PassportRoleHint" />
+                        </StackPanel>
+                    </Border>
+                    <Border Padding="16" CornerRadius="8"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel Spacing="10">
+                            <TextBlock x:Name="DetailTitleText" FontSize="20" FontWeight="SemiBold"
+                                TextWrapping="Wrap" AutomationProperties.AutomationId="Ui4PassportDetailTitle" />
+                            <TextBlock x:Name="DetailBodyText" TextWrapping="Wrap"
+                                AutomationProperties.AutomationId="Ui4PassportDetail" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="DeleteButton" Content="删除所选凭据"
+                                    Click="OnDeleteCredential"
+                                    AutomationProperties.AutomationId="Ui4PassportDelete" />
+                                <Button x:Name="ClearButton" Content="清除全部凭据"
+                                    Click="OnClearCredentials"
+                                    AutomationProperties.AutomationId="Ui4PassportClear" />
+                            </StackPanel>
+                            <TextBlock Text="退出登录后，本地档案和记录仍可使用。"
+                                FontSize="12" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <Button x:Name="OpenGachaRefreshButton" Content="打开抽卡刷新入口"
                                 Click="OnOpenGachaRefresh"
                                 AutomationProperties.AutomationId="Ui4PassportOpenGachaRefresh" />
+                            <TextBlock Text="数据 · 抽卡 → 数据操作 → 通过登录账号刷新。自动获取抽卡记录支持国服角色。"
+                                FontSize="12" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <TextBlock
-                            Text="退出登录后，本地档案和记录仍可使用。"
-                            FontSize="12" TextWrapping="Wrap"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock
-                            Text="刷新入口：数据 · 抽卡 → 数据操作 → “通过登录账号刷新”。凭据需绑定当前档案账号 UID。"
-                            FontSize="12" TextWrapping="Wrap"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                    </Border>
+                </StackPanel>
             </Grid>
         </StackPanel>
     </ScrollViewer>
