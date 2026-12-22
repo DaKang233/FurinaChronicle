@@ -15,8 +15,8 @@ Major.Minor.Patch.Build
 项目规划标签独立保存：
 
 ```text
-Version    = 0.8.16.<commit-count>
-PhaseLabel = 8C.7
+Version    = 0.11.0.<commit-count>
+PhaseLabel = 11.0
 Commit     = <short-sha>
 ```
 
@@ -34,13 +34,13 @@ Commit     = <short-sha>
 
 ## 人工维护的唯一来源
 
-仓库根目录的 `Version.props` 是人工维护的版本来源：
+仓库根目录的 [Version.props](../../Version.props) 是人工维护的版本来源。下例为进入 Phase 11 时的默认值，省略条件属性。
 
 ```xml
 <FurinaVersionMajor>0</FurinaVersionMajor>
-<FurinaVersionMinor>8</FurinaVersionMinor>
-<FurinaVersionPatch>16</FurinaVersionPatch>
-<FurinaPhaseLabel>8C.7</FurinaPhaseLabel>
+<FurinaVersionMinor>11</FurinaVersionMinor>
+<FurinaVersionPatch>0</FurinaVersionPatch>
+<FurinaPhaseLabel>11.0</FurinaPhaseLabel>
 ```
 
 `build/FurinaVersion.targets` 只读取这些值，并解析 Git 或 CI 显式输入；不得回写 `Version.props`。
@@ -76,7 +76,7 @@ Phase 8 内的映射可以为：
 
 因此 `8B.x` 与 `8C.x` 不复用 `Major.Minor.Patch`。`Patch` 不要求与 PhaseLabel 最后一段相等；映射一旦发布，只能向前增加，不能重编号历史。
 
-进入 Phase 9 时可以使用 `0.9.0.x`。
+Phase 9、10 和 11 的起始版本依次为 `0.9.0`、`0.10.0` 和 `0.11.0`。大阶段切换保留 Git 构建号的连续性，不随 Patch 重置。数据库及公开交换格式各自独立编号。
 
 ## Git 派生规则
 
@@ -93,7 +93,7 @@ commit count 是当前构建实现，不是 Furina 可移植数据、备份或�
 
 ## 平台映射
 
-两平台均由 `FurinaChronicle.App.csproj` 导入同一个 `Version.props` 和 `build/FurinaVersion.targets`。
+默认 Windows 宿主 [FurinaChronicle.Windows.csproj](../../src/FurinaChronicle.Windows/FurinaChronicle.Windows.csproj) 和 Android、兼容 Windows 宿主 [FurinaChronicle.App.csproj](../../src/FurinaChronicle.App/FurinaChronicle.App.csproj) 各自导入相同的 `Version.props` 和 `build/FurinaVersion.targets`。
 
 ### Android
 
@@ -182,7 +182,7 @@ GitHub Actions 使用 `fetch-depth: 0`，不再以 `github.run_number` 作为 An
 ./build/Verify-Versioning.ps1
 ```
 
-脚本在系统临时目录建立隔离 Git fixture，验证：
+脚本先从仓库版本源读取三段版本和阶段标签，分别用 WinUI、MAUI Windows 和 MAUI Android 的真实项目核对完整版本、显示版本、阶段与构建号。再在系统临时目录建立隔离 Git fixture，验证以下规则。
 
 - 同一提交重复解析不变；
 - 新提交增加 Build；

@@ -6,7 +6,8 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path $PSScriptRoot -Parent
-$projectPath = Join-Path $repositoryRoot 'src\FurinaChronicle.App\FurinaChronicle.App.csproj'
+$mauiProjectPath = Join-Path $repositoryRoot 'src\FurinaChronicle.App\FurinaChronicle.App.csproj'
+$winUiProjectPath = Join-Path $repositoryRoot 'src\FurinaChronicle.Windows\FurinaChronicle.Windows.csproj'
 $windowsFramework = 'net10.0-windows10.0.19041.0'
 $androidFramework = 'net10.0-android'
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("FurinaChronicle-Versioning-{0}" -f [Guid]::NewGuid().ToString('N'))
@@ -16,7 +17,8 @@ function Invoke-VersionProbe {
         [Parameter(Mandatory)]
         [string] $Framework,
 
-        [Parameter(Mandatory)]
+        [string] $ProjectPath = $mauiProjectPath,
+
         [string] $GitRoot,
 
         [hashtable] $Properties = @{},
@@ -26,12 +28,15 @@ function Invoke-VersionProbe {
 
     $arguments = @(
         'msbuild'
-        $projectPath
+        $ProjectPath
         '-t:PrintFurinaVersion'
         "-p:TargetFramework=$Framework"
-        "-p:FurinaRepositoryRoot=$GitRoot"
         '-verbosity:minimal'
     )
+
+    if ($GitRoot) {
+        $arguments += "-p:FurinaRepositoryRoot=$GitRoot"
+    }
 
     foreach ($entry in $Properties.GetEnumerator()) {
         $arguments += "-p:$($entry.Key)=$($entry.Value)"
@@ -71,9 +76,27 @@ function Assert-Equal {
         [Parameter(Mandatory)] [string] $Message
     )
 
-    if ($Expected -ne $Actual) {
+    if ($Expected -cne $Actual) {
         throw "$Message Expected '$Expected', actual '$Actual'."
     }
+}
+
+# Check each real host before overriding the Git root for the isolated fixtures.
+$defaults = ([xml](Get-Content -LiteralPath (Join-Path $repositoryRoot 'Version.props') -Raw)).Project.PropertyGroup
+$prefix = '{0}.{1}.{2}' -f $defaults.FurinaVersionMajor.InnerText, $defaults.FurinaVersionMinor.InnerText, $defaults.FurinaVersionPatch.InnerText
+$phase = $defaults.FurinaPhaseLabel.InnerText
+$hosts = [ordered]@{
+    'WinUI' = Invoke-VersionProbe -ProjectPath $winUiProjectPath -Framework $windowsFramework
+    'MAUI Windows' = Invoke-VersionProbe -Framework $windowsFramework
+    'MAUI Android' = Invoke-VersionProbe -Framework $androidFramework
+}
+foreach ($entry in $hosts.GetEnumerator()) {
+    $probe = $entry.Value
+    Assert-Equal $prefix $probe.Display "$($entry.Key) must use the version prefix from Version.props."
+    Assert-Equal $phase $probe.Phase "$($entry.Key) must use the phase label from Version.props."
+    Assert-Equal $hosts.WinUI.Build $probe.Build "$($entry.Key) must share the WinUI Build."
+    Assert-Equal "$prefix.$($probe.Build)" $probe.Full "$($entry.Key) must resolve the full version."
+    Write-Host "$($entry.Key) $($probe.Full) (Phase $($probe.Phase))"
 }
 
 try {
