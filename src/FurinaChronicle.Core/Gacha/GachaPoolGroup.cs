@@ -3,20 +3,50 @@
 
 namespace FurinaChronicle.Core.Gacha;
 
+[AttributeUsage(AttributeTargets.Field)]
+internal sealed class GachaPoolAttribute : Attribute
+{
+    // Constructor arguments are read by the compiler, never by runtime reflection.
+    public GachaPoolAttribute(GachaSystem system, string queryType, params string[] aliases) { }
+}
+
 public enum GachaPoolGroup
 {
+    [GachaPool(GachaSystem.Prayer, "301", "400")]
     CharacterEvent,
+    [GachaPool(GachaSystem.Prayer, "302")]
     WeaponEvent,
+    [GachaPool(GachaSystem.Prayer, "200")]
     Standard,
+    [GachaPool(GachaSystem.Prayer, "100")]
     Novice,
+    [GachaPool(GachaSystem.Prayer, "500")]
     Chronicled,
     Unknown,
+    [GachaPool(GachaSystem.Ode, "1000")]
     StandardOde,
+    [GachaPool(GachaSystem.Ode, "2000", "20011", "20012", "20021", "20022")]
     EventOde
 }
 
-public static class GachaPoolGroupResolver
+public sealed class GachaPoolDefinition
 {
+    internal GachaPoolDefinition(GachaSystem system, params string[] types)
+    {
+        System = system;
+        Types = Array.AsReadOnly(types);
+    }
+
+    public GachaSystem System { get; }
+    public string QueryType => Types[0];
+    public IReadOnlyList<string> Types { get; }
+}
+
+public static partial class GachaPoolGroupResolver
+{
+    public static GachaPoolDefinition RequireDefinition(GachaPoolGroup group) =>
+        Definition(group) ?? throw new ArgumentOutOfRangeException(nameof(group));
+
     public static GachaPoolGroup Resolve(GachaRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -31,17 +61,7 @@ public static class GachaPoolGroupResolver
             ? gachaType?.Trim()
             : uigfGachaType.Trim();
 
-        return type switch
-        {
-            "100" => GachaPoolGroup.Novice,
-            "200" => GachaPoolGroup.Standard,
-            "301" or "400" => GachaPoolGroup.CharacterEvent,
-            "302" => GachaPoolGroup.WeaponEvent,
-            "500" => GachaPoolGroup.Chronicled,
-            "1000" => GachaPoolGroup.StandardOde,
-            "2000" or "20011" or "20012" or "20021" or "20022" => GachaPoolGroup.EventOde,
-            _ => GachaPoolGroup.Unknown
-        };
+        return FromType(type);
     }
 
     public static string GetDisplayName(GachaPoolGroup group)

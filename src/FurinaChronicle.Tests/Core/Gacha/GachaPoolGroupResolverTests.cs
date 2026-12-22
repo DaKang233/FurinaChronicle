@@ -7,7 +7,33 @@ namespace FurinaChronicle.Tests.Core.Gacha;
 
 public sealed class GachaPoolGroupResolverTests
 {
+    [Fact]
+    public void EveryDeclaredCodeRoundTripsWithinItsOwnSystem()
+    {
+        var unique = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in Enum.GetValues<GachaPoolGroup>().Where(g => g != GachaPoolGroup.Unknown))
+        {
+            var definition = GachaPoolGroupResolver.RequireDefinition(group);
+            Assert.NotEmpty(definition.Types);
+            foreach (var code in definition.Types)
+            {
+                Assert.True(unique.Add(code));
+                Assert.Equal(group, GachaPoolGroupResolver.FromType(code));
+                Assert.Equal(definition.System, GachaSystems.SystemFor(code));
+                Assert.Equal(definition.QueryType, GachaSystems.NormalizeType(code));
+            }
+        }
+        Assert.Equal(["100", "1000", "200", "2000", "20011", "20012", "20021", "20022", "301", "302", "400", "500"],
+            unique.Order(StringComparer.Ordinal));
+        Assert.Null(GachaPoolGroupResolver.Definition(GachaPoolGroup.Unknown));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GachaPoolGroupResolver.RequireDefinition(GachaPoolGroup.Unknown));
+        Assert.Equal("999", GachaSystems.NormalizeType("999"));
+    }
+
     [Theory]
+    [InlineData(null, "1000", GachaPoolGroup.StandardOde)]
+    [InlineData(" ", " 20011 ", GachaPoolGroup.EventOde)]
+    [InlineData("2000", "20022", GachaPoolGroup.EventOde)]
     [InlineData("301", "301", GachaPoolGroup.CharacterEvent)]
     [InlineData("301", "400", GachaPoolGroup.CharacterEvent)]
     [InlineData(null, "400", GachaPoolGroup.CharacterEvent)]

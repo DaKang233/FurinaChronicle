@@ -11,6 +11,7 @@
   <Project Path="src/FurinaChronicle.Infrastructure/FurinaChronicle.Infrastructure.csproj" />
   <Project Path="src/FurinaChronicle.Services/FurinaChronicle.Services.csproj" />
   <Project Path="src/FurinaChronicle.Presentation/FurinaChronicle.Presentation.csproj" />
+  <Project Path="src/FurinaChronicle.SourceGeneration/FurinaChronicle.SourceGeneration.csproj" />
   <Project Path="src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj" Id="ff6e1ff9-85c1-430b-9b9b-ff2ebce40092" />
   <Project Path="src/FurinaChronicle.Windows/FurinaChronicle.Windows.csproj">
     <Platform Solution="*|Any CPU" Project="x64" />

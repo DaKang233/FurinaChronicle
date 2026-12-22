@@ -8,18 +8,13 @@ public enum GachaSystem { Prayer, Ode }
 public static class GachaSystems
 {
     private const string OdePrefix = "ugc:";
-    public static GachaSystem SystemFor(string? type) => type switch
-    {
-        "1000" or "2000" or "20011" or "20012" or "20021" or "20022" => GachaSystem.Ode,
-        _ => GachaSystem.Prayer
-    };
 
-    public static string NormalizeType(string type) => type switch
-    {
-        "400" => "301",
-        "20011" or "20012" or "20021" or "20022" => "2000",
-        _ => type
-    };
+    // Preserve the legacy fallback for unrecognized Prayer records.
+    public static GachaSystem SystemFor(string? type) =>
+        GachaPoolGroupResolver.Definition(GachaPoolGroupResolver.FromType(type))?.System ?? GachaSystem.Prayer;
+
+    public static string NormalizeType(string type) =>
+        GachaPoolGroupResolver.Definition(GachaPoolGroupResolver.FromType(type))?.QueryType ?? type;
 
     public static string RecordId(GachaSystem system, string rawId)
     {
@@ -35,7 +30,8 @@ public static class GachaSystems
 
     public static bool IsNumber(string? value) => !string.IsNullOrEmpty(value) && value.All(char.IsAsciiDigit);
 
-    public static bool ValidRank(string? type, int? rank) => type == "1000"
+    public static bool ValidRank(string? type, int? rank) =>
+        GachaPoolGroupResolver.FromType(type) == GachaPoolGroup.StandardOde
         ? rank is >= 2 and <= 4
         : rank is >= 3 and <= 5 || rank is null && SystemFor(type) == GachaSystem.Prayer;
 
