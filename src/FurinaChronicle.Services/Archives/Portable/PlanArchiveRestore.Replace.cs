@@ -287,6 +287,7 @@ public sealed partial class PlanArchiveRestore
 
         var removals = new List<ArchiveRestoreTargetFactRemoval>();
         var accountRemovals = new List<ArchiveRestoreAccountRemoval>();
+        bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(request.Package.Summary.Manifest.FormatVersion);
         HashSet<(Guid Account, ArchiveRestoreFactKind Kind, string Stable)> source =
             sourceFacts.Select(item => (
                 item.TargetAccountId,
@@ -314,6 +315,7 @@ public sealed partial class PlanArchiveRestore
                     mapping.TargetArchiveId!.Value,
                     mapping.TargetAccountId!.Value,
                     domain,
+                    includesOdes,
                     source,
                     removals,
                     cancellationToken);
@@ -376,6 +378,15 @@ public sealed partial class PlanArchiveRestore
                     continue;
                 }
 
+                if (!includesOdes && await HasOdesAsync(target, targetAccount.AccountReference, cancellationToken))
+                {
+                    conflicts.Add(new ArchiveRestoreConflict(
+                        ArchiveRestoreConflictCode.OdeAccountRemoval,
+                        "A pre-1.3 Archive cannot remove a target-only account containing Odes or Ode revisions.",
+                        archiveMapping.SourceArchiveReference));
+                    continue;
+                }
+
                 accountRemovals.Add(new ArchiveRestoreAccountRemoval(
                     targetArchiveId,
                     targetAccount.AccountReference));
@@ -386,6 +397,7 @@ public sealed partial class PlanArchiveRestore
                         targetArchiveId,
                         targetAccount.AccountReference,
                         domain,
+                        includesOdes,
                         source,
                         removals,
                         cancellationToken);
@@ -406,11 +418,22 @@ public sealed partial class PlanArchiveRestore
                 .ToArray());
     }
 
+    private static async Task<bool> HasOdesAsync(
+        IArchiveRestoreTargetSnapshot target, Guid accountId, CancellationToken cancellationToken)
+    {
+        await foreach (var record in target.ReadGachaRecordsAsync(accountId, cancellationToken))
+            if (GachaSystems.IsOdeId(record.ExternalRecordId)) return true;
+        await foreach (var revision in target.ReadGachaRevisionsAsync(accountId, cancellationToken))
+            if (GachaSystems.IsOdeId(revision.Reference.ExternalRecordId)) return true;
+        return false;
+    }
+
     private static async Task AddTargetDomainRemovalsAsync(
         IArchiveRestoreTargetSnapshot target,
         Guid targetArchiveId,
         Guid targetAccountId,
         ArchiveReplaceDomain domain,
+        bool includesOdes,
         IReadOnlySet<(Guid Account, ArchiveRestoreFactKind Kind, string Stable)> source,
         ICollection<ArchiveRestoreTargetFactRemoval> removals,
         CancellationToken cancellationToken)
@@ -422,6 +445,7 @@ public sealed partial class PlanArchiveRestore
                     targetAccountId,
                     cancellationToken))
                 {
+                    if (!includesOdes && GachaSystems.IsOdeId(value.ExternalRecordId)) continue;
                     Add(
                         ArchiveRestoreFactKind.GachaCurrent,
                         value.ExternalRecordId,
@@ -430,6 +454,7 @@ public sealed partial class PlanArchiveRestore
                 await foreach (GachaRevisionItem value in target
                     .ReadGachaRevisionsAsync(targetAccountId, cancellationToken))
                 {
+                    if (!includesOdes && GachaSystems.IsOdeId(value.Reference.ExternalRecordId)) continue;
                     Add(
                         ArchiveRestoreFactKind.GachaRevision,
                         value.RevisionId.ToString("D"),

@@ -23,7 +23,7 @@ ReplaceSelection
 
 `domain` 只能是：
 
-- `gacha`：当前 Gacha 与 Gacha Revision；
+- `gacha` 包含当前祈愿与修订，Archive 1.3 起也包含当前颂愿与修订。1.0～1.2 替换保留本地颂愿及其修订。若拟连带删除含有这些数据的账号，预览和事务均拒绝。
 - `item-observation`：物品／角色／武器状态观察；
 - `manual-acquisition`：手工获取当前事实与 Revision；
 - `challenge-observation`：挑战观察历史。

@@ -9,6 +9,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Infrastructure.Gacha.Portable;
+using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -122,7 +123,8 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
             AddEntry(entries, history);
             datasets.Add(new ArchiveDatasetDescriptor(
                 "gacha-history", "gacha-history", "furina-archive-gacha-history",
-                "1.0", true, [GachaHistoryPath],
+                ArchiveVersionDispatcher.GachaHistoryVersion(ArchiveFormatVersion.Current.ToString()),
+                true, [GachaHistoryPath],
                 new Dictionary<string, long>
                 {
                     ["current_facts"] = gachaFacts,
@@ -350,22 +352,23 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
         writer.WriteStartObject();
         writer.WriteNumber("export_timestamp", snapshot.GeneratedAt.ToUnixTimeSeconds());
         writer.WriteString("export_app", "FurinaChronicle");
-        writer.WriteString("export_app_version", "archive-1.0");
+        writer.WriteString("export_app_version", $"archive-{ArchiveFormatVersion.Current}");
         writer.WriteString("version", "v4.2");
         writer.WriteEndObject();
-        writer.WritePropertyName("hk4e");
-        writer.WriteStartArray();
-        writer.WriteStartObject();
-        writer.WriteString("uid", uid);
-        writer.WriteNumber("timezone", 0);
-        writer.WritePropertyName("list");
-        writer.WriteStartArray();
+        bool hasOdes = false;
+        StartSection("hk4e");
         await foreach (GachaRecord record in snapshot.ReadGachaRecordsAsync(
             accountReference,
             cancellationToken))
         {
+            ArchiveGachaCodec.ValidateRecord(record);
             if (!IsStandardRecord(record))
             {
+                continue;
+            }
+            if (record.System == GachaSystem.Ode)
+            {
+                hasOdes = true;
                 continue;
             }
             writer.WriteStartObject();
@@ -383,12 +386,39 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
             writer.WriteEndObject();
             count++;
         }
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-        writer.WriteEndArray();
+        EndSection();
+        // Re-read the same immutable snapshot only for mixed and Ode accounts.
+        // The two UIGF lists can be streamed without buffering an entire account.
+        if (hasOdes)
+        {
+            StartSection("hk4e_ugc");
+            await foreach (GachaRecord record in snapshot.ReadGachaRecordsAsync(accountReference, cancellationToken))
+            {
+                if (record.System != GachaSystem.Ode || !IsStandardRecord(record)) continue;
+                UigfV42GachaWriter.WriteOde(writer, record, 0);
+                count++;
+            }
+            EndSection();
+        }
         writer.WriteEndObject();
         await writer.FlushAsync(cancellationToken);
         return count;
+
+        void StartSection(string key)
+        {
+            writer.WriteStartArray(key);
+            writer.WriteStartObject();
+            writer.WriteString("uid", uid);
+            writer.WriteNumber("timezone", 0);
+            writer.WriteStartArray("list");
+        }
+
+        void EndSection()
+        {
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+        }
     }
 
     private async Task<DomainWriteResult> WriteCharacterWeaponAsync(
@@ -520,9 +550,10 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
         ArchiveGachaHistoryLine line,
         CancellationToken cancellationToken)
     {
+        ArchiveGachaCodec.ValidateSystem(line, includesOdes: true);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(
             line,
-            ArchivePortableJson.Compact);
+            ArchivePortableJson.GachaHistory);
         if (bytes.Length > limits.MaximumNdjsonLineBytes)
         {
             throw Error(ArchivePackageErrorCode.ResourceLimitExceeded,
@@ -629,16 +660,21 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
         }
     }
 
-    private static bool IsStandardRecord(GachaRecord record) =>
-        record.GameAccountId != Guid.Empty &&
-        !string.IsNullOrWhiteSpace(record.ExternalRecordId) &&
-        record.ExternalRecordId.Length <= 19 &&
-        record.ExternalRecordId.All(char.IsAsciiDigit) &&
-        !string.IsNullOrWhiteSpace(record.ItemId) &&
-        record.GachaType is string gachaType && GachaTypes.Contains(gachaType) &&
-        record.UigfGachaType is string uigfType && UigfGachaTypes.Contains(uigfType) &&
-        record.Count > 0 &&
-        record.RankType is null or >= 3 and <= 5;
+    private static bool IsStandardRecord(GachaRecord record)
+    {
+        if (record.System == GachaSystem.Ode)
+            return !string.IsNullOrWhiteSpace(record.ItemName) && !string.IsNullOrWhiteSpace(record.ItemType);
+
+        return record.GameAccountId != Guid.Empty &&
+            !string.IsNullOrWhiteSpace(record.ExternalRecordId) &&
+            record.ExternalRecordId.Length <= 19 &&
+            record.ExternalRecordId.All(char.IsAsciiDigit) &&
+            !string.IsNullOrWhiteSpace(record.ItemId) &&
+            record.GachaType is string gachaType && GachaTypes.Contains(gachaType) &&
+            record.UigfGachaType is string uigfType && UigfGachaTypes.Contains(uigfType) &&
+            record.Count > 0 &&
+            record.RankType is null or >= 3 and <= 5;
+    }
 
     private static IReadOnlyList<string> GetReasonCodes(
         GachaRecord record,
@@ -646,6 +682,12 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
     {
         var result = new List<string>();
         if (!resolvedAccount) result.Add("unresolved_account");
+        if (record.System == GachaSystem.Ode)
+        {
+            if (string.IsNullOrWhiteSpace(record.ItemName)) result.Add("missing_item_name");
+            if (string.IsNullOrWhiteSpace(record.ItemType)) result.Add("missing_item_type");
+            return result;
+        }
         if (string.IsNullOrWhiteSpace(record.ItemId)) result.Add("missing_item_id");
         if (string.IsNullOrWhiteSpace(record.GachaType) ||
             !GachaTypes.Contains(record.GachaType)) result.Add("invalid_gacha_type");

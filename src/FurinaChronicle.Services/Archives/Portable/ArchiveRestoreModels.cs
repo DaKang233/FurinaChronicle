@@ -200,6 +200,7 @@ public enum ArchiveRestoreConflictCode
     UnsupportedPartialRestore = 8,
     TravelersDiaryAccountRemoval = 9,
     AchievementAccountRemoval = 10,
+    OdeAccountRemoval = 11,
 }
 
 public sealed record ArchiveRestoreConflict(

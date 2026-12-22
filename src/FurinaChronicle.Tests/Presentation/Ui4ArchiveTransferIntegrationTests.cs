@@ -76,7 +76,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Assert.True(targetState.Snapshot.IncludesDiary);
             Assert.True(targetState.Snapshot.IncludesAchievements);
             Assert.Contains("成就记录共 0 条", targetState.Snapshot.PackageSummary);
-            Assert.Contains("Archive v1.2", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Archive v1.3", targetState.Snapshot.PackageSummary);
             Assert.Contains("1 份月报、74 笔收入", targetState.Snapshot.PackageSummary);
             Assert.Contains("旅行者札记（月报）：新增 1", targetState.Snapshot.PlanSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);

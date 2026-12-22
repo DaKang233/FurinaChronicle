@@ -24,7 +24,8 @@ public sealed partial class PlanArchiveRestoreTests
         await using var target = SqliteRepositoryTestContext.Create();
         Guid other = await CreateDiaryRestoreAccountsAsync(target);
         SeedAchievements(target, TargetAccountId, AchievementFixture());
-        await target.Gacha.SaveBatchAsync([Record(TargetAccountId, "10000002", "Neuvillette")]);
+        var ode = OdeFixture(TargetAccountId);
+        await target.Gacha.SaveBatchAsync([Record(TargetAccountId, "10000002", "Neuvillette"), ode]);
         var reward = new DiaryEntry(DiaryCurrency.Mora, 5, "活动", 100, new DateTime(2026, 1, 1, 10, 0, 0));
         var original = DiaryFixture();
         var january = original with
@@ -89,6 +90,7 @@ public sealed partial class PlanArchiveRestoreTests
         Assert.Equal(AchievementFixture(), Assert.Single(achievements));
         var records = await new SqliteGachaRecordRepository(reopened).GetRecentAsync(TargetAccountId, 10);
         Assert.Contains(records, r => r.ExternalRecordId == "10000001");
+        Assert.Contains(ode, records);
         Assert.Equal(mode == ArchiveRestoreMode.Merge, records.Any(r => r.ExternalRecordId == "10000002"));
         Assert.Equal(scope == ArchiveReplaceScopeKind.Archive,
             await new SqliteGameAccountRepository(reopened).GetByIdAsync(other) is null);

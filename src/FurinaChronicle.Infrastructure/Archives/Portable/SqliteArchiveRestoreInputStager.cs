@@ -223,23 +223,14 @@ public sealed class SqliteArchiveRestoreInputStager(
                 ArchiveRestoreSemanticDigest.ForGachaRevision(value));
         }
 
-        public void AddUigfRecord(Guid accountReference, ArchiveUigfRecord record)
+        public void AddUigfRecord(GachaRecord record)
         {
             StandardExtensionRow extension = connection.FindWithQuery<StandardExtensionRow>(
                 "SELECT * FROM StandardExtensionRow WHERE AccountReference = ? AND ExternalRecordId = ?;",
-                accountReference.ToString("D"),
-                record.Id) ?? throw new ArchivePackageException(
+                record.GameAccountId.ToString("D"),
+                record.ExternalRecordId) ?? throw new ArchivePackageException(
                     ArchivePackageErrorCode.InvalidReference,
                     "A standard UIGF fact has no matching history extension.");
-            if (!int.TryParse(record.Count, NumberStyles.None, CultureInfo.InvariantCulture,
-                    out int count) || count <= 0 ||
-                !int.TryParse(record.RankType, NumberStyles.None,
-                    CultureInfo.InvariantCulture, out int rank) || rank is < 3 or > 5)
-            {
-                throw new ArchivePackageException(
-                    ArchivePackageErrorCode.InvalidPackage,
-                    "A standard UIGF fact contains an invalid count or rank.");
-            }
             DateTimeOffset occurred = new(
                 new DateTime(extension.OccurredAtUtcTicks, DateTimeKind.Utc));
             occurred = occurred.ToOffset(
@@ -249,21 +240,10 @@ public sealed class SqliteArchiveRestoreInputStager(
                 ArchivePortableJson.Compact) ?? throw new ArchivePackageException(
                     ArchivePackageErrorCode.InvalidPackage,
                     "A standard Gacha extension contains invalid provenance.");
-            var value = new GachaRecord(
-                accountReference,
-                record.Id,
-                record.Name,
-                rank,
-                occurred)
-            {
-                ItemId = record.ItemId,
-                ItemType = record.ItemType,
-                GachaType = record.GachaType,
-                UigfGachaType = record.UigfGachaType,
-                Count = count,
-                Provenance = provenance,
-            };
-            AddGachaRecord(value);
+            if (record.System == GachaSystem.Ode && record.Time.ToUnixTimeSeconds() != occurred.ToUnixTimeSeconds())
+                throw new ArchivePackageException(ArchivePackageErrorCode.InvalidReference,
+                    "The embedded Ode time conflicts with its extension.");
+            AddGachaRecord(record with { Time = occurred, Provenance = provenance });
         }
 
         public void AddCharacterWeaponDataset(ArchiveCharacterWeaponDataset dataset)

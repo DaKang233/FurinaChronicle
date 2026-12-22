@@ -10,6 +10,8 @@ Archive 1.1 增加[札记单行示例](archive-travelers-diary-history-v1.json)�
 
 Archive 1.2 在含有 Starward 月报时使用[札记数据集 1.1](../schemas/archive-travelers-diary-v1.1.schema.json)。[Starward 示例](archive-travelers-diary-starward-history-v1.1.json)沿用相同的明细和原石分布，记录带偏移的导入时间，并将未知的统计日、采集时间、当日及前日金额保留为 `null`。同包中的官方月报仍按原示例写入。
 
+Archive 1.3 使用 [Gacha history 1.1](../schemas/archive-gacha-history-v1.1.schema.json)。[非标准颂愿示例](archive-gacha-history-v1.1.json)中，物品名称未知，保留原始子池、期次、UP 标记和时间偏移。同账号的祈愿 `43` 和颂愿 `ugc:43` 可以同时存在。
+
 ## M01：最小完整逻辑 Archive
 
 内容：

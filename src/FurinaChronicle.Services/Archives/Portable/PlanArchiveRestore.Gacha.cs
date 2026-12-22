@@ -37,6 +37,7 @@ public sealed partial class PlanArchiveRestore
         }
         if (batch.Count > 0) await PlanBatchAsync(batch);
 
+        bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(source.Summary.Manifest.FormatVersion);
         await foreach (GachaRevisionItem revision in source.ReadGachaRevisionsAsync(
             account.SourceAccountReference,
             cancellationToken))
@@ -49,6 +50,16 @@ public sealed partial class PlanArchiveRestore
                     revision.RevisionId,
                     cancellationToken)
                 : null;
+            if (!includesOdes && existing is not null &&
+                GachaSystems.IsOdeId(existing.Value.Reference.ExternalRecordId))
+            {
+                conflicts.Add(new ArchiveRestoreConflict(
+                    ArchiveRestoreConflictCode.RevisionDifference,
+                    "A pre-1.3 Gacha revision conflicts with an existing Ode revision.",
+                    account.SourceArchiveReference, account.SourceAccountReference,
+                    ArchiveRestoreFactKind.GachaRevision, revision.RevisionId.ToString("D")));
+                continue;
+            }
             AddComparison(
                 account,
                 targetArchiveId,

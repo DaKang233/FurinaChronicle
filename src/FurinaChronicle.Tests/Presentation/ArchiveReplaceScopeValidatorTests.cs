@@ -54,6 +54,9 @@ public sealed class ArchiveReplaceScopeValidatorTests
             "settings/portable.v1.json", "checksums.sha256");
         Assert.False(ArchiveDiaryPresentation.IncludesDiary(legacy));
         Assert.Equal(ArchiveDiaryPresentation.LegacyScope, ArchiveDiaryPresentation.DescribePackage(legacy));
+        Assert.Contains("保留本地颂愿记录及其修订", ArchiveDomainPresentation.DescribePackage(legacy));
+        Assert.Contains("缩小替换范围", ArchiveDomainPresentation.DescribeConflict(
+            new(ArchiveRestoreConflictCode.OdeAccountRemoval, "blocked")));
         var conflict = new ArchiveRestoreConflict(ArchiveRestoreConflictCode.CurrentFactDifference,
             "different", ArchiveA, AccountA, ArchiveRestoreFactKind.DiaryMonth, "202601");
         Assert.Contains("2026-01", ArchiveDiaryPresentation.DescribeConflict(conflict));

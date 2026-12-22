@@ -31,6 +31,8 @@ public static class ArchiveRestoreSemanticDigest
         value.ItemType,
         value.GachaType,
         value.UigfGachaType,
+        value.ScheduleId,
+        value.IsUp,
         value.Count,
         value.Provenance,
     });

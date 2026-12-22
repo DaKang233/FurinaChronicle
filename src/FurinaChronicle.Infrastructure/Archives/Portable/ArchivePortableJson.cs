@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
 
@@ -13,6 +14,25 @@ internal static class ArchivePortableJson
     public static JsonSerializerOptions Compact { get; } = Create(false);
 
     public static JsonSerializerOptions Display { get; } = Create(true);
+
+    public static JsonSerializerOptions GachaHistory { get; } = new(Compact)
+    {
+        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers =
+            {
+                type =>
+                {
+                    if (type.Type != typeof(GachaRecord)) return;
+                    // Omit computed projections without dropping immutable provenance fields.
+                    foreach (var property in type.Properties.Where(p => p.Set is null).ToArray())
+                        type.Properties.Remove(property);
+                },
+            },
+        },
+    };
 
     public static JsonSerializerOptions Manifest { get; } = new(Display)
     {

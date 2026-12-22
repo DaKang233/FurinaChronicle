@@ -1,0 +1,28 @@
+{
+  "kind": "nonstandard_current",
+  "account_reference": "10000000-0000-0000-0000-000000000002",
+  "external_record_id": "ugc:43",
+  "reason_codes": ["missing_item_name"],
+  "extension": null,
+  "record": {
+    "game_account_id": "10000000-0000-0000-0000-000000000002",
+    "external_record_id": "ugc:43",
+    "item_name": null,
+    "rank_type": 5,
+    "time": "2026-01-03T19:00:00.1234567+05:45",
+    "item_id": "502",
+    "item_type": "装扮",
+    "gacha_type": "20022",
+    "uigf_gacha_type": "2000",
+    "schedule_id": "53",
+    "is_up": 0,
+    "count": 1,
+    "provenance": {
+      "origin": "unknown",
+      "timestamps": { "observed_at": null, "fetched_at": null, "imported_at": null },
+      "source": null,
+      "acquisition_batch_id": null
+    }
+  },
+  "revision": null
+}

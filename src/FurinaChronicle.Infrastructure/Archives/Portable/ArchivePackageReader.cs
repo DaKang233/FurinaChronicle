@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Archives.Portable;
 
 namespace FurinaChronicle.Infrastructure.Archives.Portable;
@@ -48,6 +49,8 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         ValidateManifest(manifest, entries);
         ArchiveDatasetDescriptor? achievements = ArchiveAchievementCodec.ResolveDataset(manifest);
         ArchiveDatasetDescriptor? diary = ArchiveDiaryCodec.ResolveDataset(manifest);
+        ArchiveDatasetDescriptor history = ArchiveGachaCodec.ResolveDataset(manifest);
+        bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(manifest.FormatVersion);
 
         var diagnostics = new List<ArchiveDiagnostic>();
         foreach (ArchiveDatasetDescriptor dataset in manifest.Datasets)
@@ -109,6 +112,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         GachaHistoryValidation gachaHistory = await ValidateGachaHistoryAsync(
             Require(entries, ArchivePackageWriter.GachaHistoryPath),
             accountReferences,
+            includesOdes,
             contentSink,
             cancellationToken);
         long uigfFacts = 0;
@@ -122,6 +126,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                     Require(entries, path),
                     path,
                     catalog,
+                    includesOdes,
                     contentSink,
                     cancellationToken);
                 uigfFacts += validated.Sequence.Count;
@@ -173,9 +178,6 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             domainFacts += count;
         }
 
-        ArchiveDatasetDescriptor history = manifest.Datasets.Single(item =>
-            item.Format == "furina-archive-gacha-history" &&
-            item.FormatVersion == "1.0");
         ValidateStandardOneToOne(gachaHistory.StandardSequences, uigfSequences);
         RequireCount(history, "current_facts", gachaHistory.Facts);
         RequireCount(history, "revisions", gachaHistory.Revisions);
@@ -425,6 +427,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
     private async Task<GachaHistoryValidation> ValidateGachaHistoryAsync(
         ZipArchiveEntry entry,
         IReadOnlySet<Guid> accountReferences,
+        bool includesOdes,
         IArchivePackageContentSink? contentSink,
         CancellationToken cancellationToken)
     {
@@ -451,7 +454,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             {
                 value = JsonSerializer.Deserialize<ArchiveGachaHistoryLine>(
                     line,
-                    ArchivePortableJson.Compact) ?? throw new JsonException();
+                    ArchivePortableJson.GachaHistory) ?? throw new JsonException();
             }
             catch (JsonException exception)
             {
@@ -468,6 +471,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                     "A Gacha history line has an invalid account or fact reference.",
                     entry.FullName);
             }
+            ArchiveGachaCodec.ValidateSystem(value, includesOdes);
             switch (value.Kind)
             {
                 case "standard_extension" when value.Extension is not null &&
@@ -548,6 +552,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         ZipArchiveEntry entry,
         string path,
         ArchiveCatalog catalog,
+        bool includesOdes,
         IArchivePackageContentSink? contentSink,
         CancellationToken cancellationToken)
     {
@@ -557,8 +562,9 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             .SingleOrDefault(item => item.AccountReference == accountReference)
             ?? throw Error(ArchivePackageErrorCode.InvalidReference,
                 "An embedded UIGF path references an unknown account.", path);
-        ArchiveCatalogRoleIdentity identity = catalog.RoleIdentities.Single(item =>
-            item.RoleIdentityReference == catalogAccount.RoleIdentityReference);
+        ArchiveCatalogRoleIdentity identity = catalog.RoleIdentities.SingleOrDefault(item =>
+            item.RoleIdentityReference == catalogAccount.RoleIdentityReference) ??
+            throw Error(ArchivePackageErrorCode.InvalidReference, "An embedded UIGF account has no role.", path);
 
         await using Stream stream = entry.Open();
         byte[] buffer = new byte[64 * 1024];
@@ -572,22 +578,14 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         string? pendingProperty = null;
         string? version = null;
         string? uid = null;
-        string? recordId = null;
-        string? itemId = null;
-        string? uigfGachaType = null;
-        string? gachaType = null;
-        string? count = null;
-        string? time = null;
-        string? name = null;
-        string? itemType = null;
-        string? rankType = null;
-        int infoDepth = -1;
-        int hk4eDepth = -1;
-        int accountDepth = -1;
-        int listDepth = -1;
-        int recordDepth = -1;
+        var sections = new HashSet<GachaSystem>();
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        GachaSystem? section = null;
+        bool readingInfo = false;
+        bool inList = false;
         int accountCount = 0;
         bool sawList = false;
+        bool sawZeroTimezone = false;
         using var sequence = new SequenceAccumulator();
         try
         {
@@ -604,119 +602,79 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                     state);
                 while (reader.Read())
                 {
-                    switch (reader.TokenType)
+                    if (reader.TokenType == JsonTokenType.PropertyName)
                     {
-                        case JsonTokenType.PropertyName:
-                            pendingProperty = reader.GetString();
+                        pendingProperty = reader.GetString();
+                        continue;
+                    }
+                    string? key = pendingProperty;
+                    pendingProperty = null;
+                    switch (reader.TokenType, reader.CurrentDepth)
+                    {
+                        case (JsonTokenType.StartObject, 1) when key == "info":
+                            readingInfo = true;
                             break;
-                        case JsonTokenType.StartObject:
-                            if (pendingProperty == "info" && infoDepth < 0)
-                                infoDepth = reader.CurrentDepth;
-                            else if (hk4eDepth >= 0 && accountDepth < 0 &&
-                                reader.CurrentDepth == hk4eDepth + 1)
-                            {
-                                accountDepth = reader.CurrentDepth;
-                                accountCount++;
-                            }
-                            else if (listDepth >= 0 && recordDepth < 0 &&
-                                reader.CurrentDepth == listDepth + 1)
-                            {
-                                recordDepth = reader.CurrentDepth;
-                                recordId = null;
-                                itemId = null;
-                                uigfGachaType = null;
-                                gachaType = null;
-                                count = null;
-                                time = null;
-                                name = null;
-                                itemType = null;
-                                rankType = null;
-                            }
-                            pendingProperty = null;
+                        case (JsonTokenType.String, 2) when readingInfo && key == "version":
+                            version = reader.GetString();
                             break;
-                        case JsonTokenType.StartArray:
-                            if (pendingProperty == "hk4e" && hk4eDepth < 0)
-                                hk4eDepth = reader.CurrentDepth;
-                            else if (pendingProperty == "list" && accountDepth >= 0)
-                            {
-                                listDepth = reader.CurrentDepth;
-                                sawList = true;
-                            }
-                            pendingProperty = null;
+                        case (JsonTokenType.EndObject, 1) when readingInfo:
+                            readingInfo = false;
                             break;
-                        case JsonTokenType.String:
-                            if (recordDepth >= 0)
-                            {
-                                if (pendingProperty == "id") recordId = reader.GetString();
-                                else if (pendingProperty == "item_id") itemId = reader.GetString();
-                                else if (pendingProperty == "uigf_gacha_type")
-                                    uigfGachaType = reader.GetString();
-                                else if (pendingProperty == "gacha_type")
-                                    gachaType = reader.GetString();
-                                else if (pendingProperty == "count")
-                                    count = reader.GetString();
-                                else if (pendingProperty == "time")
-                                    time = reader.GetString();
-                                else if (pendingProperty == "name")
-                                    name = reader.GetString();
-                                else if (pendingProperty == "item_type")
-                                    itemType = reader.GetString();
-                                else if (pendingProperty == "rank_type")
-                                    rankType = reader.GetString();
-                            }
-                            else if (accountDepth >= 0 && pendingProperty == "uid")
-                                uid = reader.GetString();
-                            else if (infoDepth >= 0 && pendingProperty == "version")
-                                version = reader.GetString();
-                            pendingProperty = null;
+                        case (JsonTokenType.StartArray, 1) when key is "hk4e" or "hk4e_ugc":
+                            section = key == "hk4e" ? GachaSystem.Prayer : GachaSystem.Ode;
+                            if (section == GachaSystem.Ode && !includesOdes)
+                                throw Error(ArchivePackageErrorCode.UnsupportedVersion,
+                                    "This Archive version cannot contain an Ode list.", path);
+                            if (!sections.Add(section.Value)) throw new JsonException("Duplicate UIGF section.");
+                            accountCount = 0;
                             break;
-                        case JsonTokenType.EndObject:
-                            if (reader.CurrentDepth == recordDepth)
-                            {
-                                if (string.IsNullOrWhiteSpace(recordId) ||
-                                    string.IsNullOrWhiteSpace(itemId))
-                                {
-                                    throw new JsonException(
-                                        "A UIGF record is missing id or item_id.");
-                                }
-                                sequence.Append(recordId);
-                                contentSink?.AddUigfRecord(
-                                    accountReference,
-                                    new ArchiveUigfRecord(
-                                        uigfGachaType ?? string.Empty,
-                                        gachaType ?? string.Empty,
-                                        itemId,
-                                        count ?? string.Empty,
-                                        time ?? string.Empty,
-                                        name ?? string.Empty,
-                                        itemType ?? string.Empty,
-                                        rankType ?? string.Empty,
-                                        recordId));
-                                if (sequence.Count > limits.MaximumGachaFactCount)
-                                {
-                                    throw Error(
-                                        ArchivePackageErrorCode.ResourceLimitExceeded,
-                                        "The embedded UIGF record count exceeds the limit.",
-                                        path);
-                                }
-                                recordDepth = -1;
-                            }
-                            else if (reader.CurrentDepth == accountDepth)
-                                accountDepth = -1;
-                            else if (reader.CurrentDepth == infoDepth)
-                                infoDepth = -1;
-                            pendingProperty = null;
+                        case (JsonTokenType.StartObject, 2) when section != null:
+                            accountCount++;
+                            uid = null;
+                            sawList = false;
+                            sawZeroTimezone = false;
                             break;
-                        case JsonTokenType.EndArray:
-                            if (reader.CurrentDepth == listDepth) listDepth = -1;
-                            else if (reader.CurrentDepth == hk4eDepth) hk4eDepth = -1;
-                            pendingProperty = null;
+                        case (JsonTokenType.String, 3) when section != null && key == "uid" && uid == null:
+                            uid = reader.GetString();
+                            break;
+                        case (JsonTokenType.Number, 3) when section != null && key == "timezone" && !sawZeroTimezone:
+                            sawZeroTimezone = reader.TryGetInt32(out int offset) && offset == 0;
+                            break;
+                        case (JsonTokenType.StartArray, 3) when section != null && key == "list" && !sawList:
+                            inList = sawList = true;
+                            break;
+                        case (JsonTokenType.StartObject, 4) when inList:
+                            fields.Clear();
+                            break;
+                        case (JsonTokenType.String, 5) when inList && key != null:
+                            if (fields.Count >= 9 || !fields.TryAdd(key, reader.GetString()!))
+                                throw new JsonException("Unexpected or duplicate embedded UIGF field.");
+                            break;
+                        case (JsonTokenType.EndObject, 4) when inList && section is GachaSystem system:
+                            GachaRecord record = ArchiveGachaCodec.ReadStandard(accountReference, system, fields);
+                            sequence.Append(record.ExternalRecordId);
+                            if (sequence.Count > limits.MaximumGachaFactCount)
+                                throw Error(ArchivePackageErrorCode.ResourceLimitExceeded,
+                                    "The embedded UIGF record count exceeds the limit.", path);
+                            contentSink?.AddUigfRecord(record);
+                            break;
+                        case (JsonTokenType.EndArray, 3) when inList:
+                            inList = false;
+                            break;
+                        case (JsonTokenType.EndObject, 2) when section != null:
+                            if (!sawList || !sawZeroTimezone || uid != identity.NaturalIdentity.Uid)
+                                throw Error(ArchivePackageErrorCode.InvalidReference,
+                                    "The embedded UIGF identity or list conflicts with the catalog.", path);
+                            break;
+                        case (JsonTokenType.EndArray, 1) when section != null:
+                            if (accountCount != 1)
+                                throw Error(ArchivePackageErrorCode.InvalidReference,
+                                    "An embedded UIGF section must contain exactly one account.", path);
+                            section = null;
                             break;
                         default:
-                            if (reader.TokenType is JsonTokenType.Number or
-                                JsonTokenType.True or JsonTokenType.False or
-                                JsonTokenType.Null)
-                                pendingProperty = null;
+                            if (section != null || key is "hk4e" or "hk4e_ugc")
+                                throw new JsonException("Unexpected embedded UIGF structure.");
                             break;
                     }
                 }
@@ -749,8 +707,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
                 exception);
         }
 
-        if (version != "v4.2" || accountCount != 1 || !sawList ||
-            uid != identity.NaturalIdentity.Uid)
+        if (version != "v4.2" || !sections.Contains(GachaSystem.Prayer))
         {
             throw Error(ArchivePackageErrorCode.InvalidReference,
                 "The embedded UIGF identity or structure conflicts with the catalog.",
@@ -1043,6 +1000,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
     {
         private readonly IncrementalHash hash =
             IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        private IncrementalHash? odeHash;
         private bool completed;
 
         public long Count { get; private set; }
@@ -1053,8 +1011,13 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             byte[] bytes = Encoding.UTF8.GetBytes(key);
             Span<byte> length = stackalloc byte[sizeof(int)];
             BitConverter.TryWriteBytes(length, bytes.Length);
-            hash.AppendData(length);
-            hash.AppendData(bytes);
+            // History can be interleaved by time. UIGF groups by system, so
+            // compare order within each section without buffering all IDs.
+            IncrementalHash target = GachaSystems.IsOdeId(key)
+                ? odeHash ??= IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
+                : hash;
+            target.AppendData(length);
+            target.AppendData(bytes);
             Count++;
         }
 
@@ -1062,6 +1025,11 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
         {
             if (completed) throw new InvalidOperationException();
             completed = true;
+            if (odeHash is not null)
+            {
+                hash.AppendData(odeHash.GetHashAndReset());
+                odeHash.Dispose();
+            }
             byte[] result = hash.GetHashAndReset();
             hash.Dispose();
             return new SequenceSummary(Count, result);
@@ -1072,6 +1040,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             if (!completed)
             {
                 hash.Dispose();
+                odeHash?.Dispose();
                 completed = true;
             }
         }

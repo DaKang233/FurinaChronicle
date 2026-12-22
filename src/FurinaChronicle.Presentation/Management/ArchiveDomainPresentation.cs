@@ -15,6 +15,8 @@ public static class ArchiveDomainPresentation
     public static string DescribePackage(ArchiveManifest manifest)
     {
         string diary = ArchiveDiaryPresentation.DescribePackage(manifest);
+        if (!ArchiveVersionDispatcher.IncludesOdes(manifest.FormatVersion))
+            diary += Environment.NewLine + "此版本备份未包含颂愿，恢复时保留本地颂愿记录及其修订。";
         if (!IncludesAchievements(manifest)) return diary + Environment.NewLine + LegacyAchievements;
         long count = manifest.Datasets.Single(d => d.DatasetReference == "achievements").RecordCounts["records"];
         return diary + Environment.NewLine + $"成就记录共 {count:N0} 条。";
@@ -22,6 +24,8 @@ public static class ArchiveDomainPresentation
 
     public static string? DescribeConflict(ArchiveRestoreConflict conflict) => conflict switch
     {
+        { Code: ArchiveRestoreConflictCode.OdeAccountRemoval } =>
+            "此备份未包含颂愿。整档替换会删除保有颂愿记录或修订的账号，请改用合并或缩小替换范围。",
         { Code: ArchiveRestoreConflictCode.AchievementAccountRemoval } =>
             "此备份未包含成就。整档替换会删除保有成就的账号，请改用合并或缩小替换范围。",
         { FactKind: ArchiveRestoreFactKind.Achievement, Code: ArchiveRestoreConflictCode.CurrentFactDifference } =>

@@ -66,7 +66,7 @@ public sealed partial class ArchivePackageCodecTests
             ArchiveRestoreSemanticDigest.ForDiaryMonth(DiaryFixture()));
         using var stream = await WriteDiaryAsync(DiaryFixture());
         ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
-        Assert.Equal("1.2", summary.Manifest.FormatVersion);
+        Assert.Equal("1.3", summary.Manifest.FormatVersion);
         ArchiveDatasetDescriptor descriptor = Assert.Single(summary.Manifest.Datasets,
             dataset => dataset.Format == "furina-travelers-diary");
         Assert.True(descriptor.Required);
@@ -97,7 +97,7 @@ public sealed partial class ArchivePackageCodecTests
         var month = StarwardFixture();
         using var stream = await WriteDiaryAsync(month);
         ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
-        Assert.Equal("1.2", summary.Manifest.FormatVersion);
+        Assert.Equal("1.3", summary.Manifest.FormatVersion);
         var descriptor = Assert.Single(summary.Manifest.Datasets, d => d.Kind == "travelers-diary");
         Assert.True(descriptor.Required);
         Assert.Equal("1.1", descriptor.FormatVersion);
@@ -256,6 +256,8 @@ public sealed partial class ArchivePackageCodecTests
         var manifest = JsonNode.Parse(files["manifest.json"])!;
         var datasets = manifest["datasets"]!.AsArray();
         JsonNode descriptor = datasets.Single(d => d!["kind"]!.GetValue<string>() == "travelers-diary")!;
+        if (damage is "legacy" or "archive-11")
+            datasets.Single(d => d!["kind"]!.GetValue<string>() == "gacha-history")!["format_version"] = "1.0";
         if (damage is "legacy" or "missing")
         {
             if (damage == "legacy")
@@ -274,7 +276,7 @@ public sealed partial class ArchivePackageCodecTests
             switch (damage)
             {
                 case "old-with-diary": manifest["format_version"] = "1.0"; break;
-                case "future-format": manifest["format_version"] = "1.3"; break;
+                case "future-format": manifest["format_version"] = "1.4"; break;
                 case "future-dataset": descriptor["format_version"] = "2.0"; break;
                 case "archive-11":
                     manifest["format_version"] = "1.1";

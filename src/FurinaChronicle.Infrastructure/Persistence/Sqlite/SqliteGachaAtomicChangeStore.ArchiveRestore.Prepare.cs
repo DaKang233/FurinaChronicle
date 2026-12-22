@@ -28,6 +28,29 @@ public sealed partial class SqliteGachaAtomicChangeStore
         PreparedArchiveParents parents = PrepareArchiveParents(
             connection,
             request);
+        bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(request.Package.Summary.Manifest.FormatVersion);
+        if (!includesOdes)
+        {
+            if (request.Plan.Removals.Any(r => r.Kind == ArchiveRestoreFactKind.GachaCurrent &&
+                    GachaSystems.IsOdeId(r.StableReference)) ||
+                materialized.Any(f => f.Value switch
+                {
+                    GachaRecord current => GachaSystems.IsOdeId(current.ExternalRecordId),
+                    GachaRevisionItem revision => GachaSystems.IsOdeId(revision.Reference.ExternalRecordId),
+                    _ => false,
+                }))
+                throw new ArchiveRestoreApplyConflictException("The legacy Archive does not cover Odes.");
+            // A parent deletion also removes history, even if the current record no longer exists.
+            foreach (var removal in request.Plan.AccountRemovals)
+            {
+                string id = removal.TargetAccountId.ToString("D");
+                if (connection.ExecuteScalar<int>("""
+                    SELECT EXISTS(SELECT 1 FROM GachaRecords WHERE GameAccountId = ? AND ExternalRecordId GLOB 'ugc:*')
+                        OR EXISTS(SELECT 1 FROM GachaRevisions WHERE GameAccountId = ? AND ExternalRecordId GLOB 'ugc:*');
+                    """, id, id) != 0)
+                    throw new ArchiveRestoreApplyConflictException("Cannot remove an account containing unselected Odes.");
+            }
+        }
         var achievements = PrepareArchiveAchievements(connection, request, parents, materialized);
         var diary = PrepareArchiveDiary(connection, request, parents, materialized);
         var gacha = new List<PreparedMutation>();
@@ -152,7 +175,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 manuals,
                 challenges);
         }
-        ValidateArchiveRevisionRemovals(connection, revisionRemovals);
+        ValidateArchiveRevisionRemovals(connection, revisionRemovals, includesOdes);
         ValidateArchiveSourceRevisions(connection, revisions);
         ArchiveRestoreTombstoneHit[] tombstones = request.Plan.Tombstones
             .DistinctBy(item => (item.TombstoneKey, item.TombstoneVersion))
@@ -536,7 +559,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
 
     private static void ValidateArchiveRevisionRemovals(
         SQLiteConnection connection,
-        IEnumerable<PreparedArchiveRevisionRemoval> removals)
+        IEnumerable<PreparedArchiveRevisionRemoval> removals,
+        bool includesOdes)
     {
         foreach (PreparedArchiveRevisionRemoval removal in removals.Distinct())
         {
@@ -544,9 +568,11 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 ArchiveRestoreFactKind.GachaRevision
                     ? "GachaRevisions"
                     : "ArchiveDomainRevisions";
+            string coverage = !includesOdes && removal.Kind == ArchiveRestoreFactKind.GachaRevision
+                ? " AND ExternalRecordId NOT GLOB 'ugc:*'" : "";
             if (connection.ExecuteScalar<int>(
                     $"SELECT COUNT(*) FROM {table} " +
-                    "WHERE RevisionId = ? AND GameAccountId = ?;",
+                    $"WHERE RevisionId = ? AND GameAccountId = ?{coverage};",
                     removal.StableReference,
                     removal.TargetAccountId.ToString("D")) != 1)
             {

@@ -37,7 +37,7 @@ internal static class ArchiveDiaryCodec
             throw Invalid("This Archive must declare exactly one diary dataset.");
         ArchiveDatasetDescriptor dataset = candidates[0];
         if (dataset.FormatVersion != "1.0" &&
-            !(manifest.FormatVersion == "1.2" && dataset.FormatVersion == "1.1"))
+            !(manifest.FormatVersion is "1.2" or "1.3" && dataset.FormatVersion == "1.1"))
             throw Error(ArchivePackageErrorCode.UnsupportedVersion, "The diary dataset version is unsupported.");
         if (dataset.DatasetReference != Kind || dataset.Kind != Kind || dataset.Format != Format ||
             !dataset.Required || dataset.Paths is not [Path] || dataset.RecordCounts.Count != 2 ||

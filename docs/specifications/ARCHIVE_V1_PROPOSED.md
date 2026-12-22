@@ -4,7 +4,7 @@
 
 格式标识：`furina-archive`
 
-当前写入 1.2，可读取 1.0、1.1 和 1.2。成就扩展见 [ADR 0036](../decisions/0036-achievement-archive.md)。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
+当前写入 1.3，可读取 1.0、1.1、1.2 和 1.3。颂愿扩展见 [ADR 0038](../decisions/0038-genshin-odes.md)。成就扩展见 [ADR 0036](../decisions/0036-achievement-archive.md)。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
 ## 用途
 
@@ -20,7 +20,7 @@ Archive v1 在 Windows 与 Android 之间迁移已支持领域的逻辑事实和
 - `checksums.sha256` 按路径 Ordinal 升序列出除自身外的每个条目，格式为小写十六进制 SHA-256、两个空格和路径，以 LF 结尾。
 - 校验和只用于损坏检测，不证明作者、可信来源或文件新旧。
 
-1.2 布局
+1.3 布局
 
 ```text
 manifest.json
@@ -44,7 +44,7 @@ Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目�
 ```json
 {
   "format": "furina-archive",
-  "format_version": "1.2",
+  "format_version": "1.3",
   "generated_at": "2026-10-23T12:00:00+00:00",
   "generator": {
     "app": "FurinaChronicle",
@@ -79,7 +79,7 @@ Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目�
       "dataset_reference": "gacha-history",
       "kind": "gacha-history",
       "format": "furina-archive-gacha-history",
-      "format_version": "1.0",
+      "format_version": "1.1",
       "required": true,
       "paths": ["datasets/gacha/history.v1.ndjson"],
       "record_counts": {
@@ -175,6 +175,10 @@ Catalog 是父对象和包内引用的唯一真相：
 
 `history.v1.ndjson` 中的 `standard_extension` 与其使用 `account_ref + external_record_id` 一一关联，保存原始时间和来源；它不是第二条事实。
 
+Archive 1.3 固定配套 Gacha history 1.1。祈愿写入 `hk4e`，同一账号有可标准化的颂愿时另写 `hk4e_ugc`。两区段分别按同一账号内的标准扩展顺序关联，各自校验 UID。颂愿在标准载荷内使用原始数字 ID、`op_gacha_type`、`schedule_id` 和可选的 `is_up`。对应历史行的 `external_record_id` 为 `ugc:` 加原始 ID，祈愿键保持原样。同号记录可以共存。
+
+未解析账号或缺少标准必填名称等字段的颂愿走 `nonstandard_current`。此类记录以及修订的 before、after 保存 `gacha_type` 原始子池、`uigf_gacha_type` 归一池、`schedule_id` 和可空整数 `is_up`。见[历史行 Schema](schemas/archive-gacha-history-v1.1.schema.json)和[合成示例](examples/archive-gacha-history-v1.1.json)。
+
 ### 不完整当前事实
 
 ```json
@@ -217,8 +221,8 @@ Archive 1.2 的成就数据集覆盖所选档案中的全部已保存记录。�
 
 | Archive 版本 | 所选档案中的札记 | 数据集版本 | 单行示例 |
 |---|---|---|---|
-| 1.1、1.2 | 无记录或仅有官方月报 | [1.0](schemas/archive-travelers-diary-v1.schema.json) | [官方月报](examples/archive-travelers-diary-history-v1.json) |
-| 1.2 | 至少一份 Starward 月报，可与官方月报混合 | [1.1](schemas/archive-travelers-diary-v1.1.schema.json) | [Starward 月报](examples/archive-travelers-diary-starward-history-v1.1.json) |
+| 1.1、1.2、1.3 | 无记录或仅有官方月报 | [1.0](schemas/archive-travelers-diary-v1.schema.json) | [官方月报](examples/archive-travelers-diary-history-v1.json) |
+| 1.2、1.3 | 至少一份 Starward 月报，可与官方月报混合 | [1.1](schemas/archive-travelers-diary-v1.1.schema.json) | [Starward 月报](examples/archive-travelers-diary-starward-history-v1.1.json) |
 
 读取时拒绝不符合上表的版本组合和未知的必需版本。迁移旧包时，沿用官方月报原有的字段、观察语义及语义摘要。详见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
 
@@ -305,7 +309,8 @@ Validate requested scope
 
 ## 版本派发
 
-- Archive Reader 仅接受精确版本 1.0、1.1 和 1.2，未知版本在载荷读取和数据库写入前拒绝。
+- Archive Reader 仅接受精确版本 1.0、1.1、1.2 和 1.3，未知版本在载荷读取和数据库写入前拒绝。
+- `ArchiveVersionDispatcher.IncludesOdes` 将 1.0～1.2 的 Gacha history 1.0 迁移为只覆盖祈愿的暂存视图，旧记录的期次和 UP 字段缺省为 null。拒绝不匹配的历史版本或在旧版中夹带颂愿。旧包的替换边界见[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
 - Dataset 各自派发版本；未知必需 Dataset 拒绝。
 - 未知可选 Dataset 经完整路径／长度／哈希检查后报告 `UnsupportedOptionalDataset`，默认不进入恢复。
 - `ArchiveVersionDispatcher.IncludesTravelersDiary` 与 `ArchiveDiaryCodec.ResolveDataset` 将 1.0 派发到无札记覆盖的暂存视图。ArchiveVersionDispatcher.IncludesAchievements 与 ArchiveAchievementCodec.ResolveDataset 将 1.0 和 1.1 派发到无成就覆盖的暂存视图。已支持的其他数据集仍按原子版本读取，旧包不作原地改写。

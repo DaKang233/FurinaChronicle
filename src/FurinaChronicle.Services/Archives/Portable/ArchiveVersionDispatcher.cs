@@ -21,7 +21,7 @@ public static class ArchiveVersionDispatcher
                 innerException: exception);
         }
 
-        if (version is not ("1.0" or "1.1" or "1.2"))
+        if (version is not ("1.0" or "1.1" or "1.2" or "1.3"))
         {
             throw new ArchivePackageException(
                 ArchivePackageErrorCode.UnsupportedVersion,
@@ -39,6 +39,12 @@ public static class ArchiveVersionDispatcher
     public static bool IncludesAchievements(string version) =>
         RequireSupportedArchive(version).Minor >= 2;
 
+    public static bool IncludesOdes(string version) =>
+        RequireSupportedArchive(version).Minor >= 3;
+
+    public static string GachaHistoryVersion(string archiveVersion) =>
+        IncludesOdes(archiveVersion) ? "1.1" : "1.0";
+
     public static bool IsKnownDataset(
         string format,
         string version) =>
@@ -46,7 +52,7 @@ public static class ArchiveVersionDispatcher
         {
             ("furina-archive-catalog", "1.0") => true,
             ("uigf", "v4.2") => true,
-            ("furina-archive-gacha-history", "1.0") => true,
+            ("furina-archive-gacha-history", "1.0" or "1.1") => true,
             ("furina-achievements", "1.0") => true,
             ("furina-travelers-diary", "1.0" or "1.1") => true,
             ("furina-domain-history", "1.0" or "1.1" or "1.2" or "1.3" or "1.4" or "1.5" or "1.6") => true,

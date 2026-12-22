@@ -47,17 +47,6 @@ internal sealed record ArchiveGachaStandardExtension(
     int OccurredAtOffsetMinutes,
     RecordProvenance Provenance);
 
-internal sealed record ArchiveUigfRecord(
-    string UigfGachaType,
-    string GachaType,
-    string ItemId,
-    string Count,
-    string Time,
-    string Name,
-    string ItemType,
-    string RankType,
-    string Id);
-
 internal sealed record ArchiveGachaRevision(
     Guid RevisionReference,
     EntityChangeKind ChangeKind,
@@ -105,7 +94,7 @@ internal interface IArchivePackageContentSink
         string externalRecordId,
         ArchiveGachaRevision revision);
 
-    void AddUigfRecord(Guid accountReference, ArchiveUigfRecord record);
+    void AddUigfRecord(GachaRecord record);
 
     void AddCharacterWeaponDataset(ArchiveCharacterWeaponDataset dataset);
 

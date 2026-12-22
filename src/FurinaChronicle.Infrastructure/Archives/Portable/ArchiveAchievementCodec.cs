@@ -30,7 +30,7 @@ internal static class ArchiveAchievementCodec
             return null;
         }
         if (candidates.Length != 1)
-            throw Invalid("Archive 1.2 must declare exactly one achievements dataset.");
+            throw Invalid("Archive 1.2 and later must declare exactly one achievements dataset.");
         ArchiveDatasetDescriptor dataset = candidates[0];
         if (dataset.FormatVersion != "1.0")
             throw Error(ArchivePackageErrorCode.UnsupportedVersion, "Unsupported achievements dataset version.");

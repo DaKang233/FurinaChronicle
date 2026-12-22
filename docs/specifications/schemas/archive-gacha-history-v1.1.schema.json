@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Furina Archive Gacha history 1.1 NDJSON line",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "account_reference", "external_record_id", "reason_codes", "extension", "record", "revision"],
+  "properties": {
+    "kind": { "enum": ["standard_extension", "nonstandard_current", "revision"] },
+    "account_reference": { "$ref": "#/$defs/uuid" },
+    "external_record_id": { "$ref": "#/$defs/id" },
+    "reason_codes": { "type": ["array", "null"], "minItems": 1, "items": { "type": "string" } },
+    "extension": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/extension" }] },
+    "record": { "$ref": "#/$defs/recordOrNull" },
+    "revision": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/revision" }] }
+  },
+  "oneOf": [
+    { "properties": { "kind": { "const": "standard_extension" }, "reason_codes": { "type": "null" }, "extension": { "type": "object" }, "record": { "type": "null" }, "revision": { "type": "null" } } },
+    { "properties": { "kind": { "const": "nonstandard_current" }, "reason_codes": { "type": "array" }, "extension": { "type": "null" }, "record": { "type": "object" }, "revision": { "type": "null" } } },
+    { "properties": { "kind": { "const": "revision" }, "reason_codes": { "type": "null" }, "extension": { "type": "null" }, "record": { "type": "null" }, "revision": { "type": "object" } } }
+  ],
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "id": { "type": "string", "minLength": 1, "pattern": "^(?:ugc:[0-9]+|(?!ugc:).+)$" },
+    "text": { "type": ["string", "null"] },
+    "time": { "type": ["string", "null"], "format": "date-time" },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "timestamps", "source", "acquisition_batch_id"],
+      "properties": {
+        "origin": { "enum": ["unknown", "official_api", "standard_import", "furina_import", "local_observation", "local_collector", "user_entered", "derived"] },
+        "timestamps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["observed_at", "fetched_at", "imported_at"],
+          "properties": {
+            "observed_at": { "$ref": "#/$defs/time" },
+            "fetched_at": { "$ref": "#/$defs/time" },
+            "imported_at": { "$ref": "#/$defs/time" }
+          }
+        },
+        "source": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["provider", "source_record_id", "source_snapshot_id"],
+          "properties": {
+            "provider": { "$ref": "#/$defs/text" },
+            "source_record_id": { "$ref": "#/$defs/text" },
+            "source_snapshot_id": { "$ref": "#/$defs/text" }
+          }
+        },
+        "acquisition_batch_id": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["occurred_at_utc_ticks", "occurred_at_offset_minutes", "provenance"],
+      "properties": {
+        "occurred_at_utc_ticks": { "type": "integer", "minimum": 0, "maximum": 3155378975999999999 },
+        "occurred_at_offset_minutes": { "type": "integer", "minimum": -840, "maximum": 840 },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      }
+    },
+    "recordOrNull": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["game_account_id", "external_record_id", "item_name", "rank_type", "time", "item_id", "item_type", "gacha_type", "uigf_gacha_type", "schedule_id", "is_up", "count", "provenance"],
+      "properties": {
+        "game_account_id": { "$ref": "#/$defs/uuid" },
+        "external_record_id": { "$ref": "#/$defs/id" },
+        "item_name": { "$ref": "#/$defs/text" },
+        "rank_type": { "type": ["integer", "null"] },
+        "time": { "type": "string", "format": "date-time" },
+        "item_id": { "$ref": "#/$defs/text" },
+        "item_type": { "$ref": "#/$defs/text" },
+        "gacha_type": { "$ref": "#/$defs/text" },
+        "uigf_gacha_type": { "$ref": "#/$defs/text" },
+        "schedule_id": { "$ref": "#/$defs/text" },
+        "is_up": { "enum": [null, 0, 1] },
+        "count": { "type": "integer" },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "if": { "type": "object", "properties": { "external_record_id": { "pattern": "^ugc:" } } },
+      "then": {
+        "properties": {
+          "schedule_id": { "type": "string", "pattern": "^[0-9]+$" },
+          "item_id": { "type": "string", "pattern": "^[0-9]+$" },
+          "count": { "const": 1 }
+        },
+        "oneOf": [
+          { "properties": { "gacha_type": { "const": "1000" }, "uigf_gacha_type": { "const": "1000" }, "rank_type": { "enum": [2, 3, 4] } } },
+          { "properties": { "gacha_type": { "enum": ["2000", "20011", "20012", "20021", "20022"] }, "uigf_gacha_type": { "const": "2000" }, "rank_type": { "enum": [3, 4, 5] } } }
+        ]
+      },
+      "else": { "properties": { "schedule_id": { "type": "null" }, "is_up": { "type": "null" } } }
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision_reference", "change_kind", "before_version", "after_version", "before", "after", "created_at"],
+      "properties": {
+        "revision_reference": { "$ref": "#/$defs/uuid" },
+        "change_kind": { "enum": ["insert", "update", "delete"] },
+        "before_version": { "type": ["integer", "null"], "minimum": 1 },
+        "after_version": { "type": ["integer", "null"], "minimum": 1 },
+        "before": { "$ref": "#/$defs/recordOrNull" },
+        "after": { "$ref": "#/$defs/recordOrNull" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

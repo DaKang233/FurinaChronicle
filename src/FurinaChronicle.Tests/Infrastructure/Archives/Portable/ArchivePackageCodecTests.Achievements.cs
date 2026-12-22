@@ -48,7 +48,7 @@ public sealed partial class ArchivePackageCodecTests
     {
         using var empty = await WriteAchievementsAsync();
         var summary = await new ArchivePackageReader().ReadAndValidateAsync(empty);
-        Assert.Equal("1.2", summary.Manifest.FormatVersion);
+        Assert.Equal("1.3", summary.Manifest.FormatVersion);
         ArchiveDatasetDescriptor descriptor = Assert.Single(summary.Manifest.Datasets,
             dataset => dataset.Format == "furina-achievements");
         Assert.True(descriptor.Required);
@@ -99,6 +99,7 @@ public sealed partial class ArchivePackageCodecTests
         var manifest = JsonNode.Parse(files["manifest.json"])!;
         var datasets = manifest["datasets"]!.AsArray();
         manifest["format_version"] = "1.1";
+        datasets.Single(d => d!["kind"]!.GetValue<string>() == "gacha-history")!["format_version"] = "1.0";
         datasets.Remove(datasets.Single(d => d!["kind"]!.GetValue<string>() == "achievements"));
         files.Remove(AchievementPath);
         using var legacy = RepackageFixture(files, manifest.ToJsonString());

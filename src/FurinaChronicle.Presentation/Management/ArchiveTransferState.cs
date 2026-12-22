@@ -928,6 +928,7 @@ public sealed class ArchiveTransferState(
         ArchiveRestoreConflictCode.SettingsConflict => "设置冲突",
         ArchiveRestoreConflictCode.UnsupportedPartialRestore => "不支持的部分恢复",
         ArchiveRestoreConflictCode.AchievementAccountRemoval => "成就记录保护",
+        ArchiveRestoreConflictCode.OdeAccountRemoval => "颂愿记录保护",
         ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval => "旅行者札记保护",
         _ => code.ToString()
     };
