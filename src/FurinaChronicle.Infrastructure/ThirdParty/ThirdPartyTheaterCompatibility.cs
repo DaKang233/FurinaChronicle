@@ -69,9 +69,11 @@ internal static class ThirdPartyTheaterCompatibility
     {
         long start = Number(schedule["start_time"]);
         long end = Number(schedule["end_time"]);
-        return Number(schedule["schedule_id"]) is >= 1 and <= 17 && start > 0 &&
-            end > start && end < LatestLunarStart;
+        return IsBeforeLunarMode(Number(schedule["schedule_id"]), start, end);
     }
+
+    internal static bool IsBeforeLunarMode(long season, long start, long end) =>
+        season is >= 1 and <= 17 && start > 0 && end > start && end < LatestLunarStart;
 
     private static long Number(JsonNode? value) => value is JsonValue scalar &&
         long.TryParse(scalar.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;

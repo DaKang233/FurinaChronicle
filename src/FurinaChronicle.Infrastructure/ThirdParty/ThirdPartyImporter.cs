@@ -182,6 +182,7 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
         var bySeason = saved.ToLookup(x => (x.Mode, x.SeasonId));
         var incoming = new List<ChallengeObservation>();
         var disputed = new List<string>();
+        int equivalent = 0, covered = 0;
         int conflicts = 0, duplicates = 0;
         foreach (var group in mapping.Group.Challenges.GroupBy(x => (x.Mode, x.SeasonId)))
         {
@@ -203,8 +204,21 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
             var known = bySeason[group.Key].Where(ChallengeSeasonCoverage.IsComplete).ToArray();
             if (known.Length > 0)
             {
-                if (known.Any(x => Digest(x) == Digest(item))) duplicates++;
-                else { conflicts++; disputed.Add(season); }
+                var fingerprint = Digest(item);
+                if (known.Any(x => Digest(x) == fingerprint)) duplicates++;
+                else
+                {
+                    // A single saved snapshot must account for the entire incoming result.
+                    var comparison = known.Select(x => CompareTheater(x, item)).Max();
+                    if (comparison == TheaterMatch.Equivalent) { duplicates++; equivalent++; }
+                    else if (comparison == TheaterMatch.Covered) { duplicates++; covered++; }
+                    else
+                    {
+                        conflicts++;
+                        string why = known.Length == 1 ? ExplainDifference(known[0], item) : "存在多份不同的本地战绩";
+                        disputed.Add($"{season}（{why}）");
+                    }
+                }
                 continue;
             }
             var origin = item.Provenance;
@@ -215,8 +229,12 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
         }
         var detail = $"深渊 {incoming.Count(x => x.Mode == ChallengeMode.SpiralAbyss)}，" +
             $"剧诗 {incoming.Count(x => x.Mode == ChallengeMode.ImaginariumTheater)}，" +
-            $"幽境 {incoming.Count(x => x.Mode == ChallengeMode.StygianOnslaught)}" +
-            ConflictHint("挑战期次", disputed);
+            $"幽境 {incoming.Count(x => x.Mode == ChallengeMode.StygianOnslaught)}";
+        if (equivalent + covered > 0)
+            detail += $"\n重复中有 {equivalent} 期仅旧版标志或空链接写法不同，{covered} 期本地另有祝福说明链接。";
+        if (disputed.Count > 0)
+            detail += "\n以下期次保留本地记录，数值按本地 → 来源列出。\n" +
+                string.Join("\n", disputed);
         return new(mapping, incoming.Count, duplicates, conflicts, detail, async ct =>
         {
             var now = DateTimeOffset.UtcNow;
@@ -227,11 +245,12 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
         });
     }
 
-    private static string Digest(ChallengeObservation item) => ArchiveRestoreSemanticDigest.ForChallenge(
-        Map(item, item.GameAccountId, default, RecordProvenance.Unknown));
+    private static string Digest(ChallengeObservation item, IEnumerable<ChallengeStageResult>? stages = null) =>
+        ArchiveRestoreSemanticDigest.ForChallenge(Map(item, item.GameAccountId, default, RecordProvenance.Unknown, stages));
 
     private static ChallengeObservation Map(ChallengeObservation row, Guid account, ChallengeObservationId id,
-        RecordProvenance provenance) => new(id, account, row.Mode, row.SeasonId, row.PeriodStart, row.PeriodEnd,
-            row.Completeness, row.SpiralAbyssFloors, provenance, row.Stages, row.Difficulty, row.MedalCount,
+        RecordProvenance provenance, IEnumerable<ChallengeStageResult>? stages = null) =>
+        new(id, account, row.Mode, row.SeasonId, row.PeriodStart, row.PeriodEnd,
+            row.Completeness, row.SpiralAbyssFloors, provenance, stages ?? row.Stages, row.Difficulty, row.MedalCount,
             row.SpiralAbyssStatistics, row.TheaterStatistics, row.StygianStatistics, row.MultiplayerStages);
 }
