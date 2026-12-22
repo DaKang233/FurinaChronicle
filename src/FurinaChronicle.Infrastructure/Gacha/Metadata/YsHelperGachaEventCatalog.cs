@@ -182,10 +182,11 @@ public sealed partial class YsHelperGachaEventCatalog :
     {
         try
         {
-            YsHelperResponse? response = JsonSerializer.Deserialize<YsHelperResponse>(
-                bytes);
+            YsHelperResponse? response = JsonSerializer.Deserialize(
+                bytes, YsHelperJson.Default.YsHelperResponse);
             if (response is null || response.Code != 200 ||
-                (response.Characters.Count == 0 && response.Weapons.Count == 0))
+                (response.Characters.Count == 0 && response.Weapons.Count == 0) ||
+                response.Characters.Any(entry => entry is null) || response.Weapons.Any(entry => entry is null))
             {
                 return null;
             }
@@ -597,37 +598,42 @@ public sealed partial class YsHelperGachaEventCatalog :
         GachaPoolGroup PoolGroup,
         int GachaType);
 
+    [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata, RespectNullableAnnotations = true)]
+    [JsonSerializable(typeof(YsHelperResponse))]
+    private sealed partial class YsHelperJson : JsonSerializerContext;
+
+    // Keep the DTOs parameterless so omitted JSON fields retain their collection initializers.
     private sealed class YsHelperResponse
     {
         [JsonPropertyName("code")]
-        public int Code { get; init; }
+        public int Code { get; set; }
 
         [JsonPropertyName("result")]
-        public List<YsHelperEntry> Characters { get; init; } = [];
+        public List<YsHelperEntry> Characters { get; set; } = [];
 
         [JsonPropertyName("weapon")]
-        public List<YsHelperEntry> Weapons { get; init; } = [];
+        public List<YsHelperEntry> Weapons { get; set; } = [];
 
         [JsonPropertyName("avatar_list")]
-        public Dictionary<string, string> AvatarList { get; init; } =
+        public Dictionary<string, string> AvatarList { get; set; } =
             new(StringComparer.Ordinal);
     }
 
     private sealed class YsHelperEntry
     {
         [JsonPropertyName("avatar")]
-        public string? Avatar { get; init; }
+        public string? Avatar { get; set; }
 
         [JsonPropertyName("version")]
-        public string Version { get; init; } = string.Empty;
+        public string Version { get; set; } = string.Empty;
 
         [JsonPropertyName("star5_role")]
-        public List<string> FiveStarItems { get; init; } = [];
+        public List<string> FiveStarItems { get; set; } = [];
 
         [JsonPropertyName("star4_role")]
-        public List<string> FourStarItems { get; init; } = [];
+        public List<string> FourStarItems { get; set; } = [];
 
         [JsonPropertyName("time")]
-        public string Time { get; init; } = string.Empty;
+        public string Time { get; set; } = string.Empty;
     }
 }

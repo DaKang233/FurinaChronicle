@@ -16,15 +16,12 @@ public sealed partial class SnapMetadataClient
         int seasonId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        abyssSchedules ??= (await ReadJsonAsync<TowerScheduleEntry[]>(
-            "TowerSchedule.json", cancellationToken) ?? [])
-            .Where(item => item.Id > 0).GroupBy(item => item.Id)
-            .ToDictionary(group => group.Key, group => group.First());
+        abyssSchedules ??= await ReadIndexAsync("TowerSchedule.json", SnapJson.Default.TowerSchedules,
+            static schedule => schedule.Id, cancellationToken);
         if (!abyssSchedules.TryGetValue(seasonId, out TowerScheduleEntry? schedule)) return null;
 
-        abyssFloors ??= (await ReadJsonAsync<TowerFloorEntry[]>("TowerFloor.json", cancellationToken) ?? [])
-            .Where(item => item.Id > 0).GroupBy(item => item.Id)
-            .ToDictionary(group => group.Key, group => group.First());
+        abyssFloors ??= await ReadIndexAsync("TowerFloor.json", SnapJson.Default.TowerFloors,
+            static floor => floor.Id, cancellationToken);
         TowerFloorEntry[] selectedFloors = (schedule.FloorIds ?? [])
             .Distinct().Select(id => abyssFloors.GetValueOrDefault(id)).OfType<TowerFloorEntry>()
             .Where(floor => floor.Index > 0)
@@ -38,8 +35,9 @@ public sealed partial class SnapMetadataClient
             var chambers = new List<AbyssChamberMetadata>();
             if (floor.LevelGroupId is > 0)
             {
-                abyssLevels ??= (await ReadJsonAsync<TowerLevelEntry[]>("TowerLevel.json", cancellationToken) ?? [])
-                    .Where(level => level.GroupId > 0 && level.Index is >= 1 and <= 3)
+                abyssLevels ??= (await ReadJsonAsync(
+                    "TowerLevel.json", SnapJson.Default.TowerLevels, cancellationToken) ?? [])
+                    .Where(level => level is { GroupId: > 0, Index: >= 1 and <= 3 })
                     .GroupBy(level => level.GroupId)
                     .ToDictionary(group => group.Key, group => group
                         .GroupBy(level => level.Index).Where(items => items.Count() == 1)
@@ -47,8 +45,9 @@ public sealed partial class SnapMetadataClient
                 TowerLevelEntry[] levels = abyssLevels.GetValueOrDefault(floor.LevelGroupId.Value) ?? [];
                 if (levels.Length > 0)
                 {
-                    abyssMonsters ??= (await ReadJsonAsync<MonsterEntry[]>("Monster.json", cancellationToken) ?? [])
-                        .Where(monster => monster.DescribeId > 0)
+                    abyssMonsters ??= (await ReadJsonAsync(
+                        "Monster.json", SnapJson.Default.Monsters, cancellationToken) ?? [])
+                        .Where(monster => monster is { DescribeId: > 0 })
                         .GroupBy(monster => monster.DescribeId)
                         .Where(group => group.Select(item => (item.Name, item.Icon)).Distinct().Count() == 1)
                         .ToDictionary(group => group.Key, group => group.First());

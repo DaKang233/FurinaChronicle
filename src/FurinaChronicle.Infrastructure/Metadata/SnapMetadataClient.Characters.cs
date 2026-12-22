@@ -18,7 +18,8 @@ public sealed partial class SnapMetadataClient
     {
         if (!int.TryParse(typeId, NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id <= 0)
             return null;
-        var avatar = await ReadJsonAsync<MechanicsAvatar>($"Avatar/{id}.json", cancellationToken);
+        var avatar = await ReadJsonAsync(
+            $"Avatar/{id}.json", SnapJson.Default.MechanicsAvatar, cancellationToken);
         if (avatar?.SkillDepot is not { } depot)
             return null;
 

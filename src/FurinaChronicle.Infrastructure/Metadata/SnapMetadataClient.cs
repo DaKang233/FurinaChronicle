@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Metadata;
@@ -21,12 +22,21 @@ namespace FurinaChronicle.Infrastructure.Metadata;
 public sealed partial class SnapMetadataClient : IDisposable
 {
     private const int MaxFileBytes = 16 * 1024 * 1024;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
+
+    [JsonSourceGenerationOptions(
+        GenerationMode = JsonSourceGenerationMode.Metadata,
         PropertyNameCaseInsensitive = true,
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
-        MaxDepth = 32,
-    };
+        MaxDepth = 32)]
+    [JsonSerializable(typeof(AvatarEntry))]
+    [JsonSerializable(typeof(MechanicsAvatar))]
+    [JsonSerializable(typeof(WeaponEntry[]), TypeInfoPropertyName = "Weapons")]
+    [JsonSerializable(typeof(ScheduleEntry[]), TypeInfoPropertyName = "Schedules")]
+    [JsonSerializable(typeof(TowerScheduleEntry[]), TypeInfoPropertyName = "TowerSchedules")]
+    [JsonSerializable(typeof(TowerFloorEntry[]), TypeInfoPropertyName = "TowerFloors")]
+    [JsonSerializable(typeof(TowerLevelEntry[]), TypeInfoPropertyName = "TowerLevels")]
+    [JsonSerializable(typeof(MonsterEntry[]), TypeInfoPropertyName = "Monsters")]
+    private sealed partial class SnapJson : JsonSerializerContext;
 
     private readonly SnapMetadataOptions options;
     private readonly HttpClient httpClient;
@@ -63,8 +73,8 @@ public sealed partial class SnapMetadataClient : IDisposable
         {
             return null;
         }
-        AvatarEntry? avatar = await ReadJsonAsync<AvatarEntry>(
-            $"Avatar/{id}.json", cancellationToken);
+        AvatarEntry? avatar = await ReadJsonAsync(
+            $"Avatar/{id}.json", SnapJson.Default.AvatarEntry, cancellationToken);
         if (avatar is null || string.IsNullOrWhiteSpace(avatar.Name))
         {
             return null;
@@ -86,11 +96,8 @@ public sealed partial class SnapMetadataClient : IDisposable
         {
             return null;
         }
-        weapons ??= (await ReadJsonAsync<WeaponEntry[]>(
-            "Weapon.json", cancellationToken) ?? [])
-            .Where(weapon => weapon.Id > 0 && !string.IsNullOrWhiteSpace(weapon.Name))
-            .GroupBy(weapon => weapon.Id)
-            .ToDictionary(group => group.Key, group => group.First());
+        weapons ??= await ReadIndexAsync("Weapon.json", SnapJson.Default.Weapons,
+            static weapon => string.IsNullOrWhiteSpace(weapon.Name) ? 0 : weapon.Id, cancellationToken);
         return weapons.TryGetValue(id, out WeaponEntry? weapon)
             ? new DomainItemMetadata(
                 InventoryItemKind.Weapon,
@@ -149,13 +156,26 @@ public sealed partial class SnapMetadataClient : IDisposable
             .Where(text => text.Length > 0)
             .ToArray();
 
-    private async Task<Dictionary<int, ScheduleEntry>> ReadScheduleTableAsync(
+    private Task<Dictionary<int, ScheduleEntry>> ReadScheduleTableAsync(
         string fileName,
         CancellationToken cancellationToken) =>
-        (await ReadJsonAsync<ScheduleEntry[]>(fileName, cancellationToken) ?? [])
-        .Where(schedule => schedule.Id > 0)
-        .GroupBy(schedule => schedule.Id)
-        .ToDictionary(group => group.Key, group => group.First());
+        ReadIndexAsync(fileName, SnapJson.Default.Schedules, static schedule => schedule.Id, cancellationToken);
+
+    // Keep the first usable row for these ID tables. Level groups and monster descriptions
+    // have different ambiguity rules and must still be handled by the Abyss reader.
+    private async Task<Dictionary<int, T>> ReadIndexAsync<T>(
+        string fileName, JsonTypeInfo<T[]> typeInfo, Func<T, int> key, CancellationToken cancellationToken)
+        where T : class
+    {
+        Dictionary<int, T> rows = [];
+        foreach (var row in await ReadJsonAsync(fileName, typeInfo, cancellationToken) ?? [])
+        {
+            if (row is null) continue;
+            int id = key(row);
+            if (id > 0) rows.TryAdd(id, row);
+        }
+        return rows;
+    }
 
     private static string[] ReadAvatarIds(long[]? values) =>
         (values ?? []).Where(id => id > 0).Distinct()
@@ -168,13 +188,14 @@ public sealed partial class SnapMetadataClient : IDisposable
 
     private async Task<T?> ReadJsonAsync<T>(
         string relativePath,
+        JsonTypeInfo<T> typeInfo,
         CancellationToken cancellationToken)
         where T : class
     {
         try
         {
             byte[]? bytes = await ReadFileAsync(relativePath, cancellationToken);
-            return bytes is null ? null : JsonSerializer.Deserialize<T>(bytes, JsonOptions);
+            return bytes is null ? null : JsonSerializer.Deserialize(bytes, typeInfo);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

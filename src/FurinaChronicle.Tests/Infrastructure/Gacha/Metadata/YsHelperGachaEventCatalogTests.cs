@@ -44,6 +44,24 @@ public sealed class YsHelperGachaEventCatalogTests
     }
 
     [Fact]
+    public async Task GetAllAsync_OmittedCollectionsKeepEmptyDefaults()
+    {
+        const string response = """
+            {"code":200,"result":[{"version":"7.1上半","star5_role":["沃雅妮莎"],
+                                    "time":"2026/09/23 - 2026/10/13"}]}
+            """;
+        using var directory = new TemporaryDirectory();
+        using var client = new HttpClient(new StubHandler(_ => JsonResponse(response)));
+        using var catalog = CreateCatalog(directory.Path, client);
+
+        var period = Assert.Single(await catalog.GetAllAsync(GachaGame.GenshinImpact));
+
+        Assert.Equal("api.yshelper.com", period.Source);
+        var item = Assert.Single(Assert.Single(period.Banners).FeaturedItems);
+        Assert.Equal("10000143", item.ItemId);
+    }
+
+    [Fact]
     public async Task GetAllAsync_UsesStaleCacheWhenRefreshFails()
     {
         using var directory = new TemporaryDirectory();
@@ -60,6 +78,48 @@ public sealed class YsHelperGachaEventCatalogTests
         Assert.Equal(3, periods.Count);
         Assert.All(periods, period =>
             Assert.Equal("api.yshelper.com", period.Source));
+    }
+
+    [Theory]
+    [InlineData("\"Code\": 200")]
+    [InlineData("\"code\": \"200\"")]
+    [InlineData("\"code\":")]
+    public async Task GetAllAsync_InvalidResponseKeepsStaleCache(string replacement)
+    {
+        string invalid = SampleResponse.Replace("\"code\": 200", replacement, StringComparison.Ordinal);
+        Assert.NotEqual(SampleResponse, invalid);
+        using var directory = new TemporaryDirectory();
+        string cachePath = Path.Combine(directory.Path, "events.json");
+        await File.WriteAllTextAsync(cachePath, SampleResponse);
+        File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow.AddDays(-5));
+        using var client = new HttpClient(new StubHandler(_ => JsonResponse(invalid)));
+        using var catalog = CreateCatalog(directory.Path, client);
+
+        var periods = await catalog.GetAllAsync(GachaGame.GenshinImpact);
+
+        Assert.Equal(3, periods.Count);
+        Assert.All(periods, period => Assert.Equal("api.yshelper.com", period.Source));
+        Assert.Equal(SampleResponse, await File.ReadAllTextAsync(cachePath));
+    }
+
+    [Theory]
+    [InlineData("bad")]
+    [InlineData("""{"code":200,"result":null}""")]
+    [InlineData("""{"code":200,"weapon":[null]}""")]
+    [InlineData("""{"code":200,"result":[{"version":"7.1上半","star5_role":null}]}""")]
+    public async Task GetAllAsync_InvalidCacheAndResponseUseEmbeddedCatalog(string response)
+    {
+        using var directory = new TemporaryDirectory();
+        string cachePath = Path.Combine(directory.Path, "events.json");
+        await File.WriteAllTextAsync(cachePath, "{");
+        using var client = new HttpClient(new StubHandler(_ => JsonResponse(response)));
+        using var catalog = CreateCatalog(directory.Path, client);
+
+        var periods = await catalog.GetAllAsync(GachaGame.GenshinImpact);
+
+        Assert.NotEmpty(periods);
+        Assert.All(periods, period => Assert.Equal("Snap.Metadata", period.Source));
+        Assert.Equal("{", await File.ReadAllTextAsync(cachePath));
     }
 
     [Fact]
