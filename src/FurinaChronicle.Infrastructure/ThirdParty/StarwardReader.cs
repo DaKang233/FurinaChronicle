@@ -69,7 +69,8 @@ public static partial class StarwardReader
             }
 
             int? rank = row.RankType is "3" or "4" or "5" ? row.RankType[0] - '0' : null;
-            output.Gacha(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, rank, ServerTime(row.Uid, time))
+            output.Gacha(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, rank,
+                ThirdPartyBuffer.GachaServerTime(row.Uid, time))
             {
                 ItemId = row.ItemId,
                 ItemType = row.ItemType,
@@ -103,22 +104,13 @@ public static partial class StarwardReader
                 continue;
             }
             output.Ode(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, row.RankType[0] - '0',
-                ServerTime(row.Uid, time))
+                ThirdPartyBuffer.GachaServerTime(row.Uid, time))
             {
                 ItemId = row.ItemId, ItemType = row.ItemType, GachaType = row.GachaType,
                 UigfGachaType = GachaSystems.NormalizeType(row.GachaType), ScheduleId = row.ScheduleId,
             }, row.IsUp);
         }
     }
-
-    // Starward stores server wall time for both systems.
-    private static DateTimeOffset ServerTime(string uid, DateTime time) =>
-        new(time, TimeSpan.FromHours(GameServerRegionResolver.Resolve(uid) switch
-        {
-            GameServerRegion.America => -5,
-            GameServerRegion.Europe => 1,
-            _ => 8
-        }));
 
     private static bool PositiveId(string? value) =>
         long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0;

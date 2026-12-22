@@ -13,7 +13,7 @@ namespace FurinaChronicle.Windows.Importing;
 public sealed partial class ThirdPartyImportWindow
 {
     private sealed record MappingRow(ThirdPartyGroup Group, ComboBox Account,
-        Dictionary<ThirdPartyDomain, CheckBox> Choices, TextBlock Result);
+        Dictionary<ThirdPartyDomain, CheckBox> Choices, CheckBox? PreserveHutaoOdeUtc, TextBlock Result);
     private readonly List<MappingRow> mappingRows = [];
 
     private static string Label(ThirdPartyDomain domain) => domain switch
@@ -89,15 +89,38 @@ public sealed partial class ThirdPartyImportWindow
                 choices.Add(domain, option);
             }
             var report = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-            mappingRows.Add(new(group, account, choices, report));
+            var card = new StackPanel { Spacing = 6, Children = { grid, options } };
+            CheckBox? preserveUtc = null;
+            int legacyOdes = group.LegacyHutaoOdeCount;
+            if (legacyOdes > 0)
+            {
+                card.Children.Add(new TextBlock
+                {
+                    Text = $"旧版胡桃有 {legacyOdes:N0} 条颂愿可能把服区当地时间标为 UTC。默认按服区当地时间解释。若来源时间确为 UTC，请勾选下方选项。",
+                    TextWrapping = TextWrapping.Wrap,
+                });
+                preserveUtc = new CheckBox
+                {
+                    Content = "保留这批颂愿的原始 UTC 时间",
+                    IsChecked = previous?.PreserveHutaoOdeUtc?.IsChecked ?? false,
+                };
+                AutomationProperties.SetAutomationId(preserveUtc, $"ThirdPartyPreserveOdeUtc{mappingRows.Count}");
+                card.Children.Add(preserveUtc);
+                choices[ThirdPartyDomain.Gacha].Checked += (_, _) => ToggleOptions();
+                choices[ThirdPartyDomain.Gacha].Unchecked += (_, _) => ToggleOptions();
+            }
+            card.Children.Add(report);
+            mappingRows.Add(new(group, account, choices, preserveUtc, report));
             void ToggleOptions()
             {
+                bool enabled = (account.SelectedItem as ComboBoxItem)?.Tag is GameAccount;
                 foreach (var box in choices.Values)
-                    box.IsEnabled = (account.SelectedItem as ComboBoxItem)?.Tag is GameAccount;
+                    box.IsEnabled = enabled;
+                if (preserveUtc is not null)
+                    preserveUtc.IsEnabled = enabled && choices[ThirdPartyDomain.Gacha].IsChecked == true;
             }
             ToggleOptions();
             account.SelectionChanged += (_, _) => { ToggleOptions(); UpdateStatus(); };
-            var card = new StackPanel { Spacing = 6, Children = { grid, options, report } };
             Rows.Children.Add(new Border
             {
                 CornerRadius = new(8), Padding = new(14, 12, 14, 8), BorderThickness = new(1),
@@ -117,7 +140,11 @@ public sealed partial class ThirdPartyImportWindow
         {
             if ((row.Account.SelectedItem as ComboBoxItem)?.Tag is not GameAccount target) continue;
             foreach (var (domain, choice) in row.Choices)
-                if (choice.IsChecked == true) selected.Add(new(row.Group, target, domain));
+                if (choice.IsChecked == true)
+                    selected.Add(new(row.Group, target, domain)
+                    {
+                        PreserveHutaoOdeUtc = domain == ThirdPartyDomain.Gacha && row.PreserveHutaoOdeUtc?.IsChecked == true,
+                    });
         }
         return selected;
     }

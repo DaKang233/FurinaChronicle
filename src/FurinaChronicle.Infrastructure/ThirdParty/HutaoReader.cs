@@ -119,6 +119,14 @@ public static class HutaoReader
         }
     }
 
+    // Snap.Hutao.Remastered ea77a793b restored the region-offset callback on 2026-07-29.
+    // Older rows can also come from a valid UTC import, so the preview offers an opt-out.
+    private static readonly DateTimeOffset OdeOffsetFix = new(2026, 7, 29, 0, 0, 0, TimeSpan.Zero);
+
+    internal static bool HasLegacyOdeTime(GachaRecord record) =>
+        record.System == GachaSystem.Ode && record.Provenance.Source?.Provider == "hutao" &&
+        record.Time.Offset == TimeSpan.Zero && record.Time < OdeOffsetFix;
+
     private static void ReadOdes(SQLiteConnection db, ThirdPartyBuffer output, CancellationToken token)
     {
         if (!output.HasTable("beyond_gacha_items", "QueryType", "Time", "ScheduleId"))

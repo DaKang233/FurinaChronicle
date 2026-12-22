@@ -17,7 +17,10 @@ using FurinaChronicle.Services.HistoryDomains;
 
 namespace FurinaChronicle.Infrastructure.ThirdParty;
 
-public sealed record ThirdPartyMapping(ThirdPartyGroup Group, GameAccount Target, ThirdPartyDomain Domain);
+public sealed record ThirdPartyMapping(ThirdPartyGroup Group, GameAccount Target, ThirdPartyDomain Domain)
+{
+    public bool PreserveHutaoOdeUtc { get; init; }
+}
 
 public sealed record ThirdPartyResult(int Written, string? Error = null);
 
@@ -111,9 +114,18 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
 
     private async Task<ThirdPartyPlan> PlanGachaAsync(ThirdPartyMapping mapping, string provider, CancellationToken token)
     {
-        var groups = mapping.Group.Gacha.Select(ThirdPartyItemCatalog.Enrich)
-            .ToLookup(g => g.ExternalRecordId, StringComparer.Ordinal);
         var target = mapping.Target;
+        int legacyOdes = mapping.Group.LegacyHutaoOdeCount;
+        IEnumerable<GachaRecord> pulls = mapping.Group.Gacha;
+        if (legacyOdes > 0 && !mapping.PreserveHutaoOdeUtc)
+        {
+            // Reinterpret wall-clock components, keeping the scan and all existing facts immutable.
+            pulls = pulls.Select(record => HutaoReader.HasLegacyOdeTime(record)
+                ? record with { Time = ThirdPartyBuffer.GachaServerTime(target.Uid, record.Time.DateTime) }
+                : record);
+        }
+        var groups = pulls.Select(ThirdPartyItemCatalog.Enrich)
+            .ToLookup(g => g.ExternalRecordId, StringComparer.Ordinal);
         var repository = new SqliteGachaRecordRepository(database);
         var existing = (await repository.GetByExternalRecordIdsAsync(target.Id,
             groups.Select(g => g.Key).ToArray(), token)).ToDictionary(g => g.ExternalRecordId);
@@ -148,6 +160,11 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
         mutations.RemoveAll(m => deleted.Contains(m.Reference));
         var note = deleted.Count == 0 ? "" : $"另保留本地删除 {deleted.Count} 条";
         note += ConflictHint("抽卡 ID", disputed);
+        if (legacyOdes > 0)
+        {
+            string rule = mapping.PreserveHutaoOdeUtc ? "保留原始 UTC 时间" : "按账号所在服区的当地时间解释";
+            note = $"{legacyOdes:N0} 条旧版胡桃颂愿将{rule}。{note}";
+        }
         return new(mapping, mutations.Count, duplicates, conflicts, note, async ct =>
         {
             var now = DateTimeOffset.UtcNow;

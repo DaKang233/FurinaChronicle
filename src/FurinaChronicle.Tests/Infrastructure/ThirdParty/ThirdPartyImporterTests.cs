@@ -389,6 +389,62 @@ public sealed class ThirdPartyImporterTests
         Assert.Equal(1, original.IsUp);
     }
 
+    [Theory]
+    [InlineData("100000001", 8)]
+    [InlineData("600000001", -5)]
+    [InlineData("700000001", 1)]
+    public async Task LegacyHutaoOdeOffsetIsPreviewedAndOptionalWithoutChangingTheScanOrExistingFacts(
+        string uid, int offset)
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        using var source = new SQLiteConnection(":memory:");
+        source.Execute("CREATE TABLE gacha_archives (InnerId TEXT PRIMARY KEY, Uid TEXT)");
+        source.Execute("INSERT INTO gacha_archives VALUES ('a', ?)", uid);
+        source.Execute("CREATE TABLE gacha_items (ArchiveId, GachaType, QueryType, Id, ItemId, Time)");
+        source.Execute("INSERT INTO gacha_items VALUES ('a',301,301,1,10000089,'2026-07-28 23:59:59+00:00')");
+        source.Execute("CREATE TABLE beyond_gacha_items (ArchiveId, GachaType, QueryType, Id, ItemId, Time, ScheduleId, IsUp)");
+        source.Execute("""
+            INSERT INTO beyond_gacha_items VALUES
+            ('a',1000,1000,1,250013,'2026-07-28 23:59:59.1234567+00:00',13,0),
+            ('a',1000,1000,2,250013,'2026-07-29 00:00:00+00:00',13,0),
+            ('a',1000,1000,3,250013,'2026-07-28 23:59:59+02:00',13,0)
+            """);
+        var buffer = new ThirdPartyBuffer(source, ThirdPartySource.Hutao, DateTimeOffset.UtcNow);
+        Assert.True(await HutaoReader.ReadAsync(source, buffer, default));
+        var group = Assert.Single(buffer.Groups);
+        var scan = new ThirdPartyScan(Source(db), buffer.Groups, buffer.Skipped);
+        Assert.Equal(1, group.LegacyHutaoOdeCount);
+        Assert.Equal(4, group.Gacha.Count);
+        var originals = group.Gacha.ToDictionary(r => r.ExternalRecordId);
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        foreach (bool preserve in new[] { false, true })
+        {
+            var target = await AddTargetAsync(db, preserve ? "UTC" : "Server", uid);
+            var mapping = new ThirdPartyMapping(group, target, ThirdPartyDomain.Gacha)
+                { PreserveHutaoOdeUtc = preserve };
+            var plan = Assert.Single(await importer.PreviewAsync(scan, [mapping]));
+            Assert.Contains("1 条旧版胡桃颂愿", plan.Note);
+            Assert.Contains(preserve ? "保留原始 UTC" : "服区的当地时间", plan.Note);
+            Assert.Equal(4, (await plan.ApplyAsync()).Written);
+            var alternate = Assert.Single(await importer.PreviewAsync(scan,
+                [mapping with { PreserveHutaoOdeUtc = !preserve }]));
+            Assert.Equal(1, alternate.Conflicts);
+            Assert.Equal(3, alternate.Duplicates);
+            Assert.Equal(0, (await alternate.ApplyAsync()).Written);
+            var records = await db.Gacha.GetRecentAsync(target.Id, 10);
+            Assert.Equal(4, records.Count);
+            foreach (var record in records)
+            {
+                var original = originals[record.ExternalRecordId];
+                var expected = !preserve && record.ExternalRecordId == "ugc:1"
+                    ? new DateTimeOffset(original.Time.DateTime, TimeSpan.FromHours(offset)) : original.Time;
+                Assert.True(expected.EqualsExact(record.Time));
+            }
+            Assert.True(group.Gacha.Single(r => r.ExternalRecordId == "ugc:1").Time.EqualsExact(
+                DateTimeOffset.Parse("2026-07-28T23:59:59.1234567Z")));
+        }
+    }
+
     private static GachaRecord Pull(string itemId, int? rank) =>
         new(Guid.Empty, PullId, null, rank, DateTimeOffset.FromUnixTimeSeconds(1740000000))
         {
@@ -423,7 +479,7 @@ public sealed class ThirdPartyImporterTests
     {
         var archive = SqliteRepositoryTestContext.CreateArchive(name);
         await db.Archives.AddAsync(archive);
-        var target = SqliteRepositoryTestContext.CreateAccount(archive.Id, uid);
+        var target = SqliteRepositoryTestContext.CreateAccount(archive.Id, uid, GameServerRegionResolver.Resolve(uid));
         await db.Accounts.AddAsync(target);
         return target;
     }

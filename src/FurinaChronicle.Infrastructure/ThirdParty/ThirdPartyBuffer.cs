@@ -26,6 +26,7 @@ public sealed class ThirdPartyGroup(string key, string label, string? uid)
     public string Label { get; } = label;
     public string? Uid { get; } = uid;
     public IReadOnlyList<GachaRecord> Gacha => Pulls;
+    public int LegacyHutaoOdeCount => Pulls.Count(HutaoReader.HasLegacyOdeTime);
     public IReadOnlyList<AchievementRecord> Achievements => Progress;
     public IReadOnlyList<ChallengeObservation> Challenges => Seasons;
     public IReadOnlyList<DiaryMonth> Diary => Months;
@@ -104,6 +105,14 @@ public sealed class ThirdPartyBuffer(SQLiteConnection db, ThirdPartySource sourc
             Provenance = Provenance(null)
         });
     }
+
+    internal static DateTimeOffset GachaServerTime(string uid, DateTime localTime) =>
+        new(localTime, TimeSpan.FromHours(GameServerRegionResolver.Resolve(uid) switch
+        {
+            GameServerRegion.America => -5,
+            GameServerRegion.Europe => 1,
+            _ => 8
+        }));
 
     internal void Ode(string uid, GachaRecord raw, string? isUp)
     {
