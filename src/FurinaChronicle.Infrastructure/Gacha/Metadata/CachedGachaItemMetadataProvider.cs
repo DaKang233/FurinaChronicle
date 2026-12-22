@@ -18,6 +18,10 @@ public sealed class CachedGachaItemMetadataProvider(
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         var (item, names) = await database.FindAsync(game, itemId.Trim(), cancellationToken)
             .ConfigureAwait(false);
+        if (game == GachaGame.GenshinBeyond && item is null)
+        {
+            return OdeGachaItems.FindById(itemId.Trim(), options.PreferredLanguage);
+        }
         return SqliteGachaItemMetadataProvider.CreateMetadata(game, item, names, options.PreferredLanguage);
     }
 
@@ -27,6 +31,12 @@ public sealed class CachedGachaItemMetadataProvider(
         ArgumentException.ThrowIfNullOrWhiteSpace(itemName);
         var (item, names) = await database.FindByNameAsync(game, itemName.Trim(), cancellationToken)
             .ConfigureAwait(false);
+        // A null hit can also mean an ambiguous name in an updated catalog.
+        if (game == GachaGame.GenshinBeyond && item is null &&
+            !await database.HasItemsAsync(game, cancellationToken).ConfigureAwait(false))
+        {
+            return OdeGachaItems.FindByName(itemName.Trim(), options.PreferredLanguage);
+        }
         return SqliteGachaItemMetadataProvider.CreateMetadata(game, item, names, options.PreferredLanguage);
     }
 }

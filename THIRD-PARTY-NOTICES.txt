@@ -32,6 +32,17 @@ Source: https://github.com/SnapHutaoRemasteringProject/Snap.Metadata
 Achievement names, goals and descriptions, and offline third-party import
 item metadata from Avatar/*.json and Weapon.json (IDs, names and ratings):
 https://github.com/SnapHutaoRemasteringProject/Snap.Metadata/tree/2aec6530c1ea4975df06b0034af1f674aaa6d5c7/Genshin/CHS
+Miliastra item IDs, types, ratings, icon identifiers and display names from
+Genshin/*/BeyondItem.json at the same revision, with public updates from
+https://raw.githubusercontent.com/SnapHutaoRemasteringProject/Snap.Metadata/main/Genshin/CHS/BeyondItem.json
+
+Miliastra event dates, outfits and banner URLs are taken from the official
+Genshin Impact HoYoLAB announcements linked in genshin-ode-events.v1.json.
+Game artwork belongs to the respective rights holders. Artwork is fetched
+separately from these hosts.
+https://upload-os-bbs.hoyolab.com/
+https://static.snaphutaorp.org/static/raw/BeyondItemIcon/
+https://starward-static.scighost.com/game-assets/genshin/beyond/
 
 Genshin Data (achievement hidden flags, matched by ID)
 Copyright (c) 2021 dvaJi

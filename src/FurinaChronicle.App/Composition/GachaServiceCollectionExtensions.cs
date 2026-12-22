@@ -81,7 +81,7 @@ internal static class GachaServiceCollectionExtensions
         services.AddSingleton(new GachaMetadataOptions(metadataDatabasePath));
         services.AddSingleton<GachaMetadataDatabase>();
         services.AddSingleton<IGachaMetadataRemoteSource>(
-            _ => new GenshinCalculatorMetadataSource());
+            _ => new GenshinGachaMetadataSource());
         services.AddSingleton<EmbeddedGachaEventCatalog>();
         services.AddSingleton<
             IGachaLocalizationSource,

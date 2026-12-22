@@ -96,8 +96,17 @@ public sealed class SqliteGachaItemMetadataProvider(
 
             try
             {
-                IReadOnlyList<GachaMetadataSourceItem> sourceItems =
-                    await remoteSource.FetchAsync(game, cancellationToken);
+                IReadOnlyList<GachaMetadataSourceItem> sourceItems;
+                try
+                {
+                    sourceItems = await remoteSource.FetchAsync(game, cancellationToken);
+                }
+                catch (Exception) when (game == GachaGame.GenshinBeyond && !hasExistingCache &&
+                    !cancellationToken.IsCancellationRequested)
+                {
+                    // Seed an empty cache only. A failed refresh must never replace a newer catalog.
+                    sourceItems = OdeGachaItems.Items;
+                }
                 IReadOnlyDictionary<
                     string,
                     IReadOnlyDictionary<string, string>> localizations =
@@ -165,7 +174,9 @@ public sealed class SqliteGachaItemMetadataProvider(
             catch (Exception exception)
             {
                 throw new GachaMetadataUnavailableException(
-                    "无法初始化原神角色和武器元数据。",
+                    game == GachaGame.GenshinBeyond
+                        ? "无法初始化原神颂愿物品元数据。"
+                        : "无法初始化原神角色和武器元数据。",
                     exception);
             }
         }
@@ -309,7 +320,14 @@ public sealed class SqliteGachaItemMetadataProvider(
                 }
             }
 
-            itemNames.TryAdd("chs", sourceItem.SourceName.Trim());
+            if (game == GachaGame.GenshinBeyond)
+            {
+                itemNames["chs"] = sourceItem.SourceName.Trim();
+            }
+            else
+            {
+                itemNames.TryAdd("chs", sourceItem.SourceName.Trim());
+            }
 
             foreach ((string language, string localizedName) in
                 itemNames.OrderBy(

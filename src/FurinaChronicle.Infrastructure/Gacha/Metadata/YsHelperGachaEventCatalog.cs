@@ -57,6 +57,10 @@ public sealed partial class YsHelperGachaEventCatalog :
         GachaGame game,
         CancellationToken cancellationToken = default)
     {
+        if (game == GachaGame.GenshinBeyond)
+        {
+            return await fallbackCatalog.GetAllAsync(game, cancellationToken);
+        }
         if (game != GachaGame.GenshinImpact)
         {
             return [];

@@ -68,10 +68,17 @@ public sealed class FileGachaItemIconCache : IGachaItemIconCache, IDisposable
 
             try
             {
-                await DownloadAsync(
-                    sourceUri,
-                    cachePath,
-                    cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await DownloadAsync(sourceUri, cachePath, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception error) when (
+                    game == GachaGame.GenshinBeyond && !cancellationToken.IsCancellationRequested &&
+                    error is HttpRequestException or InvalidDataException or IOException or OperationCanceledException &&
+                    OdeGachaItems.AlternateIcon(sourceUri) is { } alternative)
+                {
+                    await DownloadAsync(alternative, cachePath, cancellationToken).ConfigureAwait(false);
+                }
                 return cachePath;
             }
             catch (OperationCanceledException) when (

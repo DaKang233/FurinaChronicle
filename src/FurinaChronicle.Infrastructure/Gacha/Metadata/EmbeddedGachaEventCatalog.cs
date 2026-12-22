@@ -12,23 +12,26 @@ using System.Text.Json.Serialization;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Metadata;
 
-public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
+public sealed partial class EmbeddedGachaEventCatalog : IGachaEventCatalog
 {
-    private const string ResourceSuffix =
-        "Gacha.Metadata.Assets.genshin-gacha-events.v1.json";
-    private readonly Lazy<Task<IReadOnlyList<GachaEventPeriod>>> periods;
+    [JsonSerializable(typeof(EmbeddedDataset))]
+    [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+    private sealed partial class EventCatalogJson : JsonSerializerContext;
 
-    public EmbeddedGachaEventCatalog()
-    {
-        periods = new Lazy<Task<IReadOnlyList<GachaEventPeriod>>>(
-            LoadAsync,
-            LazyThreadSafetyMode.ExecutionAndPublication);
-    }
+    private readonly Lazy<Task<IReadOnlyList<GachaEventPeriod>>> periods =
+        new(() => LoadAsync(GachaGame.GenshinImpact));
+    private readonly Lazy<Task<IReadOnlyList<GachaEventPeriod>>> odePeriods =
+        new(() => LoadAsync(GachaGame.GenshinBeyond));
 
     public async ValueTask<IReadOnlyList<GachaEventPeriod>> GetAllAsync(
         GachaGame game,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (game == GachaGame.GenshinBeyond)
+        {
+            return await odePeriods.Value.WaitAsync(cancellationToken);
+        }
         if (game != GachaGame.GenshinImpact)
         {
             return [];
@@ -37,29 +40,28 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
         return await periods.Value.WaitAsync(cancellationToken);
     }
 
-    private static async Task<IReadOnlyList<GachaEventPeriod>> LoadAsync()
+    private static async Task<IReadOnlyList<GachaEventPeriod>> LoadAsync(GachaGame game)
     {
+        bool ode = game == GachaGame.GenshinBeyond;
+        string suffix = ode ? "Gacha.Metadata.Assets.genshin-ode-events.v1.json"
+            : "Gacha.Metadata.Assets.genshin-gacha-events.v1.json";
         Assembly assembly = typeof(EmbeddedGachaEventCatalog).Assembly;
         string resourceName = assembly.GetManifestResourceNames()
             .Single(name => name.EndsWith(
-                ResourceSuffix,
+                suffix,
                 StringComparison.Ordinal));
         await using Stream stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidDataException(
                 "The embedded gacha event dataset is missing.");
-        EmbeddedDataset? dataset = await JsonSerializer.DeserializeAsync<EmbeddedDataset>(
-            stream,
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = false
-            });
+        EmbeddedDataset? dataset = await JsonSerializer.DeserializeAsync(
+            stream, EventCatalogJson.Default.EmbeddedDataset);
         if (dataset is null)
         {
             throw new InvalidDataException(
                 "The embedded gacha event dataset is empty.");
         }
 
-        ValidateHeader(dataset);
+        ValidateHeader(dataset, ode ? "genshin-beyond" : "genshin");
         var result = new List<GachaEventPeriod>(dataset.SourceRecordCount);
         var periodIds = new HashSet<string>(StringComparer.Ordinal);
         var bannerIds = new HashSet<string>(StringComparer.Ordinal);
@@ -74,9 +76,9 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
                     sourcePeriod.PoolGroup,
                     ignoreCase: false,
                     out GachaPoolGroup poolGroup) ||
-                poolGroup is GachaPoolGroup.Unknown or
-                    GachaPoolGroup.Standard or
-                    GachaPoolGroup.Novice)
+                (ode ? poolGroup != GachaPoolGroup.EventOde || sourcePeriod.PhaseOrder is not (1 or 2)
+                    : poolGroup is not (GachaPoolGroup.CharacterEvent or GachaPoolGroup.WeaponEvent or
+                        GachaPoolGroup.Chronicled)))
             {
                 throw new InvalidDataException(
                     $"Unsupported gacha pool group: {sourcePeriod.PoolGroup}");
@@ -109,7 +111,10 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
                     NormalizeUrl(banner.ImageUrl),
                     NormalizeUrl(banner.BackupImageUrl),
                     NormalizeItemIds(banner.UpFiveStarItemIds),
-                    NormalizeItemIds(banner.UpFourStarItemIds));
+                    NormalizeItemIds(banner.UpFourStarItemIds))
+                {
+                    FeaturedItems = ode ? GetOdeFeaturedItems(banner) : []
+                };
             }).ToArray();
             if (banners.Length == 0)
             {
@@ -121,7 +126,7 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
             {
                 result.Add(new GachaEventPeriod(
                     banner.Id,
-                    GachaGame.GenshinImpact,
+                    game,
                     sourcePeriod.Version.Trim(),
                     sourcePeriod.PhaseOrder,
                     poolGroup,
@@ -155,11 +160,28 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
             .ToArray();
     }
 
-    private static void ValidateHeader(EmbeddedDataset dataset)
+    private static GachaEventFeaturedItem[] GetOdeFeaturedItems(EmbeddedBanner banner)
+    {
+        // The announcement lists the available suits for both Manekin models.
+        // Inclusion here does not imply a rate increase or override is_up.
+        if (banner.GachaType != 2000 || banner.FeaturedItemIds.Count == 0 ||
+            banner.FeaturedItemIds.Distinct(StringComparer.Ordinal).Count() != banner.FeaturedItemIds.Count)
+            throw new InvalidDataException("Invalid Miliastra banner.");
+
+        return banner.FeaturedItemIds.Select(id =>
+        {
+            var item = OdeGachaItems.FindById(id, "chs");
+            if (item is null || item.RankType is not (4 or 5))
+                throw new InvalidDataException("Unknown Miliastra banner item.");
+            return new GachaEventFeaturedItem(id, item.Name, item.RankType.Value, item.IconUrl);
+        }).ToArray();
+    }
+
+    private static void ValidateHeader(EmbeddedDataset dataset, string game)
     {
         if (dataset.Format != "furina-gacha-events" ||
             dataset.FormatVersion != 1 ||
-            dataset.Game != "genshin" ||
+            dataset.Game != game ||
             dataset.RegionScope != "china" ||
             string.IsNullOrWhiteSpace(dataset.Language) ||
             string.IsNullOrWhiteSpace(dataset.Source.Name) ||
@@ -282,5 +304,8 @@ public sealed class EmbeddedGachaEventCatalog : IGachaEventCatalog
 
         [JsonPropertyName("up_four_star_item_ids")]
         public List<string> UpFourStarItemIds { get; init; } = [];
+
+        [JsonPropertyName("featured_item_ids")]
+        public List<string> FeaturedItemIds { get; init; } = [];
     }
 }

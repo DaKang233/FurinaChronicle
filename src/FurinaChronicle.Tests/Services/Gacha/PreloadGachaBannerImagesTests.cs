@@ -50,6 +50,24 @@ public sealed class PreloadGachaBannerImagesTests
         Assert.Equal(2, result.Failed);
     }
 
+    [Fact]
+    public async Task OnlyRequestedOdeBannersArePreloaded()
+    {
+        var period = new GachaEventPeriod(
+            "ode", GachaGame.GenshinBeyond, "7.3", 1, GachaPoolGroup.EventOde,
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1),
+            new HashSet<GameServerRegion> { GameServerRegion.ChinaOfficial },
+            [Banner("success") with { GachaType = 2000 }], "test", "revision");
+        var service = new PreloadGachaBannerImages(new StubCatalog([
+            period,
+            period with { Game = GachaGame.GenshinImpact, PoolGroup = GachaPoolGroup.CharacterEvent,
+                Banners = [Banner("must-not-request")] },
+            period with { PoolGroup = GachaPoolGroup.StandardOde, Banners = [Banner("ignored-standard")] }
+        ]), new StubCache());
+        var result = await service.ExecuteAsync(GachaGame.GenshinBeyond);
+        Assert.Equal(new GachaBannerImagePreloadResult(1, 1, 0), result);
+    }
+
     private static GachaEventBanner Banner(string id) => new(
         id,
         id,

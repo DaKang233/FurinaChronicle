@@ -1,0 +1,394 @@
+{
+  "format": "furina-gacha-events",
+  "format_version": 1,
+  "game": "genshin-beyond",
+  "region_scope": "china",
+  "language": "zh-CN",
+  "source": {
+    "name": "HoYoLAB · 原神官方",
+    "url": "https://www.hoyolab.com/accountCenter/postList?id=1015537",
+    "revision": "7.3"
+  },
+  "source_record_count": 14,
+  "period_count": 14,
+  "periods": [
+    {
+      "id": "genshin-cn-ode-2025-10-22-slot1",
+      "version": "6.1",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2025-10-22T06:00:00+08:00",
+      "ends_at": "2025-12-02T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/41864557?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2025-10-22-slot1",
+          "name": "幻夜游烛",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2025/10/21/3bb9c602ae62dc2c4ee616e4c3d71495_652109698515087229.jpg",
+          "featured_item_ids": [
+            "265044",
+            "265045",
+            "265040",
+            "265041",
+            "265028",
+            "265029",
+            "265020",
+            "265021"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2025-12-03-slot1",
+      "version": "6.2",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2025-12-03T06:00:00+08:00",
+      "ends_at": "2026-01-13T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/42579811?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2025-12-03-slot1",
+          "name": "雪阵霜庭",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2025/12/01/b3c2aa7f1984bc0fb42c7efac04d0a8c_7076516355609751205.jpg",
+          "featured_item_ids": [
+            "265119",
+            "265120",
+            "265109",
+            "265110",
+            "265111",
+            "265112",
+            "265171",
+            "265172"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-01-14-slot1",
+      "version": "6.3",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-01-14T06:00:00+08:00",
+      "ends_at": "2026-02-24T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/43211385?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-01-14-slot1",
+          "name": "祥应吉星",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/01/13/cc628aac7d94aa17b3bede6766339fb6_8543369180045983627.jpg",
+          "featured_item_ids": [
+            "265201",
+            "265202",
+            "265194",
+            "265195",
+            "265141",
+            "265142",
+            "265117",
+            "265118"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-02-25-slot1",
+      "version": "6.4",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-02-25T06:00:00+08:00",
+      "ends_at": "2026-04-07T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/43925916?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-02-25-slot1",
+          "name": "云光流岚",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/02/23/965d1a966ee25249ec2be9db97b450cc_1031627666366653797.png",
+          "featured_item_ids": [
+            "265239",
+            "265240",
+            "265139",
+            "265140",
+            "265135",
+            "265136",
+            "265237",
+            "265238"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-04-08-slot1",
+      "version": "6.5",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-04-08T06:00:00+08:00",
+      "ends_at": "2026-05-19T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/44528765?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-04-08-slot1",
+          "name": "炽意鳞锋",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/04/07/ef8fcee5b742d713234e8623d6e3e74b_1362516372219406551.jpg",
+          "featured_item_ids": [
+            "265145",
+            "265146",
+            "265058",
+            "265059",
+            "265060",
+            "265061",
+            "265062",
+            "265063"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-05-20-slot1",
+      "version": "6.6",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-05-20T06:00:00+08:00",
+      "ends_at": "2026-06-30T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/45088863?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-05-20-slot1",
+          "name": "斑彩蝶迹",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/05/18/aac119093e1757c4a51c884044998a19_671230787660345227.jpg",
+          "featured_item_ids": [
+            "265394",
+            "265395",
+            "265322",
+            "265323",
+            "265328",
+            "265329",
+            "265326",
+            "265327"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-07-01-slot1",
+      "version": "6.7",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-07-01T06:00:00+08:00",
+      "ends_at": "2026-08-11T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/45660840?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-07-01-slot1",
+          "name": "煦风缘海",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/06/29/60dda888106a30bb0840546f90bfb755_4050894965913379140.png",
+          "featured_item_ids": [
+            "265358",
+            "265359",
+            "265350",
+            "265351",
+            "265356",
+            "265357",
+            "265320",
+            "265321"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-08-12-slot1",
+      "version": "7.0",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-08-12T06:00:00+08:00",
+      "ends_at": "2026-09-22T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/46223011?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-08-12-slot1",
+          "name": "裁论幻演",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/08/11/00cd43fe936663cb34d93350d720d9d2_6536659997949565418.jpg",
+          "featured_item_ids": [
+            "265064",
+            "265065",
+            "265481",
+            "265482",
+            "265455",
+            "265456",
+            "265457",
+            "265458"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-09-23-slot1",
+      "version": "7.1",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-09-23T06:00:00+08:00",
+      "ends_at": "2026-11-03T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/46783632?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-09-23-slot1",
+          "name": "暄霁霄练",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/09/21/7138da43fd8da4b4676d560779547eaf_6409373916517412772.jpg",
+          "featured_item_ids": [
+            "265368",
+            "265369",
+            "265318",
+            "265319",
+            "265354",
+            "265355",
+            "265527",
+            "265528"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-09-23-slot2",
+      "version": "7.1",
+      "phase_order": 2,
+      "pool_group": "EventOde",
+      "starts_at": "2026-09-23T06:00:00+08:00",
+      "ends_at": "2026-11-03T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/46783860?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-09-23-slot2",
+          "name": "幻夜游烛",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/09/21/62370f4fb3385b24fe29868ab5113627_5349927361261136317.jpg",
+          "featured_item_ids": [
+            "265044",
+            "265045",
+            "265040",
+            "265041",
+            "265028",
+            "265029",
+            "265020",
+            "265021"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-11-04-slot1",
+      "version": "7.2",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-11-04T06:00:00+08:00",
+      "ends_at": "2026-12-15T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/47297661?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-11-04-slot1",
+          "name": "覆音谐度",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/02/98251b018c70cdc30656a51a3ef52fc3_4870159837258070310.jpg",
+          "featured_item_ids": [
+            "265332",
+            "265333",
+            "265521",
+            "265522",
+            "265497",
+            "265498",
+            "265390",
+            "265391"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-11-04-slot2",
+      "version": "7.2",
+      "phase_order": 2,
+      "pool_group": "EventOde",
+      "starts_at": "2026-11-04T06:00:00+08:00",
+      "ends_at": "2026-12-15T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/47297954?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-11-04-slot2",
+          "name": "雪阵霜庭",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/02/e6e434342e52b83962f1635fa262c7d3_5890897868516161208.jpg",
+          "featured_item_ids": [
+            "265119",
+            "265120",
+            "265109",
+            "265110",
+            "265111",
+            "265112",
+            "265171",
+            "265172"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-12-16-slot1",
+      "version": "7.3",
+      "phase_order": 1,
+      "pool_group": "EventOde",
+      "starts_at": "2026-12-16T06:00:00+08:00",
+      "ends_at": "2027-01-26T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/47800063?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-12-16-slot1",
+          "name": "巧阵角弈",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/12/14/b2b29a49a7704e0aa5d99bf31b901927_3168502908055849654.jpg",
+          "featured_item_ids": [
+            "265587",
+            "265588",
+            "265575",
+            "265576",
+            "265583",
+            "265584",
+            "265388",
+            "265389"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genshin-cn-ode-2026-12-16-slot2",
+      "version": "7.3",
+      "phase_order": 2,
+      "pool_group": "EventOde",
+      "starts_at": "2026-12-16T06:00:00+08:00",
+      "ends_at": "2027-01-26T14:59:00+08:00",
+      "announcement": "https://www.hoyolab.com/article/47800254?lang=zh-cn",
+      "banners": [
+        {
+          "id": "genshin-cn-ode-2026-12-16-slot2",
+          "name": "云光流岚",
+          "gacha_type": 2000,
+          "image_url": "https://upload-os-bbs.hoyolab.com/upload/2026/12/14/68f6117eebcff83cd457a307a71f96a9_105634326492524508.jpg",
+          "featured_item_ids": [
+            "265239",
+            "265240",
+            "265139",
+            "265140",
+            "265135",
+            "265136",
+            "265237",
+            "265238"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,20 @@
 
 国际服不得直接复用这份时间范围。新增国际服来源时，应生成独立区服数据集并在目录合并层按 `GameServerRegion` 选择。
 
+## 颂愿物品和活动
+
+`genshin-ode-items.v1.json` 从同一份 Snap.Metadata 提交中的 15 个语种 `Genshin/*/BeyondItem.json` 按物品 ID 合并，保留有中文名称和 2～5 星评级的奇域物品。该目录也包括颂愿以外的物品，不能据此认定某物品属于某个卡池。更新命令如下。
+
+```powershell
+./eng/metadata/Export-OdeGachaItems.ps1 -SnapMetadata ../Snap.Metadata -Revision <完整提交哈希>
+```
+
+应用按需检查简中目录更新。新目录缺失基线 ID、包含重复 ID 或图标名不合法时，保留已有缓存。首次离线时使用内置基线。祈愿与颂愿的 SQLite 快照、图标和横幅使用独立分区。
+
+`genshin-ode-events.v1.json` 由维护者根据[原神官方公告](https://www.hoyolab.com/accountCenter/postList?id=1015537)逐期核对。每期 `announcement` 链接到简中公告，例如 7.3 的[巧阵角弈](https://www.hoyolab.com/article/47800063?lang=zh-cn)和[云光流岚](https://www.hoyolab.com/article/47800254?lang=zh-cn)。公告中的「版本更新后」按同期原神版本维护起点 06:00（UTC+8）作为记录匹配下界，结束时间包括公告所列的最后一分钟。仅适用于国服官方服和 B 服。时间边界用于分组，不代表服务器实际开放时间。
+
+增加期次时核对公告横幅、结束时间和套装。按性别分别登记物品 ID，写入 `featured_item_ids`。同步更新记录数、区间数和来源版本。颂愿的 `phase_order` 表示同期的活动编号 1、2，分别对应 20011/20021 和 20012/20022。它与接口的 `schedule_id` 相互独立。仅有总池号 2000 且同期开了两个活动时保留原始期次分组。不能从套装列表推断 `is_up`。更新后运行 `OdeGachaMetadataTests` 并核查横幅缓存。
+
 ## 成就目录和系列图标
 
 在两个来源的干净检出上执行 Export-AchievementCatalog.ps1，分别传入 -SnapMetadata、-GenshinData 和 -OutputPath。输出目标是 src/FurinaChronicle.Infrastructure/Achievements/Assets/achievement-catalog.json。同步 THIRD-PARTY-NOTICES.txt 中的提交链接并检查新增和未匹配 ID。

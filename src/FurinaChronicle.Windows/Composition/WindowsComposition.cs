@@ -145,7 +145,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         {
             services.AddSingleton(new GachaMetadataOptions(Path.Combine(paths.MetadataDirectory, "genshin-metadata.db3")));
             services.AddSingleton<GachaMetadataDatabase>();
-            services.AddSingleton<IGachaMetadataRemoteSource, GenshinCalculatorMetadataSource>();
+            services.AddSingleton<IGachaMetadataRemoteSource, GenshinGachaMetadataSource>();
             services.AddSingleton<IGachaLocalizationSource, EmbeddedGachaLocalizationSource>();
             services.AddSingleton<IGachaItemMetadataProvider, SqliteGachaItemMetadataProvider>();
             services.AddSingleton<CachedGachaItemMetadataProvider>();

@@ -30,6 +30,11 @@ public sealed class EmbeddedGachaLocalizationSource : IGachaLocalizationSource
         GachaGame game,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (game == GachaGame.GenshinBeyond)
+        {
+            return OdeGachaItems.Names;
+        }
         if (game != GachaGame.GenshinImpact)
         {
             throw new NotSupportedException(
