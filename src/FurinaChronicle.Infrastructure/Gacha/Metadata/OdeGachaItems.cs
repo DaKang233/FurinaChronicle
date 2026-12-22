@@ -53,7 +53,7 @@ internal static class OdeGachaItems
             throw new InvalidDataException("Invalid Miliastra material.");
         string category = type switch
         {
-            1 => "装扮部件", 2 => "装扮套装", 3 => "形录", 5 => "表情", 6 => "动作", _ => "千星奇域物品"
+            1 => "装扮部件", 2 => "装扮套装", 3 => "装扮形录", 5 => "互动表情", 6 => "互动动作", _ => "千星奇域物品"
         };
         return new(id.ToString(CultureInfo.InvariantCulture), name.Trim(), category, rank,
             string.IsNullOrEmpty(icon) ? null : IconRoot + icon + ".png");

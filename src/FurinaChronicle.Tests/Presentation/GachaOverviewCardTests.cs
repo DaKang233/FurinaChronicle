@@ -41,6 +41,21 @@ public sealed class GachaOverviewCardTests
     }
 
     [Fact]
+    public void OdeWithoutAReset_ShowsObservedPullsWithoutInventingAStartingPity()
+    {
+        var pool = Pool([], []) with
+        {
+            PoolGroup = GachaPoolGroup.EventOde, TotalPulls = 2,
+            FiveStarCount = 0, FourStarCount = 0, ThreeStarCount = 2,
+            Ode = new(5, 10, 0, null, null, [])
+        };
+        var card = new GachaOverviewCard(pool, false, _ => null);
+        Assert.Contains("本地 2 抽未出五星 · 70 抽保底", card.Statistics);
+        Assert.Contains("本地 2 抽未出四星及以上 · 10 抽保底", card.Statistics);
+        Assert.DoesNotContain("至多再", card.Statistics);
+    }
+
+    [Fact]
     public void ArchiveItemsUseQuantityOrderAndRequireExplicitLoadMore()
     {
         var counts = Enumerable.Range(1, 29)

@@ -136,16 +136,20 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
         string high = ode.TopRank == 4 ? "四星" : "五星";
         string low = ode.TopRank == 4 ? "三星及以上" : "四星及以上";
         string Count(string label, int count) => $"{label} {count}（{100D * count / pool.TotalPulls:0.0}%）";
-        string Progress(string label, int? since, int limit) => since is int n
+        string Progress(string label, int? since, int limit, int hits) => since is int n
             ? $"{label}已垫 {n} 抽 · 至多再 {limit - n} 抽\n"
+            : hits == 0 ? $"本地 {pool.TotalPulls} 抽未出{label} · {limit} 抽保底\n"
             : $"{label}每 {limit} 抽保底 · 进度未知\n";
         string distribution = string.Join("\n", ode.TopRank == 4
             ? new[] { Count("四星", pool.FourStarCount), Count("三星", pool.ThreeStarCount), Count("二星", ode.TwoStarCount) }
             : new[] { Count("五星", pool.FiveStarCount), Count("四星", pool.FourStarCount), Count("三星", pool.ThreeStarCount) });
-        return $"总抽数 {pool.TotalPulls} · {high}平均 {Average(ode.Average)}\n" +
-            $"{high}间隔 {ode.Minimum?.ToString() ?? "未知"} ～ {ode.Maximum?.ToString() ?? "未知"}\n{distribution}\n" +
-            (archiveMode ? "" : Progress(high, ode.SinceTop, OdePoolStatistics.TopLimit) +
-                Progress(low, ode.SinceSecondary, ode.SecondaryLimit)) +
+        string intervals = ode.Average is double average
+            ? $" · {high}平均 {Average(average)}\n{high}间隔 {ode.Minimum} ～ {ode.Maximum}"
+            : $" · 暂无可统计的{high}间隔";
+        int secondaryHits = ode.TopRank == 4 ? pool.ThreeStarCount : pool.FourStarCount;
+        return $"总抽数 {pool.TotalPulls}{intervals}\n{distribution}\n" +
+            (archiveMode ? "" : Progress(high, ode.SinceTop, OdePoolStatistics.TopLimit, ode.History.Count) +
+                Progress(low, ode.SinceSecondary, ode.SecondaryLimit, ode.History.Count + secondaryHits)) +
             $"{Date(pool.StartTime)} ～ {Date(pool.EndTime)}";
     }
 

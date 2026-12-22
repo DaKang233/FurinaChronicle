@@ -104,7 +104,9 @@
 
 ## 原神颂愿
 
-依据 ADR 0038 和本地 Snap.Hutao.Remastered 的 `BeyondGachaLogItem`、`BeyondGachaLogPage` 及 Starward 的 `GenshinBeyondGachaClient`、`GenshinBeyondGachaItem` 核对 `getBeyondGachaLog`。当前证据为客户端实现和合成响应测试，国服、国际服均未用真实账号验收。
+依据 ADR 0038 和本地 Snap.Hutao.Remastered 的 `BeyondGachaLogItem`、`BeyondGachaLogPage` 及 Starward 的 `GenshinBeyondGachaClient`、`GenshinBeyondGachaItem` 核对 `getBeyondGachaLog`。已获授权用国服官服角色只读验证通行证采集、常驻多页和末页、活动空页，以及隔离库重开和 UIGF 往返。真实常驻记录的下表各项均为字符串，`data.total` 也是字符串。活动非空响应与国际服请求仍以客户端实现和合成测试为依据。核对过程不保存凭据或原始响应。
+
+对照官方重叠记录确认服区时间和中文类别名称（装扮形录、互动动作、互动表情）。旧版胡桃零偏移的兼容与手动选择见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。三方结果按系统与原始 ID 交叉核对，来源仅有的早期记录不能用于断言官方查询不完整。
 
 | 字段或范围 | 用途和处置 |
 |---|---|

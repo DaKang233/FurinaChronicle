@@ -21,6 +21,18 @@ public sealed class OdeGachaMetadataTests : IDisposable
 
     public void Dispose() => directory.Delete(recursive: true);
 
+    [Theory]
+    [InlineData("270001", "装扮形录")]
+    [InlineData("250401", "互动表情")]
+    [InlineData("250101", "互动动作")]
+    public async Task OfflineItemTypesUseOfficialOdeTerminology(string id, string expected)
+    {
+        var options = new GachaMetadataOptions(Path.Combine(directory.FullName, "metadata.db3"));
+        await using var database = new GachaMetadataDatabase(options);
+        var cache = new CachedGachaItemMetadataProvider(database, options);
+        Assert.Equal(expected, (await cache.FindByIdAsync(Game, id))?.ItemType);
+    }
+
     [Fact]
     public async Task OfflineSeedAndVerifiedUpdatesSurviveFailureAndReopen()
     {
