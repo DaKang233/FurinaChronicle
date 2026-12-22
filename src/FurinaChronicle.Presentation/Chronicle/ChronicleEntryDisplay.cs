@@ -132,7 +132,7 @@ public sealed record ChronicleEntryDisplay
         }
         if (entry.LocalRecordedPulls is int local)
         {
-            return $"保底：本地记录 {local} 抽（未声明完整历史）";
+            return $"本地间隔 {local} 抽（首段从首条记录起算）";
         }
         return null;
     }

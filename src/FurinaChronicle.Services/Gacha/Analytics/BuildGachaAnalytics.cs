@@ -124,10 +124,11 @@ public sealed class BuildGachaAnalytics
         IReadOnlyList<GachaHistoryPeriod> history = [];
         if (components.HasFlag(GachaAnalyticsComponents.History))
         {
-            IReadOnlyList<GachaEventPeriod> eventPeriods =
-                await eventCatalog.GetAllAsync(
-                    GachaGame.GenshinImpact,
-                    cancellationToken);
+            var eventPeriods = new List<GachaEventPeriod>();
+            foreach (GachaGame game in records.Select(record => record.MetadataGame).Distinct())
+            {
+                eventPeriods.AddRange(await eventCatalog.GetAllAsync(game, cancellationToken));
+            }
             history = BuildHistory(
                 records,
                 metadata,
@@ -170,13 +171,13 @@ public sealed class BuildGachaAnalytics
             if (!string.IsNullOrWhiteSpace(record.ItemId))
             {
                 string itemId = record.ItemId.Trim();
-                if (!metadataById.TryGetValue(itemId, out item))
+                if (!metadataById.TryGetValue(GetItemKey(record), out item))
                 {
                     item = await metadataProvider.FindByIdAsync(
-                        GachaGame.GenshinImpact,
+                        record.MetadataGame,
                         itemId,
                         cancellationToken);
-                    metadataById.Add(itemId, item);
+                    metadataById.Add(GetItemKey(record), item);
                 }
             }
             else if (!string.IsNullOrWhiteSpace(record.ItemName))
@@ -185,14 +186,14 @@ public sealed class BuildGachaAnalytics
                 if (!metadataByName.TryGetValue(itemName, out item))
                 {
                     item = await metadataProvider.FindByNameAsync(
-                        GachaGame.GenshinImpact,
+                        record.MetadataGame,
                         itemName,
                         cancellationToken);
                     metadataByName.Add(itemName, item);
                 }
                 if (item is not null)
                 {
-                    metadataById.TryAdd(item.ItemId, item);
+                    metadataById.TryAdd(GetItemKey(record with { ItemId = item.ItemId }), item);
                 }
             }
 
@@ -204,7 +205,7 @@ public sealed class BuildGachaAnalytics
                     ItemName = string.IsNullOrWhiteSpace(record.ItemName)
                         ? item.Name
                         : record.ItemName.Trim(),
-                    ItemType = string.IsNullOrWhiteSpace(record.ItemType)
+                    ItemType = record.System == GachaSystem.Ode || string.IsNullOrWhiteSpace(record.ItemType)
                         ? item.ItemType
                         : record.ItemType.Trim(),
                     RankType = record.RankType ?? item.RankType
@@ -222,6 +223,7 @@ public sealed class BuildGachaAnalytics
     {
         GachaRecord[] records = source
             .OrderBy(record => record.Time)
+            .ThenBy(record => record.ExternalRecordId.Length)
             .ThenBy(record => record.ExternalRecordId, StringComparer.Ordinal)
             .ToArray();
         int total = records.Sum(GetPullCount);
@@ -235,18 +237,31 @@ public sealed class BuildGachaAnalytics
         int? sinceFive = null;
         int? sinceFour = null;
 
-        foreach (IGrouping<Guid, GachaRecord> accountRecords in records
-            .GroupBy(record => record.GameAccountId))
+        OdePoolStatistics? ode = pool is GachaPoolGroup.StandardOde or GachaPoolGroup.EventOde
+            ? BuildOdeStatistics(pool, records, metadata, singleAccount) : null;
+        if (ode?.TopRank == 5)
+        {
+            sinceFive = ode.SinceTop;
+            fiveStarPities.AddRange(ode.History.Where(item => !item.FromStart && item.Interval.HasValue).Select(item => item.Interval!.Value));
+            fiveStarHistory.AddRange(ode.History.Select(item => new FiveStarGacha(
+                item.GameAccountId, item.ExternalRecordId, item.ItemName, item.ItemId, item.IconUrl, item.Time, item.Interval) { FromStart = item.FromStart }));
+        }
+        else if (ode?.TopRank == 4)
+        {
+            sinceFour = ode.SinceTop;
+        }
+
+        var prayerAccounts = ode is null ? records.GroupBy(record => record.GameAccountId) : [];
+        foreach (IGrouping<Guid, GachaRecord> accountRecords in prayerAccounts)
         {
             int accountSinceFive = 0;
             int accountSinceFour = 0;
             int accountSinceLimitedFive = 0;
+            bool firstFive = true, firstLimited = true;
             bool hasFiveStarBoundary = false;
             bool hasFourStarBoundary = false;
             bool hasLimitedFiveStarBoundary = false;
-            foreach (GachaRecord record in accountRecords
-                .OrderBy(record => record.Time)
-                .ThenBy(record => record.ExternalRecordId, StringComparer.Ordinal))
+            foreach (GachaRecord record in accountRecords)
             {
                 int count = GetPullCount(record);
                 accountSinceFive += count;
@@ -268,7 +283,8 @@ public sealed class BuildGachaAnalytics
                         record.ItemId,
                         GetIconUrl(record, metadata),
                         record.Time,
-                        completedInterval));
+                        firstFive ? accountSinceFive : completedInterval) { FromStart = firstFive });
+                    firstFive = false;
                     hasFiveStarBoundary = count == 1;
                     accountSinceFive = 0;
 
@@ -290,7 +306,8 @@ public sealed class BuildGachaAnalytics
                             record.ItemId,
                             GetIconUrl(record, metadata),
                             record.Time,
-                            completedLimitedInterval));
+                            firstLimited ? accountSinceLimitedFive : completedLimitedInterval) { FromStart = firstLimited });
+                        firstLimited = false;
                         hasLimitedFiveStarBoundary = count == 1;
                         accountSinceLimitedFive = 0;
                     }
@@ -330,12 +347,14 @@ public sealed class BuildGachaAnalytics
             sinceFour,
             fiveStarHistory
                 .OrderByDescending(item => item.Time)
+                .ThenByDescending(item => item.ExternalRecordId.Length)
                 .ThenByDescending(
                     item => item.ExternalRecordId,
                     StringComparer.Ordinal)
                 .ToArray(),
             limitedFiveStarHistory
                 .OrderByDescending(item => item.Time)
+                .ThenByDescending(item => item.ExternalRecordId.Length)
                 .ThenByDescending(
                     item => item.ExternalRecordId,
                     StringComparer.Ordinal)
@@ -355,7 +374,46 @@ public sealed class BuildGachaAnalytics
                 .OrderByDescending(item => item.RankType)
                 .ThenByDescending(item => item.Count)
                 .ThenBy(item => item.ItemName, StringComparer.Ordinal)
-                .ToArray());
+                .ToArray()) { Ode = ode };
+    }
+
+    private static OdePoolStatistics BuildOdeStatistics(
+        GachaPoolGroup pool, GachaRecord[] records,
+        IReadOnlyDictionary<string, GachaItemMetadata?> metadata, bool singleAccount)
+    {
+        int top = pool == GachaPoolGroup.StandardOde ? 4 : 5;
+        int secondaryLimit = top == 4 ? 5 : 10;
+        int? sinceTop = null, sinceSecondary = null;
+        var history = new List<OdePrize>();
+        foreach (var account in records.GroupBy(record => record.GameAccountId))
+        {
+            bool first = true;
+            int high = 0;
+            int? low = null;
+            foreach (var record in account)
+            {
+                high++;
+                low++;
+                if (record.RankType == top)
+                {
+                    history.Add(new OdePrize(record.GameAccountId, record.ExternalRecordId,
+                        GetItemName(record, metadata), record.ItemId, GetIconUrl(record, metadata),
+                        record.Time, first || high <= OdePoolStatistics.TopLimit ? high : null, first));
+                    first = false;
+                    high = 0;
+                }
+                if (record.RankType >= top - 1) low = 0;
+            }
+            if (singleAccount)
+            {
+                sinceTop = !first && high < OdePoolStatistics.TopLimit ? high : null;
+                sinceSecondary = low < secondaryLimit ? low : null;
+            }
+        }
+        return new(top, secondaryLimit, records.Count(record => record.RankType == 2),
+            sinceTop, sinceSecondary, history.OrderByDescending(item => item.Time)
+                .ThenByDescending(item => item.ExternalRecordId.Length)
+                .ThenByDescending(item => item.ExternalRecordId, StringComparer.Ordinal).ToArray());
     }
 
     private static IReadOnlyList<GachaHistoryPeriod> BuildHistory(
@@ -403,7 +461,8 @@ public sealed class BuildGachaAnalytics
             .Where(match => match.EventPeriod is null)
             .GroupBy(match => new
             {
-                Date = DateOnly.FromDateTime(match.Record.Time.Date),
+                match.Record.ScheduleId,
+                Date = match.Record.ScheduleId is null ? DateOnly.FromDateTime(match.Record.Time.Date) : default,
                 Pool = GachaPoolGroupResolver.Resolve(match.Record)
             })
             .Select(group =>
@@ -423,7 +482,7 @@ public sealed class BuildGachaAnalytics
                         .Select(record => record.GameAccountId)
                         .Distinct()
                         .ToArray(),
-                    BuildHistoryItems(periodRecords, metadata));
+                    BuildHistoryItems(periodRecords, metadata)) { ScheduleId = group.Key.ScheduleId };
             });
 
         return matched
@@ -465,6 +524,12 @@ public sealed class BuildGachaAnalytics
             accountRegions.TryGetValue(record.GameAccountId, out GameServerRegion value)
                 ? value
                 : GameServerRegion.Unknown;
+        if (record.System == GachaSystem.Ode)
+        {
+            var period = OdeGachaEventMatcher.Match(record, eventPeriods, region);
+            return new(record, period, period is null ? GachaEventMatchQuality.Unmatched :
+                region == GameServerRegion.Unknown ? GachaEventMatchQuality.RegionUnverified : GachaEventMatchQuality.Verified);
+        }
         GachaPoolGroup poolGroup = GachaPoolGroupResolver.Resolve(record);
         GachaEventPeriod[] candidates = eventPeriods
             .Where(period =>
@@ -497,7 +562,7 @@ public sealed class BuildGachaAnalytics
         IReadOnlyList<GachaEventPeriod> eventPeriods)
     {
         var result = eventPeriods
-            .Where(period => period.Banners.Count == 1)
+            .Where(period => period.Game == GachaGame.GenshinImpact && period.Banners.Count == 1)
             .ToDictionary(
                 period => period.Id,
                 period => period.Banners[0].GachaType,
@@ -675,7 +740,7 @@ public sealed class BuildGachaAnalytics
     {
         if (!string.IsNullOrWhiteSpace(record.ItemId))
         {
-            return $"id:{record.ItemId.Trim()}";
+            return record.System == GachaSystem.Ode ? $"ugc:id:{record.ItemId.Trim()}" : $"id:{record.ItemId.Trim()}";
         }
         return $"name:{record.ItemName?.Trim() ?? "未知物品"}|{record.RankType}";
     }
@@ -688,9 +753,9 @@ public sealed class BuildGachaAnalytics
         {
             return record.ItemName.Trim();
         }
-        if (record.ItemId is string itemId &&
+        if (record.ItemId is not null &&
             metadata.TryGetValue(
-                itemId.Trim(),
+                GetItemKey(record),
                 out GachaItemMetadata? item) &&
             item is not null)
         {
@@ -703,9 +768,9 @@ public sealed class BuildGachaAnalytics
         GachaRecord record,
         IReadOnlyDictionary<string, GachaItemMetadata?> metadata)
     {
-        return record.ItemId is string itemId &&
+        return record.ItemId is not null &&
             metadata.TryGetValue(
-                itemId.Trim(),
+                GetItemKey(record),
                 out GachaItemMetadata? item)
             ? item?.IconUrl
             : null;
@@ -737,6 +802,8 @@ public sealed class BuildGachaAnalytics
             GachaPoolGroup.Chronicled => 2,
             GachaPoolGroup.Standard => 3,
             GachaPoolGroup.Novice => 4,
+            GachaPoolGroup.EventOde => 5,
+            GachaPoolGroup.StandardOde => 6,
             _ => 5
         };
     }

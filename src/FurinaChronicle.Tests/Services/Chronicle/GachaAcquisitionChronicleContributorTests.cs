@@ -84,6 +84,9 @@ public sealed class GachaAcquisitionChronicleContributorTests
                 DeclaresCompleteGachaHistory: true,
                 DeclarationReference: "synthetic-fixture"));
 
+        var initial = entries.Single(item => item.SourceEntityId == "1");
+        Assert.Equal(1, initial.LocalRecordedPulls);
+        Assert.Null(initial.ExactPity);
         ChronicleEntry secondFive = entries.Single(item =>
             item.SourceEntityId == "3");
         Assert.Equal(2, secondFive.ExactPity);

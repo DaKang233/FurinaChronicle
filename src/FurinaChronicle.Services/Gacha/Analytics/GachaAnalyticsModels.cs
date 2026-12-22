@@ -44,7 +44,26 @@ public sealed record GachaPoolStatistics(
     int? PullsSinceLastFourStar,
     IReadOnlyList<FiveStarGacha> FiveStarHistory,
     IReadOnlyList<LimitedFiveStarGacha> LimitedFiveStarHistory,
-    IReadOnlyList<GachaPoolItemCount> ItemCounts);
+    IReadOnlyList<GachaPoolItemCount> ItemCounts)
+{
+    public OdePoolStatistics? Ode { get; init; }
+}
+
+public sealed record OdePoolStatistics(
+    int TopRank, int SecondaryLimit, int TwoStarCount,
+    int? SinceTop, int? SinceSecondary, IReadOnlyList<OdePrize> History)
+{
+    public const int TopLimit = 70;
+    public int SecondaryRank => TopRank - 1;
+    private IEnumerable<OdePrize> Completed => History.Where(item => !item.FromStart);
+    public double? Average => Completed.Average(item => item.Interval);
+    public int? Minimum => Completed.Min(item => item.Interval);
+    public int? Maximum => Completed.Max(item => item.Interval);
+}
+
+public sealed record OdePrize(
+    Guid GameAccountId, string ExternalRecordId, string ItemName, string? ItemId,
+    string? IconUrl, DateTimeOffset Time, int? Interval, bool FromStart);
 
 public sealed record FiveStarGacha(
     Guid GameAccountId,
@@ -53,7 +72,10 @@ public sealed record FiveStarGacha(
     string? ItemId,
     string? IconUrl,
     DateTimeOffset Time,
-    int? Pulls);
+    int? Pulls)
+{
+    public bool FromStart { get; init; }
+}
 
 public sealed record LimitedFiveStarGacha(
     Guid GameAccountId,
@@ -62,7 +84,10 @@ public sealed record LimitedFiveStarGacha(
     string? ItemId,
     string? IconUrl,
     DateTimeOffset Time,
-    int? PullsSincePreviousLimitedFiveStar);
+    int? PullsSincePreviousLimitedFiveStar)
+{
+    public bool FromStart { get; init; }
+}
 
 public sealed record GachaPoolItemCount(
     string ItemName,
@@ -87,7 +112,10 @@ public sealed record GachaHistoryPeriod(
     string PoolName,
     int TotalPulls,
     IReadOnlyList<Guid> GameAccountIds,
-    IReadOnlyList<GachaHistoryItem> Items);
+    IReadOnlyList<GachaHistoryItem> Items)
+{
+    public string? ScheduleId { get; init; }
+}
 
 public sealed record GachaHistoryItem(
     string ItemName,

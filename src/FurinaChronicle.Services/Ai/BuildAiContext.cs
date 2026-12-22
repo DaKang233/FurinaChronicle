@@ -6,6 +6,7 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Chronicle;
@@ -75,7 +76,8 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
             string alias = aliases[account.Id];
             if (scope.Datasets.HasFlag(AiDatasets.Gacha))
             {
-                var query = new GachaRecordQuery([account.Id], StartTime: scope.FromUtc, EndTime: scope.ToUtcExclusive?.AddTicks(-1), Limit: null);
+                // The existing AI scope describes Teyvat characters and weapons only.
+                var query = new GachaRecordQuery([account.Id], System: GachaSystem.Prayer, StartTime: scope.FromUtc, EndTime: scope.ToUtcExclusive?.AddTicks(-1), Limit: null);
                 int count = await gacha.CountAsync(query, cancellationToken);
                 if (count > 200_000) throw new AiAnalysisException("抽卡范围超过 200,000 条，请缩小日期范围后准备资料。");
                 var report = await analytics.ExecuteAsync(query, GachaAnalyticsComponents.Pools, cancellationToken);

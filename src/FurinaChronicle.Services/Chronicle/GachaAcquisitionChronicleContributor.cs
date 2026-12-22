@@ -36,6 +36,9 @@ public sealed class GachaAcquisitionChronicleContributor
                 "Every acquisition must belong to the projected account.");
         }
 
+        // The inventory projection only has a catalog for Teyvat characters and weapons.
+        // An Ode outfit may share an item ID with one of those entries.
+        gachaRecords = gachaRecords.Where(item => item.System == GachaSystem.Prayer).ToArray();
         Dictionary<string, PityEvidence> pity = BuildPityEvidence(
             gachaRecords,
             evidence.DeclaresCompleteGachaHistory);
@@ -342,6 +345,7 @@ public sealed class GachaAcquisitionChronicleContributor
         {
             GachaRecord[] ordered = group
                 .OrderBy(record => record.Time.UtcDateTime)
+                .ThenBy(record => record.ExternalRecordId.Length)
                 .ThenBy(record => record.ExternalRecordId, StringComparer.Ordinal)
                 .ToArray();
             int pulls = 0;
@@ -363,7 +367,7 @@ public sealed class GachaAcquisitionChronicleContributor
                     continue;
                 }
                 results[record.ExternalRecordId] = new PityEvidence(
-                    hasBoundary && boundaryReliable && sequenceReliable
+                    !hasBoundary || boundaryReliable && sequenceReliable
                         ? pulls
                         : null,
                     hasBoundary && boundaryReliable && sequenceReliable &&

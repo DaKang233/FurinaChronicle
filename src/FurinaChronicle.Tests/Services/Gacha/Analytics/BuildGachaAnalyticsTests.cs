@@ -13,6 +13,65 @@ namespace FurinaChronicle.Tests.Services.Gacha.Analytics;
 
 public sealed class BuildGachaAnalyticsTests
 {
+    [Theory]
+    [InlineData("1000", "1000", 4, 5)]
+    [InlineData("20011", "20022", 5, 10)]
+    public async Task OdeIntervals_CountTheFirstEntryButDoNotAverageIt(string firstType, string nextType, int highRank, int limit)
+    {
+        Guid account = Guid.NewGuid();
+        var time = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.FromHours(8));
+        int[] ranks = [highRank - 2, highRank - 1, highRank, highRank - 2, highRank, highRank - 2, highRank - 1, highRank - 2];
+        var records = ranks.Select((rank, index) =>
+        {
+            string type = index < 3 ? firstType : nextType;
+            return new GachaRecord(account, "ugc:" + (index + 8), "服饰", rank, time.AddDays(index / 3))
+            {
+                ItemId = (1000 + rank).ToString(), GachaType = type, UigfGachaType = GachaSystems.NormalizeType(type),
+                ScheduleId = index < 3 ? "1" : "2"
+            };
+        }).Reverse().ToArray();
+        var service = new BuildGachaAnalytics(new InMemoryGachaRecordRepository(records), new StubMetadataProvider());
+        var report = await service.ExecuteAsync(new GachaRecordQuery([account], System: GachaSystem.Ode));
+        var pool = Assert.Single(report.Pools);
+        var ode = Assert.IsType<OdePoolStatistics>(pool.Ode);
+        Assert.Equal(highRank, ode.TopRank);
+        Assert.Equal(limit, ode.SecondaryLimit);
+        Assert.Equal(3, ode.SinceTop);
+        Assert.Equal(1, ode.SinceSecondary);
+        Assert.Equal(highRank == 4 ? 4 : 0, ode.TwoStarCount);
+        Assert.Equal(new int?[] { 2, 3 }, ode.History.Select(row => row.Interval));
+        Assert.Equal(new[] { false, true }, ode.History.Select(row => row.FromStart));
+        Assert.Equal(2, ode.Average);
+        Assert.Equal(2, ode.Maximum);
+        Assert.Equal(2, ode.Minimum);
+        Assert.Null(pool.AverageUpFiveStarPulls);
+        Assert.Equal(2, report.History.Count);
+        Assert.Equal(5, Assert.Single(report.History, row => row.ScheduleId == "2").TotalPulls);
+    }
+
+    [Fact]
+    public async Task FirstObservedPrayerAndLimitedIntervals_UseSeparateInclusiveStarts()
+    {
+        Guid id = Guid.NewGuid();
+        var start = DateTimeOffset.UnixEpoch;
+        GachaRecord[] records =
+        [
+            Record(id, "8", "武器", "123", 3, start, "301"),
+            Record(id, "9", "迪卢克", "10000016", 5, start, "301"),
+            Record(id, "10", "限定甲", "10000087", 5, start, "400"),
+            Record(id, "11", "限定乙", "10000089", 5, start, "400")
+        ];
+        var service = new BuildGachaAnalytics(new InMemoryGachaRecordRepository(records), new StubMetadataProvider());
+        var pool = Assert.Single((await service.ExecuteAsync(new GachaRecordQuery([id]))).Pools);
+        Assert.Equal(new int?[] { 1, 1, 2 }, pool.FiveStarHistory.Select(item => item.Pulls));
+        Assert.Equal(new int?[] { 1, 3 }, pool.LimitedFiveStarHistory.Select(item => item.PullsSincePreviousLimitedFiveStar));
+        Assert.True(pool.FiveStarHistory.Last().FromStart);
+        Assert.True(pool.LimitedFiveStarHistory.Last().FromStart);
+        Assert.Equal(1, pool.AverageFiveStarPulls);
+        Assert.Equal(1, pool.AverageUpFiveStarPulls);
+        Assert.Equal(1, pool.MaximumFiveStarPulls);
+    }
+
     [Fact]
     public async Task ExecuteAsync_BuildsPerAccountPityAndAggregateViews()
     {
@@ -50,7 +109,8 @@ public sealed class BuildGachaAnalyticsTests
         Assert.Null(character.MaximumFiveStarPulls);
         Assert.Null(character.PullsSinceLastFiveStar);
         Assert.Null(character.PullsSinceLastFourStar);
-        Assert.All(character.FiveStarHistory, item => Assert.Null(item.Pulls));
+        Assert.Equal(new int?[] { 1, 3 }, character.FiveStarHistory.Select(item => item.Pulls));
+        Assert.All(character.FiveStarHistory, item => Assert.True(item.FromStart));
         Assert.Equal(["五星乙", "五星甲"], character.FiveStarHistory.Select(item => item.ItemName));
         Assert.All(character.FiveStarHistory, item => Assert.NotNull(item.IconUrl));
         GachaPoolItemCount threeStarCount = Assert.Single(
@@ -90,7 +150,7 @@ public sealed class BuildGachaAnalyticsTests
         Assert.Equal(23, pool.TotalPulls);
         Assert.Equal(4, pool.FiveStarCount);
         Assert.Equal(1, pool.FourStarCount);
-        Assert.Equal(new int?[] { 4, null, null, null }, pool.FiveStarHistory.Select(item => item.Pulls));
+        Assert.Equal(new int?[] { 4, null, null, 1 }, pool.FiveStarHistory.Select(item => item.Pulls));
         Assert.Equal(4, pool.AverageFiveStarPulls);
         Assert.Equal(0, pool.PullsSinceLastFiveStar);
         Assert.Null(pool.PullsSinceLastFourStar);
@@ -226,7 +286,7 @@ public sealed class BuildGachaAnalyticsTests
             ["限定五星乙", "限定五星甲"],
             character.LimitedFiveStarHistory.Select(item => item.ItemName));
         Assert.Equal(
-            [180, null],
+            [180, 1],
             character.LimitedFiveStarHistory.Select(
                 item => item.PullsSincePreviousLimitedFiveStar));
         Assert.DoesNotContain(
