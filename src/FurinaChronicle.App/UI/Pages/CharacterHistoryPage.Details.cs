@@ -113,12 +113,16 @@ public partial class CharacterHistoryPage
 
         if (detail.Weapon is { } weapon)
         {
+            var card = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
+            card.Add(ProfileItemIcon(weapon.Icon, weapon.Rarity));
             var info = new VerticalStackLayout { Spacing = 3 };
+            info.Add(ProfileLabel(weapon.Name ?? $"武器 {weapon.Id}", 16, true));
             info.Add(ProfileLabel($"{CharacterDetailPresentation.Level(weapon.Level)} · 精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
             info.Add(ProfileLabel(CharacterDetailPresentation.Ascension(weapon.Ascension)));
             info.Add(ProfileStats(new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
                 .Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata))));
-            ProfileContent.Add(ProfileCard(weapon.Name ?? $"武器 {weapon.Id}", WithProfileIcon(info, weapon.Icon, weapon.Rarity)));
+            card.Add(info, 1, 0);
+            ProfileContent.Add(ProfileCard(card));
         }
         foreach (var artifact in (detail.Artifacts ?? []).OrderBy(item => item.Slot))
             ProfileContent.Add(ArtifactCard(artifact, observation.CharacterMetadata));

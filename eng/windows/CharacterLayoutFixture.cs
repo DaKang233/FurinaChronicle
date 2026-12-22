@@ -31,6 +31,8 @@ var metadata = new CharacterResponseMetadata(new Dictionary<string, CharacterPro
     ["2000"] = new(2000, "生命值上限", property + "2000.png", null),
     ["2001"] = new(2001, "攻击力", property + "2001.png", null),
     ["2002"] = new(2002, "防御力", property + "2002.png", null),
+    ["4"] = new(4, "基础攻击力", property + "2001.png", null),
+    ["30"] = new(30, "物理伤害加成", property + "30.png", null),
     ["28"] = new(28, "元素精通", property + "28.png", null),
     ["42"] = new(42, "水元素伤害加成", property + "42.png", null),
     ["20"] = new(20, "暴击率", property + "20.png", null),
@@ -42,7 +44,9 @@ var metadata = new CharacterResponseMetadata(new Dictionary<string, CharacterPro
 var detail = new CharacterDetail(
     Name: "芙宁娜", Element: "Hydro", Rarity: 5, Friendship: 10, Ascension: 6,
     Icon: icon + "UI_AvatarIcon_Furina.png", SideIcon: null, Portrait: null, CardImage: null, IsFeatured: null,
-    WeaponType: 1, Weapon: null,
+    WeaponType: 1,
+    Weapon: new(11501, "风鹰剑", icon + "UI_EquipIcon_Sword_Falcon.png", 1, "单手剑", 5, 90, 1, 6, null,
+        new(4, null, null, "674"), new(30, null, null, "41.3%")),
     Constellations: [
         new(1, 1, "命座一", icon + "UI_Talent_S_Furina_01.png", true, null),
         new(2, 2, "命座二", icon + "UI_Talent_S_Furina_02.png", false, null),

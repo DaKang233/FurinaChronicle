@@ -190,6 +190,23 @@ try {
     $scroll.SetScrollPercent(-1, 100)
     Start-Sleep -Milliseconds 500
     Save-CharacterWindow 'artifacts'
+    $weapon = Get-CharacterBounds 'CharacterWeaponIcon' -Id
+    # The character and weapon have the same ascension. Only inspect visible text in this viewport.
+    $texts = $detail.FindAll([TreeScope]::Descendants, [AndCondition]::new(
+        [PropertyCondition]::new([AutomationElement]::ClassNameProperty, 'TextBlock'),
+        [PropertyCondition]::new([AutomationElement]::IsOffscreenProperty, $false)))
+    foreach ($text in '风鹰剑', 'Lv. 90  ·  精炼 1', '✦✦✦✦✦✦', '基础攻击力', '物理伤害加成', '674', '41.3%') {
+        $fields = @($texts | Where-Object { $_.Current.Name -eq $text })
+        if ($fields.Count -ne 1) { throw "Expected one visible weapon field '$text'." }
+        $item = $fields[0].Current.BoundingRectangle
+        if ($item.Left -le $weapon.Right -or $item.Top -lt $weapon.Top - 1 -or $item.Bottom -gt $weapon.Bottom + 1) {
+            throw "Weapon field '$text' ($item) does not fit beside icon ($weapon)."
+        }
+    }
+    Assert-CharacterEdge $detail Left @('基础攻击力', '物理伤害加成')
+    Assert-CharacterEdge $detail Right @('674', '41.3%')
+    Write-Output "PASS  Weapon icon column ($weapon) and main/secondary stats"
+
     $flower = Get-CharacterBounds 'CharacterArtifactIcon1' -Id
     foreach ($text in '黄金乐团的奖赏', '黄金剧团 · 生之花', '+20') {
         $item = Get-CharacterBounds $text

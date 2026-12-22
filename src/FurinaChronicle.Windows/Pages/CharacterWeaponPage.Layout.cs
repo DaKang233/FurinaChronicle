@@ -75,14 +75,14 @@ public sealed partial class CharacterWeaponPage
 }
 
 // Measure the text and wrapped buttons first. A downloaded bitmap must never determine the header height.
-internal sealed class CharacterHeaderPanel : Panel
+internal sealed class ItemSummaryPanel : Panel
 {
     private const double Gap = 14;
-    private double portraitWidth;
+    private double iconWidth;
 
-    public CharacterHeaderPanel(FrameworkElement portrait, FrameworkElement info)
+    public ItemSummaryPanel(FrameworkElement icon, FrameworkElement info)
     {
-        Children.Add(portrait);
+        Children.Add(icon);
         Children.Add(info);
     }
 
@@ -90,24 +90,24 @@ internal sealed class CharacterHeaderPanel : Panel
     {
         var info = Children[1];
         double width = Math.Max(0, availableSize.Width - Gap);
-        portraitWidth = 0;
+        iconWidth = 0;
         // Reserving a square can wrap a button onto a new line. Only grow the reserved column.
         while (true)
         {
-            info.Measure(new(width - portraitWidth, double.PositiveInfinity));
+            info.Measure(new(width - iconWidth, double.PositiveInfinity));
             double next = Math.Min(info.DesiredSize.Height, width * 0.35);
-            if (next <= portraitWidth) break;
-            portraitWidth = next;
+            if (next <= iconWidth) break;
+            iconWidth = next;
         }
         double height = info.DesiredSize.Height;
-        Children[0].Measure(new(portraitWidth, height));
-        return new(portraitWidth + Gap + info.DesiredSize.Width, height);
+        Children[0].Measure(new(iconWidth, height));
+        return new(iconWidth + Gap + info.DesiredSize.Width, height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        Children[0].Arrange(new(0, 0, portraitWidth, finalSize.Height));
-        double left = portraitWidth + Gap;
+        Children[0].Arrange(new(0, 0, iconWidth, finalSize.Height));
+        double left = iconWidth + Gap;
         Children[1].Arrange(new(left, 0, Math.Max(0, finalSize.Width - left), finalSize.Height));
         return finalSize;
     }

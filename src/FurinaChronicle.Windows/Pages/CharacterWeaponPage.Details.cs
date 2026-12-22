@@ -112,16 +112,7 @@ public sealed partial class CharacterWeaponPage
 
         CharacterDetailStack.Children.Add(BuildAttributeCard(detail, observation.CharacterMetadata));
         if (detail.Weapon is { } weapon)
-        {
-            var body = new StackPanel { Spacing = 4 };
-            body.Children.Add(CharacterText(weapon.Name ?? $"武器 {weapon.Id}", 16, true));
-            body.Children.Add(CharacterText($"{CharacterDetailPresentation.Level(weapon.Level)}  ·  精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
-            body.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(weapon.Ascension)));
-            var stats = new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
-                .Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata));
-            body.Children.Add(StatTable(stats));
-            CharacterDetailStack.Children.Add(CharacterCard("武器", WithIcon(CharacterIcon(weapon.Icon, weapon.Rarity, 74), body)));
-        }
+            CharacterDetailStack.Children.Add(BuildWeaponCard(weapon, observation.CharacterMetadata));
         if (detail.Artifacts is { Count: > 0 } artifacts)
         {
             var cards = artifacts.OrderBy(item => item.Slot)
@@ -174,10 +165,28 @@ public sealed partial class CharacterWeaponPage
             info.Children.Add(CharacterText(entry.Progression is int count
                 ? $"命座 {count} · 此快照仅保存角色概况" : "此快照仅保存角色概况"));
 
-        if (icon is null && rarity is null) return info;
-        var portrait = CharacterIcon(icon, rarity, double.NaN, "CharacterPortrait", name + "头像");
-        return new CharacterHeaderPanel(portrait, info);
+        return ItemSummary(icon, rarity, "CharacterPortrait", name + "头像", info);
     }
+
+    private FrameworkElement BuildWeaponCard(CharacterWeaponDetail weapon, CharacterResponseMetadata? metadata)
+    {
+        string name = weapon.Name ?? $"武器 {weapon.Id}";
+        var info = new StackPanel { Spacing = 5 };
+        info.Children.Add(DetailPair(CharacterText(name, 18, true),
+            GoldText(CharacterDetailPresentation.Rarity(weapon.Rarity), 14)));
+        var progression = new ChallengeWrapPanel { Spacing = 12 };
+        progression.Children.Add(CharacterText($"{CharacterDetailPresentation.Level(weapon.Level)}  ·  精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
+        progression.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(weapon.Ascension)));
+        info.Children.Add(progression);
+        var stats = new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
+            .Select(stat => CharacterDetailPresentation.Project(stat, metadata)).ToArray();
+        if (stats.Length > 0) info.Children.Add(StatTable(stats));
+        return CharacterCard("武器", ItemSummary(weapon.Icon, weapon.Rarity, "CharacterWeaponIcon", name + "图标", info));
+    }
+
+    private static FrameworkElement ItemSummary(string? icon, int? rarity, string id, string label, FrameworkElement info) =>
+        icon is null && rarity is null ? info :
+            new ItemSummaryPanel(CharacterIcon(icon, rarity, double.NaN, id, label), info);
 
     private FrameworkElement BuildAttributeCard(CharacterDetail detail, CharacterResponseMetadata? metadata)
     {
@@ -242,7 +251,7 @@ public sealed partial class CharacterWeaponPage
         var subtitle = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName }.Where(s => !string.IsNullOrWhiteSpace(s)));
         if (subtitle.Length != 0) heading.Children.Add(CharacterText(subtitle, 12));
         var icon = CharacterIcon(artifact.Icon, artifact.Rarity, 48, $"CharacterArtifactIcon{artifact.Slot}", name);
-        body.Children.Add(WithIcon(icon, heading));
+        body.Children.Add(WithTrailingIcon(icon, heading));
 
         if (artifact.MainStat is { } main)
         {
@@ -352,7 +361,7 @@ public sealed partial class CharacterWeaponPage
         return button;
     }
 
-    private static Grid WithIcon(FrameworkElement icon, FrameworkElement body)
+    private static Grid WithTrailingIcon(FrameworkElement icon, FrameworkElement body)
     {
         var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
