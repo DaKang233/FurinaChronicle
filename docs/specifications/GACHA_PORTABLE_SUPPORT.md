@@ -4,15 +4,14 @@
 
 | 能力 | 版本/平台 | 当前状态 |
 |---|---|---|
-| Furina Gacha Portable 读取 | `1.x` | 支持；未知可选字段忽略，未知枚举受控拒绝 |
-| Furina Gacha Portable 写出 | `1.0` | 支持；只接受已解析原神账号及满足 UIGF 必需字段的记录 |
-| Future major | `2.x+` | 写数据库前拒绝，错误码 `UnsupportedVersion` |
-| 旧 Furina Portable | 不存在 | 没有虚构 v0 Migrator |
+| Furina Gacha Portable 读取 | `1.x`、`2.x` | v1 自动迁移为祈愿，v2 支持祈愿与颂愿，未知枚举受控拒绝 |
+| Furina Gacha Portable 写出 | [`2.0`](GACHA_PORTABLE_V2.md) | 只接受已解析原神账号及满足 UIGF 必需字段的记录 |
+| Future major | `3.x+` | 写数据库前拒绝，错误码 `UnsupportedVersion` |
 | 标准载荷 | UIGF `v4.2` | 每账号独立且可单独读取 |
-| 数据库导出 | SQLite Schema 12 | 单只读事务、游标分页、临时文件验证后替换 |
+| 数据库导出 | SQLite Schema 15 | 单只读事务、游标分页、临时文件验证后替换 |
 | 导入 Inspect/Validate/Migrate | Windows/Android 共用代码 | 已实现纯格式读取和校验 |
 | 导入 Plan/Preview | Windows/Android 共用代码 | 已实现只读 AddOnly 规划，不修改数据库 |
-| 生产 AddOnly Apply | SQLite Schema 12 | 服务入口已实现；档案、身份、账号、别名、事实、收据和 ChangeSet 同事务 |
+| 生产 AddOnly Apply | SQLite Schema 15 | 档案、身份、账号、别名、事实、收据和 ChangeSet 同事务 |
 | CSV/XLSX 可读导出 | Windows/Android 共用代码 | 包含所选范围、档案/身份、原始字段、来源和时间说明 |
 | 产品文件导入／导出 UI | Windows/Android | picker、私有暂存、预览／映射／Apply、复验后 saver、分阶段进度和页面操作锁定已由维护者双端验证 |
 | Windows 平台构建 | `net10.0-windows10.0.19041.0 / win-x64` | 2026-10-18 Release 独立输出构建通过，0 警告、0 错误 |
@@ -30,4 +29,6 @@
 
 错误包含可用时的载荷路径和记录 ID；不得包含 Cookie、SToken、AuthKey 或其他秘密。
 
-版本字段接受 ASCII `1` 或 `1.<minor>`。同一 major 的可选字段按兼容规则读取，其他 major 和不合语法的字符串在写库前拒绝。Schema 12 保存新 Portable 操作的原计数及账号结果，包括 NoOp。旧收据以及随永久删除清理的摘要通过 `HasOriginalCounts = false` 表示计数不可恢复。
+版本字段接受 ASCII `1`、`2` 或相应主版本加点和非空十进制次版本。同一主版本的可选字段按兼容规则读取，其他主版本和不合语法的字符串在写库前拒绝。Schema 12 起保存新 Portable 操作的原计数及账号结果，包括 NoOp。旧收据以及随永久删除清理的摘要通过 `HasOriginalCounts = false` 表示计数不可恢复。
+
+上表的双端实机结果来自 v1。v2 目前通过合成样本校验、两种读取方式、SQLite 导入、数据库重开和再次导出测试，尚未实测 Windows 与 Android 跨设备文件传输。

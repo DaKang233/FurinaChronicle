@@ -55,6 +55,9 @@ internal sealed class GachaPortableScopeDto
 
 internal sealed class GachaPortableAccountManifestDto
 {
+    [JsonIgnore]
+    public bool LegacyPrayerOnly { get; set; }
+
     [JsonPropertyName("account_ref")]
     public Guid AccountReference { get; init; }
 
@@ -108,6 +111,13 @@ internal sealed class PortableUigfDocumentDto
 
     [JsonPropertyName("hk4e")]
     public List<PortableUigfAccountDto?>? Hk4e { get; init; }
+
+    [JsonPropertyName("hk4e_ugc")]
+    public List<PortableUigfAccountDto?>? Ode
+    {
+        get;
+        init => field = value ?? throw new System.Text.Json.JsonException("A UIGF section must be an array.");
+    }
 }
 
 internal sealed class PortableUigfInfoDto
@@ -131,7 +141,7 @@ internal sealed class PortableUigfAccountDto
     public string? Uid { get; init; }
 
     [JsonPropertyName("timezone")]
-    public int Timezone { get; init; }
+    public int? Timezone { get; init; }
 
     [JsonPropertyName("list")]
     public List<PortableUigfRecordDto?>? List { get; init; }
@@ -139,6 +149,18 @@ internal sealed class PortableUigfAccountDto
 
 internal sealed class PortableUigfRecordDto
 {
+    [JsonPropertyName("op_gacha_type")]
+    public string? OpGachaType { get; init; }
+
+    [JsonPropertyName("schedule_id")]
+    public string? ScheduleId { get; init; }
+
+    [JsonPropertyName("is_up")]
+    public string? IsUp { get; init; }
+
+    [JsonPropertyName("item_name")]
+    public string? ItemName { get; init; }
+
     [JsonPropertyName("uigf_gacha_type")]
     public string? UigfGachaType { get; init; }
 
@@ -169,6 +191,9 @@ internal sealed class PortableUigfRecordDto
 
 internal sealed class GachaPortableSupplementDto
 {
+    [JsonPropertyName("system")]
+    public string? System { get; init; }
+
     [JsonPropertyName("account_ref")]
     public Guid AccountReference { get; init; }
 

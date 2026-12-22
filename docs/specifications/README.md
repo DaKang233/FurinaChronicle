@@ -8,6 +8,8 @@
 
 ## 产品规范与子系统草案
 
+- [Furina Gacha Portable v2](GACHA_PORTABLE_V2.md) 写出原神祈愿与颂愿，保留 v1 读取和导入能力。含机器校验规则与两个版本的合成 ZIP 示例。
+
 - [Chronicle 产品需求](CHRONICLE_PRODUCT_REQUIREMENTS.md)：已接受的主时间线、角色/武器/挑战时间线、显示模式、手工获取和验收行为。
 - [Chronicle Timeline v1](CHRONICLE_TIMELINE_V1.md)：Chronicle 子系统的投影身份、排序和贡献者草案；共享基础以各自规范为准，字段在 8B.6 实施前冻结，更早进入持久化/公开格式的部分提前冻结。
 - [角色／武器历史与 Portable v1](CHARACTER_WEAPON_HISTORY_V1.md)：8B.5 已实现的内部格式，携带不可变状态观察、手工事实及修订链；尚未公开发布。

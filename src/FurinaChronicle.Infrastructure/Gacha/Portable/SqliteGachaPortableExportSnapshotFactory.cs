@@ -189,6 +189,8 @@ public sealed class SqliteGachaPortableExportSnapshotFactory(
                         ItemType,
                         GachaType,
                         UigfGachaType,
+                        ScheduleId,
+                        IsUp,
                         RankType,
                         Count,
                         TimeUtcTicks,

@@ -52,6 +52,9 @@
     <None Include="..\..\docs\specifications\schemas\*.json"
           Link="Fixtures\Schemas\%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\specifications\examples\gacha-portable-*.fcgp"
+          Link="Fixtures\GachaPortable\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\specifications\examples\archive-1.0-legacy.fca"
           Link="Fixtures\ArchiveDomainExamples\archive-1.0-legacy.fca"
           CopyToOutputDirectory="PreserveNewest" />

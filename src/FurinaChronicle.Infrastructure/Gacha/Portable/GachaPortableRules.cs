@@ -11,7 +11,9 @@ namespace FurinaChronicle.Infrastructure.Gacha.Portable;
 internal static class GachaPortableRules
 {
     public const string Format = "furina-gacha-portable";
-    public const string CurrentVersion = "1.0";
+    public const string CurrentVersion = GachaPortablePackage.CurrentVersion;
+    public const string PrayerSection = "hk4e";
+    public const string OdeSection = "hk4e_ugc";
     public const string Game = "genshin";
     public const string ManifestPath = "manifest.json";
     public const string UigfVersion = "v4.2";
@@ -95,8 +97,8 @@ internal static class GachaPortableRules
         }
 
         if (string.IsNullOrWhiteSpace(record.ExternalRecordId) ||
-            record.ExternalRecordId.Length > 19 ||
-            !record.ExternalRecordId.All(char.IsAsciiDigit))
+            record.SourceRecordId.Length > 19 ||
+            !GachaSystems.IsNumber(record.SourceRecordId))
         {
             throw Error(
                 GachaPortableErrorCode.MissingRequiredField,
@@ -112,8 +114,14 @@ internal static class GachaPortableRules
             "uigf_gacha_type",
             record,
             path);
-        if (!GachaTypes.Contains(gachaType) ||
-            !UigfGachaTypes.Contains(uigfGachaType))
+        if (record.System == GachaSystem.Ode)
+        {
+            Require(record.ItemName, "item_name", record, path);
+            Require(record.ItemType, "item_type", record, path);
+            Require(record.ScheduleId, "schedule_id", record, path);
+        }
+        else if (!GachaTypes.Contains(gachaType) ||
+                 !UigfGachaTypes.Contains(uigfGachaType))
         {
             throw Error(
                 GachaPortableErrorCode.MissingRequiredField,
@@ -122,8 +130,16 @@ internal static class GachaPortableRules
                 record.ExternalRecordId);
         }
 
-        if (record.Count <= 0 ||
-            record.RankType is not null and (< 3 or > 5))
+        try
+        {
+            GachaSystems.Validate(record);
+        }
+        catch (ArgumentException)
+        {
+            throw Error(GachaPortableErrorCode.InvalidPackage,
+                "Invalid system or system-specific fields.", path, record.ExternalRecordId);
+        }
+        if (record.Count <= 0 || !GachaSystems.ValidRank(gachaType, record.RankType))
         {
             throw Error(
                 GachaPortableErrorCode.InvalidPackage,
@@ -137,7 +153,7 @@ internal static class GachaPortableRules
         {
             throw Error(
                 GachaPortableErrorCode.InvalidPackage,
-                "Portable v1 cannot preserve this record's source reference or observed_at.",
+                "Gacha Portable cannot preserve this record's source reference or observed_at.",
                 path,
                 record.ExternalRecordId);
         }

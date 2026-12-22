@@ -11,6 +11,7 @@ public sealed record GachaPortablePackage(
     GachaPortableArchive SourceArchive,
     IReadOnlyList<GachaPortableAccount> Accounts)
 {
+    public const string CurrentVersion = "2.0";
     public int RecordCount => Accounts.Sum(account => account.Records.Count);
 }
 

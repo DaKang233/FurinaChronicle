@@ -303,7 +303,7 @@ public sealed class GachaPortableImportPlanningTests
         Assert.Equal(archive.Id, plan.ArchiveId);
         Assert.Equal(new[] { account.Id }, plan.AccountIds);
         Assert.Contains("抽卡数据集，不是完整应用备份", plan.ConfirmationText);
-        Assert.Contains("Furina Gacha Portable v1.0", plan.ConfirmationText);
+        Assert.Contains("Furina Gacha Portable v2.0", plan.ConfirmationText);
         Assert.Contains("A 账号", plan.ConfirmationText);
         Assert.Contains("UID 100000001", plan.ConfirmationText);
     }

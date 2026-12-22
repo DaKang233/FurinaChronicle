@@ -33,6 +33,11 @@ public static class GachaPortablePackageFingerprint
                 Append(hash, record.ItemType);
                 Append(hash, record.GachaType);
                 Append(hash, record.UigfGachaType);
+                if (record.System == GachaSystem.Ode)
+                {
+                    Append(hash, record.ScheduleId);
+                    Append(hash, record.IsUp?.ToString(CultureInfo.InvariantCulture));
+                }
                 Append(hash, record.RankType?.ToString(CultureInfo.InvariantCulture));
                 Append(hash, record.Count.ToString(CultureInfo.InvariantCulture));
                 Append(hash, record.Time.ToString("O", CultureInfo.InvariantCulture));

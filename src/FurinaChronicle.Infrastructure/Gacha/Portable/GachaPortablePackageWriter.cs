@@ -3,9 +3,9 @@
 
 using System.Globalization;
 using System.IO.Compression;
-using System.Text;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Services.Gacha.Portable;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Portable;
@@ -96,7 +96,7 @@ public sealed partial class GachaPortablePackageWriter(
             {
                 throw GachaPortableRules.Error(
                     GachaPortableErrorCode.ResourceLimitExceeded,
-                    "manifest.json exceeds the Portable v1 limit.",
+                    "manifest.json exceeds the Gacha Portable limit.",
                     GachaPortableRules.ManifestPath);
             }
 
@@ -125,14 +125,14 @@ public sealed partial class GachaPortablePackageWriter(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "The account count is outside the Portable v1 limit.");
+                "The account count is outside the Gacha Portable limit.");
         }
 
         if (package.RecordCount > limits.MaximumRecordCount)
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "The record count exceeds the Portable v1 limit.");
+                "The record count exceeds the Gacha Portable limit.");
         }
 
         var accountReferences = new HashSet<Guid>();
@@ -201,7 +201,7 @@ public sealed partial class GachaPortablePackageWriter(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                $"Entry exceeds the Portable v1 limit: {path}.",
+                $"Entry exceeds the Gacha Portable limit: {path}.",
                 path);
         }
 
@@ -218,38 +218,66 @@ public sealed partial class GachaPortablePackageWriter(
         CancellationToken cancellationToken)
     {
         await using var writer = new Utf8JsonWriter(destination);
+        StartUigf(writer, generatedAt);
+        WriteSection(GachaSystem.Prayer);
+        if (account.Records.Any(record => record.System == GachaSystem.Ode))
+            WriteSection(GachaSystem.Ode);
+        writer.WriteEndObject();
+        await writer.FlushAsync(cancellationToken);
+
+        void WriteSection(GachaSystem system)
+        {
+            StartSection(writer, account.RoleIdentity.NaturalIdentity.Uid, system);
+            foreach (var record in account.Records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (record.System == system) WriteUigfRecord(writer, record);
+            }
+            EndSection(writer);
+        }
+    }
+
+    private static void StartUigf(Utf8JsonWriter writer, DateTimeOffset generatedAt)
+    {
         writer.WriteStartObject();
         writer.WritePropertyName("info");
         writer.WriteStartObject();
         writer.WriteNumber("export_timestamp", generatedAt.ToUnixTimeSeconds());
         writer.WriteString("export_app", "FurinaChronicle");
-        writer.WriteString("export_app_version", "portable-1.0");
+        writer.WriteString("export_app_version", $"portable-{GachaPortableRules.CurrentVersion}");
         writer.WriteString("version", GachaPortableRules.UigfVersion);
         writer.WriteEndObject();
-        writer.WritePropertyName("hk4e");
-        writer.WriteStartArray();
-        writer.WriteStartObject();
-        writer.WriteString("uid", account.RoleIdentity.NaturalIdentity.Uid);
-        writer.WriteNumber("timezone", 0);
-        writer.WritePropertyName("list");
-        writer.WriteStartArray();
-        foreach (GachaRecord record in account.Records)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            WriteUigfRecord(writer, record);
-        }
+    }
 
+    private static string Section(GachaSystem system) =>
+        system == GachaSystem.Ode ? GachaPortableRules.OdeSection : GachaPortableRules.PrayerSection;
+
+    private static void StartSection(Utf8JsonWriter writer, string uid, GachaSystem system)
+    {
+        writer.WriteStartArray(Section(system));
+        writer.WriteStartObject();
+        writer.WriteString("uid", uid);
+        writer.WriteNumber("timezone", 0);
+        writer.WriteStartArray("list");
+    }
+
+    private static void EndSection(Utf8JsonWriter writer)
+    {
         writer.WriteEndArray();
         writer.WriteEndObject();
         writer.WriteEndArray();
-        writer.WriteEndObject();
-        await writer.FlushAsync(cancellationToken);
     }
 
     private static void WriteUigfRecord(
         Utf8JsonWriter writer,
         GachaRecord record)
     {
+        if (record.System == GachaSystem.Ode)
+        {
+            UigfV42GachaWriter.WriteOde(writer, record, 0);
+            return;
+        }
+
         writer.WriteStartObject();
         writer.WriteString("gacha_type", record.GachaType);
         writer.WriteString("item_id", record.ItemId);
@@ -291,33 +319,34 @@ public sealed partial class GachaPortablePackageWriter(
         foreach (GachaRecord record in account.Records)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            byte[] line = JsonSerializer.SerializeToUtf8Bytes(
-                new GachaPortableSupplementDto
-                {
-                    AccountReference = account.AccountReference,
-                    ExternalRecordId = record.ExternalRecordId,
-                    OccurredAtUtcTicks = record.Time.UtcDateTime.Ticks,
-                    OccurredAtOffsetMinutes = (int)record.Time.Offset.TotalMinutes,
-                    Origin = GachaPortableRules.FormatOrigin(
-                        record.Provenance.Origin),
-                    FetchedAt = record.Provenance.Timestamps.FetchedAt,
-                    ImportedAt = record.Provenance.Timestamps.ImportedAt,
-                    AcquisitionBatchId =
-                        record.Provenance.AcquisitionBatchId?.Value,
-                },
-                LineJsonOptions);
-            if (line.Length > limits.MaximumNdjsonLineBytes)
-            {
-                throw GachaPortableRules.Error(
-                    GachaPortableErrorCode.ResourceLimitExceeded,
-                    "A supplement line exceeds the Portable v1 limit.",
-                    GachaPortableRules.GetSupplementPath(account.AccountReference),
-                    record.ExternalRecordId);
-            }
-
-            await destination.WriteAsync(line, cancellationToken);
-            await destination.WriteAsync("\n"u8.ToArray(), cancellationToken);
+            await WriteSupplementLineAsync(destination, record, cancellationToken);
         }
+    }
+
+    private async Task WriteSupplementLineAsync(
+        Stream destination, GachaRecord record, CancellationToken cancellationToken)
+    {
+        byte[] line = JsonSerializer.SerializeToUtf8Bytes(new GachaPortableSupplementDto
+        {
+            AccountReference = record.GameAccountId,
+            System = Section(record.System),
+            ExternalRecordId = record.SourceRecordId,
+            OccurredAtUtcTicks = record.Time.UtcDateTime.Ticks,
+            OccurredAtOffsetMinutes = checked((int)record.Time.Offset.TotalMinutes),
+            Origin = GachaPortableRules.FormatOrigin(record.Provenance.Origin),
+            FetchedAt = record.Provenance.Timestamps.FetchedAt,
+            ImportedAt = record.Provenance.Timestamps.ImportedAt,
+            AcquisitionBatchId = record.Provenance.AcquisitionBatchId?.Value,
+        }, LineJsonOptions);
+        if (line.Length > limits.MaximumNdjsonLineBytes)
+        {
+            throw GachaPortableRules.Error(GachaPortableErrorCode.ResourceLimitExceeded,
+                "A supplement line exceeds the Gacha Portable limit.",
+                GachaPortableRules.GetSupplementPath(record.GameAccountId), record.SourceRecordId);
+        }
+
+        await destination.WriteAsync(line, cancellationToken);
+        await destination.WriteAsync("\n"u8.ToArray(), cancellationToken);
     }
 
     private static GachaPortableAccountManifestDto ToManifest(
@@ -378,7 +407,7 @@ public sealed partial class GachaPortablePackageWriter(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "The uncompressed payload exceeds the Portable v1 limit.");
+                "The uncompressed payload exceeds the Gacha Portable limit.");
         }
     }
 }

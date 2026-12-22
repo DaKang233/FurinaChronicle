@@ -680,6 +680,8 @@ public sealed class PlanGachaPortableImport(
         AddDifference(differences, "item_id", target.ItemId, source.ItemId);
         AddDifference(differences, "item_type", target.ItemType, source.ItemType);
         AddDifference(differences, "gacha_type", target.GachaType, source.GachaType);
+        AddDifference(differences, "schedule_id", target.ScheduleId, source.ScheduleId);
+        AddDifference(differences, "is_up", target.IsUp, source.IsUp);
         AddDifference(
             differences,
             "uigf_gacha_type",

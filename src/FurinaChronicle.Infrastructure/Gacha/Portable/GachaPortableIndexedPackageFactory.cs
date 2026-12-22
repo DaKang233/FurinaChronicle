@@ -155,6 +155,8 @@ public sealed class GachaPortableIndexedPackageFactory(
                 ItemType TEXT NULL,
                 GachaType TEXT NULL,
                 UigfGachaType TEXT NULL,
+                ScheduleId TEXT NULL,
+                IsUp INTEGER NULL,
                 RankType INTEGER NULL,
                 Count INTEGER NOT NULL,
                 TimeUtcTicks INTEGER NOT NULL,
@@ -286,7 +288,7 @@ public sealed class GachaPortableIndexedPackageFactory(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "A supplement line exceeds the Portable v1 limit.");
+                "A supplement line exceeds the Gacha Portable limit.");
         }
         line.Write(segment);
     }
@@ -327,15 +329,7 @@ public sealed class GachaPortableIndexedPackageFactory(
                 innerException: exception);
         }
 
-        if (supplement.AccountReference != manifest.AccountReference ||
-            string.IsNullOrWhiteSpace(supplement.ExternalRecordId))
-        {
-            throw GachaPortableRules.Error(
-                GachaPortableErrorCode.InvalidReference,
-                "A supplement reference is invalid.",
-                manifest.SupplementPath,
-                supplement.ExternalRecordId);
-        }
+        var key = GachaPortableMigration.RecordKey(manifest, supplement);
         try
         {
             connection.Execute(
@@ -347,7 +341,7 @@ public sealed class GachaPortableIndexedPackageFactory(
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 manifest.AccountReference.ToString("D"),
-                supplement.ExternalRecordId,
+                key,
                 supplement.OccurredAtUtcTicks,
                 supplement.OccurredAtOffsetMinutes,
                 supplement.Origin,
@@ -419,7 +413,7 @@ public sealed class GachaPortableIndexedPackageFactory(
                 {
                     throw GachaPortableRules.Error(
                         GachaPortableErrorCode.ResourceLimitExceeded,
-                        "A UIGF JSON token exceeds the Portable v1 limit.",
+                        "A UIGF JSON token exceeds the Gacha Portable limit.",
                         manifest.UigfPath);
                 }
             }
@@ -491,8 +485,9 @@ public sealed class GachaPortableIndexedPackageFactory(
         private bool rootSeen;
         private bool infoSeen;
         private bool hk4eSeen;
+        private bool odeSeen;
+        private GachaSystem? section;
         private bool inInfo;
-        private bool inHk4e;
         private bool inAccount;
         private bool inList;
         private bool listSeen;
@@ -503,10 +498,19 @@ public sealed class GachaPortableIndexedPackageFactory(
         private string? exportAppVersion;
         private string? version;
         private string? uid;
-        private int timezone;
+        private int? timezone;
 
         public void Process(ref Utf8JsonReader json)
         {
+            bool accountExpected = section is not null && json.CurrentDepth == 2 && !inAccount;
+            bool recordExpected = inList && json.CurrentDepth == 4 && currentRecord is null;
+            if ((accountExpected || recordExpected) && json.TokenType != JsonTokenType.StartObject)
+                throw new JsonException("Invalid UIGF account or record.");
+            if (json.CurrentDepth == 1 && section is null &&
+                property is GachaPortableRules.PrayerSection or GachaPortableRules.OdeSection &&
+                json.TokenType is not (JsonTokenType.StartArray or JsonTokenType.PropertyName))
+                throw new JsonException("A UIGF section must be an array.");
+
             switch (json.TokenType)
             {
                 case JsonTokenType.PropertyName:
@@ -519,10 +523,11 @@ public sealed class GachaPortableIndexedPackageFactory(
                     }
                     else if (json.CurrentDepth == 1 && property == "info")
                     {
+                        if (infoSeen) throw new JsonException("Repeated UIGF info.");
                         inInfo = true;
                         infoSeen = true;
                     }
-                    else if (json.CurrentDepth == 2 && inHk4e)
+                    else if (json.CurrentDepth == 2 && section is not null)
                     {
                         accountCount++;
                         inAccount = true;
@@ -548,14 +553,24 @@ public sealed class GachaPortableIndexedPackageFactory(
                     }
                     return;
                 case JsonTokenType.StartArray:
-                    if (json.CurrentDepth == 1 && property == "hk4e")
+                    if (json.CurrentDepth == 1 && property is
+                        GachaPortableRules.PrayerSection or GachaPortableRules.OdeSection)
                     {
-                        inHk4e = true;
-                        hk4eSeen = true;
+                        bool ode = property == GachaPortableRules.OdeSection;
+                        if (ode ? odeSeen || manifest.LegacyPrayerOnly : hk4eSeen)
+                            throw new JsonException("Invalid or repeated UIGF section.");
+                        section = ode ? GachaSystem.Ode : GachaSystem.Prayer;
+                        odeSeen |= ode;
+                        hk4eSeen |= !ode;
+                        accountCount = 0;
+                        uid = null;
+                        timezone = null;
+                        listSeen = false;
                     }
                     else if (json.CurrentDepth == 3 &&
                              inAccount && property == "list")
                     {
+                        if (listSeen) throw new JsonException("Repeated UIGF list.");
                         inList = true;
                         listSeen = true;
                     }
@@ -565,9 +580,15 @@ public sealed class GachaPortableIndexedPackageFactory(
                     {
                         inList = false;
                     }
-                    else if (json.CurrentDepth == 1 && inHk4e)
+                    else if (json.CurrentDepth == 1 && section is not null)
                     {
-                        inHk4e = false;
+                        if (accountCount != 1 || !listSeen || timezone != 0 ||
+                            uid != manifest.NaturalIdentity!.Uid)
+                        {
+                            throw GachaPortableRules.Error(GachaPortableErrorCode.RecordMismatch,
+                                "The UIGF account does not match the manifest.", manifest.UigfPath);
+                        }
+                        section = null;
                     }
                     return;
             }
@@ -596,13 +617,6 @@ public sealed class GachaPortableIndexedPackageFactory(
                     version,
                     GachaPortableRules.UigfVersion,
                     StringComparison.Ordinal) ||
-                accountCount != 1 ||
-                !listSeen ||
-                !string.Equals(
-                    uid,
-                    manifest.NaturalIdentity!.Uid,
-                    StringComparison.Ordinal) ||
-                timezone != 0 ||
                 recordOrdinal != manifest.RecordCount)
             {
                 throw GachaPortableRules.Error(
@@ -617,7 +631,7 @@ public sealed class GachaPortableIndexedPackageFactory(
             switch (property)
             {
                 case "export_timestamp":
-                    if (!json.TryGetInt64(out exportTimestamp))
+                    if (json.TokenType != JsonTokenType.Number || !json.TryGetInt64(out exportTimestamp))
                     {
                         throw new JsonException("export_timestamp is invalid.");
                     }
@@ -639,13 +653,15 @@ public sealed class GachaPortableIndexedPackageFactory(
             switch (property)
             {
                 case "uid":
+                    if (uid is not null) throw new JsonException("Repeated UIGF uid.");
                     uid = ReadNullableString(ref json);
                     break;
                 case "timezone":
-                    if (!json.TryGetInt32(out timezone))
+                    if (timezone is not null || json.TokenType != JsonTokenType.Number || !json.TryGetInt32(out var hours))
                     {
                         throw new JsonException("timezone is invalid.");
                     }
+                    timezone = hours;
                     break;
             }
         }
@@ -660,10 +676,11 @@ public sealed class GachaPortableIndexedPackageFactory(
 
         private void InsertRecord(PortableUigfRecordDto dto)
         {
-            PortableStandardRecord standard =
+            GachaRecord standard =
                 GachaPortablePackageReader.ParseStandardRecord(
                     dto,
-                    manifest.UigfPath!);
+                    manifest.UigfPath!,
+                    section!.Value);
             SupplementIndexRow? supplement = connection
                 .Query<SupplementIndexRow>(
                     """
@@ -693,12 +710,12 @@ public sealed class GachaPortableIndexedPackageFactory(
                     INSERT INTO Records
                         (AccountReference, RecordOrdinal, ExternalRecordId,
                          ItemName, ItemId, ItemType, GachaType,
-                         UigfGachaType, RankType, Count,
+                         UigfGachaType, ScheduleId, IsUp, RankType, Count,
                          TimeUtcTicks, TimeOffsetMinutes, Origin,
                          FetchedAtUtcTicks, FetchedAtOffsetMinutes,
                          ImportedAtUtcTicks, ImportedAtOffsetMinutes,
                          AcquisitionBatchId)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     manifest.AccountReference.ToString("D"),
                     recordOrdinal++,
@@ -708,6 +725,8 @@ public sealed class GachaPortableIndexedPackageFactory(
                     record.ItemType,
                     record.GachaType,
                     record.UigfGachaType,
+                    record.ScheduleId,
+                    record.IsUp,
                     record.RankType,
                     record.Count,
                     record.Time.UtcDateTime.Ticks,
@@ -750,7 +769,7 @@ public sealed class GachaPortableIndexedPackageFactory(
         {
             if (name is not null)
             {
-                values[name] = value;
+                if (!values.TryAdd(name, value)) throw new JsonException("Repeated UIGF record field.");
             }
         }
 
@@ -758,6 +777,10 @@ public sealed class GachaPortableIndexedPackageFactory(
         {
             UigfGachaType = Get("uigf_gacha_type"),
             GachaType = Get("gacha_type"),
+            OpGachaType = Get("op_gacha_type"),
+            ItemName = Get("item_name"),
+            IsUp = Get("is_up"),
+            ScheduleId = Get("schedule_id"),
             ItemId = Get("item_id"),
             Count = Get("count"),
             Time = Get("time"),
@@ -1018,6 +1041,11 @@ internal sealed class SqliteGachaPortableIndexedPackage :
         Append(hash, record.ItemType);
         Append(hash, record.GachaType);
         Append(hash, record.UigfGachaType);
+        if (record.System == GachaSystem.Ode)
+        {
+            Append(hash, record.ScheduleId);
+            Append(hash, record.IsUp?.ToString(CultureInfo.InvariantCulture));
+        }
         Append(hash, record.RankType?.ToString(CultureInfo.InvariantCulture));
         Append(hash, record.Count.ToString(CultureInfo.InvariantCulture));
         Append(hash, record.Time.ToString("O", CultureInfo.InvariantCulture));
@@ -1058,6 +1086,8 @@ internal sealed class SqliteGachaPortableIndexedPackage :
         public string? ItemType { get; set; }
         public string? GachaType { get; set; }
         public string? UigfGachaType { get; set; }
+        public string? ScheduleId { get; set; }
+        public int? IsUp { get; set; }
         public int? RankType { get; set; }
         public int Count { get; set; }
         public long TimeUtcTicks { get; set; }
@@ -1111,6 +1141,8 @@ internal sealed class SqliteGachaPortableIndexedPackage :
         string? ItemType,
         string? GachaType,
         string? UigfGachaType,
+        string? ScheduleId,
+        int? IsUp,
         int? RankType,
         int Count,
         long TimeUtcTicks,
@@ -1130,6 +1162,8 @@ internal sealed class SqliteGachaPortableIndexedPackage :
                 record.ItemType,
                 record.GachaType,
                 record.UigfGachaType,
+                record.ScheduleId,
+                record.IsUp,
                 record.RankType,
                 record.Count,
                 record.Time.UtcDateTime.Ticks,
@@ -1153,6 +1187,8 @@ internal sealed class SqliteGachaPortableIndexedPackage :
                 row.ItemType,
                 row.GachaType,
                 row.UigfGachaType,
+                row.ScheduleId,
+                row.IsUp,
                 row.RankType,
                 row.Count,
                 row.TimeUtcTicks,
@@ -1187,6 +1223,8 @@ internal sealed class SqliteGachaPortableIndexedPackage :
                 ItemType = ItemType,
                 GachaType = GachaType,
                 UigfGachaType = UigfGachaType,
+                ScheduleId = ScheduleId,
+                IsUp = IsUp,
                 Count = Count,
                 Provenance = new RecordProvenance(
                     (DataOrigin)Origin,

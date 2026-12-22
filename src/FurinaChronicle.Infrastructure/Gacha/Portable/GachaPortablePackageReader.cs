@@ -34,7 +34,7 @@ public sealed class GachaPortablePackageReader(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.InputNotSeekable,
-                "Portable v1 requires a seekable input stream.");
+                "Gacha Portable requires a seekable input stream.");
         }
 
         try
@@ -100,7 +100,7 @@ public sealed class GachaPortablePackageReader(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "The ZIP entry count exceeds the Portable v1 limit.");
+                "The ZIP entry count exceeds the Gacha Portable limit.");
         }
 
         var entries = new Dictionary<string, ZipArchiveEntry>(
@@ -126,7 +126,7 @@ public sealed class GachaPortablePackageReader(
             {
                 throw GachaPortableRules.Error(
                     GachaPortableErrorCode.ResourceLimitExceeded,
-                    $"ZIP entry exceeds the Portable v1 limit: {path}.",
+                    $"ZIP entry exceeds the Gacha Portable limit: {path}.",
                     path);
             }
 
@@ -135,7 +135,7 @@ public sealed class GachaPortablePackageReader(
             {
                 throw GachaPortableRules.Error(
                     GachaPortableErrorCode.ResourceLimitExceeded,
-                    "The ZIP uncompressed size exceeds the Portable v1 limit.");
+                    "The ZIP uncompressed size exceeds the Gacha Portable limit.");
             }
         }
 
@@ -160,7 +160,7 @@ public sealed class GachaPortablePackageReader(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "manifest.json exceeds the Portable v1 limit.",
+                "manifest.json exceeds the Gacha Portable limit.",
                 GachaPortableRules.ManifestPath);
         }
 
@@ -215,7 +215,7 @@ public sealed class GachaPortablePackageReader(
                 GachaPortableRules.ManifestPath);
         }
 
-        if (parts[0] != "1")
+        if (parts[0] is not ("1" or "2"))
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.UnsupportedVersion,
@@ -265,7 +265,8 @@ public sealed class GachaPortablePackageReader(
                 accountReferences,
                 naturalIdentities,
                 identitiesById);
-            recordCount = checked(recordCount + account!.RecordCount);
+            account!.LegacyPrayerOnly = parts[0] == "1";
+            recordCount = checked(recordCount + account.RecordCount);
         }
 
         if (recordCount != manifest.Scope.RecordCount ||
@@ -398,7 +399,7 @@ public sealed class GachaPortablePackageReader(
         IReadOnlyDictionary<string, ZipArchiveEntry> entries,
         CancellationToken cancellationToken)
     {
-        List<PortableStandardRecord> standardRecords = await ReadUigfAsync(
+        List<GachaRecord> standardRecords = await ReadUigfAsync(
             entries[manifest.UigfPath!],
             manifest,
             cancellationToken);
@@ -417,7 +418,7 @@ public sealed class GachaPortablePackageReader(
         }
 
         var records = new List<GachaRecord>(standardRecords.Count);
-        foreach (PortableStandardRecord standard in standardRecords)
+        foreach (GachaRecord standard in standardRecords)
         {
             if (!supplements.Remove(
                     standard.ExternalRecordId,
@@ -458,7 +459,7 @@ public sealed class GachaPortablePackageReader(
             records);
     }
 
-    private async Task<List<PortableStandardRecord>> ReadUigfAsync(
+    private async Task<List<GachaRecord>> ReadUigfAsync(
         ZipArchiveEntry entry,
         GachaPortableAccountManifestDto manifest,
         CancellationToken cancellationToken)
@@ -503,118 +504,93 @@ public sealed class GachaPortablePackageReader(
                 document.Info.Version,
                 GachaPortableRules.UigfVersion,
                 StringComparison.Ordinal) ||
-            document.Hk4e is not { Count: 1 } ||
-            document.Hk4e[0] is not PortableUigfAccountDto account ||
-            !string.Equals(
-                account.Uid,
-                manifest.NaturalIdentity!.Uid,
-                StringComparison.Ordinal) ||
-            account.Timezone != 0 ||
-            account.List is null)
+            document.Hk4e is null ||
+            manifest.LegacyPrayerOnly && document.Ode is not null)
         {
-            throw GachaPortableRules.Error(
-                GachaPortableErrorCode.RecordMismatch,
-                "The UIGF account does not match the manifest.",
-                manifest.UigfPath);
+            throw GachaPortableRules.Error(GachaPortableErrorCode.RecordMismatch,
+                "Invalid UIGF header or unsupported system.", manifest.UigfPath);
         }
 
-        var records = new List<PortableStandardRecord>(account.List.Count);
+        var records = new List<GachaRecord>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (PortableUigfRecordDto? record in account.List)
+        ReadSection(document.Hk4e, GachaSystem.Prayer);
+        if (document.Ode is not null) ReadSection(document.Ode, GachaSystem.Ode);
+        return records;
+
+        void ReadSection(List<PortableUigfAccountDto?> section, GachaSystem system)
         {
-            PortableStandardRecord parsed = ParseStandardRecord(
-                record,
-                manifest.UigfPath!);
-            if (!ids.Add(parsed.ExternalRecordId))
+            if (section is not [{ Timezone: 0, List: not null } account] ||
+                account.Uid != manifest.NaturalIdentity!.Uid)
             {
-                throw GachaPortableRules.Error(
-                    GachaPortableErrorCode.DuplicateReference,
-                    "Duplicate UIGF record ID.",
-                    manifest.UigfPath,
-                    parsed.ExternalRecordId);
+                throw GachaPortableRules.Error(GachaPortableErrorCode.RecordMismatch,
+                    "The UIGF account does not match the manifest.", manifest.UigfPath);
             }
 
-            records.Add(parsed);
+            foreach (var record in account.List)
+            {
+                var parsed = ParseStandardRecord(record, manifest.UigfPath!, system);
+                if (!ids.Add(parsed.ExternalRecordId))
+                {
+                    throw GachaPortableRules.Error(GachaPortableErrorCode.DuplicateReference,
+                        "Duplicate UIGF record ID.", manifest.UigfPath, parsed.SourceRecordId);
+                }
+                records.Add(parsed);
+            }
         }
-
-        return records;
     }
 
-    internal static PortableStandardRecord ParseStandardRecord(
+    internal static GachaRecord ParseStandardRecord(
         PortableUigfRecordDto? record,
-        string path)
+        string path,
+        GachaSystem system)
     {
-        if (record is null ||
-            string.IsNullOrWhiteSpace(record.Id) ||
-            record.Id.Length > 19 ||
-            !record.Id.All(char.IsAsciiDigit) ||
-            string.IsNullOrWhiteSpace(record.ItemId) ||
-            string.IsNullOrWhiteSpace(record.GachaType) ||
-            string.IsNullOrWhiteSpace(record.UigfGachaType) ||
-            !int.TryParse(
-                record.Count,
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out int count) ||
-            count <= 0 ||
-            !DateTime.TryParseExact(
-                record.Time,
-                GachaPortableRules.TimeFormat,
+        bool ode = system == GachaSystem.Ode;
+        var type = ode ? record?.OpGachaType : record?.GachaType;
+        if (record is null || record.Id is not { Length: > 0 and <= 19 } ||
+            !GachaSystems.IsNumber(record.Id) || string.IsNullOrWhiteSpace(type) ||
+            GachaSystems.SystemFor(type) != system ||
+            !DateTime.TryParseExact(record.Time, GachaPortableRules.TimeFormat,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
                 out DateTime utcTime))
         {
-            throw GachaPortableRules.Error(
-                GachaPortableErrorCode.InvalidPackage,
-                "A UIGF record is invalid.",
-                path,
-                record?.Id);
+            throw GachaPortableRules.Error(GachaPortableErrorCode.InvalidPackage,
+                "A UIGF record is invalid.", path, record?.Id);
         }
 
-        int? rankType = null;
-        if (record.RankType is not null)
+        if (ode
+            ? record.Name is not null || record.GachaType is not null ||
+              record.UigfGachaType is not null || record.Count is not null
+            : record.ItemName is not null || record.OpGachaType is not null ||
+              record.ScheduleId is not null || record.IsUp is not null)
         {
-            if (!int.TryParse(
-                    record.RankType,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out int rank) ||
-                rank is < 3 or > 5)
-            {
-                throw GachaPortableRules.Error(
-                    GachaPortableErrorCode.InvalidPackage,
-                    "A UIGF rank_type is invalid.",
-                    path,
-                    record.Id);
-            }
-
-            rankType = rank;
+            throw GachaPortableRules.Error(GachaPortableErrorCode.RecordMismatch,
+                "Unexpected fields from another Gacha system.", path, record.Id);
         }
 
-        var temporary = new GachaRecord(
+        var standard = new GachaRecord(
             Guid.Empty,
-            record.Id,
-            record.Name,
-            rankType,
+            GachaSystems.RecordId(system, record.Id),
+            ode ? record.ItemName : record.Name,
+            record.RankType is null ? null : Number(record.RankType),
             new DateTimeOffset(utcTime, TimeSpan.Zero))
         {
             ItemId = record.ItemId,
             ItemType = record.ItemType,
-            GachaType = record.GachaType,
-            UigfGachaType = record.UigfGachaType,
-            Count = count,
+            GachaType = type,
+            UigfGachaType = ode ? GachaSystems.NormalizeType(type) : record.UigfGachaType,
+            ScheduleId = record.ScheduleId,
+            IsUp = record.IsUp is null ? null : Number(record.IsUp),
+            Count = ode ? 1 : Number(record.Count)
         };
-        GachaPortableRules.ValidateRecord(temporary, Guid.Empty, path);
-        return new PortableStandardRecord(
-            record.Id,
-            record.ItemId,
-            record.Name,
-            record.ItemType,
-            rankType,
-            record.GachaType,
-            record.UigfGachaType,
-            count,
-            new DateTimeOffset(utcTime, TimeSpan.Zero));
+        GachaPortableRules.ValidateRecord(standard, Guid.Empty, path);
+        return standard;
+
+        int Number(string? value) =>
+            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n)
+                ? n
+                : throw GachaPortableRules.Error(GachaPortableErrorCode.InvalidPackage,
+                    "Invalid numeric field in UIGF record.", path, record.Id);
     }
 
     private async Task<Dictionary<string, GachaPortableSupplementDto>>
@@ -679,7 +655,7 @@ public sealed class GachaPortablePackageReader(
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.ResourceLimitExceeded,
-                "A supplement line exceeds the Portable v1 limit.");
+                "A supplement line exceeds the Gacha Portable limit.");
         }
 
         line.Write(segment);
@@ -724,17 +700,8 @@ public sealed class GachaPortablePackageReader(
                 innerException: exception);
         }
 
-        if (supplement.AccountReference != manifest.AccountReference ||
-            string.IsNullOrWhiteSpace(supplement.ExternalRecordId))
-        {
-            throw GachaPortableRules.Error(
-                GachaPortableErrorCode.InvalidReference,
-                "A supplement reference is invalid.",
-                manifest.SupplementPath,
-                supplement.ExternalRecordId);
-        }
-
-        if (!supplements.TryAdd(supplement.ExternalRecordId, supplement))
+        var key = GachaPortableMigration.RecordKey(manifest, supplement);
+        if (!supplements.TryAdd(key, supplement))
         {
             throw GachaPortableRules.Error(
                 GachaPortableErrorCode.DuplicateReference,
@@ -746,7 +713,7 @@ public sealed class GachaPortablePackageReader(
 
     internal static GachaRecord ToDomainRecord(
         Guid accountReference,
-        PortableStandardRecord standard,
+        GachaRecord standard,
         GachaPortableSupplementDto supplement,
         string path)
     {
@@ -814,20 +781,7 @@ public sealed class GachaPortablePackageReader(
                 FetchedAt: supplement.FetchedAt,
                 ImportedAt: supplement.ImportedAt),
             acquisitionBatchId: batchId);
-        return new GachaRecord(
-            accountReference,
-            standard.ExternalRecordId,
-            standard.ItemName,
-            standard.RankType,
-            exactTime)
-        {
-            ItemId = standard.ItemId,
-            ItemType = standard.ItemType,
-            GachaType = standard.GachaType,
-            UigfGachaType = standard.UigfGachaType,
-            Count = standard.Count,
-            Provenance = provenance,
-        };
+        return standard with { GameAccountId = accountReference, Time = exactTime, Provenance = provenance };
     }
 
     internal static void ValidateDeclaredPayload(
@@ -872,17 +826,7 @@ public sealed class GachaPortablePackageReader(
     {
         MaxDepth = limits.MaximumJsonDepth,
         PropertyNameCaseInsensitive = false,
+        AllowDuplicateProperties = false,
     };
 
 }
-
-internal sealed record PortableStandardRecord(
-    string ExternalRecordId,
-    string ItemId,
-    string? ItemName,
-    string? ItemType,
-    int? RankType,
-    string GachaType,
-    string UigfGachaType,
-    int Count,
-    DateTimeOffset Time);

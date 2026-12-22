@@ -18,6 +18,92 @@ namespace FurinaChronicle.Tests.Infrastructure.Gacha.Portable;
 public sealed class GachaPortablePackageCodecTests
 {
     [Fact]
+    public async Task MixedPortablePayloadIsStandaloneUigfAndKeepsRawIdsInBothEntries()
+    {
+        await using var input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures",
+            "GachaPortable", "gacha-portable-2.0.fcgp"));
+        var source = await new GachaPortablePackageReader().ReadAsync(input);
+        using var output = await WritePackageAsync(source.Package);
+        using var zip = new ZipArchive(output, ZipArchiveMode.Read);
+        using var supplement = new StreamReader(Assert.Single(zip.Entries, x => x.Name == "supplement.ndjson").Open());
+        var lines = await supplement.ReadToEndAsync();
+        Assert.DoesNotContain("ugc:", lines);
+        Assert.Contains("\"system\":\"hk4e_ugc\"", lines);
+        await using var payload = Assert.Single(zip.Entries, x => x.Name == "gacha.uigf.json").Open();
+        var uigf = await new UigfV42GachaReader().ReadAsync(payload);
+        Assert.Empty(uigf.Errors);
+        Assert.Equal(3, uigf.TotalRecordCount);
+        Assert.All(uigf.Accounts, a => Assert.Equal("100000001", a.Uid));
+        var records = uigf.Accounts.SelectMany(a => a.Records).ToArray();
+        Assert.Contains(records, r => r.ExternalRecordId == "7" && r.GachaType == "301");
+        Assert.Contains(records, r => r.ExternalRecordId == "ugc:7" && r.GachaType == "20021" &&
+            r.ScheduleId == "300" && r.IsUp == 1);
+        Assert.Contains(records, r => r.ExternalRecordId == "ugc:6" && r.RankType == 2 && r.IsUp is null);
+    }
+
+    [Theory]
+    [InlineData("missing-system")]
+    [InlineData("unknown-system")]
+    [InlineData("cross-system")]
+    [InlineData("downgrade")]
+    [InlineData("second-uid")]
+    [InlineData("wrong-pool")]
+    [InlineData("invalid-rank")]
+    [InlineData("invalid-section")]
+    public async Task MixedPackageWithBrokenSectionOrKeyFailsBothReaders(string problem)
+    {
+        using var input = new MemoryStream(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory,
+            "Fixtures", "GachaPortable", "gacha-portable-2.0.fcgp")));
+        using var changed = RewriteArchive(input, entries =>
+        {
+            var manifest = JsonNode.Parse(entries["manifest.json"])!.AsObject();
+            var account = manifest["accounts"]![0]!;
+            var entry = problem is "second-uid" or "wrong-pool" or "invalid-rank" or "invalid-section"
+                ? "uigf" : "supplement";
+            string path = account[$"{entry}_path"]!.GetValue<string>();
+            string raw = Encoding.UTF8.GetString(entries[path]);
+            if (problem == "downgrade") manifest["format_version"] = "1.0";
+            else if (entry == "uigf")
+            {
+                var doc = JsonNode.Parse(raw)!;
+                var ode = doc["hk4e_ugc"]![0]!;
+                if (problem == "invalid-section") doc["hk4e_ugc"] = null;
+                if (problem == "second-uid") ode["uid"] = "100000002";
+                if (problem == "wrong-pool") ode["list"]![0]!["op_gacha_type"] = "301";
+                if (problem == "invalid-rank") ode["list"]![1]!["rank_type"] = "5";
+                raw = doc.ToJsonString();
+            }
+            else
+            {
+                string[] lines = raw.Split('\n');
+                var last = JsonNode.Parse(lines[2])!.AsObject();
+                if (problem == "missing-system") last.Remove("system");
+                else last["system"] = problem == "cross-system" ? "hk4e" : "future";
+                lines[2] = last.ToJsonString();
+                raw = string.Join('\n', lines);
+            }
+            var bytes = Encoding.UTF8.GetBytes(raw);
+            entries[path] = bytes;
+            account[$"{entry}_length"] = bytes.LongLength;
+            account[$"{entry}_sha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            entries["manifest.json"] = Encoding.UTF8.GetBytes(manifest.ToJsonString());
+        });
+        await Assert.ThrowsAsync<GachaPortableException>(() => new GachaPortablePackageReader().ReadAsync(changed));
+        changed.Position = 0;
+        var dir = Directory.CreateTempSubdirectory("fc-portable-");
+        try
+        {
+            await using var staged = await new FileGachaPortableInputStager(dir.FullName).StageAsync(changed);
+            await Assert.ThrowsAsync<GachaPortableException>(() =>
+                new GachaPortableIndexedPackageFactory(dir.FullName).OpenAsync(staged));
+        }
+        finally
+        {
+            dir.Delete();
+        }
+    }
+
+    [Fact]
     public async Task WriteReadAsync_RoundTripsSupportedSemantics()
     {
         GachaPortablePackage expected = CreatePackage();
@@ -34,7 +120,7 @@ public sealed class GachaPortablePackageCodecTests
         GachaPortableReadResult result =
             await new GachaPortablePackageReader().ReadAsync(stream);
 
-        Assert.Equal("1.0", result.FormatVersion);
+        Assert.Equal("2.0", result.FormatVersion);
         Assert.Equal(expected.GeneratedAt, result.Package.GeneratedAt);
         Assert.Equal(expected.SourceArchive, result.Package.SourceArchive);
         GachaPortableAccount actualAccount = Assert.Single(result.Package.Accounts);
@@ -107,7 +193,7 @@ public sealed class GachaPortablePackageCodecTests
             {
                 JsonObject manifest = JsonNode.Parse(entries["manifest.json"])!
                     .AsObject();
-                manifest["format_version"] = "2.0";
+                manifest["format_version"] = "3.0";
                 entries["manifest.json"] = Encoding.UTF8.GetBytes(
                     manifest.ToJsonString());
             });
@@ -252,7 +338,7 @@ public sealed class GachaPortablePackageCodecTests
     }
 
     [Fact]
-    public async Task ReadAsync_UnknownOptionalFieldsAreIgnoredWithinMajorOne()
+    public async Task ReadAsync_UnknownOptionalFieldsAreIgnoredWithinMajorTwo()
     {
         MemoryStream stream = await WritePackageAsync(CreatePackage());
         MemoryStream changed = RewriteArchive(
@@ -269,7 +355,7 @@ public sealed class GachaPortablePackageCodecTests
         GachaPortableReadResult result =
             await new GachaPortablePackageReader().ReadAsync(changed);
 
-        Assert.Equal("1.0", result.FormatVersion);
+        Assert.Equal("2.0", result.FormatVersion);
         Assert.Equal(2, result.Package.RecordCount);
     }
 
@@ -469,6 +555,8 @@ public sealed class GachaPortablePackageCodecTests
         Assert.Equal(expected.RankType, actual.RankType);
         Assert.Equal(expected.GachaType, actual.GachaType);
         Assert.Equal(expected.UigfGachaType, actual.UigfGachaType);
+        Assert.Equal(expected.ScheduleId, actual.ScheduleId);
+        Assert.Equal(expected.IsUp, actual.IsUp);
         Assert.Equal(expected.Count, actual.Count);
         Assert.Equal(expected.Time, actual.Time);
         Assert.Equal(expected.Provenance, actual.Provenance);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Gacha;
@@ -308,7 +309,8 @@ internal static class GachaPortableText
         {
             lines.Add("冲突预览（最多 12 条）：");
             lines.AddRange(conflicts.Select(conflict =>
-                $"· 记录 {conflict.ExternalRecordId}：字段 " +
+                $"· {(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")}记录 " +
+                $"{GachaSystems.SourceId(conflict.ExternalRecordId)}，差异字段为 " +
                 string.Join("、", conflict.DifferentFields)));
         }
 
@@ -324,7 +326,7 @@ internal static class GachaPortableText
                 ? "撤销说明：本次会创建档案、账号或身份别名，因此整个导入不承诺可撤销。"
                 : "撤销说明：本次仅变更已有账号事实；若撤销材料未被容量淘汰，可按现有保留策略撤销（本页不提供撤销入口）。");
         lines.Add(
-            "数据边界：这是 Furina Gacha Portable v1 抽卡数据集，不是完整应用备份；" +
+            "本次导入的是抽卡数据集，不是完整应用备份。" +
             "来源 provenance 原样保留，本机接收信息另存为 Receipt，不包含凭据或其他领域数据。");
         lines.Add(
             "提交说明：整个导入作为单一原子事务执行；预览后目标或本地事实变化会拒绝旧预览。");
@@ -361,7 +363,7 @@ internal static class GachaPortableText
                     : Environment.NewLine + string.Join(
                         Environment.NewLine,
                         conflicts.Select(conflict =>
-                            $"· 记录 {conflict.ExternalRecordId}：" +
+                            $"· {(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")}记录 {GachaSystems.SourceId(conflict.ExternalRecordId)}：" +
                             string.Join("、", conflict.DifferentFields))));
         }
 
@@ -447,7 +449,7 @@ internal static class GachaPortableText
         GachaPortableException portable => portable.Code switch
         {
             GachaPortableErrorCode.UnsupportedVersion =>
-                "Portable 文件版本不受支持，未写入任何数据。请使用当前 FurinaChronicle 导出的 Portable v1 文件。",
+                "文件版本不受支持，未写入任何数据。当前支持 Furina Gacha Portable 1.x 和 2.x 文件。",
             GachaPortableErrorCode.UnsupportedAccount =>
                 "Portable 文件包含不支持的账号身份或区服，未写入任何数据。",
             GachaPortableErrorCode.HashMismatch or

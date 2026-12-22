@@ -17,6 +17,119 @@ namespace FurinaChronicle.Tests.Infrastructure.Gacha.Portable;
 public sealed class GachaPortableDatabaseExportTests
 {
     [Fact]
+    public async Task MixedSystemsSurviveIndexedApplyReopenLegacyImportAndStreamingExport()
+    {
+        await using var target = await EmptyTestContext.CreateAsync();
+        var planner = new PlanGachaPortableImport(target.Archives, target.Accounts, target.Gacha, new FixedTimeProvider());
+        var factory = new GachaPortableIndexedPackageFactory(target.Directory);
+        var stager = new FileGachaPortableInputStager(target.Directory);
+        var now = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        Guid targetAccountId = Guid.Empty;
+        GachaRecord[] originals = [];
+
+        foreach (var version in new[] { "2.0", "1.0" })
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "GachaPortable",
+                $"gacha-portable-{version}.fcgp");
+            await using var input = File.OpenRead(path);
+            var read = await new GachaPortablePackageReader().ReadAsync(input);
+            input.Position = 0;
+            await using var index = await factory.OpenAsync(await stager.StageAsync(input));
+            Assert.Equal(version, index.FormatVersion);
+            Assert.Equal(version, read.FormatVersion);
+            Assert.Equal(GachaPortablePackageFingerprint.Compute(read.Package), index.PackageFingerprint);
+            var account = Assert.Single(index.Accounts);
+            var records = index.ReadRecordPage(account.AccountReference, 0, 10);
+            Assert.Equal(Assert.Single(read.Package.Accounts).Records, records);
+            Assert.Contains(records, r => r.ExternalRecordId == "7" && r.System == GachaSystem.Prayer);
+            var plan = await planner.ExecuteAsync(new GachaPortableIndexedImportPlanRequest(
+                index, Mode: GachaPortableApplyMode.ReplaceExisting));
+            Assert.True(plan.CanApply);
+            if (version == "1.0")
+            {
+                Assert.Single(records);
+                Assert.Equal(0, plan.Preview.AddCount + plan.Preview.ReplaceCount);
+            }
+            else
+            {
+                Assert.Equal(3, records.Count);
+                originals = records.ToArray();
+                Assert.Contains(records, r => r.ExternalRecordId == "ugc:6" && r.RankType == 2 && r.IsUp is null);
+                Assert.Contains(records, r => r.ExternalRecordId == "ugc:7" && r.GachaType == "20021" &&
+                    r.UigfGachaType == "2000" && r.IsUp == 1 && r.ScheduleId == "300" &&
+                    r.Time.Offset == TimeSpan.FromHours(8) && r.Time.UtcTicks == 639028224012345678);
+            }
+            var apply = await target.Atomic.ApplyAsync(new GachaPortableIndexedApplyRequest(
+                index, plan, OperationId.New(), now, Guid.NewGuid()));
+            if (version == "2.0")
+            {
+                Assert.Equal(ChangeExecutionStatus.Applied, apply.Status);
+                targetAccountId = Assert.Single(apply.Accounts).TargetAccountId;
+            }
+            else
+            {
+                Assert.Equal(0, apply.InsertedRecordCount + apply.UpdatedRecordCount);
+            }
+            Assert.Equal(3, await target.Gacha.CountAsync(targetAccountId));
+        }
+
+        await target.Database.DisposeAsync();
+        await using var reopened = new FurinaDatabase(target.Options);
+        var accounts = new SqliteGameAccountRepository(reopened);
+        var owner = (await accounts.GetByIdAsync(targetAccountId))!;
+        var snapshots = new SqliteGachaPortableExportSnapshotFactory(reopened, target.Options, new FixedTimeProvider());
+        using var output = new MemoryStream();
+        await using (var snapshot = await snapshots.OpenAsync(owner.PlayerArchiveId, [owner.Id]))
+            await new GachaPortablePackageWriter().WriteAsync(output, snapshot);
+        output.Position = 0;
+        var roundTrip = await new GachaPortablePackageReader().ReadAsync(output);
+        var final = Assert.Single(roundTrip.Package.Accounts);
+        Assert.Equal(3, final.Records.Count);
+        foreach (var source in originals)
+            Assert.Contains(source with { GameAccountId = owner.Id }, final.Records);
+    }
+
+    [Fact]
+    public async Task OdeScheduleAndRateUpMarkerAffectFingerprintsAndBothConflictPlans()
+    {
+        await using var source = await TestContext.CreateAsync(0);
+        var record = CreateRecord(source.Account.Id, 1) with
+        {
+            ExternalRecordId = "ugc:7", GachaType = "20022", UigfGachaType = "2000",
+            ScheduleId = "5", IsUp = 1, RankType = 5
+        };
+        await source.Gacha.SaveBatchAsync([record]);
+        var other = record with { ScheduleId = "6", IsUp = 0 };
+        var package = new GachaPortablePackage(source.Archive.CreatedAt,
+            new(source.Archive.Id, source.Archive.Name),
+            [new(source.Account.Id, source.Account.RoleIdentity!, "Example", [other])]);
+        var changed = package with { Accounts = [package.Accounts[0] with { Records = [record] }] };
+        Assert.NotEqual(GachaPortablePackageFingerprint.Compute(package), GachaPortablePackageFingerprint.Compute(changed));
+        var planner = new PlanGachaPortableImport(new SqlitePlayerArchiveRepository(source.Database),
+            new SqliteGameAccountRepository(source.Database), source.Gacha, new FixedTimeProvider());
+        var memory = await planner.ExecuteAsync(new GachaPortableImportPlanRequest(package));
+        var expected = new[] { "schedule_id", "is_up" };
+        Assert.Equal(expected, Assert.Single(Assert.Single(memory.Accounts).Conflicts).DifferentFields);
+
+        using var output = new MemoryStream();
+        await new GachaPortablePackageWriter().WriteAsync(output, package);
+        output.Position = 0;
+        var staged = await new FileGachaPortableInputStager(source.Directory).StageAsync(output);
+        await using var index = await new GachaPortableIndexedPackageFactory(source.Directory).OpenAsync(staged);
+        var indexed = await planner.ExecuteAsync(new GachaPortableIndexedImportPlanRequest(index));
+        Assert.Equal(expected, Assert.Single(Assert.Single(indexed.Accounts).Conflicts).DifferentFields);
+        var replace = await planner.ExecuteAsync(new GachaPortableIndexedImportPlanRequest(
+            index, Mode: GachaPortableApplyMode.ReplaceExisting));
+        Assert.Equal(1, replace.Preview.ReplaceCount);
+        Assert.Equal(record, Assert.Single(index.ReadPlanPage(source.Account.Id, 0, 10)).ExpectedTarget);
+        var store = new SqliteGachaAtomicChangeStore(source.Database);
+        var applied = await store.ApplyAsync(new GachaPortableIndexedApplyRequest(
+            index, replace, OperationId.New(), source.Archive.CreatedAt.AddDays(1), Guid.NewGuid()));
+        Assert.Equal(ChangeExecutionStatus.Applied, applied.Status);
+        Assert.Equal(other, Assert.Single(await source.Gacha.GetRecentAsync(source.Account.Id, 10)));
+    }
+
+    [Fact]
     public async Task ExportAsync_StagesValidPackageFromDatabase()
     {
         await using TestContext context = await TestContext.CreateAsync(1_250);

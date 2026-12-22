@@ -10,6 +10,8 @@ public sealed class GachaPortableSchemaTests
     [Theory]
     [InlineData("gacha-portable-v1-manifest.schema.json")]
     [InlineData("gacha-portable-v1-supplement.schema.json")]
+    [InlineData("gacha-portable-v2-manifest.schema.json")]
+    [InlineData("gacha-portable-v2-supplement.schema.json")]
     public async Task PublishedSchema_IsValidJsonAndUsesDraft202012(
         string fileName)
     {
