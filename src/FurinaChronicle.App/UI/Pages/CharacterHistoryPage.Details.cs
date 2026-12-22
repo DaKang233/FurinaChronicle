@@ -5,6 +5,9 @@ using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Presentation.History;
 using Microsoft.Maui.Controls.Shapes;
+#if ANDROID
+using Microsoft.Maui.Platform;
+#endif
 
 namespace FurinaChronicle.App.UI.Pages;
 
@@ -69,23 +72,7 @@ public partial class CharacterHistoryPage
         if (profileObservation is not { } observation || SelectedProfile() is not { } entry) return;
         var detail = enriched ?? entry.CharacterDetail;
 
-        var head = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) } };
-        var name = new HorizontalStackLayout { Spacing = 5 };
-        if (CharacterDetailPresentation.ElementIcon(detail?.Element) is { } element)
-            name.Add(LocalIcon($"ui_gcg_buff_common_element_{element}.png", 22));
-        name.Add(ProfileLabel(detail?.Name ?? CharacterDetailPresentation.Name(entry), 21, true));
-        name.Add(ProfileLabel(CharacterDetailPresentation.Level(entry.Level), 14));
-        head.Add(name);
-        var rarity = ProfileLabel(CharacterDetailPresentation.Rarity(detail?.Rarity), 14);
-        rarity.TextColor = Color.FromArgb("#E7AA36");
-        head.Add(rarity, 1, 0);
-        ProfileContent.Add(head);
-
-        var progress = new HorizontalStackLayout { Spacing = 8 };
-        progress.Add(ProfileLabel(CharacterDetailPresentation.Ascension(detail?.Ascension)));
-        progress.Add(LocalIcon("ui_icon_fetter.png", 17));
-        progress.Add(ProfileLabel(detail?.Friendship is int friendship ? $"好感度 {friendship}" : "好感度未知"));
-        ProfileContent.Add(progress);
+        ProfileContent.Add(ProfileHeader(entry, detail));
 
         var copy = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6 };
         copy.Add(ProfileButton("复制角色", () => CopyProfileAsync(CharacterDetailPresentation.Export(observation, entry))));
@@ -106,20 +93,19 @@ public partial class CharacterHistoryPage
         var talents = ProfileWrap();
         foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
             talents.Add(ProfileSkill(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
-                item.Level is int level ? $"Lv.{level}" : "天赋", "天赋详情", CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), item.Attributes));
+                item.Level is int level ? $"Lv.{level}" : "天赋", "天赋详情", CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement),
+                item.Attributes, item.Level));
         if (talents.Children.Count != 0) ProfileContent.Add(ProfileCard("天赋", talents));
 
         var attributes = new VerticalStackLayout { Spacing = 3 };
-        foreach (var stat in CharacterDetailPresentation.Overview(detail, observation.CharacterMetadata))
-            attributes.Add(ProfileStat(stat));
+        attributes.Add(ProfileStats(CharacterDetailPresentation.Overview(detail, observation.CharacterMetadata)));
         attributes.Add(ProfileButton("全部属性", async () =>
         {
             var groups = new VerticalStackLayout { Spacing = 6 };
             foreach (var (name, stats) in CharacterDetailPresentation.AllGroups(detail))
             {
                 groups.Add(ProfileLabel(name, 16, true));
-                foreach (var stat in stats)
-                    groups.Add(ProfileStat(CharacterDetailPresentation.Project(stat, observation.CharacterMetadata)));
+                groups.Add(ProfileStats(stats.Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata))));
             }
             await ShowCharacterSheetAsync("全部属性", groups);
         }));
@@ -130,21 +116,43 @@ public partial class CharacterHistoryPage
             var info = new VerticalStackLayout { Spacing = 3 };
             info.Add(ProfileLabel($"{CharacterDetailPresentation.Level(weapon.Level)} · 精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
             info.Add(ProfileLabel(CharacterDetailPresentation.Ascension(weapon.Ascension)));
-            foreach (var stat in new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>())
-                info.Add(ProfileStat(CharacterDetailPresentation.Project(stat, observation.CharacterMetadata)));
+            info.Add(ProfileStats(new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
+                .Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata))));
             ProfileContent.Add(ProfileCard(weapon.Name ?? $"武器 {weapon.Id}", WithProfileIcon(info, weapon.Icon, weapon.Rarity)));
         }
         foreach (var artifact in (detail.Artifacts ?? []).OrderBy(item => item.Slot))
-        {
-            var info = new VerticalStackLayout { Spacing = 3 };
-            var subheading = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName,
-                artifact.Level is int level ? $"＋{level}" : null }.OfType<string>());
-            info.Add(ProfileLabel(subheading, 12));
-            if (artifact.MainStat is { } main) info.Add(ArtifactLine(main, observation.CharacterMetadata, true));
-            foreach (var sub in artifact.SubStats ?? []) info.Add(ArtifactLine(sub, observation.CharacterMetadata, false));
-            ProfileContent.Add(ProfileCard(artifact.Name ?? $"圣遗物 {artifact.Id}", WithProfileIcon(info, artifact.Icon, artifact.Rarity)));
-        }
+            ProfileContent.Add(ArtifactCard(artifact, observation.CharacterMetadata));
         _ = ProfileScroll.ScrollToAsync(0, 0, false);
+    }
+
+    private static Grid ProfileHeader(InventoryStateEntry entry, CharacterDetail? detail)
+    {
+        int? rank = detail?.Rarity ?? detail?.Roster?.Rarity;
+        var header = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
+        var avatar = ProfileItemIcon(CharacterDetailPresentation.First(detail?.Icon, detail?.Roster?.Icon), rank);
+        avatar.VerticalOptions = LayoutOptions.Center;
+        header.Add(avatar);
+
+        var text = new VerticalStackLayout { Spacing = 4, VerticalOptions = LayoutOptions.Center };
+        var name = new Grid
+        {
+            ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
+            ColumnSpacing = 5,
+        };
+        if (CharacterDetailPresentation.ElementIcon(detail?.Element) is { } element)
+            name.Add(LocalIcon($"ui_gcg_buff_common_element_{element}.png", 21));
+        name.Add(ProfileLabel(detail?.Name ?? CharacterDetailPresentation.Name(entry), 19, true), 1, 0);
+        name.Add(ProfileLabel(CharacterDetailPresentation.Level(entry.Level)), 2, 0);
+        name.Add(GoldLabel(CharacterDetailPresentation.Rarity(rank), 13), 3, 0);
+        text.Add(name);
+
+        var progress = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 5 };
+        progress.Add(ProfileLabel(CharacterDetailPresentation.Ascension(detail?.Ascension)));
+        progress.Add(MonochromeIcon(LocalIcon("ui_icon_fetter.png", 17)), 1, 0);
+        progress.Add(ProfileLabel(detail?.Friendship is int friendship ? $"好感度 {friendship}" : "好感度未知"), 2, 0);
+        text.Add(progress);
+        header.Add(text, 1, 0);
+        return header;
     }
 
     private async Task CopyProfileAsync(string value)
@@ -161,33 +169,54 @@ public partial class CharacterHistoryPage
     }
 
     private View ProfileSkill(string name, string? icon, bool? unlocked, string badge, string sheetTitle, string? description,
-        IReadOnlyList<CharacterTalentValue>? attributes)
+        IReadOnlyList<CharacterTalentValue>? attributes, int? talentLevel = null)
     {
-        var tile = new Grid { WidthRequest = 47, HeightRequest = 47 };
-        tile.Add(SkillArtwork(icon, 38) ?? ProfileLabel(badge));
+        var tile = new Grid { WidthRequest = 48, HeightRequest = 48 };
+        tile.Add(SkillArtwork(icon, 38, talentLevel.HasValue ? "天赋" : badge));
+        if (talentLevel is int level)
+        {
+            var number = ProfileLabel(level.ToString(), 12, true);
+            number.TextColor = Colors.White;
+            number.HorizontalTextAlignment = TextAlignment.Center;
+            tile.Add(new Border
+            {
+                Content = number, MinimumWidthRequest = 19, Padding = new Thickness(4, 0), StrokeThickness = 0,
+                BackgroundColor = Color.FromArgb("#EB232632"), StrokeShape = new RoundRectangle { CornerRadius = 6 },
+                HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.End,
+            });
+        }
         if (unlocked == false)
         {
             var lockIcon = LocalIcon("ui_icon_locked.png", 16);
-            if (icon is null)
-                lockIcon.SetAppTheme(Image.SourceProperty,
-                    ImageSource.FromFile("ui_icon_locked_dark.png"), ImageSource.FromFile("ui_icon_locked.png"));
-            lockIcon.HorizontalOptions = LayoutOptions.End;
+            lockIcon.HorizontalOptions = talentLevel.HasValue ? LayoutOptions.Start : LayoutOptions.End;
             lockIcon.VerticalOptions = LayoutOptions.End;
             tile.Add(lockIcon);
         }
-        SemanticProperties.SetDescription(tile, unlocked == false ? name + "（未解锁）" : name);
+        SemanticProperties.SetDescription(tile, name + (talentLevel.HasValue ? " " + badge : "") + (unlocked == false ? "（未解锁）" : ""));
         var gesture = new TapGestureRecognizer();
         gesture.Tapped += async (_, _) =>
         {
             var panel = new VerticalStackLayout { Spacing = 8 };
-            if (SkillArtwork(icon, 56) is { } sheetArtwork) panel.Add(sheetArtwork);
+            if (ProfileArtwork(icon, 56) is { } sheetArtwork) panel.Add(SkillFrame(sheetArtwork));
             panel.Add(ProfileLabel(name + " · " + badge, 18, true));
             var intro = ProfileRichLabel(description ?? "暂无机制说明");
             panel.Add(intro);
             if (attributes is { Count: > 0 })
             {
                 var values = new VerticalStackLayout { Spacing = 5, IsVisible = false };
-                foreach (var value in attributes) values.Add(ProfileRichLabel($"{value.Name}  {value.Value}"));
+                foreach (var value in attributes)
+                {
+                    var row = new Grid
+                    {
+                        ColumnDefinitions = { new(new GridLength(4, GridUnitType.Star)), new(new GridLength(5, GridUnitType.Star)) },
+                        ColumnSpacing = 10,
+                    };
+                    row.Add(ProfileRichLabel(value.Name ?? "—"));
+                    var number = ProfileRichLabel(value.Value ?? "—");
+                    number.HorizontalTextAlignment = TextAlignment.End;
+                    row.Add(number, 1, 0);
+                    values.Add(row);
+                }
                 var tabs = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
                 tabs.Add(ProfileButton("技能介绍", () =>
                 {
@@ -210,14 +239,23 @@ public partial class CharacterHistoryPage
         return tile;
     }
 
-    private static View? SkillArtwork(string? icon, double size) => ProfileArtwork(icon, size) is { } artwork
-        ? new Border
+    private static Border SkillArtwork(string? icon, double size, string fallback)
+    {
+        if (ProfileArtwork(icon, size) is { } artwork) return SkillFrame(artwork);
+        var text = ProfileLabel(fallback, 12, true);
+        text.WidthRequest = text.HeightRequest = size;
+        text.HorizontalTextAlignment = text.VerticalTextAlignment = TextAlignment.Center;
+        text.TextColor = Colors.White;
+        return SkillFrame(text);
+    }
+
+    private static Border SkillFrame(View content) =>
+        new()
         {
             Padding = 2, StrokeThickness = 0, Margin = 3, HorizontalOptions = LayoutOptions.Start,
             StrokeShape = new RoundRectangle { CornerRadius = 7 },
-            Content = artwork, BackgroundColor = Color.FromArgb("#4B505E"),
-        }
-        : null;
+            Content = content, BackgroundColor = Color.FromArgb("#4B505E"),
+        };
 
     private async Task ShowCharacterSheetAsync(string title, View content)
     {
@@ -246,36 +284,93 @@ public partial class CharacterHistoryPage
         return true;
     }
 
-    private static View ProfileStat(CharacterStatView stat)
+    private static Grid ProfileStats(IEnumerable<CharacterStatView> stats)
     {
-        var row = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
-            ColumnSpacing = 7, MinimumHeightRequest = 28 };
-        if (ProfileArtwork(stat.Icon, 15) is { } icon) row.Add(icon);
-        row.Add(ProfileLabel(stat.Name, 13), 1, 0);
-        var number = ProfileLabel("", 13);
-        var formatted = new FormattedString();
-        if (stat.Base is { } basic && stat.SignedBonus is { } bonus)
+        // All rows reserve an icon slot and share the boundary between base and signed bonus.
+        var table = new Grid
         {
-            formatted.Spans.Add(new Span { Text = basic });
-            formatted.Spans.Add(new Span { Text = bonus, TextColor = Color.FromArgb("#76B808") });
-            formatted.Spans.Add(new Span { Text = "　" });
+            ColumnDefinitions = { new(new GridLength(16)), new(GridLength.Star),
+                new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) },
+            ColumnSpacing = 5, RowSpacing = 3,
+        };
+        foreach (var stat in stats)
+        {
+            int row = table.RowDefinitions.Count;
+            table.RowDefinitions.Add(new(GridLength.Auto));
+            if (ProfileArtwork(stat.Icon, 16) is { } icon) table.Add(MonochromeIcon(icon), 0, row);
+            var name = ProfileLabel(stat.Name, 13);
+            table.Add(name, 1, row);
+            if (stat.Base is { } basic && stat.SignedBonus is { } bonus)
+            {
+                table.Add(RightLabel(basic, 13), 2, row);
+                var addition = ProfileLabel(bonus, 13);
+                addition.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#457703"), Color.FromArgb("#90CE39"));
+                table.Add(addition, 3, row);
+            }
+            else
+            {
+                Grid.SetColumnSpan(name, 3);
+            }
+            var total = RightLabel(stat.Total, 13, true);
+            total.MinimumHeightRequest = 28;
+            total.VerticalTextAlignment = TextAlignment.Center;
+            total.Margin = new Thickness(6, 0, 0, 0);
+            table.Add(total, 4, row);
         }
-        formatted.Spans.Add(new Span { Text = stat.Total, FontAttributes = FontAttributes.Bold });
-        number.FormattedText = formatted;
-        row.Add(number, 2, 0);
+        return table;
+    }
+
+    private static Border ArtifactCard(CharacterArtifact artifact, CharacterResponseMetadata? metadata)
+    {
+        var heading = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 3 };
+        var title = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 5 };
+        title.Add(ProfileLabel(artifact.Name ?? $"圣遗物 {artifact.Id}", 16, true));
+        if (artifact.Level is int level) title.Add(GoldLabel($"+{level}", 14), 1, 0);
+        heading.Add(title);
+        var subtitle = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (subtitle.Length > 0) heading.Add(ProfileLabel(subtitle, 12));
+
+        var content = new VerticalStackLayout { Spacing = 6 };
+        content.Add(WithProfileIcon(heading, artifact.Icon, artifact.Rarity));
+        if (artifact.MainStat is { } main)
+        {
+            content.Add(ProfileDivider());
+            content.Add(ArtifactLine(main, metadata, true));
+        }
+        if (artifact.SubStats is { Count: > 0 } subs)
+        {
+            content.Add(ProfileDivider());
+            foreach (var sub in subs) content.Add(ArtifactLine(sub, metadata, false));
+        }
+        return ProfileCard(content);
+    }
+
+    private static Grid ArtifactLine(CharacterArtifactStat stat, CharacterResponseMetadata? metadata, bool main)
+    {
+        var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 8 };
+        var name = ProfileLabel(CharacterDetailPresentation.StatName(stat.PropertyId, metadata), main ? 15 : 13, main);
+        if (!main && stat.Hits is int hits)
+        {
+            var count = new Span { Text = $"  ×{hits}", FontAttributes = FontAttributes.Bold };
+            count.SetAppThemeColor(Span.TextColorProperty, GoldLight, GoldDark);
+            name.FormattedText = new FormattedString { Spans = { new Span { Text = name.Text }, count } };
+        }
+        row.Add(name);
+        row.Add(RightLabel(stat.Value ?? "—", main ? 15 : 13, main), 1, 0);
         return row;
     }
 
-    private static View ArtifactLine(CharacterArtifactStat stat, CharacterResponseMetadata? metadata, bool main) =>
-        ProfileLabel($"{CharacterDetailPresentation.StatName(stat.PropertyId, metadata)}  {stat.Value ?? "—"}" +
-            (stat.Hits is int hits && !main ? $"  ×{hits}" : ""), 13, main);
+    private static BoxView ProfileDivider() => new() { HeightRequest = 1, Opacity = 0.18 };
+
+    private static GachaItemIconView ProfileItemIcon(string? icon, int? rarity) =>
+        new() { IconSource = ArtworkSource(icon), IconSize = 57, CardWidth = 57, RankType = rarity,
+            ShowItemName = false, ShowDetailText = false, VerticalOptions = LayoutOptions.Start };
 
     private static Grid WithProfileIcon(View body, string? icon, int? rarity)
     {
         var grid = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 8 };
         grid.Add(body);
-        grid.Add(new GachaItemIconView { IconSource = ArtworkSource(icon), IconSize = 57, CardWidth = 60, RankType = rarity,
-            ShowItemName = false, ShowDetailText = false, VerticalOptions = LayoutOptions.Start }, 1, 0);
+        grid.Add(ProfileItemIcon(icon, rarity), 1, 0);
         return grid;
     }
 
@@ -284,6 +379,11 @@ public partial class CharacterHistoryPage
         var content = new VerticalStackLayout { Spacing = 6 };
         content.Add(ProfileLabel(title, 16, true));
         content.Add(body);
+        return ProfileCard(content);
+    }
+
+    private static Border ProfileCard(View content)
+    {
         var card = new Border { Content = content, Padding = 10, StrokeShape = new RoundRectangle { CornerRadius = 9 } };
         card.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F5F5F8"), Color.FromArgb("#262831"));
         return card;
@@ -294,6 +394,23 @@ public partial class CharacterHistoryPage
     private static Label ProfileLabel(string text, double size = 14, bool bold = false) =>
         new() { Text = text, FontSize = size, FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None,
             VerticalOptions = LayoutOptions.Center };
+
+    private static Label RightLabel(string text, double size, bool bold = false)
+    {
+        var label = ProfileLabel(text, size, bold);
+        label.HorizontalTextAlignment = TextAlignment.End;
+        return label;
+    }
+
+    private static readonly Color GoldLight = Color.FromArgb("#986300");
+    private static readonly Color GoldDark = Color.FromArgb("#E7AA36");
+
+    private static Label GoldLabel(string text, double size)
+    {
+        var label = ProfileLabel(text, size, true);
+        label.SetAppThemeColor(Label.TextColorProperty, GoldLight, GoldDark);
+        return label;
+    }
 
     private static Button ProfileButton(string text, Func<Task> action)
     {
@@ -318,7 +435,7 @@ public partial class CharacterHistoryPage
         return new Label { FormattedText = formatted };
     }
 
-    private static View? ProfileArtwork(string? url, double size) => ArtworkSource(url) is { } source
+    private static Image? ProfileArtwork(string? url, double size) => ArtworkSource(url) is { } source
         ? new Image { Source = source, WidthRequest = size, HeightRequest = size, Aspect = Aspect.AspectFit } : null;
 
     private static ImageSource? ArtworkSource(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
@@ -332,4 +449,27 @@ public partial class CharacterHistoryPage
 
     private static Image LocalIcon(string filename, double size) =>
         new() { Source = filename, WidthRequest = size, HeightRequest = size, Aspect = Aspect.AspectFit };
+
+    private static Image MonochromeIcon(Image image)
+    {
+#if ANDROID
+        // The stat and friendship PNGs are white masks. Tint the view so late image loads
+        // and theme changes both preserve transparency, without editing the shared source.
+        image.HandlerChanged += static (sender, _) => ApplyIconTint((Image)sender!);
+        image.SetAppThemeColor(IconTintProperty, Colors.Black, Colors.White);
+#endif
+        return image;
+    }
+
+#if ANDROID
+    private static readonly BindableProperty IconTintProperty = BindableProperty.CreateAttached(
+        "IconTint", typeof(Color), typeof(CharacterHistoryPage), Colors.White,
+        propertyChanged: static (bindable, _, _) => ApplyIconTint((Image)bindable));
+
+    private static void ApplyIconTint(Image image)
+    {
+        if (image.Handler?.PlatformView is Android.Widget.ImageView view && image.GetValue(IconTintProperty) is Color color)
+            view.ImageTintList = Android.Content.Res.ColorStateList.ValueOf(color.ToPlatform());
+    }
+#endif
 }
