@@ -182,6 +182,16 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 
 真实库测试需授权，仅向隔离目标导入。复核来源库和 WAL、SHM 未被修改，重新读取后不应有新增。跨来源按同一账号重放时单独核对重复、冲突和未分配档案。对 Starward 札记同时检查来源分布、同秒重复流水、未知字段、官方刷新和 .fca 恢复。
 
+第三方挑战先验证单期完整性，再验证跨来源判重。旧剧诗缺省值仅对符合时段的普通幕放行，祝福说明只允许本地已包含来源的全部引用。反向导入或角色、助演次数、效果正文、时段不同时仍须保留冲突。跳过和冲突不改变原始指纹。
+
+## Windows 游戏程序路径
+
+使用与第三方导入相同的隔离环境验证保存、切换、重开和移除路径。脚本仅使用占位文件，在 Yae 对话框中核对客户端后取消，不启动游戏或采集程序。
+
+```powershell
+./eng/windows/Test-WindowsGamePaths.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
+```
+
 ## 成就记录
 
 使用独立档案运行 Windows 界面回归。脚本只对测试进程的文件选择器操作，不接触系统剪贴板或实际游戏。
