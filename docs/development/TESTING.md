@@ -212,3 +212,9 @@ dotnet build src/FurinaChronicle.Core -t:Rebuild -p:EmitCompilerGeneratedFiles=t
 ~~~
 
 在 Core 的 `obj` 目录下查看 `GachaPoolGroupResolver.g.cs`。修改池号声明时还需验证真实消费方的查询、导出、筛选和共享计数。发布包不得包含自定义生成器或其编译器依赖。
+
+双端的公共注册、例外和后续候选详见[源码生成与共享注册评估](../architecture/SOURCE_GENERATION.md)。运行专项测试时可使用以下命令。
+
+~~~powershell
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~SharedServiceRegistrationTests|FullyQualifiedName~GachaPool|FullyQualifiedName~SnapMetadataClientTests|FullyQualifiedName~YsHelperGachaEventCatalog"
+~~~
