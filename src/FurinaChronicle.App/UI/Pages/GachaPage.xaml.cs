@@ -5,6 +5,7 @@ using FurinaChronicle.App.Exporting;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
@@ -181,6 +182,17 @@ public partial class GachaPage : ContentPage
             picker.SelectedItem as PlayerArchive);
     }
 
+    private async void OnSystemSelectionChanged(object? sender, EventArgs e)
+    {
+        if (BindingContext is not GachaPageViewModel model ||
+            sender is not Picker picker || picker.SelectedIndex is not (0 or 1) ||
+            picker.SelectedIndex == model.Analysis.SystemIndex) return;
+
+        await model.SelectSystemAsync(picker.SelectedIndex == 1 ? GachaSystem.Ode : GachaSystem.Prayer);
+        if (picker.SelectedIndex != model.Analysis.SystemIndex)
+            picker.SelectedIndex = model.Analysis.SystemIndex;
+    }
+
     private async void OnAccountSelectionChanged(
         object? sender,
         EventArgs e)
@@ -221,7 +233,9 @@ public partial class GachaPage : ContentPage
     {
         string? url = await DisplayPromptAsync(
             "输入抽卡记录 URL",
-            "请输入包含 authkey 的祈愿页面或 getGachaLog URL。",
+            ViewModel.Analysis.IsOde
+                ? "请输入颂愿记录页面或 getBeyondGachaLog 链接。"
+                : "请输入祈愿记录页面或 getGachaLog 链接。",
             "刷新",
             "取消",
             placeholder: "https://...");
@@ -391,7 +405,8 @@ public partial class GachaPage : ContentPage
                         .SelectMany(account => account.Conflicts)
                         .Take(12)
                         .Select(conflict =>
-                            $"{conflict.ExternalRecordId}: " +
+                            $"{(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")} " +
+                            $"{GachaSystems.SourceId(conflict.ExternalRecordId)} · " +
                             string.Join("、", conflict.DifferentFields)));
                 await DisplayAlertAsync(
                     "Portable 无法应用",

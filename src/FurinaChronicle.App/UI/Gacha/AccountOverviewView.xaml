@@ -21,8 +21,8 @@
             ColumnSpacing="8"
             SizeChanged="OnOverviewSizeChanged">
             <Label FontAttributes="Bold" FontSize="20" Text="账号数据总览" />
-            <Button Grid.Column="1" Command="{Binding UseFiveStarGridCommand}" Text="五星图标" />
-            <Button Grid.Column="2" Command="{Binding UseFiveStarListCommand}" Text="五星列表" />
+            <Button Grid.Column="1" Command="{Binding UseFiveStarGridCommand}" Text="图标" />
+            <Button Grid.Column="2" Command="{Binding UseFiveStarListCommand}" Text="列表" />
         </Grid>
 
         <CollectionView
@@ -67,15 +67,17 @@
                                 Grid.Row="1"
                                 IsVisible="{Binding IsStatisticsExpanded}"
                                 Spacing="7">
-                                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="5">
+                                <Label Text="{Binding OdeStatistics}" IsVisible="{Binding IsOde}" FontSize="13" />
+                                <Grid IsVisible="{Binding IsPrayer}" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="5">
                                     <Label Text="{Binding Total}" />
                                     <Label Grid.Column="1" Text="{Binding AverageFiveStar}" />
                                     <Label Grid.Row="1" Text="{Binding Extremes}" />
                                     <Label Grid.Row="1" Grid.Column="1" Text="{Binding CurrentPity}" />
                                     <Label Grid.Row="2" Grid.ColumnSpan="2" FontSize="12" Text="{Binding RankDistribution}" />
                                 </Grid>
-                                <Label FontSize="12" Text="{Binding Period}" />
-                                <Label FontSize="12" Text="{Binding AverageUp}" TextColor="{AppThemeBinding Light=#666666, Dark=#BBBBBB}" />
+                                <Label IsVisible="{Binding IsPrayer}" FontSize="12" Text="{Binding Period}" />
+                                <Label IsVisible="{Binding IsPrayer}" FontSize="12" Text="{Binding AverageUp}" TextColor="{AppThemeBinding Light=#666666, Dark=#BBBBBB}" />
+                                <Label FontSize="11" Text="首段从首条记录起算，未计入间隔统计。" />
                             </VerticalStackLayout>
 
                             <Grid Grid.Row="2">
@@ -87,9 +89,10 @@
                                         Spacing="4">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:FiveStarGachaDisplayItem">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto">
                                                     <Label Text="{Binding ItemName}" />
                                                     <Label Grid.Column="1" FontAttributes="Bold" HorizontalTextAlignment="End" Text="{Binding Pulls}" />
+                                                    <Label Grid.Row="1" Grid.ColumnSpan="2" FontSize="11" Text="{Binding Time}" />
                                                 </Grid>
                                             </DataTemplate>
                                         </BindableLayout.ItemTemplate>

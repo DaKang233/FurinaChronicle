@@ -121,7 +121,7 @@
                         <Label FontAttributes="Bold" FontSize="15" Text="历史卡池" />
                         <Label
                             FontSize="11"
-                            Text="按版本浏览独立卡池；侧栏显示 UP 物品及已抽取数量。"
+                            Text="{Binding HistoryHint}"
                             TextColor="Gray" />
                     </VerticalStackLayout>
                     <CollectionView
@@ -170,7 +170,7 @@
                     <Label FontAttributes="Bold" FontSize="15" Text="历史卡池" />
                     <Label
                         FontSize="11"
-                        Text="点击卡池条目进入详情。"
+                        Text="{Binding MobileHistoryHint}"
                         TextColor="Gray" />
                 </VerticalStackLayout>
                 <CollectionView

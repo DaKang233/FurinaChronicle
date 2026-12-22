@@ -14,6 +14,10 @@
     x:DataType="viewModels:GachaPageViewModel"
     Title="抽卡记录">
 
+    <ContentPage.Resources>
+        <viewModels:GachaAccountLabelConverter x:Key="AccountLabel" />
+    </ContentPage.Resources>
+
     <Shell.TitleView>
         <controls:PassportAvatarButton
             IsVisible="{OnPlatform Android=True, WinUI=False}" />
@@ -41,6 +45,7 @@
                     </Grid>
 
                     <Grid
+                        RowDefinitions="Auto,Auto"
                         ColumnDefinitions="*,*"
                         ColumnSpacing="10">
                         <Picker
@@ -50,12 +55,26 @@
                             ItemDisplayBinding="{Binding Name}"
                             SelectedIndexChanged="OnArchiveSelectionChanged"
                             SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" />
+                        <Grid Grid.Column="1" IsEnabled="{Binding IsNotBusy}">
+                            <Picker
+                                Title="抽卡系统"
+                                AutomationId="GachaSystemPicker"
+                                IsEnabled="{Binding Analysis.IsNotBusy}"
+                                SelectedIndex="{Binding Analysis.SystemIndex, Mode=OneWay}"
+                                SelectedIndexChanged="OnSystemSelectionChanged">
+                                <Picker.Items>
+                                    <x:String>原神·祈愿</x:String>
+                                    <x:String>原神·颂愿</x:String>
+                                </Picker.Items>
+                            </Picker>
+                        </Grid>
                         <Picker
-                            Grid.Column="1"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="2"
                             Title="选择档案中的游戏账号"
                             IsEnabled="{Binding IsNotBusy}"
                             ItemsSource="{Binding Accounts}"
-                            ItemDisplayBinding="{Binding DisplayName}"
+                            ItemDisplayBinding="{Binding ., Converter={StaticResource AccountLabel}}"
                             SelectedIndexChanged="OnAccountSelectionChanged"
                             SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" />
                     </Grid>

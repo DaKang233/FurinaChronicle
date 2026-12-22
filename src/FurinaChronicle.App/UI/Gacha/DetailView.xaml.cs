@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.App.ViewModels;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 
@@ -37,9 +38,10 @@ public partial class DetailView : ContentView
             {
                 return;
             }
+            bool ode = selected.Record.System == GachaSystem.Ode;
             string? itemId = await Shell.Current.DisplayPromptAsync(
                 "纠正抽卡记录",
-                "物品 ID（留空表示未知）：",
+                ode ? "颂愿物品 ID（必填）" : "物品 ID（留空表示未知）",
                 "下一步",
                 "取消",
                 initialValue: selected.Record.ItemId ?? string.Empty);
@@ -47,9 +49,13 @@ public partial class DetailView : ContentView
             {
                 return;
             }
+            if (ode && !GachaSystems.IsNumber(itemId.Trim()))
+                throw new InvalidOperationException("颂愿物品 ID 应为数字。");
+            string rankHint = !ode ? "星级为 3～5，留空表示未知。" :
+                selected.Record.GachaType == "1000" ? "常驻颂愿星级为 2～4。" : "活动颂愿星级为 3～5。";
             string? rankText = await Shell.Current.DisplayPromptAsync(
                 "纠正抽卡记录",
-                "星级（3、4、5；留空表示未知）：",
+                rankHint,
                 "下一步",
                 "取消",
                 keyboard: Keyboard.Numeric,
@@ -60,11 +66,9 @@ public partial class DetailView : ContentView
             }
             int? rank = string.IsNullOrWhiteSpace(rankText)
                 ? null
-                : int.TryParse(rankText, out int parsedRank) &&
-                    parsedRank is >= 1 and <= 5
-                    ? parsedRank
-                    : throw new InvalidOperationException(
-                        "星级必须是 1～5 的整数或留空。");
+                : int.TryParse(rankText, out int parsedRank) ? parsedRank : throw new InvalidOperationException(rankHint);
+            if (!GachaSystems.ValidRank(selected.Record.GachaType, rank))
+                throw new InvalidOperationException(rankHint);
             string? timeText = await Shell.Current.DisplayPromptAsync(
                 "纠正抽卡记录",
                 "发生时间（包含时区，例如 2026-10-08T12:00:00+08:00）：",
@@ -120,7 +124,7 @@ public partial class DetailView : ContentView
         {
             bool confirmed = await Shell.Current.DisplayAlertAsync(
                 "普通删除抽卡记录",
-                $"删除 {selected.Name}（记录 {selected.ExternalRecordId}）？此操作在撤销材料仍保留且当前状态未变化时可以撤销；以后刷新也可能重新取得该记录。",
+                $"删除 {selected.Name}（记录 {selected.Record.SourceRecordId}）？此操作在撤销材料仍保留且当前状态未变化时可以撤销，以后刷新也可能重新取得该记录。",
                 "删除",
                 "取消");
             if (!confirmed)
@@ -153,7 +157,7 @@ public partial class DetailView : ContentView
         {
             bool confirmed = await Shell.Current.DisplayAlertAsync(
                 "永久删除抽卡记录",
-                $"永久清除 {selected.Name}（记录 {selected.ExternalRecordId}）的当前值和本机可恢复历史？此操作无法撤销，并会阻止自动刷新静默恢复该已知记录；导出文件、其他档案、其他设备和云端备份不受影响。",
+                $"永久清除 {selected.Name}（记录 {selected.Record.SourceRecordId}）的当前值和本机可恢复历史？此操作无法撤销，并会阻止自动刷新静默恢复该已知记录。导出文件、其他档案、其他设备和云端备份不受影响。",
                 "永久删除",
                 "取消");
             if (!confirmed)

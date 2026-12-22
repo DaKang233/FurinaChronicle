@@ -52,6 +52,18 @@ public partial class GachaPageViewModel(
 
 	public GachaAnalysisViewModel Analysis { get; } = analysis;
 
+	public async Task SelectSystemAsync(GachaSystem system)
+	{
+		if (Analysis.ActiveSystem == system || Analysis.IsBusy || IsBusy) return;
+		await ExecuteBusyAsync(async () =>
+		{
+			Analysis.SetSystem(system);
+			RefreshSummary = string.Empty;
+			StatusMessage = Analysis.IsOde ? "已切换到原神·颂愿。" : "已切换到原神·祈愿。";
+			await ReloadRecordsCoreAsync();
+		});
+	}
+
 	public ObservableCollection<PlayerArchive> Archives { get; } = [];
 
 	public ObservableCollection<GameAccount> Accounts { get; } = [];
@@ -688,7 +700,8 @@ public partial class GachaPageViewModel(
 						manualUrl,
 						gameInstallationPath,
 						targetPlan.ArchiveToCreate,
-						targetPlan.AccountToCreate),
+						targetPlan.AccountToCreate,
+						System: Analysis.ActiveSystem),
 					progress);
 				bool parentsCreated =
 					targetPlan.AccountToCreate is not null &&
@@ -743,12 +756,13 @@ public partial class GachaPageViewModel(
 	{
 		refreshItemsByKey.Clear();
 		RefreshItems.Clear();
+		string system = Analysis.IsOde ? "颂愿" : "祈愿";
 		RefreshProgressTitle = source switch
 		{
-			GachaRefreshSource.SToken => "正在通过 SToken 获取抽卡记录",
-			GachaRefreshSource.WindowsWebCache => "正在通过网页缓存获取抽卡记录",
-			GachaRefreshSource.ManualUrl => "正在通过 URL 获取抽卡记录",
-			_ => "正在获取抽卡记录"
+			GachaRefreshSource.SToken => $"正在通过登录账号获取{system}记录",
+			GachaRefreshSource.WindowsWebCache => $"正在通过网页缓存获取{system}记录",
+			GachaRefreshSource.ManualUrl => $"正在通过链接获取{system}记录",
+			_ => $"正在获取{system}记录"
 		};
 		RefreshCurrentPool = "正在准备";
 		RefreshProgressDetail = "正在验证账号、档案和刷新来源…";
@@ -798,12 +812,14 @@ public partial class GachaPageViewModel(
 			count);
 		refreshItemsByKey.Add(key, item);
 		RefreshItems.Add(item);
-		_ = LoadRefreshItemIconAsync(item, record.ItemId);
+		_ = LoadRefreshItemIconAsync(item, record.ItemId,
+			record.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact);
 	}
 
 	private async Task LoadRefreshItemIconAsync(
 		GachaRefreshItemDisplayItem item,
-		string? itemId)
+		string? itemId,
+		GachaGame game)
 	{
 		if (string.IsNullOrWhiteSpace(itemId))
 		{
@@ -814,10 +830,10 @@ public partial class GachaPageViewModel(
 		{
 			GachaItemMetadata? metadata =
 				await refreshMetadataProvider.FindByIdAsync(
-					GachaGame.GenshinImpact,
+					game,
 					itemId);
 			string? path = await refreshIconCache.GetOrRefreshAsync(
-				GachaGame.GenshinImpact,
+				game,
 				itemId,
 				metadata?.IconUrl);
 			if (!string.IsNullOrWhiteSpace(path))
@@ -839,6 +855,8 @@ public partial class GachaPageViewModel(
 		"500" => "集录祈愿",
 		"100" => "新手祈愿",
 		"200" => "常驻祈愿",
+		"1000" => "常驻颂愿",
+		"2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
 		_ => $"卡池 {gachaType}"
 	};
 
@@ -868,7 +886,8 @@ public partial class GachaPageViewModel(
 					source,
 					manualUrl,
 					gameInstallationPath,
-					GameServerRegion.Unknown));
+					GameServerRegion.Unknown,
+					System: Analysis.ActiveSystem));
 		}
 
 		bool archiveIsProposed = SelectedArchive is null;
@@ -1099,7 +1118,7 @@ public partial class GachaPageViewModel(
 
 		GachaRecordPage page =
 			await getGachaRecordPage.ExecuteAsync(
-				SelectedAccount.Id,
+				new GachaRecordQuery([SelectedAccount.Id], System: Analysis.ActiveSystem),
 				pageNumber,
 				pageSize: 50);
 

@@ -7,10 +7,13 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Gacha.Abstractions;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Analytics;
 using FurinaChronicle.Services.Gacha.History;
+using FurinaChronicle.Services.Gacha.Metadata;
 using System.Collections.ObjectModel;
 
 namespace FurinaChronicle.App.ViewModels;
@@ -43,7 +46,7 @@ public partial class GachaAnalysisViewModel(
     private IReadOnlyDictionary<string, GachaHistoryPeriod>
         historyPeriodsByEventId =
         new Dictionary<string, GachaHistoryPeriod>(StringComparer.Ordinal);
-    private bool automaticBannerCacheStarted;
+    private readonly HashSet<GachaGame> automaticBannerCacheStarted = [];
     private int historySelectionRevision;
 
     public ObservableCollection<GachaAccountFilterItem> AccountFilters { get; } = [];
@@ -61,21 +64,54 @@ public partial class GachaAnalysisViewModel(
     [ObservableProperty]
     public partial IReadOnlyList<GachaItemGridDisplayRow> ItemGridRows { get; set; } = [];
 
-    public IReadOnlyList<PoolFilterOption> PoolFilters { get; } =
+    public GachaSystem ActiveSystem { get; private set; }
+    public int SystemIndex => IsOde ? 1 : 0;
+    public bool IsOde => ActiveSystem == GachaSystem.Ode;
+    public string HistoryHint => IsOde
+        ? "按活动查看套装与获取数量。未匹配公告的记录按原始期次列出。"
+        : "按版本浏览独立卡池，侧栏显示 UP 物品及已抽取数量。";
+    public string MobileHistoryHint => IsOde ? HistoryHint : "点击卡池条目进入详情。";
+    private GachaGame MetadataGame => IsOde ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact;
+
+    public void SetSystem(GachaSystem system)
+    {
+        if (ActiveSystem == system) return;
+        ActiveSystem = system;
+        ClearResults();
+        BannerCacheStatus = null;
+        PoolFilters = CreatePoolFilters(system);
+        RankFilters = CreateRankFilters(system);
+        OnPropertyChanged(nameof(SystemIndex));
+        OnPropertyChanged(nameof(IsOde));
+        OnPropertyChanged(nameof(HistoryHint));
+        OnPropertyChanged(nameof(MobileHistoryHint));
+        OnPropertyChanged(nameof(PoolFilters));
+        OnPropertyChanged(nameof(RankFilters));
+        SelectedPoolFilter = PoolFilters[0];
+        SelectedRankFilter = RankFilters[0];
+    }
+
+    public IReadOnlyList<PoolFilterOption> PoolFilters { get; private set; } = CreatePoolFilters(GachaSystem.Prayer);
+    public IReadOnlyList<RankFilterOption> RankFilters { get; private set; } = CreateRankFilters(GachaSystem.Prayer);
+
+    private static IReadOnlyList<PoolFilterOption> CreatePoolFilters(GachaSystem system) =>
     [
         new(null, "全部卡池"),
         .. Enum.GetValues<GachaPoolGroup>()
+            .Where(group => (group is GachaPoolGroup.StandardOde or GachaPoolGroup.EventOde)
+                == (system == GachaSystem.Ode))
             .Select(group => new PoolFilterOption(
                 group,
                 GachaPoolGroupResolver.GetDisplayName(group)))
     ];
 
-    public IReadOnlyList<RankFilterOption> RankFilters { get; } =
+    private static IReadOnlyList<RankFilterOption> CreateRankFilters(GachaSystem system) =>
     [
         new(null, "全部星级"),
         new(5, "五星"),
         new(4, "四星"),
-        new(3, "三星")
+        new(3, "三星"),
+        .. system == GachaSystem.Ode ? new[] { new RankFilterOption(2, "二星") } : Array.Empty<RankFilterOption>()
     ];
 
     public IReadOnlyList<int> DetailPageSizeOptions { get; } =
@@ -428,20 +464,24 @@ public partial class GachaAnalysisViewModel(
 
     private void StartAutomaticBannerCache()
     {
-        if (automaticBannerCacheStarted)
+        if (IsBannerCacheBusy || !automaticBannerCacheStarted.Add(MetadataGame))
         {
             return;
         }
 
-        automaticBannerCacheStarted = true;
-        _ = RunAutomaticBannerCacheAsync();
+        _ = RunAutomaticBannerCacheAsync(MetadataGame);
     }
 
-    private async Task RunAutomaticBannerCacheAsync()
+    private async Task RunAutomaticBannerCacheAsync(GachaGame game)
     {
         try
         {
             await CacheAllGachaBannerImagesAsync();
+            if (MetadataGame != game)
+            {
+                if (CurrentSection == GachaAnalysisSection.History) StartAutomaticBannerCache();
+                return;
+            }
             if (CurrentSection == GachaAnalysisSection.History)
             {
                 await ReloadSelectedHistoryVersionAsync();
@@ -461,14 +501,16 @@ public partial class GachaAnalysisViewModel(
             return;
         }
 
+        GachaGame game = MetadataGame;
         IsBannerCacheBusy = true;
         ErrorMessage = null;
-        BannerCacheStatus = "正在缓存全部限定卡池图片；完成前历史页仅显示文字……";
+        BannerCacheStatus = "正在缓存活动图片，完成前历史页仅显示文字……";
         try
         {
             GachaBannerImagePreloadResult result =
                 await preloadGachaBannerImages.ExecuteAsync(
-                    GachaGame.GenshinImpact);
+                    game);
+            if (MetadataGame != game) return;
             BannerCacheStatus = result.Failed == 0
                 ? $"卡池图片缓存完成：{result.Succeeded} / {result.Total}。"
                 : $"卡池图片缓存完成：成功 {result.Succeeded}，" +
@@ -477,6 +519,7 @@ public partial class GachaAnalysisViewModel(
         }
         catch (Exception exception)
         {
+            if (MetadataGame != game) return;
             ErrorMessage = exception.Message;
             BannerCacheStatus = "卡池图片缓存未完成。";
         }
@@ -556,7 +599,7 @@ public partial class GachaAnalysisViewModel(
             }
 
             GachaAnalyticsReport report = await buildGachaAnalytics.ExecuteAsync(
-                new GachaRecordQuery(ids),
+                new GachaRecordQuery(ids, System: ActiveSystem),
                 GetCurrentComponent(),
                 accounts.ToDictionary(
                     account => account.Id,
@@ -620,10 +663,24 @@ public partial class GachaAnalysisViewModel(
         DetailRecords.Clear();
         Dictionary<Guid, GameAccount> accountMap =
             accounts.ToDictionary(account => account.Id);
+        var metadata = new Dictionary<string, GachaItemMetadata?>(StringComparer.Ordinal);
         foreach (GachaRecord record in page.Records)
         {
+            GachaItemMetadata? item = null;
+            if (record.System == GachaSystem.Ode && record.ItemId is { } id && !metadata.TryGetValue(id, out item))
+            {
+                try
+                {
+                    item = await itemMetadataProvider.FindByIdAsync(record.MetadataGame, id);
+                }
+                catch (GachaMetadataUnavailableException)
+                {
+                    // The stored record remains usable when the optional catalog is unavailable.
+                }
+                metadata[id] = item;
+            }
             DetailRecords.Add(
-                GachaRecordAnalysisDisplayItem.FromDomain(record, accountMap));
+                GachaRecordAnalysisDisplayItem.FromDomain(record, accountMap, item));
         }
         DetailPage = page.PageNumber;
         DetailTotalPages = page.TotalPages;
@@ -730,7 +787,8 @@ public partial class GachaAnalysisViewModel(
             HasEndDate ? ToEndOfDay(EndDate) : null,
             SortOrder: IsNewestFirst
                 ? GachaRecordSortOrder.NewestFirst
-                : GachaRecordSortOrder.OldestFirst);
+                : GachaRecordSortOrder.OldestFirst,
+            System: ActiveSystem);
     }
 
     private IReadOnlyList<Guid> GetScopeAccountIds()
@@ -757,7 +815,7 @@ public partial class GachaAnalysisViewModel(
                 ? $"档案“{archive.Name}”：已选择 {ids.Count} / {accounts.Count} 个账号"
                 : selectedAccount is null
                     ? $"档案“{archive.Name}”：尚未选择账号"
-                    : $"账号：{selectedAccount.DisplayName ?? selectedAccount.Uid}";
+                    : ManagementTexts.AccountLabel(selectedAccount);
     }
 
     private static GachaAnalyticsComponents GetCurrentComponent(
@@ -823,7 +881,7 @@ public partial class GachaAnalysisViewModel(
             .ToHashSet();
         DateTimeOffset now = DateTimeOffset.Now;
         IReadOnlyList<GachaEventPeriod> allPeriods =
-            await eventCatalog.GetAllAsync(GachaGame.GenshinImpact);
+            await eventCatalog.GetAllAsync(MetadataGame);
         GachaHistoryVersionOption[] versions = allPeriods
             .Where(period =>
                 IsLimitedHistoryPool(period.PoolGroup) &&
@@ -841,6 +899,14 @@ public partial class GachaAnalysisViewModel(
                     .ToArray()))
             .OrderByDescending(option => option.StartsAt)
             .ToArray();
+
+        var unmatched = history.Where(period => period.EventPeriod is null &&
+            period.PoolGroup == GachaPoolGroup.EventOde).ToArray();
+        if (unmatched.Length > 0)
+        {
+            versions = [.. versions, new GachaHistoryVersionOption(
+                "ode-unmatched", "未匹配期次", unmatched.Max(item => item.StartTime), []) { Unmatched = unmatched }];
+        }
 
         HistoryVersions.Clear();
         foreach (GachaHistoryVersionOption version in versions)
@@ -918,7 +984,8 @@ public partial class GachaAnalysisViewModel(
 
         string? selectedKey = SelectedHistoryItem?.Key;
         GachaHistoryDisplayItem[] displayItems = await Task.WhenAll(
-            version.EventPeriods.Select(ToHistoryDisplayItemAsync));
+            version.EventPeriods.Select(ToHistoryDisplayItemAsync)
+                .Concat(version.Unmatched.Select(ToUnmatchedHistoryItemAsync)));
         if (revision != historySelectionRevision ||
             SelectedHistoryVersion?.Key != version.Key)
         {
@@ -936,6 +1003,18 @@ public partial class GachaAnalysisViewModel(
         OnPropertyChanged(nameof(HasNewerHistoryVersion));
         OnPropertyChanged(nameof(HasOlderHistoryVersion));
         OnPropertyChanged(nameof(HistoryVersionSummary));
+    }
+
+    private async Task<GachaHistoryDisplayItem> ToUnmatchedHistoryItemAsync(GachaHistoryPeriod period)
+    {
+        var itemIcons = await Task.WhenAll(period.Items.Select(async item => new GachaHistoryItemDisplayItem(
+            item.ItemName,
+            CreateFileImageSource(await GetCachedIconPathAsync(item.ItemId, item.IconUrl)),
+            $"× {item.Count}", item.RankType)));
+        return new($"ode-{period.ScheduleId}", "未匹配期次", $"活动颂愿 · 期次 {period.ScheduleId}",
+            $"记录时间 {period.StartTime:yyyy-MM-dd HH:mm} 至 {period.EndTime:yyyy-MM-dd HH:mm}",
+            period.PoolName, $"{period.TotalPulls} 抽", FormatAccounts(period.GameAccountIds),
+            FormatHistoryItems(period.Items), itemIcons, [], "按照记录中的期次编号分组，未匹配到唯一活动。", []);
     }
 
     private async Task<GachaHistoryDisplayItem> ToHistoryDisplayItemAsync(
@@ -989,6 +1068,7 @@ public partial class GachaAnalysisViewModel(
         GachaEventBanner banner,
         IReadOnlyList<GachaHistoryItem> obtainedItems)
     {
+        GachaGame game = MetadataGame;
         IReadOnlyList<GachaEventFeaturedItem> sourceItems =
             banner.FeaturedItems.Count > 0
                 ? banner.FeaturedItems
@@ -1011,13 +1091,13 @@ public partial class GachaAnalysisViewModel(
             if (!string.IsNullOrWhiteSpace(source.ItemId))
             {
                 metadata = await itemMetadataProvider.FindByIdAsync(
-                    GachaGame.GenshinImpact,
+                    game,
                     source.ItemId);
             }
             else if (!string.IsNullOrWhiteSpace(source.Name))
             {
                 metadata = await itemMetadataProvider.FindByNameAsync(
-                    GachaGame.GenshinImpact,
+                    game,
                     source.Name);
             }
 
@@ -1032,16 +1112,17 @@ public partial class GachaAnalysisViewModel(
                             item.ItemId,
                             itemId,
                             StringComparison.Ordinal)) ||
-                    string.Equals(
+                    (string.IsNullOrWhiteSpace(itemId) && string.Equals(
                         item.ItemName,
                         itemName,
-                        StringComparison.Ordinal))
+                        StringComparison.Ordinal)))
                 .Sum(item => item.Count);
             return new GachaHistoryItemDisplayItem(
                 itemName,
                 CreateFileImageSource(await GetCachedIconPathAsync(
                     itemId,
-                    source.ImageUrl ?? metadata?.IconUrl)),
+                    source.ImageUrl ?? metadata?.IconUrl,
+                    game)),
                 $"× {count}",
                 source.RankType);
         }));
@@ -1051,12 +1132,13 @@ public partial class GachaAnalysisViewModel(
         ToHistoryBannerDisplayItemAsync(GachaEventBanner banner)
     {
         string? path = await bannerImageCache.GetCachedPathAsync(
-            GachaGame.GenshinImpact,
+            MetadataGame,
             banner.Id);
         return new GachaHistoryBannerDisplayItem(
             banner.Name,
             GetBannerTypeName(banner.GachaType),
             CreateFileImageSource(path),
+            banner.GachaType == 2000 ? $"活动套装 {banner.FeaturedItems.Count} 款" :
             $"五星 UP {banner.UpFiveStarItemIds.Count} · " +
                 $"四星 UP {banner.UpFourStarItemIds.Count}");
     }
@@ -1064,7 +1146,8 @@ public partial class GachaAnalysisViewModel(
     private static bool IsLimitedHistoryPool(GachaPoolGroup pool) =>
         pool is GachaPoolGroup.CharacterEvent or
             GachaPoolGroup.WeaponEvent or
-            GachaPoolGroup.Chronicled;
+            GachaPoolGroup.Chronicled or
+            GachaPoolGroup.EventOde;
 
     private static bool SupportsAnyHistoryRegion(
         GachaEventPeriod period,
@@ -1092,6 +1175,7 @@ public partial class GachaAnalysisViewModel(
             400 => "角色活动祈愿-2",
             302 => "武器活动祈愿",
             500 => "集录祈愿",
+            2000 => "活动颂愿",
             _ => $"卡池类型 {gachaType}"
         };
     }
@@ -1144,6 +1228,8 @@ public partial class GachaAnalysisViewModel(
                 return "四";
             case 3:
                 return "三";
+            case 2:
+                return "二";
             default:
                 return "";
         }
@@ -1177,7 +1263,19 @@ public partial class GachaAnalysisViewModel(
             accounts.ToDictionary(account => account.Id);
         var fiveStars = new List<FiveStarGachaDisplayItem>();
         var limitedFiveStars = new List<FiveStarGachaDisplayItem>();
-        if (!IsArchiveMode)
+        if (!IsArchiveMode && pool.Ode is { } ode)
+        {
+            fiveStars.AddRange(await Task.WhenAll(ode.History.Select(async item =>
+                new FiveStarGachaDisplayItem(
+                    item.ItemName,
+                    CreateFileImageSource(await GetCachedIconPathAsync(item.ItemId, item.IconUrl)),
+                    FormatPullCount(item.Interval),
+                    FormatIntervalDate(item.Time, item.FromStart),
+                    accountMap.TryGetValue(item.GameAccountId, out var owner)
+                        ? ManagementTexts.AccountLabel(owner) : string.Empty,
+                    ode.TopRank))));
+        }
+        else if (!IsArchiveMode)
         {
             fiveStars.AddRange(await Task.WhenAll(
                 pool.FiveStarHistory.Select(async item =>
@@ -1188,11 +1286,11 @@ public partial class GachaAnalysisViewModel(
                             item.ItemId,
                             item.IconUrl)),
                     FormatPullCount(item.Pulls),
-                    item.Time.ToString("yyyy-MM-dd HH:mm"),
+                    FormatIntervalDate(item.Time, item.FromStart),
                     accountMap.TryGetValue(
                         item.GameAccountId,
                         out GameAccount? account)
-                        ? account.DisplayName ?? account.Uid
+                        ? ManagementTexts.AccountLabel(account)
                         : string.Empty))));
             limitedFiveStars.AddRange(await Task.WhenAll(
                 pool.LimitedFiveStarHistory.Select(async item =>
@@ -1205,11 +1303,11 @@ public partial class GachaAnalysisViewModel(
                     item.PullsSincePreviousLimitedFiveStar is int pulls
                         ? $"{pulls} 抽"
                         : "—",
-                    item.Time.ToString("yyyy-MM-dd HH:mm"),
+                    FormatIntervalDate(item.Time, item.FromStart),
                     accountMap.TryGetValue(
                         item.GameAccountId,
                         out GameAccount? account)
-                        ? account.DisplayName ?? account.Uid
+                        ? ManagementTexts.AccountLabel(account)
                         : string.Empty))));
         }
 
@@ -1222,7 +1320,7 @@ public partial class GachaAnalysisViewModel(
             // Archive item counts are aggregate results rather than chronological
             // events. Preserve the analytics service order when paging them.
             archiveFiveStarItems = pool.ItemCounts
-                .Where(item => item.RankType == 5)
+                .Where(item => item.RankType == (pool.Ode?.TopRank ?? 5))
                 .ToArray();
             loadArchiveItems = (skip, take) =>
                 LoadArchiveItemCountDisplayItemsAsync(
@@ -1263,8 +1361,13 @@ public partial class GachaAnalysisViewModel(
                 pool.PoolGroup == GachaPoolGroup.CharacterEvent,
             initialArchiveItems,
             archiveFiveStarItems.Length,
-            loadArchiveItems);
+            loadArchiveItems,
+            pool.Ode is null ? null : GachaOverviewCard.OdeStatisticsText(pool, pool.Ode, IsArchiveMode),
+            pool.Ode?.TopRank ?? 5);
     }
+
+    private static string FormatIntervalDate(DateTimeOffset time, bool fromStart) =>
+        time.ToString("yyyy-MM-dd HH:mm") + (fromStart ? " · 从首条记录起算" : string.Empty);
 
     private async Task<IReadOnlyList<GachaPoolItemCountDisplayItem>>
         LoadArchiveItemCountDisplayItemsAsync(
@@ -1290,7 +1393,8 @@ public partial class GachaAnalysisViewModel(
 
     private Task<string?> GetCachedIconPathAsync(
         string? itemId,
-        string? sourceUrl)
+        string? sourceUrl,
+        GachaGame? game = null)
     {
         if (string.IsNullOrWhiteSpace(itemId))
         {
@@ -1298,7 +1402,7 @@ public partial class GachaAnalysisViewModel(
         }
 
         return iconCache.GetOrRefreshAsync(
-            GachaGame.GenshinImpact,
+            game ?? MetadataGame,
             itemId,
             sourceUrl);
     }
@@ -1318,7 +1422,7 @@ public partial class GachaAnalysisViewModel(
             "、",
             accountIds.Select(id =>
                 map.TryGetValue(id, out GameAccount? account)
-                    ? account.DisplayName ?? account.Uid
+                    ? ManagementTexts.AccountLabel(account)
                     : id.ToString("D")));
     }
 

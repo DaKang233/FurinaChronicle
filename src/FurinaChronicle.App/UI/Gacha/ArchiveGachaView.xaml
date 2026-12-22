@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.App.UI.Gacha.ArchiveGachaView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
 
@@ -44,15 +45,7 @@
             </VerticalStackLayout>
         </Border>
 
-        <ScrollView Grid.Row="1" Orientation="Horizontal">
-            <HorizontalStackLayout Spacing="8">
-                <Button Command="{Binding ShowOverviewCommand}" IsEnabled="{Binding IsNotBusy}" Text="数据总览" />
-                <Button Command="{Binding ShowDetailsCommand}" IsEnabled="{Binding IsNotBusy}" Text="明细表格" />
-                <Button Command="{Binding ShowHistoryCommand}" IsEnabled="{Binding IsNotBusy}" Text="抽卡历史" />
-                <Button Command="{Binding ShowCalendarCommand}" IsEnabled="{Binding IsNotBusy}" Text="抽卡日历" />
-                <Button Command="{Binding ShowItemsCommand}" IsEnabled="{Binding IsNotBusy}" Text="物品" />
-            </HorizontalStackLayout>
-        </ScrollView>
+        <gacha:GachaAnalysisTabs Grid.Row="1" />
 
         <ContentView x:Name="AnalysisPageHost" Grid.Row="2" />
     </Grid>

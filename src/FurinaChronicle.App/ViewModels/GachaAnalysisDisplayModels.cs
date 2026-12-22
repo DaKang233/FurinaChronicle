@@ -7,6 +7,7 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Gacha.Analytics;
@@ -14,12 +15,21 @@ using System.Collections.ObjectModel;
 
 namespace FurinaChronicle.App.ViewModels;
 
+public sealed class GachaAccountLabelConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+        value is GameAccount account ? ManagementTexts.AccountLabel(account) : string.Empty;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, System.Globalization.CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed partial class GachaAccountFilterItem(GameAccount account)
     : ObservableObject
 {
     public GameAccount Account { get; } = account;
 
-    public string DisplayName => Account.DisplayName ?? Account.Uid;
+    public string DisplayName => ManagementTexts.AccountLabel(Account);
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; } = true;
@@ -46,11 +56,16 @@ public sealed record GachaRecordAnalysisDisplayItem(
 {
     public static GachaRecordAnalysisDisplayItem FromDomain(
         GachaRecord record,
-        IReadOnlyDictionary<Guid, GameAccount> accounts)
+        IReadOnlyDictionary<Guid, GameAccount> accounts,
+        GachaItemMetadata? metadata = null)
     {
-        GachaRecordDisplayItem item = GachaRecordDisplayItem.FromDomain(record);
+        GachaRecordDisplayItem item = GachaRecordDisplayItem.FromDomain(metadata is null ? record : record with
+        {
+            ItemName = string.IsNullOrWhiteSpace(record.ItemName) ? metadata.Name : record.ItemName,
+            ItemType = metadata.ItemType
+        });
         string account = accounts.TryGetValue(record.GameAccountId, out GameAccount? value)
-            ? value.DisplayName ?? value.Uid
+            ? ManagementTexts.AccountLabel(value)
             : record.GameAccountId.ToString("D");
         return new(
             record.GameAccountId,
@@ -60,7 +75,7 @@ public sealed record GachaRecordAnalysisDisplayItem(
             item.Name,
             item.Rank,
             item.Time,
-            item.Pool,
+            record.ScheduleId is { } schedule ? $"{item.Pool} · 期次 {schedule}" : item.Pool,
             item.ItemType);
     }
 }
@@ -156,10 +171,8 @@ public sealed record FiveStarGachaDisplayItem(
     ImageSource? IconUrl,
     string Pulls,
     string Time,
-    string Account)
-{
-    public int RankType => 5;
-}
+    string Account,
+    int RankType = 5);
 
 public sealed record GachaPoolItemCountDisplayItem(
     string ItemName,
@@ -183,12 +196,18 @@ public sealed partial class GachaPoolStatisticsDisplayItem(
     IReadOnlyList<GachaPoolItemCountDisplayItem> initialArchiveFiveStarItems,
     int archiveFiveStarItemCount,
     Func<int, int, Task<IReadOnlyList<GachaPoolItemCountDisplayItem>>>?
-        loadArchiveFiveStarItems)
+        loadArchiveFiveStarItems,
+    string? odeStatistics = null,
+    int topRank = 5)
     : ObservableObject
 {
     private const int ArchiveFiveStarPageSize = 12;
 
     public string PoolName { get; } = PoolName;
+
+    public string? OdeStatistics { get; } = odeStatistics;
+    public bool IsOde => OdeStatistics is not null;
+    public bool IsPrayer => !IsOde;
 
     public string Total { get; } = Total;
 
@@ -232,7 +251,7 @@ public sealed partial class GachaPoolStatisticsDisplayItem(
         !IsLoadingArchiveFiveStars;
 
     public string LoadMoreArchiveFiveStarsText =>
-        $"加载更多五星物品（已显示 " +
+        $"加载更多{(topRank == 4 ? "四" : "五")}星物品（已显示 " +
         $"{VisibleArchiveFiveStarItems.Count} / {archiveFiveStarItemCount}）";
 
     [ObservableProperty]
@@ -326,7 +345,10 @@ public sealed record GachaHistoryVersionOption(
     string Key,
     string DisplayName,
     DateTimeOffset StartsAt,
-    IReadOnlyList<GachaEventPeriod> EventPeriods);
+    IReadOnlyList<GachaEventPeriod> EventPeriods)
+{
+    public IReadOnlyList<GachaHistoryPeriod> Unmatched { get; init; } = [];
+}
 
 public sealed record GachaHistoryDisplayItem(
     string Key,
