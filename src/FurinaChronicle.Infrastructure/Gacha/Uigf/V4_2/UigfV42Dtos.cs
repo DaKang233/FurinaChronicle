@@ -13,6 +13,9 @@ internal sealed class UigfV42DocumentDto
 
     [JsonPropertyName("hk4e")]
     public List<UigfV42Hk4eAccountDto?>? Hk4e { get; init; }
+
+    [JsonPropertyName("hk4e_ugc")]
+    public List<UigfV42Hk4eAccountDto?>? Odes { get; init; }
 }
 
 internal sealed class UigfV42InfoDto
@@ -47,6 +50,19 @@ internal sealed class UigfV42Hk4eAccountDto
 
 internal sealed class UigfV42Hk4eRecordDto
 {
+    [JsonPropertyName("op_gacha_type")]
+    public string? OpGachaType { get; init; }
+
+    [JsonPropertyName("item_name")]
+    public string? ItemName { get; init; }
+
+    [JsonPropertyName("schedule_id")]
+    public string? ScheduleId { get; init; }
+
+    [JsonPropertyName("is_up")]
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public int? IsUp { get; init; }
+
     [JsonPropertyName("uigf_gacha_type")]
     public string? UigfGachaType { get; init; }
 

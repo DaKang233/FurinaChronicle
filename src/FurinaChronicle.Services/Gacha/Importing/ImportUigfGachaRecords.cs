@@ -287,6 +287,8 @@ public sealed class ImportUigfGachaRecords(
                     ItemType = preparedRecord.ItemType,
                     GachaType = sourceRecord.GachaType,
                     UigfGachaType = sourceRecord.UigfGachaType,
+                    ScheduleId = sourceRecord.ScheduleId,
+                    IsUp = sourceRecord.IsUp,
                     Count = sourceRecord.Count,
                     Provenance = importProvenance
                 });
@@ -357,17 +359,19 @@ public sealed class ImportUigfGachaRecords(
             cancellationToken.ThrowIfCancellationRequested();
 
             GachaItemMetadata? metadata = null;
+            bool ode = GachaSystems.SystemFor(sourceRecord.GachaType) == GachaSystem.Ode;
+            string key = ode ? "ugc:" + sourceRecord.ItemId : sourceRecord.ItemId;
             if (string.IsNullOrWhiteSpace(sourceRecord.ItemName) ||
                 string.IsNullOrWhiteSpace(sourceRecord.ItemType) ||
                 sourceRecord.RankType is null)
             {
-                if (!metadataByItemId.TryGetValue(sourceRecord.ItemId, out metadata))
+                if (!metadataByItemId.TryGetValue(key, out metadata))
                 {
                     metadata = await metadataProvider.FindByIdAsync(
-                        GachaGame.GenshinImpact,
+                        ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact,
                         sourceRecord.ItemId,
                         cancellationToken);
-                    metadataByItemId.Add(sourceRecord.ItemId, metadata);
+                    metadataByItemId.Add(key, metadata);
                 }
             }
 
@@ -376,7 +380,7 @@ public sealed class ImportUigfGachaRecords(
             int? rankType = sourceRecord.RankType ?? metadata?.RankType;
             if (string.IsNullOrWhiteSpace(itemName) ||
                 string.IsNullOrWhiteSpace(itemType) ||
-                rankType is not (>= 3 and <= 5))
+                rankType is null || !GachaSystems.ValidRank(sourceRecord.GachaType, rankType))
             {
                 return null;
             }

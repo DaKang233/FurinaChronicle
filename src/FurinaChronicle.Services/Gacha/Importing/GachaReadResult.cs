@@ -18,7 +18,9 @@ public sealed record GachaSourceRecord(
     string? ItemName,
     string? ItemType,
     int? RankType,
-    int Count);
+    int Count,
+    string? ScheduleId = null,
+    int? IsUp = null);
 
 public sealed record GachaSourceAccount(
     string Uid,

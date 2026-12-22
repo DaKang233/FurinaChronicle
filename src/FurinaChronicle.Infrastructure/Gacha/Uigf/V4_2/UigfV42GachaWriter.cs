@@ -46,6 +46,7 @@ public sealed class UigfV42GachaWriter(
         foreach (GachaExportAccount account in document.Accounts)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (account.Records.Count != 0 && account.Records.All(r => r.System == GachaSystem.Ode)) continue;
             await WriteAccountAsync(
                 writer,
                 resolver,
@@ -55,10 +56,13 @@ public sealed class UigfV42GachaWriter(
         }
         writer.WriteEndArray();
 
-        if (options.IncludeEmptyHk4eUgc)
+        var odeAccounts = document.Accounts.Where(account => account.Records.Any(r => r.System == GachaSystem.Ode)).ToArray();
+        if (options.IncludeEmptyHk4eUgc || odeAccounts.Length > 0)
         {
             writer.WritePropertyName("hk4e_ugc");
             writer.WriteStartArray();
+            foreach (var account in odeAccounts)
+                await WriteAccountAsync(writer, resolver, account, options, cancellationToken, GachaSystem.Ode);
             writer.WriteEndArray();
         }
 
@@ -91,7 +95,8 @@ public sealed class UigfV42GachaWriter(
         GachaExportValueResolver resolver,
         GachaExportAccount account,
         UigfV42ExportOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        GachaSystem system = GachaSystem.Prayer)
     {
         writer.WriteStartObject();
         writer.WriteString("uid", account.Account.Uid);
@@ -106,6 +111,13 @@ public sealed class UigfV42GachaWriter(
         foreach (GachaRecord record in account.Records)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (record.System != system) continue;
+            GachaSystems.Validate(record);
+            if (system == GachaSystem.Ode)
+            {
+                WriteOde(writer, record, account.Timezone);
+                continue;
+            }
             await WriteRecordAsync(
                 writer,
                 resolver,
@@ -115,6 +127,21 @@ public sealed class UigfV42GachaWriter(
                 cancellationToken);
         }
         writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    internal static void WriteOde(Utf8JsonWriter writer, GachaRecord record, int timezone)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("id", record.SourceRecordId);
+        writer.WriteString("schedule_id", Required(record.ScheduleId, record, "schedule_id"));
+        writer.WriteString("op_gacha_type", Required(record.GachaType, record, "op_gacha_type"));
+        writer.WriteString("item_type", Required(record.ItemType, record, "item_type"));
+        writer.WriteString("item_id", Required(record.ItemId, record, "item_id"));
+        writer.WriteString("item_name", Required(record.ItemName, record, "item_name"));
+        writer.WriteString("rank_type", record.RankType!.Value.ToString(CultureInfo.InvariantCulture));
+        writer.WriteString("time", record.Time.ToOffset(TimeSpan.FromHours(timezone)).ToString(TimeFormat, CultureInfo.InvariantCulture));
+        if (record.IsUp is int up) writer.WriteString("is_up", up.ToString(CultureInfo.InvariantCulture));
         writer.WriteEndObject();
     }
 

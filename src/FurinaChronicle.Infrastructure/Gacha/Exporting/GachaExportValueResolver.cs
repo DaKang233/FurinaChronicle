@@ -167,6 +167,8 @@ internal sealed class GachaExportValueResolver(
                 "301" => "角色活動祈願",
                 "302" => "武器活動祈願",
                 "500" => "集錄祈願",
+                "1000" => "常駐頌願",
+                "2000" or "20011" or "20012" or "20021" or "20022" => "活動頌願",
                 _ => $"未知卡池（{type}）"
             },
             GachaExportLanguages.English => type switch
@@ -176,6 +178,8 @@ internal sealed class GachaExportValueResolver(
                 "301" => "Character Event Gacha",
                 "302" => "Weapon Event Gacha",
                 "500" => "Chronicled Gacha",
+                "1000" => "Standard Ode",
+                "2000" or "20011" or "20012" or "20021" or "20022" => "Event Ode",
                 _ => $"Unknown Gacha ({type})"
             },
             _ => type switch
@@ -185,6 +189,8 @@ internal sealed class GachaExportValueResolver(
                 "301" => "角色活动祈愿",
                 "302" => "武器活动祈愿",
                 "500" => "集录祈愿",
+                "1000" => "常驻颂愿",
+                "2000" or "20011" or "20012" or "20021" or "20022" => "活动颂愿",
                 _ => $"未知卡池（{type}）"
             }
         };
@@ -207,14 +213,14 @@ internal sealed class GachaExportValueResolver(
                 out GachaItemMetadata? nameMetadata))
             {
                 nameMetadata = await metadataProvider.FindByNameAsync(
-                    GachaGame.GenshinImpact,
+                    record.MetadataGame,
                     itemName,
                     cancellationToken);
                 metadataByName.Add(itemName, nameMetadata);
                 if (nameMetadata is not null)
                 {
                     metadataCache.TryAdd(
-                        nameMetadata.ItemId,
+                        record.MetadataGame + ":" + nameMetadata.ItemId,
                         nameMetadata);
                 }
             }
@@ -223,13 +229,13 @@ internal sealed class GachaExportValueResolver(
         }
 
         string itemId = record.ItemId.Trim();
-        if (!metadataCache.TryGetValue(itemId, out GachaItemMetadata? metadata))
+        if (!metadataCache.TryGetValue(record.MetadataGame + ":" + itemId, out GachaItemMetadata? metadata))
         {
             metadata = await metadataProvider.FindByIdAsync(
-                GachaGame.GenshinImpact,
+                record.MetadataGame,
                 itemId,
                 cancellationToken);
-            metadataCache.Add(itemId, metadata);
+            metadataCache.Add(record.MetadataGame + ":" + itemId, metadata);
         }
 
         return metadata;
@@ -240,6 +246,6 @@ internal sealed class GachaExportValueResolver(
         string field)
     {
         return new InvalidDataException(
-            $"记录 {record.ExternalRecordId} 无法补全 {field}。");
+            $"记录 {record.SourceRecordId} 无法补全 {field}。");
     }
 }

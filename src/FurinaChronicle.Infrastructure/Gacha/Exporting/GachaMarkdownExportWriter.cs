@@ -95,7 +95,7 @@ public sealed class GachaMarkdownExportWriter(
                     RecordTimestamps timestamps = record.Provenance.Timestamps;
                     await writer.WriteLineAsync(
                         $"| {Escape(account.Account.Uid)}" +
-                        $" | {Escape(record.ExternalRecordId)}" +
+                        $" | {Escape(record.SourceRecordId)}" +
                         $" | {Escape(record.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))}" +
                         $" | {Escape(FormatOffset(record.Time.Offset))}" +
                         $" | {Escape(name)}" +

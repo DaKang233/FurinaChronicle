@@ -114,6 +114,7 @@ public sealed class LoadGachaExportData(
 
         return records
             .OrderBy(record => record.Time)
+            .ThenBy(record => record.ExternalRecordId.Length)
             .ThenBy(record => record.ExternalRecordId, StringComparer.Ordinal)
             .ToArray();
     }

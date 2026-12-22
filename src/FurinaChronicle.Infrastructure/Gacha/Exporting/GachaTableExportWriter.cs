@@ -196,11 +196,12 @@ public sealed class GachaTableExportWriter(
                         record,
                         cancellationToken);
 
-                if (rankType == 5 && pullCount > 1)
+                int topRank = poolKey == "1000" ? 4 : 5;
+                if (rankType == topRank && pullCount > 1)
                 {
                     pityCount = null;
                 }
-                pityByPool[poolKey] = rankType == 5 && pullCount == 1 ? 0 : pityCount;
+                pityByPool[poolKey] = rankType == topRank && pullCount == 1 ? 0 : pityCount;
 
                 string archiveName = document.SourceArchive?.Name ?? string.Empty;
                 string archiveId = document.SourceArchive?.Id.ToString("D") ??
@@ -224,7 +225,7 @@ public sealed class GachaTableExportWriter(
                 await writeRow(
                 [
                     account.Account.Uid,
-                    record.ExternalRecordId,
+                    record.SourceRecordId,
                     record.Time.ToString(
                         "yyyy-MM-dd HH:mm:ss",
                         CultureInfo.InvariantCulture),

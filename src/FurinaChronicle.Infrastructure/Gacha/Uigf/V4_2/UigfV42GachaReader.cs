@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Importing;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
@@ -52,7 +53,9 @@ public sealed class UigfV42GachaReader : IGachaImportReader
         List<GachaReadError> errors = [];
         int totalRecordCount = 0;
 
-        foreach (UigfV42Hk4eAccountDto? accountDto in document?.Hk4e ?? [])
+        var sections = (document?.Hk4e ?? []).Select(account => (account, false))
+            .Concat((document?.Odes ?? []).Select(account => (account, true)));
+        foreach (var (accountDto, ode) in sections)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -115,6 +118,7 @@ public sealed class UigfV42GachaReader : IGachaImportReader
 
                 if (TryReadRecord(
                     recordDto,
+                    ode,
                     timezone,
                     uid!,
                     recordIndex,
@@ -172,6 +176,7 @@ public sealed class UigfV42GachaReader : IGachaImportReader
 
     private static bool TryReadRecord(
         UigfV42Hk4eRecordDto? dto,
+        bool ode,
         int timezone,
         string uid,
         int recordIndex,
@@ -201,15 +206,15 @@ public sealed class UigfV42GachaReader : IGachaImportReader
             return false;
         }
 
-        string? gachaType = NormalizeOptional(dto.GachaType);
-        if (gachaType is null || !GachaTypes.Contains(gachaType))
+        string? gachaType = NormalizeOptional(ode ? dto.OpGachaType : dto.GachaType);
+        if (gachaType is null || (ode ? GachaSystems.SystemFor(gachaType) != GachaSystem.Ode : !GachaTypes.Contains(gachaType)))
         {
             error = new(uid, recordIndex, "invalid_gacha_type", $"Invalid gacha_type: {gachaType}.");
             return false;
         }
 
-        string? uigfGachaType = NormalizeOptional(dto.UigfGachaType);
-        if (uigfGachaType is null || !UigfGachaTypes.Contains(uigfGachaType))
+        string? uigfGachaType = ode ? GachaSystems.NormalizeType(gachaType) : NormalizeOptional(dto.UigfGachaType);
+        if (uigfGachaType is null || !ode && !UigfGachaTypes.Contains(uigfGachaType))
         {
             error = new(uid, recordIndex, "invalid_uigf_gacha_type", $"Invalid uigf_gacha_type: {uigfGachaType}.");
             return false;
@@ -241,7 +246,7 @@ public sealed class UigfV42GachaReader : IGachaImportReader
         if (rankText is not null)
         {
             if (!int.TryParse(rankText, NumberStyles.None, CultureInfo.InvariantCulture, out int parsedRank) ||
-                parsedRank is < 3 or > 5)
+                !GachaSystems.ValidRank(gachaType, parsedRank))
             {
                 error = new(uid, recordIndex, "invalid_rank_type", $"Invalid rank_type: {rankText}.");
                 return false;
@@ -250,6 +255,13 @@ public sealed class UigfV42GachaReader : IGachaImportReader
             rankType = parsedRank;
         }
 
+        if (ode && (rankType is null || !GachaSystems.IsNumber(dto.ScheduleId) ||
+            !GachaSystems.IsNumber(itemId) || string.IsNullOrWhiteSpace(dto.ItemName) ||
+            string.IsNullOrWhiteSpace(dto.ItemType) || dto.IsUp is not (null or 0 or 1) || count != 1))
+        {
+            error = new(uid, recordIndex, "invalid_ode", "Invalid or incomplete hk4e_ugc record.");
+            return false;
+        }
         TimeSpan timeOffset = TimeSpan.FromHours(timezone);
         long utcTicks = localTime.Ticks - timeOffset.Ticks;
         if (utcTicks < DateTime.MinValue.Ticks ||
@@ -268,15 +280,17 @@ public sealed class UigfV42GachaReader : IGachaImportReader
             timeOffset);
 
         record = new GachaSourceRecord(
-            id,
+            ode ? GachaSystems.RecordId(GachaSystem.Ode, id) : id,
             itemId,
             gachaType,
             uigfGachaType,
             time,
-            NormalizeOptional(dto.Name),
+            NormalizeOptional(ode ? dto.ItemName : dto.Name),
             NormalizeOptional(dto.ItemType),
             rankType,
-            count);
+            count,
+            ode ? dto.ScheduleId : null,
+            ode ? dto.IsUp : null);
         return true;
     }
 
