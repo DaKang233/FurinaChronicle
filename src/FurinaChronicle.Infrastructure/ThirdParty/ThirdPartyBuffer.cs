@@ -101,7 +101,7 @@ public sealed class ThirdPartyBuffer(SQLiteConnection db, ThirdPartySource sourc
         Account(uid)?.Pulls.Add(record with
         {
             GameAccountId = Guid.Empty,
-            UigfGachaType = record.GachaType == "400" ? "301" : record.GachaType,
+            UigfGachaType = GachaSystems.NormalizeType(record.GachaType),
             Provenance = Provenance(null)
         });
     }

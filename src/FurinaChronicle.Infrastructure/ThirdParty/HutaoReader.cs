@@ -104,7 +104,7 @@ public static class HutaoReader
             token.ThrowIfCancellationRequested();
             if (!GameUidValidation.IsValidUid(row.Uid) || !TryReadTime(row.Time, out var time) || time.Year < 2020 ||
                 row.GachaType is not ("100" or "200" or "301" or "302" or "400" or "500") ||
-                row.QueryType != (row.GachaType == "400" ? "301" : row.GachaType) ||
+                row.QueryType != GachaSystems.NormalizeType(row.GachaType) ||
                 string.IsNullOrEmpty(row.ItemId) || !row.ItemId.All(char.IsAsciiDigit))
             {
                 output.Skip("胡桃抽卡记录的账号、物品、卡池或时间无效");

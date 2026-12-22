@@ -359,6 +359,31 @@ public sealed class SqliteGachaRecordRepositoryBehaviorTests
     }
 
     [Fact]
+    public async Task UnknownFilterExcludesAllRecognizedPoolsAndKeepsMissingCodes()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var account = await AddAccountAsync(context);
+        await context.Gacha.SaveBatchAsync(
+        [
+            CreateGacha(account.Id, "prayer", 1) with { GachaType = "400" },
+            CreateGacha(account.Id, "ugc:1", 2) with
+            {
+                GachaType = "20021", UigfGachaType = "2000", ScheduleId = "9", ItemId = "1"
+            },
+            CreateGacha(account.Id, "missing", 3),
+            CreateGacha(account.Id, "unknown", 4) with { GachaType = "999" }
+        ]);
+        var query = new GachaRecordQuery(
+            [account.Id], PoolGroups: new HashSet<GachaPoolGroup> { GachaPoolGroup.Unknown });
+        Assert.Equal(2, await context.Gacha.CountAsync(query));
+        Assert.Equal(["missing", "unknown"], (await context.Gacha.QueryAsync(query))
+            .Select(record => record.ExternalRecordId).Order(StringComparer.Ordinal));
+        var mixed = query with { PoolGroups = new HashSet<GachaPoolGroup>
+            { GachaPoolGroup.Unknown, GachaPoolGroup.EventOde } };
+        Assert.Equal(3, await context.Gacha.CountAsync(mixed));
+    }
+
+    [Fact]
     public async Task QueryAsync_AppliesAccountPoolRankAndTimeFilters()
     {
         await using var context = SqliteRepositoryTestContext.Create();

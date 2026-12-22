@@ -540,18 +540,14 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
                 var poolConditions = new List<string>();
                 foreach (GachaPoolGroup group in query.PoolGroups)
                 {
-                    string[] types = GetGachaTypes(group);
-                    if (group == GachaPoolGroup.Unknown)
-                    {
-                        poolConditions.Add(
-                            $"({typeExpression} IS NULL OR {typeExpression} NOT IN ('100', '200', '301', '302', '400', '500', '1000', '2000'))");
-                    }
-                    else
-                    {
-                        poolConditions.Add(
-                            $"{typeExpression} IN ({string.Join(", ", types.Select(_ => "?"))})");
-                        arguments.AddRange(types.Cast<object>());
-                    }
+                    bool unknown = group == GachaPoolGroup.Unknown;
+                    IReadOnlyList<string> types = unknown
+                        ? AllKnownTypes : GachaPoolGroupResolver.RequireDefinition(group).Types;
+                    string parameters = string.Join(", ", types.Select(_ => "?"));
+                    poolConditions.Add(unknown
+                        ? $"({typeExpression} IS NULL OR {typeExpression} NOT IN ({parameters}))"
+                        : $"{typeExpression} IN ({parameters})");
+                    arguments.AddRange(types);
                 }
                 conditions.Add($"({string.Join(" OR ", poolConditions)})");
             }
@@ -569,19 +565,9 @@ namespace FurinaChronicle.Infrastructure.Persistence.Sqlite
             return (string.Join(" AND ", conditions), arguments.ToArray());
         }
 
-        private static string[] GetGachaTypes(GachaPoolGroup group)
-        {
-            return group switch
-            {
-                GachaPoolGroup.CharacterEvent => ["301", "400"],
-                GachaPoolGroup.WeaponEvent => ["302"],
-                GachaPoolGroup.Standard => ["200"],
-                GachaPoolGroup.Novice => ["100"],
-                GachaPoolGroup.Chronicled => ["500"],
-                GachaPoolGroup.StandardOde => ["1000"],
-                GachaPoolGroup.EventOde => ["2000"],
-                _ => []
-            };
-        }
+        private static readonly string[] AllKnownTypes = Enum.GetValues<GachaPoolGroup>()
+            .Where(group => group != GachaPoolGroup.Unknown)
+            .SelectMany(group => GachaPoolGroupResolver.RequireDefinition(group).Types)
+            .ToArray();
     }
 }

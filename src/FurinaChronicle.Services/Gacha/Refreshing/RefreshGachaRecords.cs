@@ -25,9 +25,14 @@ public sealed class RefreshGachaRecords(
     IGachaLogClient gachaLogClient,
     IGachaItemMetadataProvider metadataProvider)
 {
-    private static readonly string[] PrayerTypes =
-        ["301", "302", "500", "100", "200"];
-    private static readonly string[] OdeTypes = ["1000", "2000"];
+    // Request priority is independent of the order of the filters in the UI.
+    private static readonly string[] PrayerTypes = CodesFor(
+        GachaPoolGroup.CharacterEvent, GachaPoolGroup.WeaponEvent, GachaPoolGroup.Chronicled,
+        GachaPoolGroup.Novice, GachaPoolGroup.Standard);
+    private static readonly string[] OdeTypes = CodesFor(GachaPoolGroup.StandardOde, GachaPoolGroup.EventOde);
+
+    private static string[] CodesFor(params GachaPoolGroup[] groups) =>
+        groups.Select(group => GachaPoolGroupResolver.RequireDefinition(group).QueryType).ToArray();
 
     private static string[] QueryTypes(GachaSystem system) => system switch
     {
