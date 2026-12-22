@@ -13,6 +13,23 @@
 - MAUI Android 共享资料及导出模型，机制／全属性使用带关闭按钮的上滑附加层，支持系统返回。
 - 当前角色及所选账号当前快照的全部角色可复制为 JSON。分类包按内容使用 1.x、2.0 或 2.1，完整备份的角色子数据集按内容使用 1.0、1.5 或 1.6。
 
+## 角色详情排版回归
+
+在 Windows 交互桌面使用 PowerShell 7.4 及 .NET 10 SDK。从仓库根目录执行以下命令，每次启动都在 `artifacts/character-layout/fixture` 下生成独立的合成观察库。图标可由公开资源加载，离线时也能检查控件位置。
+
+```powershell
+dotnet build src/FurinaChronicle.Windows/FurinaChronicle.Windows.csproj -c Release -p:Platform=x64
+$exe = 'src/FurinaChronicle.Windows/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/FurinaChronicle.Windows.exe'
+./eng/windows/Test-WindowsCharacterLayout.ps1 -Executable $exe -Width 1000 -Theme Light -ScreenshotDirectory artifacts/character-layout/screens
+./eng/windows/Test-WindowsCharacterLayout.ps1 -Executable $exe -Width 1600 -Theme Dark -ScreenshotDirectory artifacts/character-layout/screens
+```
+
+- WinUI 头像的星级底图与图标占左栏，右栏包含姓名、等级、星级、突破、好感度和复制操作。检查右栏从标题到最后一行按钮都在头像高度内。
+- 属性概览和全部属性都固定保留图标列。官方属性图和好感度图沿用原图的透明度，前景随主题切换。用暴击率和没有图标的暴击伤害核对文字起点。基础值靠右，加成从正负号开始靠左，总值独立靠右。没有拆分值的长属性名可使用中间空位。
+- 有等级的天赋在图标右下显示粗体数字。点开详细属性，检查带格式的倍率和持续时间在同一右边界。无等级的天赋沿用开发者模式规则。
+- 圣遗物图标与两行标题并排。检查等级和副词条提升次数的金色、标题与主属性下方的分割线、主副属性数值的右边界。明确返回的零次保留为 ×0，缺少次数时留空。
+- Android 使用单列卡片和底部弹层。小头像与姓名、好感度并排，两个复制按钮保留整行。在隔离模拟器上检查天赋详情、全部属性、圣遗物和系统返回。
+
 ## 验收证据
 
 | 范围 | 结果 | 实际证据 |
