@@ -102,7 +102,7 @@ public sealed partial class GachaPage
         try
         {
             outcome = await WithRefreshProgressAsync("网页缓存刷新", progress =>
-                windowsCacheRefresh.ExecuteAsync(plan, progress: progress), result => (result.Succeeded, result.Result));
+                windowsCacheRefresh.ExecuteAsync(plan, progress: progress, system: snapshot.System), result => (result.Succeeded, result.Result));
         }
         catch (Exception exception)
         {

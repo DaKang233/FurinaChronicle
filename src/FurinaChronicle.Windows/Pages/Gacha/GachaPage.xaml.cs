@@ -25,7 +25,7 @@ public sealed partial class GachaPage : UserControl
     public GachaPage()
     {
         InitializeComponent();
-        ViewPicker.ItemsSource = GachaReadOnlyViewOption.Options;
+        SystemPicker.ItemsSource = GachaSystemOption.Options;
         PageSizePicker.ItemsSource = GachaReadOnlyState.PageSizeOptions;
         ActualThemeChanged += OnCalendarThemeChanged;
         AddHandler(PointerWheelChangedEvent,
@@ -144,13 +144,14 @@ public sealed partial class GachaPage : UserControl
             UpdateArtworkScope(s.Rows);
             UpdateScopePicker(ArchivePicker, s.Archives, s.ArchiveId);
             UpdateScopePicker(AccountPicker, s.Accounts, s.AccountId);
-            ViewPicker.SelectedItem = GachaReadOnlyViewOption.Options.First(option => option.View == s.View);
+            SystemPicker.SelectedItem = GachaSystemOption.Options.First(option => option.System == s.System);
+            AnalysisTabs.SelectedItem = AnalysisTabs.Items[GachaReadOnlyViewOption.Options.ToList().FindIndex(option => option.View == s.View)];
             RangeButton.IsEnabled = s.Accounts.Count > 0 && !s.IsBusy;
             UpdateExportAvailability();
             RangeButton.Content = s.ArchiveAccountIds is { } ids ? $"档案范围（{ids.Count}）" : "档案多选";
             FilterButton.Visibility = s.View is GachaReadOnlyView.Records or GachaReadOnlyView.Calendar ? Visibility.Visible : Visibility.Collapsed;
             FilterButton.Content = s.View == GachaReadOnlyView.Calendar ? "年份与时区" :
-                s.Filter.Day is DateOnly day ? $"筛选 · {day:MM-dd}" : s.Filter == new GachaReadOnlyFilter() ? "筛选" : "筛选 · 已应用";
+                s.Filter.Day is DateOnly day ? $"筛选 · {day:MM-dd}" : s.Filter == new GachaReadOnlyFilter(System: s.System) ? "筛选" : "筛选 · 已应用";
             detailLoad?.Cancel();
             selectedRow = null;
             DetailTitle.Text = "请选择条目";
@@ -221,11 +222,19 @@ public sealed partial class GachaPage : UserControl
         if (RecordsList.ItemTemplate != template) RecordsList.ItemTemplate = template;
     }
 
-    private async void OnViewChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnSystemChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!rendering && state is not null && SystemPicker.SelectedItem is GachaSystemOption option &&
+            option.System != state.Snapshot.System)
+            await state.SelectSystemAsync(option.System);
+    }
 
-        if (!rendering && state is not null && ViewPicker.SelectedItem is GachaReadOnlyViewOption option)
-            await state.SelectViewAsync(option.View);
+    private async void OnViewChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
+    {
+        if (rendering || state is null || sender.SelectedItem is null) return;
+        int index = sender.Items.IndexOf(sender.SelectedItem);
+        if (index >= 0 && GachaReadOnlyViewOption.Options[index].View != state.Snapshot.View)
+            await state.SelectViewAsync(GachaReadOnlyViewOption.Options[index].View);
     }
 
     private async void OnRange(object sender, RoutedEventArgs e)
@@ -266,8 +275,8 @@ public sealed partial class GachaPage : UserControl
             return;
         }
         var filter = state.Snapshot.Filter;
-        var rank = new ComboBox { Header = "星级", ItemsSource = GachaReadOnlyFilter.Ranks, SelectedIndex = filter.RankIndex };
-        var pool = new ComboBox { Header = "卡池", ItemsSource = GachaReadOnlyFilter.Pools, SelectedIndex = filter.PoolIndex };
+        var rank = new ComboBox { Header = "星级", ItemsSource = filter.AvailableRanks, SelectedIndex = filter.RankIndex };
+        var pool = new ComboBox { Header = "卡池", ItemsSource = filter.AvailablePools, SelectedIndex = filter.PoolIndex };
         var sort = new ComboBox { Header = "排序", ItemsSource = GachaReadOnlyFilter.SortOrders, SelectedIndex = (int)filter.SortOrder };
         var startDate = new CalendarDatePicker { Header = "开始日期" };
         var endDate = new CalendarDatePicker { Header = "结束日期" };
@@ -310,7 +319,7 @@ public sealed partial class GachaPage : UserControl
         ContentDialogResult result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
         {
-            await state.ApplyFilterAsync(GachaReadOnlyFilter.FromIndices(rank.SelectedIndex, pool.SelectedIndex, sort.SelectedIndex)
+            await state.ApplyFilterAsync(GachaReadOnlyFilter.FromIndices(rank.SelectedIndex, pool.SelectedIndex, sort.SelectedIndex, filter.System)
                 with
                 {
                     StartDay = startDate.Date is { } start ? DateOnly.FromDateTime(start.Date) : null,

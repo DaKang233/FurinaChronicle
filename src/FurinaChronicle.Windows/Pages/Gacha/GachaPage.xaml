@@ -111,9 +111,11 @@
                                 AutomationProperties.Name="切换角色活动祈愿真实抽数" />
                             <Button Content="{Binding LayoutToggleText}" Command="{Binding ToggleLayoutCommand}" FontSize="11" Padding="6,3"
                                 Visibility="{Binding CanChangeLayout, Converter={StaticResource BooleanVisibility}}"
-                                AutomationProperties.Name="切换五星图标与列表" />
+                                AutomationProperties.Name="切换稀有物品图标与列表" />
                         </StackPanel>
                         <TextBlock Text="{Binding HistoryLabel}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding IntervalNote}" TextWrapping="Wrap" FontSize="11"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <Grid Grid.Row="2">
                         <GridView ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource GachaOverviewIcon}"
@@ -267,70 +269,83 @@
             <Button x:Name="RangeButton" IsEnabled="False" Grid.Column="2" Content="档案多选" VerticalAlignment="Bottom" Click="OnRange"
                 AutomationProperties.AutomationId="GachaRange" />
         </Grid>
-        <Grid Grid.Row="2" ColumnSpacing="10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <ComboBox x:Name="ViewPicker" IsEnabled="False" DisplayMemberPath="Label" SelectionChanged="OnViewChanged" AutomationProperties.Name="分析视图"
-                AutomationProperties.AutomationId="GachaView" />
-            <Button x:Name="FilterButton" IsEnabled="False" Grid.Column="1" Content="筛选" Click="OnFilter"
-                AutomationProperties.AutomationId="GachaFilter" />
-            <TextBlock x:Name="SummaryText" Grid.Column="2" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.AutomationId="Ui1Summary" />
-            <Button x:Name="ReloadButton" IsEnabled="False" Grid.Column="3" Content="重新载入" Click="OnReload"
-                AutomationProperties.AutomationId="GachaReload">
-                <Button.KeyboardAccelerators><KeyboardAccelerator Key="F5" /></Button.KeyboardAccelerators>
-            </Button>
-            <Button x:Name="CancelButton" Grid.Column="4" Content="取消" Click="OnCancel"
-                AutomationProperties.AutomationId="GachaCancel" />
-            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ImportButton" Content="导入" IsEnabled="False" Click="OnImport"
-                    AutomationProperties.AutomationId="GachaImport"
-                    AutomationProperties.Name="导入抽卡文件">
-                    <Button.KeyboardAccelerators><KeyboardAccelerator Key="I" Modifiers="Control" /></Button.KeyboardAccelerators>
-                </Button>
-                <Button x:Name="ImportModeButton" Content="仅补充" Click="OnToggleImportMode"
-                    AutomationProperties.AutomationId="GachaImportMode" />
-                <Button x:Name="DataCommandsButton" Content="数据操作"
-                    AutomationProperties.AutomationId="GachaDataCommands"
-                    AutomationProperties.Name="数据操作（Portable、手动链接、图标缓存）">
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem Text="导入 Furina 抽卡数据集…" Tag="portable-import"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaPortableImport" />
-                            <MenuFlyoutItem Text="从提瓦特小助手导入…" Tag="teyvat-import"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaTeyvatHelperImport" />
-                            <MenuFlyoutItem Text="导出 Furina 抽卡数据集…" Tag="portable-export"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaPortableExport" />
-                            <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Text="手动链接刷新…" Tag="manual-refresh"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaManualRefresh" />
-                            <MenuFlyoutItem Text="通过通行证刷新抽卡记录" Tag="stoken-refresh"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaSTokenRefresh" />
-                            <MenuFlyoutItem Text="通过网页缓存刷新…" Tag="windows-cache-refresh"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaWindowsCacheRefresh" />
-                            <MenuFlyoutSeparator />
-                            <MenuFlyoutItem Text="撤销最近一次抽卡变更…" Tag="undo-record"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaRecordUndo" />
-                            <MenuFlyoutItem Text="清除图标缓存…" Tag="clear-icon-cache"
-                                Click="OnDataMenuCommand"
-                                AutomationProperties.AutomationId="GachaClearIconCache" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-                <Button x:Name="ExportButton" Content="导出" IsEnabled="False" Click="OnExport"
-                    AutomationProperties.AutomationId="GachaExport">
-                    <Button.KeyboardAccelerators><KeyboardAccelerator Key="E" Modifiers="Control" /></Button.KeyboardAccelerators>
-                </Button>
+        <StackPanel Grid.Row="2" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="18">
+                <ComboBox x:Name="SystemPicker" IsEnabled="False" DisplayMemberPath="Label"
+                    SelectionChanged="OnSystemChanged" AutomationProperties.Name="抽卡系统"
+                    MinWidth="142" VerticalAlignment="Center" AutomationProperties.AutomationId="GachaSystem" />
+                <SelectorBar x:Name="AnalysisTabs" SelectionChanged="OnViewChanged"
+                    AutomationProperties.Name="分析视图" AutomationProperties.AutomationId="GachaView">
+                    <SelectorBarItem Text="总览" />
+                    <SelectorBarItem Text="明细" />
+                    <SelectorBarItem Text="历史" />
+                    <SelectorBarItem Text="日历" />
+                    <SelectorBarItem Text="物品" />
+                </SelectorBar>
             </StackPanel>
-        </Grid>
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="FilterButton" IsEnabled="False" Grid.Column="0" Content="筛选" Click="OnFilter"
+                    AutomationProperties.AutomationId="GachaFilter" />
+                <TextBlock x:Name="SummaryText" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.AutomationId="Ui1Summary" />
+                <Button x:Name="ReloadButton" IsEnabled="False" Grid.Column="2" Content="重新载入" Click="OnReload"
+                    AutomationProperties.AutomationId="GachaReload">
+                    <Button.KeyboardAccelerators><KeyboardAccelerator Key="F5" /></Button.KeyboardAccelerators>
+                </Button>
+                <Button x:Name="CancelButton" Grid.Column="3" Content="取消" Click="OnCancel"
+                    AutomationProperties.AutomationId="GachaCancel" />
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ImportButton" Content="导入" IsEnabled="False" Click="OnImport"
+                        AutomationProperties.AutomationId="GachaImport"
+                        AutomationProperties.Name="导入抽卡文件">
+                        <Button.KeyboardAccelerators><KeyboardAccelerator Key="I" Modifiers="Control" /></Button.KeyboardAccelerators>
+                    </Button>
+                    <Button x:Name="ImportModeButton" Content="仅补充" Click="OnToggleImportMode"
+                        AutomationProperties.AutomationId="GachaImportMode" />
+                    <Button x:Name="DataCommandsButton" Content="数据操作"
+                        AutomationProperties.AutomationId="GachaDataCommands"
+                        AutomationProperties.Name="数据操作（Portable、手动链接、图标缓存）">
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="导入 Furina 抽卡数据集…" Tag="portable-import"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaPortableImport" />
+                                <MenuFlyoutItem Text="从提瓦特小助手导入…" Tag="teyvat-import"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaTeyvatHelperImport" />
+                                <MenuFlyoutItem Text="导出 Furina 抽卡数据集…" Tag="portable-export"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaPortableExport" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="手动链接刷新…" Tag="manual-refresh"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaManualRefresh" />
+                                <MenuFlyoutItem Text="通过通行证刷新抽卡记录" Tag="stoken-refresh"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaSTokenRefresh" />
+                                <MenuFlyoutItem Text="通过网页缓存刷新…" Tag="windows-cache-refresh"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaWindowsCacheRefresh" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="撤销最近一次抽卡变更…" Tag="undo-record"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaRecordUndo" />
+                                <MenuFlyoutItem Text="清除图标缓存…" Tag="clear-icon-cache"
+                                    Click="OnDataMenuCommand"
+                                    AutomationProperties.AutomationId="GachaClearIconCache" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="ExportButton" Content="导出" IsEnabled="False" Click="OnExport"
+                        AutomationProperties.AutomationId="GachaExport">
+                        <Button.KeyboardAccelerators><KeyboardAccelerator Key="E" Modifiers="Control" /></Button.KeyboardAccelerators>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
         <StackPanel Grid.Row="3" Spacing="3">
             <TextBlock x:Name="ImportModeDescription" FontSize="12" TextWrapping="Wrap"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"

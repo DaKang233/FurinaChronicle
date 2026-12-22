@@ -61,7 +61,7 @@ public sealed partial class GachaPage
         AccountPicker.IsEnabled = idle && snapshot is { Accounts.Count: > 0 };
         RangeButton.IsEnabled = idle && ready && snapshot is { Accounts.Count: > 0 };
         FilterButton.IsEnabled = idle && ready;
-        ViewPicker.IsEnabled = idle && snapshot is not null;
+        AnalysisTabs.IsEnabled = SystemPicker.IsEnabled = idle && snapshot is not null;
         ReloadButton.IsEnabled = idle && snapshot is not null;
         CancelButton.IsEnabled = reading && !importBusy && importFlowTask is null;
         bool calendar = snapshot?.View == GachaReadOnlyView.Calendar;

@@ -22,7 +22,7 @@ public sealed partial class GachaPage
     {
         if (unselectedRefresh is null || importMode is null) return;
         var request = new GachaUnselectedRefreshRequest(
-            source, importMode.Snapshot(), selection.ArchiveId, manualUrl, gameFolder);
+            source, importMode.Snapshot(), selection.ArchiveId, manualUrl, gameFolder, System: selection.System);
         bool readCache = request.Source == GachaRefreshSource.WindowsWebCache;
         if (readCache || request.ArchiveId is null || request.Mode == GachaImportMode.Full)
         {

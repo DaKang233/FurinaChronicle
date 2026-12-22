@@ -59,9 +59,9 @@ public sealed class GachaArtworkConverter : IValueConverter
         };
         string? key = value switch
         {
-            GachaReadOnlyRow row => "item:" + (row.Image.ResourceKey ?? "name:" + row.Name),
-            GachaRefreshDisplayItem item => "item:" + (item.Image.ResourceKey ?? "name:" + item.Name),
-            GachaHistoryBannerVisual banner => "banner:" + banner.Id,
+            GachaReadOnlyRow row => "item:" + row.Image.Game + ":" + (row.Image.ResourceKey ?? "name:" + row.Name),
+            GachaRefreshDisplayItem item => "item:" + item.Image.Game + ":" + (item.Image.ResourceKey ?? "name:" + item.Name),
+            GachaHistoryBannerVisual banner => "banner:" + banner.Game + ":" + banner.Id,
             _ => null,
         };
         if (key is not null && views.TryGetValue(key, out var weak) && weak.TryGetTarget(out var existing))
@@ -99,7 +99,7 @@ public sealed class GachaArtworkConverter : IValueConverter
                 GachaReadOnlyRow row => await FindItemAsync(row.Image, row.Name, token),
                 GachaRefreshDisplayItem item => await FindItemAsync(item.Image, item.Name, token),
                 GachaHistoryBannerVisual banner => await environment!.GachaBannerCache.GetCachedPathAsync(
-                    GachaGame.GenshinImpact, banner.Id, token),
+                    banner.Game, banner.Id, token),
                 _ => null,
             };
             if (!token.IsCancellationRequested && path is not null && File.Exists(path))
@@ -123,7 +123,7 @@ public sealed class GachaArtworkConverter : IValueConverter
             icon = await GachaArtworkResolver.ResolveAsync(icon, name, metadata, token);
         if (string.IsNullOrWhiteSpace(icon.ResourceKey)) return null;
         string itemId = icon.ResourceKey;
-        const GachaGame game = GachaGame.GenshinImpact;
+        GachaGame game = icon.Game;
         string? cached = environment.GachaIconCache.GetCachedPath(game, itemId);
         if (environment.IsSynthetic) return cached;
         if (environment.GachaIconCache.GetCachedPath(game, itemId, freshOnly: true) is { } fresh) return fresh;

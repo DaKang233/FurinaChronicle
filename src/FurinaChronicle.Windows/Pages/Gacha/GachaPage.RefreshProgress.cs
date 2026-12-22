@@ -24,7 +24,7 @@ public sealed partial class GachaPage
         if (!entered || refreshDisplay is not null || dispatcher is null || environment is null)
             throw new InvalidOperationException("The refresh display is unavailable.");
         var display = new GachaRefreshDisplayState(title,
-            id => id is null ? null : environment.GachaIconCache.GetCachedPath(FurinaChronicle.Core.Gacha.GachaGame.GenshinImpact, id));
+            id => id is null ? null : environment.GachaIconCache.GetCachedPath(state!.Snapshot.MetadataGame, id));
         refreshDisplay = display;
         refreshDismissed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         display.PropertyChanged += OnRefreshDisplayChanged;

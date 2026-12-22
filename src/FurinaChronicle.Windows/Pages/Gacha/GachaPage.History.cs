@@ -118,7 +118,7 @@ public sealed partial class GachaPage
     private async Task CacheBannersCoreAsync(CancellationToken token)
     {
         PublishProgress("gacha.cache.banners", "缓存卡池横幅", "正在批量缓存横幅，完成后重新加载图片。");
-        GachaBannerImagePreloadResult result = await bannerPreloader!.ExecuteAsync(GachaGame.GenshinImpact, token);
+        GachaBannerImagePreloadResult result = await bannerPreloader!.ExecuteAsync(state!.Snapshot.MetadataGame, token);
         if (result.Failed > 0)
         {
             PublishWarning("gacha.cache.banners", "横幅缓存完成",

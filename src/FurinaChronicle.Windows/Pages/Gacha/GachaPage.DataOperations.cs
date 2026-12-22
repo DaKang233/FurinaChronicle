@@ -138,6 +138,11 @@ public sealed partial class GachaPage
                     RefreshFromWindowsCacheAsync);
                 break;
             case "teyvat-import":
+                if (state?.Snapshot.System == GachaSystem.Ode)
+                {
+                    ShowInlineValidation("提瓦特小助手仅支持祈愿。颂愿可通过通行证、抽卡链接、网页缓存或 UIGF 导入。");
+                    return;
+                }
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaImportTeyvat,
                     "提瓦特小助手导入",
@@ -390,7 +395,7 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "Furina Gacha Portable v1 是抽卡数据集，不是完整应用备份；" +
+                        Text = "Furina Gacha Portable 是抽卡数据集，不是完整应用备份；" +
                             "不包含凭据、档案设置或其他领域数据。",
                         TextWrapping = TextWrapping.Wrap
                     },
@@ -477,7 +482,7 @@ public sealed partial class GachaPage
                 NotificationTaskKeys.GachaExportPortable,
                 "Portable 导出完成",
                 $"已保存到 {location}：{result.AccountCount} 个账号、" +
-                $"{result.RecordCount} 条记录。这是 Furina 抽卡数据集（Portable v1），" +
+                $"{result.RecordCount} 条记录。这是 Furina 抽卡数据集（Portable），" +
                 "不是完整应用备份。",
                 openFolder is null ? null : "打开文件夹",
                 openFolder);
@@ -571,7 +576,7 @@ public sealed partial class GachaPage
         try
         {
             outcome = await WithRefreshProgressAsync("手动链接刷新", progress =>
-                manualRefresher.ExecuteAsync(planned.Plan, manualUrl, progress: progress),
+                manualRefresher.ExecuteAsync(planned.Plan, manualUrl, progress: progress, system: snapshot.System),
                 result => (result.Succeeded, result.Result));
         }
         catch (Exception exception)
@@ -655,7 +660,7 @@ public sealed partial class GachaPage
         GachaSTokenRefreshOutcome outcome;
         try
         {
-            outcome = await WithRefreshProgressAsync("登录账号刷新", progress => stokenRefresh.ExecuteAsync(plan, progress),
+            outcome = await WithRefreshProgressAsync("登录账号刷新", progress => stokenRefresh.ExecuteAsync(plan, progress, snapshot.System),
                 result => (result.Succeeded, result.Result));
         }
         catch (Exception exception)
@@ -851,12 +856,14 @@ public sealed partial class GachaPage
 
         GachaRecord record = current.Record;
         var name = new TextBox { Header = "物品名称", Text = record.ItemName ?? "" };
-        var itemId = new TextBox { Header = "物品 ID（可留空）", Text = record.ItemId ?? "" };
+        bool ode = record.System == GachaSystem.Ode;
+        var itemId = new TextBox { Header = ode ? "物品 ID" : "物品 ID（可留空）", Text = record.ItemId ?? "" };
+        int?[] ranks = ode ? record.GachaType == "1000" ? [2, 3, 4] : [3, 4, 5] : [null, 3, 4, 5];
         var rank = new ComboBox
         {
             Header = "星级",
-            ItemsSource = new[] { "未知", "3 星", "4 星", "5 星" },
-            SelectedIndex = record.RankType is int rankType ? rankType - 2 : 0
+            ItemsSource = ranks.Select(value => value.HasValue ? $"{value} 星" : "未知").ToArray(),
+            SelectedIndex = Array.IndexOf(ranks, record.RankType)
         };
         var time = new TextBox
         {
@@ -901,13 +908,12 @@ public sealed partial class GachaPage
             return;
         }
 
-        int? rankValue = rank.SelectedIndex switch
+        if (rank.SelectedIndex < 0 || ode && !GachaSystems.IsNumber(itemId.Text.Trim()))
         {
-            1 => 3,
-            2 => 4,
-            3 => 5,
-            _ => null
-        };
+            ShowInlineValidation("请检查星级和物品 ID。颂愿必须保留数字物品 ID。");
+            return;
+        }
+        int? rankValue = ranks[rank.SelectedIndex];
         GachaRecordOperationPlanResult planned = await recordOperations.PlanAsync(
             reference,
             GachaRecordOperationKind.Correct,

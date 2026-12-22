@@ -251,6 +251,11 @@ public sealed class WindowsHostEnvironment : IAsyncDisposable
                         ? new(DataOrigin.UserEntered)
                         : RecordProvenance.Unknown
                 }).ToArray();
+                if (scenario == 0 && accountIndex == 0 &&
+                    Environment.GetEnvironmentVariable("FURINA_UI1_GACHA_SCENARIO") == "ode")
+                {
+                    records = [.. records, .. SyntheticOdes(account.Id, time)];
+                }
                 var committer = new CommitGachaRecords(Changes);
                 CommitGachaRecordsResult result = await committer.ExecuteAsync(new(
                     new OperationId(Guid.NewGuid()),
@@ -268,6 +273,28 @@ public sealed class WindowsHostEnvironment : IAsyncDisposable
                     throw new InvalidOperationException("UI-1 synthetic initialization failed.");
                 }
             }
+        }
+    }
+
+    // Called only by the isolated UI-1 host. IDs deliberately overlap the prayer fixture.
+    private static IEnumerable<GachaRecord> SyntheticOdes(Guid accountId, DateTimeOffset time)
+    {
+        int[] ranks = [2, 2, 4, 3, 4, 2, 2, 3, 3, 4, 3, 5, 4, 5, 3];
+        for (int i = 0; i < ranks.Length; i++)
+        {
+            string pool = i < 7 ? "1000" : i < 11 ? "20011" : "20021";
+            string item = i < 7 ? "常驻" : "活动";
+            yield return new GachaRecord(accountId, GachaSystems.RecordId(GachaSystem.Ode, (100001 + i).ToString()),
+                $"合成{item}套装 {i + 1:00}", ranks[i], time.AddMinutes(i + 1))
+            {
+                ItemId = (900001 + i).ToString(),
+                ItemType = "套装",
+                GachaType = pool,
+                UigfGachaType = GachaSystems.NormalizeType(pool),
+                ScheduleId = i < 7 ? "0" : i < 11 ? "1" : "2",
+                IsUp = ranks[i] == 5 ? 1 : 0,
+                Provenance = new(DataOrigin.UserEntered)
+            };
         }
     }
 

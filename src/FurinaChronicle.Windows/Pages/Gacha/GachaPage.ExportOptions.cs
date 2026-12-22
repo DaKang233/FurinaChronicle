@@ -53,7 +53,7 @@ public sealed partial class GachaPage
         var advanced = new StackPanel { Spacing = 4 };
         advanced.Children.Add(new TextBlock
         {
-            Text = "必要字段始终导出：uid、timezone、list、gacha_type、item_id、time、id、uigf_gacha_type。",
+            Text = "导出所选账号的祈愿和颂愿。以下可选字段适用于祈愿，颂愿会始终保留期次、卡池、物品和星级等必要字段。",
             TextWrapping = TextWrapping.Wrap,
         });
         foreach (var flag in flags) advanced.Children.Add(flag);
