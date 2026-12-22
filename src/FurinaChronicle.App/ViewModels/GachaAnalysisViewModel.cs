@@ -659,6 +659,14 @@ public partial class GachaAnalysisViewModel(
             DetailPage,
             DetailPageSize);
         DetailRecords.Clear();
+        // Publish the page counts before asynchronous metadata lookups start adding visible rows.
+        DetailPage = page.PageNumber;
+        DetailTotalPages = page.TotalPages;
+        DetailTotalCount = page.TotalCount;
+        Summary = page.TotalCount == 0
+            ? "当前筛选没有匹配的抽卡记录。"
+            : $"当前筛选共 {page.TotalCount} 条抽卡记录。";
+
         Dictionary<Guid, GameAccount> accountMap =
             accounts.ToDictionary(account => account.Id);
         var metadata = new Dictionary<string, GachaItemMetadata?>(StringComparer.Ordinal);
@@ -680,12 +688,6 @@ public partial class GachaAnalysisViewModel(
             DetailRecords.Add(
                 GachaRecordAnalysisDisplayItem.FromDomain(record, accountMap, item));
         }
-        DetailPage = page.PageNumber;
-        DetailTotalPages = page.TotalPages;
-        DetailTotalCount = page.TotalCount;
-        Summary = page.TotalCount == 0
-            ? "当前筛选没有匹配的抽卡记录。"
-            : $"当前筛选共 {page.TotalCount} 条抽卡记录。";
     }
 
     public async Task<GachaAtomicChangeResult> CorrectSelectedRecordAsync(
