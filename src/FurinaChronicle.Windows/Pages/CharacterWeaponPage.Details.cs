@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Windows.Converters;
 using Microsoft.UI.Text;
@@ -50,15 +51,24 @@ public sealed partial class CharacterWeaponPage
     {
         CancelCharacterMetadata();
         RenderCharacterProfile();
-        if (CharacterList.SelectedItem is not CharacterChoice choice || choice.Entry.CharacterDetail is null)
+        if (CharacterList.SelectedItem is not CharacterChoice choice)
             return;
         using var request = new CancellationTokenSource();
         metadataRequest = request;
         try
         {
-            var enriched = await CharacterDetailPresentation.WithMetadataAsync(choice.Entry, characterMetadata, request.Token);
-            if (ReferenceEquals(metadataRequest, request) && !request.IsCancellationRequested)
-                RenderCharacterProfile(enriched);
+            if (choice.Entry.CharacterDetail is null)
+            {
+                var avatar = await characterMetadata.ResolveItemAsync(InventoryItemKind.Character, choice.Entry.TypeId, request.Token);
+                if (avatar is not null && ReferenceEquals(metadataRequest, request) && !request.IsCancellationRequested)
+                    RenderCharacterProfile(avatar: avatar);
+            }
+            else
+            {
+                var enriched = await CharacterDetailPresentation.WithMetadataAsync(choice.Entry, characterMetadata, request.Token);
+                if (ReferenceEquals(metadataRequest, request) && !request.IsCancellationRequested)
+                    RenderCharacterProfile(enriched);
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception)
@@ -71,7 +81,7 @@ public sealed partial class CharacterWeaponPage
         }
     }
 
-    private void RenderCharacterProfile(CharacterDetail? enriched = null)
+    private void RenderCharacterProfile(CharacterDetail? enriched = null, DomainItemMetadata? avatar = null)
     {
         for (int i = CharacterDetailStack.Children.Count - 1; i > 0; i--)
             CharacterDetailStack.Children.RemoveAt(i);
@@ -81,49 +91,22 @@ public sealed partial class CharacterWeaponPage
 
         var entry = choice.Entry;
         var detail = enriched ?? entry.CharacterDetail;
-        var title = new Grid { ColumnSpacing = 8 };
-        title.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        title.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (CharacterDetailPresentation.ElementIcon(detail?.Element) is { } element)
-            name.Children.Add(CharacterAsset($"ui_gcg_buff_common_element_{element}.png", 24));
-        name.Children.Add(CharacterText(detail?.Name ?? CharacterDetailPresentation.Name(entry), 26, true));
-        name.Children.Add(CharacterText(CharacterDetailPresentation.Level(entry.Level), 16));
-        title.Children.Add(name);
-        var rarity = CharacterText(CharacterDetailPresentation.Rarity(detail?.Rarity), 14);
-        rarity.Foreground = CharacterColor(0xE7, 0xAA, 0x36);
-        Grid.SetColumn(rarity, 1);
-        title.Children.Add(rarity);
-        CharacterDetailStack.Children.Add(title);
-
-        var progression = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        progression.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(detail?.Ascension), 16));
-        progression.Children.Add(CharacterAsset("ui_icon_fetter.png", 18));
-        progression.Children.Add(CharacterText(detail?.Friendship is int value ? $"好感度 {value}" : "好感度未知"));
-        CharacterDetailStack.Children.Add(progression);
-
-        var actions = new ChallengeWrapPanel { Spacing = 6 };
-        actions.Children.Add(ClipboardAction("复制当前角色", () => CharacterDetailPresentation.Export(observation, entry)));
-        actions.Children.Add(ClipboardAction("复制此快照全部角色", () => CharacterDetailPresentation.Export(observation)));
-        CharacterDetailStack.Children.Add(actions);
-        if (detail is null)
-        {
-            CharacterDetailStack.Children.Add(CharacterText(entry.Progression is int count
-                ? $"命座 {count} · 此快照仅保存角色概况" : "此快照仅保存角色概况"));
-            return;
-        }
+        CharacterDetailScroll.ChangeView(null, 0, null, true);
+        CharacterDetailStack.Children.Add(BuildCharacterHeader(observation, entry, detail, avatar));
+        if (detail is null) return;
 
         var constellations = new ChallengeWrapPanel();
         foreach (var item in (detail.Constellations ?? []).OrderBy(item => item.Position))
             constellations.Children.Add(SkillButton(item.Name ?? $"命座 {item.Position}", item.Icon,
-                item.Unlocked, CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), null, item.Position is int pos ? $"C{pos}" : null));
+                item.Unlocked, CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement),
+                position: item.Position));
         if (constellations.Children.Count > 0)
             CharacterDetailStack.Children.Add(CharacterCard("命座", constellations));
 
         var talents = new ChallengeWrapPanel();
         foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
             talents.Children.Add(SkillButton(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
-                CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), item.Attributes, item.Level is int level ? $"Lv.{level}" : null));
+                CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), talent: item));
         if (talents.Children.Count > 0)
             CharacterDetailStack.Children.Add(CharacterCard("天赋", talents));
 
@@ -134,114 +117,211 @@ public sealed partial class CharacterWeaponPage
             body.Children.Add(CharacterText(weapon.Name ?? $"武器 {weapon.Id}", 16, true));
             body.Children.Add(CharacterText($"{CharacterDetailPresentation.Level(weapon.Level)}  ·  精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
             body.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(weapon.Ascension)));
-            foreach (var stat in new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>())
-                body.Children.Add(StatRow(CharacterDetailPresentation.Project(stat, observation.CharacterMetadata)));
+            var stats = new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
+                .Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata));
+            body.Children.Add(StatTable(stats));
             CharacterDetailStack.Children.Add(CharacterCard("武器", WithIcon(CharacterIcon(weapon.Icon, weapon.Rarity, 74), body)));
         }
         if (detail.Artifacts is { Count: > 0 } artifacts)
         {
-            var artifactGrid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-            for (int i = 0; i < 2; i++) artifactGrid.ColumnDefinitions.Add(new());
-            foreach (var (artifact, index) in artifacts.OrderBy(item => item.Slot).Select((item, index) => (item, index)))
-            {
-                if (index % 2 == 0) artifactGrid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-                var body = new StackPanel { Spacing = 3 };
-                string subheading = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName, artifact.Level is int level ? $"＋{level}" : null }.OfType<string>());
-                body.Children.Add(CharacterText(subheading, 12));
-                if (artifact.MainStat is { } main)
-                    body.Children.Add(ArtifactStat(main, observation.CharacterMetadata, bold: true));
-                foreach (var sub in artifact.SubStats ?? [])
-                    body.Children.Add(ArtifactStat(sub, observation.CharacterMetadata, bold: false));
-                var card = CharacterCard(artifact.Name ?? $"圣遗物 {artifact.Id}", WithIcon(CharacterIcon(artifact.Icon, artifact.Rarity, 52), body));
-                Grid.SetColumn(card, index % 2);
-                Grid.SetRow(card, index / 2);
-                artifactGrid.Children.Add(card);
-            }
-            CharacterDetailStack.Children.Add(CharacterCard("圣遗物", artifactGrid));
+            var cards = artifacts.OrderBy(item => item.Slot)
+                .Select(item => ArtifactCard(item, observation.CharacterMetadata));
+            CharacterDetailStack.Children.Add(CharacterCard("圣遗物", DetailColumns(cards, 520, 8)));
         }
-        CharacterDetailScroll.ChangeView(null, 0, null, true);
     }
 
-    private static FrameworkElement BuildAttributeCard(CharacterDetail detail, CharacterResponseMetadata? metadata)
+    private FrameworkElement BuildCharacterHeader(ItemStateObservation observation, InventoryStateEntry entry,
+        CharacterDetail? detail, DomainItemMetadata? avatar)
+    {
+        var name = CharacterDetailPresentation.First(detail?.Name, detail?.Roster?.Name, avatar?.Name) ?? entry.TypeId;
+        var icon = CharacterDetailPresentation.First(detail?.Icon, detail?.Roster?.Icon, avatar?.IconUrl);
+        var rarity = detail?.Rarity ?? detail?.Roster?.Rarity ?? avatar?.Rarity;
+        var info = new StackPanel { Spacing = 8 };
+        var title = new Grid { ColumnSpacing = 8 };
+        if (CharacterDetailPresentation.ElementIcon(detail?.Element ?? detail?.Roster?.Element) is { } element)
+        {
+            title.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            title.Children.Add(CharacterAsset($"ui_gcg_buff_common_element_{element}.png", 24));
+        }
+        title.ColumnDefinitions.Add(new());
+        var heading = CharacterText(name, 26, true);
+        heading.Inlines.Add(new Run { Text = "  " + CharacterDetailPresentation.Level(entry.Level),
+            FontSize = 16, FontWeight = FontWeights.Normal });
+        AddCell(title, heading, title.ColumnDefinitions.Count - 1);
+        title.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var stars = GoldText(CharacterDetailPresentation.Rarity(rarity), 14);
+        stars.Margin = new(0, 0, 11, 0);
+        AddCell(title, stars, title.ColumnDefinitions.Count - 1);
+        info.Children.Add(title);
+
+        var progression = new ChallengeWrapPanel { Spacing = 10 };
+        progression.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(detail?.Ascension), 16));
+        var friendship = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        friendship.Children.Add(new BitmapIcon
+        {
+            UriSource = new("ms-appx:///Assets/Character/ui_icon_fetter.png"),
+            Width = 18, Height = 18, ShowAsMonochrome = true,
+        });
+        friendship.Children.Add(CharacterText(detail?.Friendship is int value ? $"好感度 {value}" : "好感度未知"));
+        progression.Children.Add(friendship);
+        info.Children.Add(progression);
+
+        var actions = new ChallengeWrapPanel { Spacing = 6 };
+        actions.Children.Add(ClipboardAction("复制当前角色", () => CharacterDetailPresentation.Export(observation, entry)));
+        actions.Children.Add(ClipboardAction("复制此快照全部角色", () => CharacterDetailPresentation.Export(observation)));
+        info.Children.Add(actions);
+        if (detail is null)
+            info.Children.Add(CharacterText(entry.Progression is int count
+                ? $"命座 {count} · 此快照仅保存角色概况" : "此快照仅保存角色概况"));
+
+        if (icon is null && rarity is null) return info;
+        var portrait = CharacterIcon(icon, rarity, double.NaN, "CharacterPortrait", name + "头像");
+        return new CharacterHeaderPanel(portrait, info);
+    }
+
+    private FrameworkElement BuildAttributeCard(CharacterDetail detail, CharacterResponseMetadata? metadata)
     {
         var body = new StackPanel { Spacing = 8 };
         var overview = CharacterDetailPresentation.Overview(detail, metadata);
-        var grid = new Grid { ColumnSpacing = 14 };
-        for (int i = 0; i < 2; i++) grid.ColumnDefinitions.Add(new());
-        for (int i = 0; i < 5; i++) grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        for (int i = 0; i < overview.Count; i++)
-        {
-            var row = StatRow(overview[i]);
-            Grid.SetColumn(row, i / 5);
-            Grid.SetRow(row, i % 5);
-            grid.Children.Add(row);
-        }
-        body.Children.Add(grid);
+        body.Children.Add(DetailColumns(overview.Chunk(5).Select(StatTable), 510, 18));
         var sections = new StackPanel { Spacing = 6 };
         foreach (var (name, stats) in CharacterDetailPresentation.AllGroups(detail))
         {
             sections.Children.Add(CharacterText(name, 14, true));
-            foreach (var stat in stats)
-                sections.Children.Add(StatRow(CharacterDetailPresentation.Project(stat, metadata)));
+            sections.Children.Add(StatTable(stats.Select(stat => CharacterDetailPresentation.Project(stat, metadata))));
         }
-        body.Children.Add(new Expander { Header = "全部属性", Content = sections, HorizontalAlignment = HorizontalAlignment.Stretch });
+        body.Children.Add(DetailExpander("全部属性", sections));
         return CharacterCard("角色属性", body);
     }
 
-    private static FrameworkElement StatRow(CharacterStatView stat)
+    private Grid StatTable(IEnumerable<CharacterStatView> stats)
     {
-        var grid = new Grid { ColumnSpacing = 6, MinHeight = 30 };
-        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        if (OfficialCharacterImage(stat.Icon, 15) is { } picture) grid.Children.Add(picture);
-        var label = CharacterText(stat.Name, 13);
-        Grid.SetColumn(label, 1);
-        grid.Children.Add(label);
-        var value = CharacterText("", 13);
-        if (stat.Base is { } basic && stat.SignedBonus is { } bonus)
+        // Only the label stretches. Base ends and signed bonus starts at the same two column edges in every row.
+        var table = new Grid { ColumnSpacing = 4 };
+        table.ColumnDefinitions.Add(new() { Width = new(15) });
+        table.ColumnDefinitions.Add(new());
+        table.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        table.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        table.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        foreach (var stat in stats)
         {
-            value.Inlines.Add(new Run { Text = basic });
-            value.Inlines.Add(new Run { Text = bonus, Foreground = CharacterColor(0x76, 0xB8, 0x08) });
-            value.Inlines.Add(new Run { Text = "　" });
+            int row = table.RowDefinitions.Count;
+            table.RowDefinitions.Add(new() { Height = GridLength.Auto, MinHeight = 30 });
+            // Official property icons are translucent white masks. Keep their alpha, tint with the theme foreground.
+            if (OfficialCharacterUri(stat.Icon) is { } uri)
+                AddCell(table, new BitmapIcon { UriSource = uri, ShowAsMonochrome = true, Width = 15, Height = 15 }, 0, row);
+            var label = CharacterText(stat.Name, 13);
+            label.HorizontalAlignment = HorizontalAlignment.Left;
+            AddCell(table, label, 1, row);
+            if (stat.Base is { } basic && stat.SignedBonus is { } bonus)
+            {
+                AddCell(table, RightAligned(CharacterText(basic, 13)), 2, row);
+                var increase = CharacterText(bonus, 13);
+                increase.HorizontalAlignment = HorizontalAlignment.Left;
+                increase.Style = (Style)Resources["CharacterBonus"];
+                AddCell(table, increase, 3, row);
+            }
+            else
+            {
+                Grid.SetColumnSpan(label, 3);
+            }
+            var total = RightAligned(CharacterText(stat.Total, 13, true));
+            total.Margin = new(9, 0, 0, 0);
+            AddCell(table, total, 4, row);
         }
-        value.Inlines.Add(new Run { Text = stat.Total, FontWeight = FontWeights.SemiBold });
-        Grid.SetColumn(value, 2);
-        grid.Children.Add(value);
-        return grid;
+        return table;
     }
 
-    private static FrameworkElement ArtifactStat(CharacterArtifactStat stat, CharacterResponseMetadata? metadata, bool bold)
-        => CharacterText($"{CharacterDetailPresentation.StatName(stat.PropertyId, metadata)}  {stat.Value ?? "—"}" +
-            (stat.Hits is int hits && !bold ? $"  ×{hits}" : ""), 13, bold);
+    private Border ArtifactCard(CharacterArtifact artifact, CharacterResponseMetadata? metadata)
+    {
+        var body = new StackPanel { Spacing = 6 };
+        string name = artifact.Name ?? $"圣遗物 {artifact.Id}";
+        var heading = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var title = CharacterText(name, 16, true);
+        heading.Children.Add(artifact.Level is int level ? DetailPair(title, GoldText($"+{level}", 14)) : title);
+        var subtitle = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (subtitle.Length != 0) heading.Children.Add(CharacterText(subtitle, 12));
+        var icon = CharacterIcon(artifact.Icon, artifact.Rarity, 48, $"CharacterArtifactIcon{artifact.Slot}", name);
+        body.Children.Add(WithIcon(icon, heading));
+
+        if (artifact.MainStat is { } main)
+        {
+            body.Children.Add(Divider());
+            body.Children.Add(ArtifactStat(main, metadata, main: true));
+        }
+        if (artifact.SubStats is { Count: > 0 } subs)
+        {
+            body.Children.Add(Divider());
+            foreach (var sub in subs) body.Children.Add(ArtifactStat(sub, metadata, main: false));
+        }
+        return CharacterCardBorder(body);
+    }
+
+    private Grid ArtifactStat(CharacterArtifactStat stat, CharacterResponseMetadata? metadata, bool main)
+    {
+        var label = CharacterText(CharacterDetailPresentation.StatName(stat.PropertyId, metadata), main ? 14 : 13, main);
+        FrameworkElement caption = label;
+        if (!main && stat.Hits is int hits)
+        {
+            var group = DetailPair(label, GoldText($"×{hits}", 13));
+            group.HorizontalAlignment = HorizontalAlignment.Left;
+            caption = group;
+        }
+        return DetailPair(caption, CharacterText(stat.Value ?? "—", main ? 15 : 13, main));
+    }
 
     private static Button SkillButton(string name, string? icon, bool? unlocked, string? description,
-        IReadOnlyList<CharacterTalentValue>? attributes, string? badge)
+        int? position = null, CharacterTalent? talent = null)
     {
-        var picture = new Grid { Width = 48, Height = 48 };
+        string? badge = talent?.Level is int rank ? $"Lv.{rank}" : position is int pos ? $"C{pos}" : null;
+        // The game supplies white glyphs on transparent backgrounds, including in the light theme.
+        var picture = new Grid { Width = 48, Height = 48, CornerRadius = new(5),
+            Background = CharacterColor(0x4B, 0x50, 0x5E) };
+        var fallback = CharacterText(talent is null ? badge ?? "详" : "天赋", 13, true);
+        fallback.HorizontalAlignment = HorizontalAlignment.Center;
+        fallback.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
+        if (talent?.Level is not null) fallback.Margin = new(0, 0, 0, 12);
+        picture.Children.Add(fallback);
         if (OfficialCharacterImage(icon, 40) is { } image)
+        {
+            image.ImageOpened += (_, _) => fallback.Visibility = Visibility.Collapsed;
             picture.Children.Add(image);
-        else
-            picture.Children.Add(CharacterText(badge ?? "详", 14, true));
+        }
+        if (talent?.Level is int level)
+        {
+            var number = CharacterText(level.ToString(CultureInfo.InvariantCulture), 13);
+            number.FontWeight = FontWeights.Bold;
+            number.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
+            AutomationProperties.SetAutomationId(number, $"CharacterTalentLevel{talent.Id}");
+            picture.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(global::Windows.UI.Color.FromArgb(220, 22, 24, 31)),
+                CornerRadius = new(5), Padding = new(4, 0, 4, 0), Child = number,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            });
+        }
         if (unlocked == false)
         {
             var locked = CharacterAsset("ui_icon_locked.png", 16);
-            locked.HorizontalAlignment = HorizontalAlignment.Right;
-            locked.VerticalAlignment = VerticalAlignment.Bottom;
+            locked.HorizontalAlignment = talent?.Level is null ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            locked.VerticalAlignment = talent?.Level is null ? VerticalAlignment.Bottom : VerticalAlignment.Top;
             picture.Children.Add(locked);
         }
         var button = new Button { Content = picture, Padding = new(2) };
-        AutomationProperties.SetName(button, unlocked == false ? name + "（未解锁）" : name);
-        ToolTipService.SetToolTip(button, name);
+        if (talent is not null) AutomationProperties.SetAutomationId(button, $"CharacterTalent{talent.Id}");
+        string label = talent?.Level is null ? name : $"{name} · {badge}";
+        AutomationProperties.SetName(button, unlocked == false ? label + "（未解锁）" : label);
+        ToolTipService.SetToolTip(button, label);
         var mechanics = new StackPanel { Spacing = 6, MaxWidth = 380 };
         mechanics.Children.Add(CharacterText(name + (badge is null ? "" : " · " + badge), 16, true));
         mechanics.Children.Add(CharacterRichText(description ?? "暂无机制说明"));
-        if (attributes is { Count: > 0 })
+        if (talent?.Attributes is { Count: > 0 } attributes)
         {
+            mechanics.Width = 360;
             var stats = new StackPanel { Spacing = 4 };
             foreach (var stat in attributes)
-                stats.Children.Add(CharacterRichText($"{stat.Name}  {stat.Value}"));
-            mechanics.Children.Add(new Expander { Header = "详细属性", Content = stats, HorizontalAlignment = HorizontalAlignment.Stretch });
+                stats.Children.Add(DetailPair(CharacterRichText(stat.Name ?? "—"), CharacterRichText(stat.Value ?? "—"), wrapValue: true));
+            mechanics.Children.Add(DetailExpander("详细属性", stats));
         }
         button.Flyout = new Flyout { Content = new ScrollViewer
         {
@@ -283,29 +363,36 @@ public sealed partial class CharacterWeaponPage
         return grid;
     }
 
-    private static FrameworkElement CharacterIcon(string? icon, int? rarity, double size)
+    private static Grid CharacterIcon(string? icon, int? rarity, double size, string? automationId = null, string? label = null)
     {
         var tile = new Grid { Width = size, Height = size, CornerRadius = new(6), VerticalAlignment = VerticalAlignment.Top };
         if (rarity is int quality &&
             new ItemRarityBackgroundConverter().Convert(quality, typeof(ImageSource), null!, "") is ImageSource background)
         {
-            tile.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
-            tile.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")) });
+            var backdrop = new Image { Source = background, Stretch = Stretch.UniformToFill };
+            if (automationId is not null) AutomationProperties.SetAutomationId(backdrop, automationId);
+            if (label is not null) AutomationProperties.SetName(backdrop, label);
+            tile.Children.Add(backdrop);
+            tile.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")),
+                Stretch = Stretch.UniformToFill });
         }
         if (OfficialCharacterImage(icon, size) is { } image) tile.Children.Add(image);
         return tile;
     }
 
     private static Image? OfficialCharacterImage(string? url, double size) =>
+        OfficialCharacterUri(url) is { } uri
+            ? new Image { Source = new BitmapImage(uri), Width = size, Height = size, Stretch = Stretch.Uniform }
+            : null;
+
+    private static Uri? OfficialCharacterUri(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
         (uri.Host == "enka.network" || uri.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".hoyolab.com", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".hoyoverse.com", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".yuanshen.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.EndsWith(".miyoushe.com", StringComparison.OrdinalIgnoreCase))
-            ? new Image { Source = new BitmapImage(uri), Width = size, Height = size, Stretch = Stretch.Uniform }
-            : null;
+            uri.Host.EndsWith(".miyoushe.com", StringComparison.OrdinalIgnoreCase)) ? uri : null;
 
     private static Image CharacterAsset(string asset, double size) => new()
     {
@@ -313,18 +400,16 @@ public sealed partial class CharacterWeaponPage
         Width = size, Height = size, Stretch = Stretch.Uniform,
     };
 
-    private static Border CharacterCard(string title, FrameworkElement content)
+    private Border CharacterCard(string title, FrameworkElement content)
     {
         var body = new StackPanel { Spacing = 8 };
         body.Children.Add(CharacterText(title, 16, true));
         body.Children.Add(content);
-        return new Border
-        {
-            Child = body, Padding = new(10), CornerRadius = new(8), BorderThickness = new(1),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-        };
+        return CharacterCardBorder(body);
     }
+
+    private Border CharacterCardBorder(FrameworkElement body) =>
+        new() { Child = body, Style = (Style)Resources["CharacterCard"] };
 
     private static TextBlock CharacterText(string text, double size = 14, bool bold = false) => new()
     {
