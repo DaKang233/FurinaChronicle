@@ -11,11 +11,9 @@ using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.TravelersDiary;
-using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Achievements;
-using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.TravelersDiary;
 
 namespace FurinaChronicle.App.Composition;
@@ -50,7 +48,6 @@ internal static class PresentationServiceCollectionExtensions
             provider => provider.GetRequiredService<MauiSettingsAppearanceStore>());
         services.AddSingleton<ISettingsStoragePort, MauiSettingsStoragePort>();
         services.AddSingleton<ISettingsApplicationPort, MauiSettingsApplicationPort>();
-        services.AddSingleton<ISettingsHistoryPort, ServiceSettingsHistoryPort>();
         services.AddSingleton<SettingsState>();
 
         services.AddTransient<GachaPage>();
@@ -60,27 +57,12 @@ internal static class PresentationServiceCollectionExtensions
         services.AddTransient<ChallengeHistoryPage>();
         services.AddTransient<CharacterHistoryPage>();
         services.AddTransient<AchievementPage>();
-        services.AddTransient<AchievementState>();
         services.AddSingleton<IAchievementStore, SqliteAchievementStore>();
-        services.AddSingleton<AchievementCatalog>(_ => EmbeddedAchievementCatalog.Instance);
         services.AddTransient<TravelersDiaryPage>();
-        services.AddTransient<TravelersDiaryState>();
-        services.AddSingleton<ITravelersDiarySource, HoYoTravelersDiarySource>();
         services.AddSingleton<ITravelersDiaryStore, SqliteTravelersDiaryStore>();
-        services.AddSingleton<CollectTravelersDiary>();
-        services.AddSingleton<ISpiralAbyssSource, HoYoGameRecordSpiralAbyssSource>();
         services.AddSingleton<ValidateSpiralAbyssCollection>();
-        services.AddSingleton<
-            IChallengeModeSource,
-            HoYoGameRecordChallengeModeSource>();
         services.AddSingleton<ValidateChallengeModeCollection>();
-        services.AddSingleton<
-            ICharacterWeaponSource,
-            HoYoGameRecordCharacterWeaponSource>();
         services.AddSingleton<ValidateCharacterWeaponCollection>();
-        services.AddSingleton<CollectSpiralAbyss>();
-        services.AddSingleton<CollectChallengeMode>();
-        services.AddSingleton<CollectCharacterWeapon>();
         services.AddSingleton(new SnapMetadataOptions(
             Path.Combine(
                 FileSystem.Current.AppDataDirectory,
@@ -89,7 +71,6 @@ internal static class PresentationServiceCollectionExtensions
         services.AddSingleton(serviceProvider => new SnapMetadataClient(
             serviceProvider.GetRequiredService<SnapMetadataOptions>()));
         // Avoid retrying a failed catalog download for each member of a saved team.
-        services.AddSingleton<CachedGachaItemMetadataProvider>();
         services.AddSingleton<IDomainMetadataService>(provider => new CompositeDomainMetadataService(
             provider.GetRequiredService<SnapMetadataClient>(),
             provider.GetRequiredService<CachedGachaItemMetadataProvider>()));

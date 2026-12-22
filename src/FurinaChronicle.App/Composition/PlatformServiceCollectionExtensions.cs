@@ -13,7 +13,6 @@ internal static class PlatformServiceCollectionExtensions
     public static IServiceCollection AddPlatformServices(
         this IServiceCollection services)
     {
-        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IUiDispatcher>(new MauiUiDispatcher());
         services.AddSingleton<INotificationCenter, NotificationCenter>();
 #if WINDOWS && (PHASE8C_VALIDATION || PHASE8B_VALIDATION)

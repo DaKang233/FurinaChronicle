@@ -3,7 +3,6 @@
 
 using FurinaChronicle.App.Ai;
 using FurinaChronicle.Infrastructure.Ai;
-using FurinaChronicle.Presentation.Ai;
 using FurinaChronicle.Services.Ai;
 
 namespace FurinaChronicle.App.Composition;
@@ -21,10 +20,8 @@ internal static class AiServiceCollectionExtensions
             ? Path.Combine(FileSystem.Current.AppDataDirectory, "UI4", "WinUI", "settings", "ai", "conversations")
             : Path.Combine(FileSystem.Current.AppDataDirectory, "DeviceAi", "conversations")));
         services.AddSingleton<IAiConversationCopyCoordinator>(sp => (IAiConversationCopyCoordinator)sp.GetRequiredService<IAiConversationStore>());
-        services.AddTransient<AiAttachmentReader>(); services.AddTransient<AiSettingsState>();
-        services.AddSingleton<IAiChatClient>(_ => new HttpAiChatClient());
-        services.AddTransient<BuildAiContext>(); services.AddTransient<ReadAiEvidence>(); services.AddTransient<IAiReadOnlyToolRunner, AiArchiveToolRunner>(); services.AddTransient<AiAnalysisSession>();
-        services.AddTransient<AiWorkspaceState>(); services.AddSingleton<AiAnalysisPage>();
+        services.AddTransient<BuildAiContext>();
+        services.AddSingleton<AiAnalysisPage>();
         return services;
     }
 }

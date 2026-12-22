@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Infrastructure.Ai;
-using FurinaChronicle.Presentation.Ai;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Ai;
@@ -23,8 +22,6 @@ internal static class WindowsAiComposition
         services.AddSingleton<IAiConfigurationStore>(sp => new JsonAiConfigurationStore(Path.Combine(directory, "settings.json"), sp.GetRequiredService<IAiSecretStore>()));
         services.AddSingleton<IAiConversationStore>(conversations);
         services.AddSingleton<IAiConversationCopyCoordinator>(conversations);
-        services.AddTransient<AiAttachmentReader>(); services.AddTransient<AiSettingsState>();
-        services.AddSingleton<IAiChatClient>(_ => new HttpAiChatClient());
         services.AddTransient(sp => new BuildGachaAnalytics(sp.GetRequiredService<IGachaRecordRepository>(),
             sp.GetService<IGachaItemMetadataProvider>() ?? new EmptyMetadata(), sp.GetRequiredService<IGachaEventCatalog>()));
         services.AddTransient(sp => new BuildAiContext(sp.GetRequiredService<IPlayerArchiveRepository>(),
@@ -32,7 +29,6 @@ internal static class WindowsAiComposition
             sp.GetRequiredService<BuildGachaAnalytics>(), sp.GetRequiredService<FurinaChronicle.Services.HistoryDomains.IArchiveDomainHistoryStore>(),
             sp.GetService<IDomainMetadataService>() ?? NullDomainMetadataService.Instance,
             sp.GetRequiredService<FurinaChronicle.Services.Chronicle.IChronicleQueryService>()));
-        services.AddTransient<IAiReadOnlyToolRunner, AiArchiveToolRunner>(); services.AddTransient<AiAnalysisSession>(); services.AddTransient<ReadAiEvidence>(); services.AddTransient<AiWorkspaceState>();
     }
     private sealed class EmptyMetadata : IGachaItemMetadataProvider
     {

@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.App.Persistence;
+using FurinaChronicle.Composition;
 using FurinaChronicle.Infrastructure.Gacha.Exporting;
 using FurinaChronicle.Infrastructure.Gacha.Importing;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
-using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
-using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Remote;
 using FurinaChronicle.Infrastructure.Gacha.Portable;
 using FurinaChronicle.Infrastructure.Gacha.Refreshing;
@@ -75,17 +74,13 @@ internal static class GachaServiceCollectionExtensions
 
     private static void AddMetadata(IServiceCollection services)
     {
+        services.AddSharedGachaMetadata();
         string metadataDatabasePath = Path.Combine(
             PlatformStoragePaths.AppDataDirectory,
             "genshin-metadata.db3");
         services.AddSingleton(new GachaMetadataOptions(metadataDatabasePath));
-        services.AddSingleton<GachaMetadataDatabase>();
         services.AddSingleton<IGachaMetadataRemoteSource>(
             _ => new GenshinGachaMetadataSource());
-        services.AddSingleton<EmbeddedGachaEventCatalog>();
-        services.AddSingleton<
-            IGachaLocalizationSource,
-            EmbeddedGachaLocalizationSource>();
         services.AddSingleton<SqliteGachaItemMetadataProvider>();
         services.AddSingleton<IGachaItemMetadataProvider>(
             provider => provider.GetRequiredService<SqliteGachaItemMetadataProvider>());
@@ -97,7 +92,6 @@ internal static class GachaServiceCollectionExtensions
                     PlatformStoragePaths.AppDataDirectory,
                     "metadata",
                     "yshelper-gacha-events.zh-Hans.json")));
-        services.AddSingleton<IGachaEventCatalog, YsHelperGachaEventCatalog>();
 
         services.AddSingleton(
             new GachaItemIconCacheOptions(

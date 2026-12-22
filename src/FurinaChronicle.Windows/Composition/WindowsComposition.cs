@@ -1,19 +1,15 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Composition;
 using FurinaChronicle.Infrastructure.Achievements;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
-using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
-using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Remote;
-using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
-using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
-using FurinaChronicle.Infrastructure.Passport;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Presentation.Diagnostics;
@@ -34,10 +30,7 @@ using FurinaChronicle.Services.Gacha.Portable;
 using FurinaChronicle.Services.Gacha.Writing;
 using FurinaChronicle.Services.Gacha.Refreshing;
 using FurinaChronicle.Services.Gacha.Importing;
-using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains;
-using FurinaChronicle.Services.HistoryDomains.Portable;
-using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Services.TravelersDiary;
 using FurinaChronicle.Windows.Diagnostics;
@@ -48,10 +41,7 @@ using Microsoft.UI.Dispatching;
 
 namespace FurinaChronicle.Windows.Composition;
 
-// The single composition root for the isolated WinUI host. Registrations are intentionally local
-// to FurinaChronicle.Windows for now; the platform-agnostic subset can be extracted into a shared
-// composition project once the MAUI composition no longer carries platform dependencies.
-//
+// Shared descriptors are registered first. Windows owns the platform and startup factories.
 // Important: constructing this composition must not create the isolated database or touch the
 // configured data directory. The environment is created lazily only after the startup guard has
 // proven the root writable, so an invalid FURINA_UI1_DIRECTORY shows the startup failure page
@@ -94,6 +84,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         var selectionStore = new JsonFileArchiveSelectionStore(paths.SelectionFilePath);
 
         var services = new ServiceCollection();
+        services.AddSharedServices();
         services.AddSingleton(paths);
         services.AddSingleton(_ => databaseSession);
         services.AddSingleton(environmentHolder);
@@ -129,32 +120,18 @@ public sealed class WindowsComposition : IAsyncDisposable
             sp => sp.GetRequiredService<SqliteGameAccountRepository>());
         services.AddSingleton<IGachaRecordRepository>(
             sp => sp.GetRequiredService<SqliteGachaRecordRepository>());
-        services.AddSingleton<IGachaAtomicChangeStore>(
-            sp => sp.GetRequiredService<SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveOperationHistoryStore>(
-            sp => sp.GetRequiredService<SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveDomainHistoryStore>(
-            sp => sp.GetRequiredService<SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveDomainPortableApplier>(
-            sp => sp.GetRequiredService<SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveDomainPortableFileService, ArchiveDomainPortableFileService>();
         services.AddSingleton(sp => new SnapMetadataClient(new SnapMetadataOptions(
             Path.Combine(paths.MetadataDirectory, "SnapMetadata"))));
-        services.AddSingleton<EmbeddedGachaEventCatalog>();
         if (paths.IsProduction)
         {
+            services.AddSharedGachaMetadata();
             services.AddSingleton(new GachaMetadataOptions(Path.Combine(paths.MetadataDirectory, "genshin-metadata.db3")));
-            services.AddSingleton<GachaMetadataDatabase>();
             services.AddSingleton<IGachaMetadataRemoteSource, GenshinGachaMetadataSource>();
-            services.AddSingleton<IGachaLocalizationSource, EmbeddedGachaLocalizationSource>();
             services.AddSingleton<IGachaItemMetadataProvider, SqliteGachaItemMetadataProvider>();
-            services.AddSingleton<CachedGachaItemMetadataProvider>();
             services.AddSingleton<IDomainMetadataService, CompositeDomainMetadataService>();
             services.AddSingleton(new YsHelperGachaEventCatalogOptions(
                 Path.Combine(paths.MetadataDirectory, "yshelper-gacha-events.zh-Hans.json")));
-            services.AddSingleton<IGachaEventCatalog, YsHelperGachaEventCatalog>();
         }
-
         else
         {
             services.AddSingleton<IGachaEventCatalog>(sp => sp.GetRequiredService<EmbeddedGachaEventCatalog>());
@@ -188,7 +165,6 @@ public sealed class WindowsComposition : IAsyncDisposable
             Path.Combine(paths.ImageCacheDirectory, "challenge-artwork"),
             sp.GetRequiredService<TimeProvider>(), allowDownloads: paths.IsProduction));
         services.AddSingleton<ISettingsStoragePort, WindowsSettingsStoragePort>();
-        services.AddSingleton<ISettingsHistoryPort, ServiceSettingsHistoryPort>();
         services.AddSingleton<ISettingsApplicationPort, WindowsSettingsApplicationPort>();
         services.AddTransient<SettingsState>();
         services.AddSingleton(sp => BuildArchiveTransferServiceSet(
@@ -206,38 +182,18 @@ public sealed class WindowsComposition : IAsyncDisposable
             sp => sp.GetRequiredService<DpapiPassportCredentialStore>());
         services.AddSingleton<IPassportAccountStore>(
             sp => sp.GetRequiredService<DpapiPassportCredentialStore>());
-        services.AddSingleton<MiHoYoPassportClient>();
-        services.AddSingleton<IDeviceFingerprintProvider, MiHoYoDeviceFingerprintClient>();
-        services.AddSingleton<IMainlandPassportClient, MainlandPassportClient>();
-        services.AddSingleton<IHoYoLabPassportClient, HoYoLabPassportClient>();
-        services.AddSingleton<IMiHoYoAccountProfileClient, MiHoYoAccountProfileClient>();
-        services.AddTransient<PassportAccountWriter>();
-        services.AddTransient<PassportCredentialMaintenanceService>();
-        services.AddTransient<MainlandPassportLoginService>();
-        services.AddTransient<HoYoLabPassportLoginService>();
-        services.AddSingleton<ISpiralAbyssSource, HoYoGameRecordSpiralAbyssSource>();
-        services.AddSingleton<IChallengeModeSource, HoYoGameRecordChallengeModeSource>();
-        services.AddSingleton<ICharacterWeaponSource, HoYoGameRecordCharacterWeaponSource>();
-        services.AddSingleton<CollectSpiralAbyss>();
-        services.AddSingleton<CollectChallengeMode>();
-        services.AddSingleton<CollectCharacterWeapon>();
         services.AddSingleton(sp => new WindowsPassportSelection(paths.SettingsDirectory,
             message => sp.GetRequiredService<INotificationCenter>().Publish(new(
                 NotificationSeverity.Warning, NotificationCategory.Passport, "通行证选择", message))));
         services.AddSingleton<PrepareCollectionTarget>();
         services.AddSingleton<WindowsCollectionPassport>();
         services.AddTransient<WindowsHistoryCollection>();
-        services.AddSingleton<ITravelersDiarySource, HoYoTravelersDiarySource>();
         services.AddSingleton<ITravelersDiaryStore>(sp =>
             new SqliteTravelersDiaryStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
-        services.AddSingleton<CollectTravelersDiary>();
-        services.AddTransient<TravelersDiaryState>();
         services.AddTransient<TravelersDiaryPage>();
         services.AddSingleton<IAchievementStore>(sp =>
             new SqliteAchievementStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
-        services.AddSingleton(_ => EmbeddedAchievementCatalog.Instance);
         services.AddSingleton(new WindowsYaeCollector(Path.Combine(paths.TemporaryDirectory, "Yae")));
-        services.AddTransient<AchievementState>();
         services.AddTransient<AchievementPage>();
         services.AddTransient<PassportCredentialState>();
         services.AddSingleton(sp => new STokenRefreshComposition(
@@ -288,7 +244,6 @@ public sealed class WindowsComposition : IAsyncDisposable
             version.UserVisibleName,
             sp.GetRequiredService<TimeProvider>()));
 
-        services.AddSingleton(TimeProvider.System);
         services.AddSingleton(sp => BuildGachaPageServices(
             sp.GetRequiredService<WindowsHostEnvironment>(),
             dispatcher,

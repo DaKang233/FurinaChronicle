@@ -3,6 +3,7 @@
 
 using FurinaChronicle.App.Composition;
 using FurinaChronicle.App.UI.TechnicalPreview;
+using FurinaChronicle.Composition;
 using Microsoft.Extensions.Logging;
 
 namespace FurinaChronicle.App;
@@ -45,6 +46,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<UI.Pages.Ui1GachaPage>();
 #else
         builder.Services
+            .AddSharedServices()
             .AddPlatformServices()
             .AddPersistence()
             .AddArchiveFeature()

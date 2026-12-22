@@ -6,12 +6,8 @@ using FurinaChronicle.App.Persistence;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives.Portable;
-using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.Gacha.Portable;
 using FurinaChronicle.Services.History;
-using FurinaChronicle.Services.HistoryDomains;
-using FurinaChronicle.Services.HistoryDomains.Portable;
-using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
 using FurinaChronicle.Infrastructure.HistoryDomains.Importing;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Services.Chronicle;
@@ -77,24 +73,9 @@ internal static class PersistenceServiceCollectionExtensions
             IPortableApplicationSettingsStore,
             SqlitePortableApplicationSettingsStore>();
         services.AddSingleton<SqliteGachaAtomicChangeStore>();
-        services.AddSingleton<IGachaAtomicChangeStore>(
-            provider => provider.GetRequiredService<
-                SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveOperationHistoryStore>(
-            provider => provider.GetRequiredService<
-                SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveDomainHistoryStore>(
-            provider => provider.GetRequiredService<
-                SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<IArchiveDomainPortableApplier>(
-            provider => provider.GetRequiredService<
-                SqliteGachaAtomicChangeStore>());
         services.AddSingleton<IArchiveAtomicRestorer>(
             provider => provider.GetRequiredService<
                 SqliteGachaAtomicChangeStore>());
-        services.AddSingleton<
-            IArchiveDomainPortableFileService,
-            ArchiveDomainPortableFileService>();
         services.AddSingleton<
             IArchiveDomainSourceFileReader,
             JsonArchiveDomainSourceFileReader>();
