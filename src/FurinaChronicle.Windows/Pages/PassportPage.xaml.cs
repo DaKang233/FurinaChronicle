@@ -124,16 +124,7 @@ public sealed partial class PassportPage : UserControl
                     RoleList.SelectedItem = item;
                 }
             }
-            RoleHintText.Text = selected switch
-            {
-                null => snapshot.HasCredentials ? "请先选择通行证。" : "请先登录并选择通行证。",
-                { IsManualBinding: true } => "手动添加的凭据仅可用于所绑定角色的抽卡刷新。",
-                { Roles: null } => "点击“刷新资料”读取社群昵称、头像和角色资料。",
-                { Roles.Count: 0 } => "未读取到绑定的原神角色。",
-                _ when selection.Role is null => "请重新选择用于采集的角色。",
-                _ => string.Empty
-            };
-            RoleHintText.Visibility = RoleHintText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            UpdateRoleHint();
             DetailTitleText.Text = selected is null
                 ? "账号详情"
                 : PassportVisuals.AccountName(selected);
@@ -154,6 +145,22 @@ public sealed partial class PassportPage : UserControl
         {
             rendering = false;
         }
+    }
+
+    private void UpdateRoleHint()
+    {
+        RoleHintText.Text = selection.Account switch
+        {
+            null => state.Snapshot.HasCredentials ? "请先选择通行证。" : "请先登录并选择通行证。",
+            { IsManualBinding: true } => "手动添加的凭据仅可用于所绑定角色的抽卡刷新。",
+            { Roles: null } => "点击「刷新资料」读取社群昵称、头像和角色资料。",
+            { Roles.Count: 0 } => "未读取到绑定的原神角色。",
+            _ when selection.Role is null => "请重新选择用于采集的角色。",
+            _ when selection.Roles.Any(role => role.AvatarUrl is null) =>
+                "可点击「刷新资料」从官方战绩获取游戏头像。头像缺失时显示昵称首字。",
+            _ => string.Empty
+        };
+        RoleHintText.Visibility = RoleHintText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateActions()
@@ -181,7 +188,7 @@ public sealed partial class PassportPage : UserControl
     {
         if (rendering || RoleList.SelectedItem is not ListViewItem { Tag: PassportGameRole role }) return;
         selection.SelectRole(role);
-        if (selection.Account?.Roles is { Count: > 0 }) RoleHintText.Visibility = Visibility.Collapsed;
+        UpdateRoleHint();
     }
 
     private async void OnAddCredential(object sender, RoutedEventArgs e)

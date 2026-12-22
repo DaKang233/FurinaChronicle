@@ -78,10 +78,26 @@
                     AutomationProperties.AutomationId="Ui4NavigationHistory">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Repair" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="PassportDestination" Content="登录账号"
-                    Tag="passport"
+                <NavigationViewItem x:Name="PassportDestination" Tag="passport"
+                    HorizontalContentAlignment="Stretch" AutomationProperties.Name="登录账号"
                     AutomationProperties.AutomationId="Ui4NavigationPassport">
-                    <NavigationViewItem.Icon><SymbolIcon Symbol="Contact" /></NavigationViewItem.Icon>
+                    <NavigationViewItem.Resources>
+                        <!-- Place a 36 DIP portrait inside the compact rail, clear of the selection bar. -->
+                        <x:Double x:Key="NavigationViewItemOnLeftMinHeight">40</x:Double>
+                        <Thickness x:Key="NavigationViewItemContentPresenterMargin">-5,0,0,0</Thickness>
+                        <Thickness x:Key="NavigationViewCompactItemContentPresenterMargin">-5,0,0,0</Thickness>
+                    </NavigationViewItem.Resources>
+                    <Grid ColumnSpacing="7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="PassportPortrait" Width="36" Height="36">
+                            <SymbolIcon Symbol="Contact" />
+                        </Grid>
+                        <TextBlock x:Name="PassportTitle" Grid.Column="1" Text="登录账号"
+                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
                 </NavigationViewItem>
                 <NavigationViewItem x:Name="SettingsDestination" Content="设置"
                     Tag="settings"

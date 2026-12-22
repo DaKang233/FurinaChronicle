@@ -408,19 +408,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnPassportChanged(object? sender, EventArgs args)
+    private void OnPassportChanged(object? sender, EventArgs args)
     {
         var account = passports?.Account;
         string title = account is null ? "登录账号" : PassportVisuals.AccountName(account);
         string hint = account is null ? title : $"登录账号 · {title} | {PassportVisuals.AccountType(account)}";
         if (passports?.Role is { } role) hint += $"\n{role.Nickname} | {role.Uid} | {role.RegionName}";
-        PassportDestination.Icon = new SymbolIcon(Symbol.Contact);
-        PassportDestination.Content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+        PassportTitle.Text = title;
+        PassportPortrait.Children.Clear();
+        if (account is not null)
+        {
+            var picture = PassportVisuals.Avatar(account.AvatarUrl, title, PassportPortrait.Width);
+            AutomationProperties.SetAutomationId(picture, "Ui4NavigationPassportAvatar");
+            AutomationProperties.SetName(picture, "社群头像");
+            AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
+            PassportPortrait.Children.Add(picture);
+        }
+        else PassportPortrait.Children.Add(new SymbolIcon(Symbol.Contact));
         ToolTipService.SetToolTip(PassportDestination, hint);
         AutomationProperties.SetName(PassportDestination, hint);
-        if (account?.AvatarUrl is not { } source) return;
-        var icon = await PassportVisuals.NavigationIconAsync(source);
-        if (!disposed && passports?.Account?.AvatarUrl == source) PassportDestination.Icon = icon;
     }
 
     private void OnGachaRefreshInteractionChanged(object? sender, EventArgs args)

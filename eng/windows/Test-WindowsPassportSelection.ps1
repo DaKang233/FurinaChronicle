@@ -144,6 +144,13 @@ function Assert-PassportFooter([string] $Nickname, [string] $Uid) {
     $null = Wait-PassportCondition "footer $Nickname $Uid" {
         $footer.Current.Name.Contains($Nickname) -and $footer.Current.Name.Contains($Uid)
     }
+    $null = Wait-PassportCondition '36 DIP passport portrait' {
+        $image = Get-PassportControl 'Ui4NavigationPassportAvatar' -Under $footer
+        $bounds = $image.Current.BoundingRectangle
+        $expected = 36 * [PassportPreviewWindow]::GetDpiForWindow($hwnd) / 96.0
+        !$image.Current.IsOffscreen -and [Math]::Abs($bounds.Width - $expected) -le 1 -and
+            [Math]::Abs($bounds.Height - $expected) -le 1
+    }
 }
 
 function Save-PassportWindow([string] $Name) {
@@ -207,7 +214,7 @@ try {
                 Assert-PassportRow 'Ui4PassportRoleList' $second -Select
                 Assert-PassportFooter '潮声' '100000009'
                 Save-PassportWindow 'accounts'
-                Write-Output 'PASS  Both passport types, role details and navigation footer'
+                Write-Output "PASS  Both passport types, role details and a 36 DIP footer portrait at scale $scale"
 
                 Open-PassportPreviewPage 'Ui4NavigationSettings'
                 $toggle = (Get-PassportControl 'SettingsAlwaysAskPassport').GetCurrentPattern([TogglePattern]::Pattern)

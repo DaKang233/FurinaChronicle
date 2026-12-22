@@ -183,7 +183,7 @@ public sealed class MiHoYoAccountProfileClientTests
     [Theory]
     [InlineData(PassportRealm.MainlandChina, "100000001", "cn_gf01", "api-takumi-record.mihoyo.com")]
     [InlineData(PassportRealm.Oversea, "800000001", "os_asia", "bbs-api-os.hoyolab.com")]
-    public async Task ExplicitProfile_UsesRoleBasicInfoOnlyForMissingGenshinPortraits(
+    public async Task ExplicitProfile_UsesRoleBasicInfoWhenIndexOmitsTheGenshinPortrait(
         PassportRealm realm, string uid, string server, string recordHost)
     {
         var requests = new List<HttpRequestMessage>();
@@ -199,6 +199,8 @@ public sealed class MiHoYoAccountProfileClientTests
                     {"game_uid":"100000003","region":"cn_gf01","game_head_icon":"https://act-webstatic.mihoyo.com/old.png"}
                   ]}}
                   """
+                : path.EndsWith("/index", StringComparison.Ordinal)
+                    ? """{"retcode":0,"data":{"role":{"level":55}}}"""
                 : path.EndsWith("/roleBasicInfo", StringComparison.Ordinal)
                     ? """{"retcode":0,"data":{"AvatarUrl":"https://act-webstatic.mihoyo.com/new.png","nickname":"其他","level":1}}"""
                     : """{"retcode":0,"data":{"user_info":{"nickname":"社群","avatar":{"url":"//upload-os-bbs.hoyolab.com/p.png"}}}}""";
@@ -208,7 +210,7 @@ public sealed class MiHoYoAccountProfileClientTests
 
         var profile = await client.GetWithRoleAvatarsAsync(CreateAccount(realm));
 
-        Assert.Equal(3, requests.Count);
+        Assert.Equal(4, requests.Count);
         HttpRequestMessage portrait = requests[^1];
         Assert.Equal($"https://{recordHost}/game_record/app/genshin/api/roleBasicInfo?role_id={uid}&server={server}",
             portrait.RequestUri!.AbsoluteUri);
@@ -222,6 +224,75 @@ public sealed class MiHoYoAccountProfileClientTests
         Assert.Equal("https://act-webstatic.mihoyo.com/old.png", profile.Roles[2].AvatarUrl!.AbsoluteUri);
     }
 
+    [Theory]
+    [InlineData(PassportRealm.MainlandChina, "100000001", "cn_gf01", "https://api-takumi-record.mihoyo.com")]
+    [InlineData(PassportRealm.Oversea, "800000001", "os_asia", "https://sg-act-public-api.hoyolab.com/event")]
+    public async Task ExplicitProfile_UsesCurrentInGamePortraitBeforeRoleAndCommunityAvatars(
+        PassportRealm realm, string uid, string server, string recordBase)
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var http = new HttpClient(new StubHttpHandler(request =>
+        {
+            requests.Add(request);
+            string path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(JsonResponse(path.Contains("/binding/", StringComparison.Ordinal)
+                ? $$$"""{"retcode":0,"data":{"list":[{"game_uid":"{{{uid}}}","region":"{{{server}}}","nickname":"旅行者"}]}}"""
+                : path.EndsWith("/index", StringComparison.Ordinal)
+                    ? """
+                      {"retcode":0,"data":{
+                        "cur_head_icon_url":"https://act-webstatic.mihoyo.com/game_record/genshin/portrait.png?size=44",
+                        "role":{"AvatarUrl":"https://act-webstatic.mihoyo.com/old.png","nickname":"旧名","level":20},
+                        "avatars":[{"icon":"https://act-webstatic.mihoyo.com/unrelated.png"}]}}
+                      """
+                    : """{"retcode":0,"data":{"user_info":{"avatar_url":"https://upload-bbs.mihoyo.com/community.png"}}}"""));
+        }));
+        using var client = new MiHoYoAccountProfileClient(http);
+
+        var profile = await client.GetWithRoleAvatarsAsync(CreateAccount(realm));
+
+        Assert.Equal(3, requests.Count);
+        var index = requests[^1];
+        Assert.Equal($"{recordBase}/game_record/app/genshin/api/index?avatar_list_type=1&role_id={uid}&server={server}",
+            index.RequestUri!.AbsoluteUri);
+        Assert.DoesNotContain("stoken", Assert.Single(index.Headers.GetValues("Cookie")));
+        if (realm == PassportRealm.MainlandChina) Assert.Single(index.Headers.GetValues("DS"));
+        else Assert.Equal("https://act.hoyolab.com/", index.Headers.Referrer!.AbsoluteUri);
+        Assert.Equal("https://upload-bbs.mihoyo.com/community.png", profile.AvatarUrl!.AbsoluteUri);
+        var role = Assert.Single(profile.Roles);
+        Assert.Equal("旅行者", role.Nickname);
+        Assert.Equal("https://act-webstatic.mihoyo.com/game_record/genshin/portrait.png", role.AvatarUrl!.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("AvatarUrl", "100000001", true)]
+    [InlineData("game_head_icon", "100000001", true)]
+    [InlineData("game_head_icon", "100000002", false)]
+    public async Task ExplicitProfile_RejectsUntrustedOrMismatchedPortraitsAndReadsNestedRole(
+        string field, string uid, bool valid)
+    {
+        int requests = 0;
+        using var http = new HttpClient(new StubHttpHandler(request =>
+        {
+            requests++;
+            string path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(JsonResponse(path.Contains("/binding/", StringComparison.Ordinal)
+                ? """{"retcode":0,"data":{"list":[{"game_uid":"100000001","region":"cn_gf01"}]}}"""
+                : path.EndsWith("/index", StringComparison.Ordinal)
+                    ? $$$$"""
+                      {"retcode":0,"data":{"cur_head_icon_url":"https://untrusted.example/invalid.png",
+                       "role":{"role_id":"{{{{uid}}}}","{{{{field}}}}":"//act-webstatic.mihoyo.com/portrait.png"}}}
+                      """
+                    : """{"retcode":0,"data":{"user_info":{"nickname":"社群"}}}"""));
+        }));
+        using var client = new MiHoYoAccountProfileClient(http);
+
+        var profile = await client.GetWithRoleAvatarsAsync(CreateAccount());
+
+        Assert.Equal(3, requests);
+        Assert.Equal(valid ? "https://act-webstatic.mihoyo.com/portrait.png" : null,
+            Assert.Single(profile.Roles).AvatarUrl?.AbsoluteUri);
+    }
+
     [Fact]
     public async Task ExplicitProfile_PortraitFailureKeepsTheBindingAndSkipsUntrustedImages()
     {
@@ -233,7 +304,7 @@ public sealed class MiHoYoAccountProfileClientTests
             return Task.FromResult(JsonResponse(
                 path.Contains("/binding/", StringComparison.Ordinal)
                     ? """{"retcode":0,"data":{"list":[{"game_uid":"100000001","region":"cn_gf01","avatar_url":"file:///local.png"}]}}"""
-                    : path.EndsWith("/roleBasicInfo", StringComparison.Ordinal)
+                    : path.EndsWith("/index", StringComparison.Ordinal)
                         ? """{"retcode":-100}"""
                         : """{"retcode":0,"data":{"user_info":{"nickname":"社群","avatar_url":"https://upload-bbs.mihoyo.com.example.test/p.png"}}}"""));
         }));
@@ -278,7 +349,7 @@ public sealed class MiHoYoAccountProfileClientTests
         using var httpClient = new HttpClient(new StubHttpHandler(request =>
         {
             string path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith("/roleBasicInfo", StringComparison.Ordinal))
+            if (path.EndsWith("/index", StringComparison.Ordinal))
             {
                 cancellation.Cancel();
                 return Task.FromCanceled<HttpResponseMessage>(cancellation.Token);

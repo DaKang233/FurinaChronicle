@@ -99,11 +99,6 @@ public static class PassportVisuals
         return picture;
     }
 
-    public static async Task<IconElement> NavigationIconAsync(Uri? source) =>
-        PassportAvatar.IsTrusted(source) && await ThumbnailAsync(source!) is { } image
-            ? new ImageIcon { Source = image }
-            : new SymbolIcon(Symbol.Contact);
-
     private static async Task SetPictureAsync(PersonPicture picture, Uri source)
     {
         if (await ThumbnailAsync(source) is { } image) picture.ProfilePicture = image;
@@ -126,7 +121,9 @@ public static class PassportVisuals
         {
             using var bytes = new MemoryStream(await Images.GetByteArrayAsync(source));
             using var stream = bytes.AsRandomAccessStream();
-            var image = new BitmapImage { DecodePixelWidth = 96 };
+            // The same thumbnail can move between monitors. Size enough pixels for the
+            // 44 DIP list portrait at 400% without changing any XAML layout dimensions.
+            var image = new BitmapImage { DecodePixelWidth = 176 };
             await image.SetSourceAsync(stream);
             return image;
         }
