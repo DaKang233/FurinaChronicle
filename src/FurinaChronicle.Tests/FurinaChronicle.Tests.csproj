@@ -31,6 +31,10 @@
     <Using Include="Xunit" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\JsonFileArchiveSelectionStore.cs"
              Link="Windows\JsonFileArchiveSelectionStore.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsGamePaths.cs"
+             Link="Windows\WindowsGamePaths.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsYaeCollector.cs"
+             Link="Windows\WindowsYaeCollector.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\RuntimeMetrics.cs"
              Link="Validation\RuntimeMetrics.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\SyntheticArchiveSnapshot.cs"

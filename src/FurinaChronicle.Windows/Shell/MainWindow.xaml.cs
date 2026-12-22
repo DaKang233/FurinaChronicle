@@ -301,7 +301,9 @@ public sealed partial class MainWindow : Window
             diagnostics,
             composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiSettingsState>(),
             composition.Services.GetRequiredService<IDeveloperModeSettings>(),
-            composition.Services.GetRequiredService<WindowsTraySettings>())
+            composition.Services.GetRequiredService<WindowsTraySettings>(),
+            composition.Services.GetRequiredService<WindowsGamePaths>(),
+            composition.Services.GetRequiredService<IFilePickerService>())
         {
             Visibility = Visibility.Collapsed
         };

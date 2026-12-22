@@ -22,6 +22,8 @@ public sealed partial class SettingsPage : UserControl
     private readonly SettingsState state;
     private readonly IDeveloperModeSettings developerMode;
     private readonly WindowsTraySettings traySettings;
+    private readonly WindowsGamePaths gamePaths;
+    private readonly IFilePickerService files;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
     private readonly Action<SettingsTheme> applyTheme;
     private bool renderGuard;
@@ -34,7 +36,9 @@ public sealed partial class SettingsPage : UserControl
         IDiagnosticService diagnostics,
         FurinaChronicle.Presentation.Ai.AiSettingsState aiState,
         IDeveloperModeSettings developerMode,
-        WindowsTraySettings traySettings)
+        WindowsTraySettings traySettings,
+        WindowsGamePaths gamePaths,
+        IFilePickerService files)
     {
         this.state = state;
         this.notifications = notifications;
@@ -42,6 +46,8 @@ public sealed partial class SettingsPage : UserControl
         this.applyTheme = applyTheme;
         this.developerMode = developerMode;
         this.traySettings = traySettings;
+        this.gamePaths = gamePaths;
+        this.files = files;
         InitializeComponent();
         ThemePicker.ItemsSource = ThemeLabels;
         this.aiState = aiState;
@@ -54,6 +60,7 @@ public sealed partial class SettingsPage : UserControl
             await state.EnterAsync(cancellationToken);
             applyTheme(state.Snapshot.Theme);
             Render();
+            RenderGamePaths();
         }
         catch (Exception exception)
         {

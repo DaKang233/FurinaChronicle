@@ -15,6 +15,7 @@ public sealed partial class AchievementPage : UserControl
 {
     private readonly AchievementState state;
     private readonly WindowsYaeCollector yae;
+    private readonly WindowsGamePaths gamePaths;
     private readonly IFilePickerService files;
     private readonly WindowsVersionInfo version;
     private readonly INotificationCenter notifications;
@@ -23,11 +24,13 @@ public sealed partial class AchievementPage : UserControl
     private bool ready;
     private bool rendering = true;
 
-    public AchievementPage(AchievementState state, WindowsYaeCollector yae, IFilePickerService files, WindowsVersionInfo version,
+    public AchievementPage(AchievementState state, WindowsYaeCollector yae, WindowsGamePaths gamePaths,
+        IFilePickerService files, WindowsVersionInfo version,
         INotificationCenter notifications, IDiagnosticService diagnostics)
     {
         this.state = state;
         this.yae = yae;
+        this.gamePaths = gamePaths;
         this.files = files;
         this.version = version;
         this.notifications = notifications;

@@ -43,6 +43,8 @@ Yae 等本地采集器是可选组件：不进入 Core，不成为 Android 或�
 
 [ADR 0035](../decisions/0035-achievement-records.md) 将成就来源分为标准导入、本地采集和玩家手动记录。只有当前档案的已解析原神账号可接收数据。UIAF 1.0 缺失状态时仅记已完成。1.1 的未知完成时间保留为空，按协议导出。传入的 UID 扩展与目标不同即拒绝。单次输入限 4 MiB，导出覆盖该账号全部已保存项。
 
-Windows 集成 [YaeAchievement 5.9.3 公开发行版](https://github.com/HolographicHat/Yae/releases/tag/5.9.3) 的本地 UIAF 输出。用户主动选择游戏，检查客户端名称和游戏版本，首次获取固定发行文件，逐次校验大小和 SHA-256。设置上游共用的 %ProgramData%\Yae\DISABLE_TELEMETRY。每次启动只在独立目录等候一份新 UIAF。Yae 自身可能询问是否使用缓存，必须由用户拒绝复用。仅接受版本匹配的结果，再次确认目标后才入库。不能由缺项或用户已启动采集推断账号、覆盖期或完整性。
+Windows 的「设置 → 原神程序」支持添加多个国服 `YuanShen.exe` 和国际服 `GenshinImpact.exe`，切换默认目标或移除路径。路径和默认选择只写入当前本机设置目录的 `game-paths.json`，不进入账号、备份、诊断和遥测。失效路径保留供用户检查或移除，移除设置不删除游戏。保存程序不会启动游戏、确认登录身份或授权采集。
+
+Windows 集成 [YaeAchievement 5.9.3 公开发行版](https://github.com/HolographicHat/Yae/releases/tag/5.9.3) 的本地 UIAF 输出。每次采集前，用户在授权对话框中选择与目标账号区服匹配的可用程序，或仅为本次操作浏览其他文件。启动时再次检查客户端名称和游戏版本，首次获取固定发行文件，逐次校验大小和 SHA-256。设置上游共用的 %ProgramData%\Yae\DISABLE_TELEMETRY。每次启动只在独立目录等候一份新 UIAF。Yae 自身可能询问是否使用缓存，必须由用户拒绝复用。仅接受版本匹配的结果，再次确认目标后才入库。不能由缺项或用户已启动采集推断账号、覆盖期或完整性。
 
 采集器属于 Windows 宿主。进入共享层的只有成就交换内容和版本，Android 不启动外部采集器。当前仅实现成就能力，背包须单独定义来源、数据范围及持久化规则。

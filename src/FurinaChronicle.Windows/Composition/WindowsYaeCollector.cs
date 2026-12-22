@@ -20,11 +20,7 @@ public sealed class WindowsYaeCollector(string directory)
 
     public static string CheckGame(string game, bool mainland)
     {
-        if (!Path.IsPathFullyQualified(game) || !File.Exists(game) ||
-            !string.Equals(Path.GetFileName(game), mainland ? "YuanShen.exe" : "GenshinImpact.exe",
-                StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(mainland ? "请选择国服 YuanShen.exe。" : "请选择国际服 GenshinImpact.exe。");
-
+        game = WindowsGamePaths.RequireExecutable(game, mainland);
         string config = Path.Combine(Path.GetDirectoryName(game)!, "config.ini");
         string? version = File.Exists(config)
             ? File.ReadLines(config).FirstOrDefault(line => line.StartsWith("game_version=", StringComparison.Ordinal))?
