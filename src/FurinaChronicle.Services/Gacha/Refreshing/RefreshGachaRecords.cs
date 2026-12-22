@@ -25,8 +25,16 @@ public sealed class RefreshGachaRecords(
     IGachaLogClient gachaLogClient,
     IGachaItemMetadataProvider metadataProvider)
 {
-    private static readonly string[] GachaTypes =
+    private static readonly string[] PrayerTypes =
         ["301", "302", "500", "100", "200"];
+    private static readonly string[] OdeTypes = ["1000", "2000"];
+
+    private static string[] QueryTypes(GachaSystem system) => system switch
+    {
+        GachaSystem.Prayer => PrayerTypes,
+        GachaSystem.Ode => OdeTypes,
+        _ => throw new ArgumentOutOfRangeException(nameof(system))
+    };
 
     public async Task<GachaRefreshResult> ExecuteAsync(
         GachaRefreshRequest request,
@@ -41,12 +49,13 @@ public sealed class RefreshGachaRecords(
 
         if (request.Mode is not (GachaImportMode.Incremental or GachaImportMode.Full))
             throw new ArgumentOutOfRangeException(nameof(request));
+        var types = QueryTypes(request.System);
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         Uri sourceUrl = await ResolveSourceUrlAsync(request, cancellationToken);
         AcquisitionBatchId batchId = AcquisitionBatchId.New();
-        HashSet<string> localIds = request.Mode == GachaImportMode.Incremental
-            ? await LoadExistingIdsAsync(request.GameAccount.Id, cancellationToken)
-            : new HashSet<string>(StringComparer.Ordinal);
+        var localIds = request.Mode == GachaImportMode.Incremental
+            ? await LoadExistingIdsAsync(request.GameAccount.Id, request.System, cancellationToken)
+            : [];
         var collected = new List<GachaRecord>();
         var collectedIds = new HashSet<string>(StringComparer.Ordinal);
         var metadataByName =
@@ -54,7 +63,7 @@ public sealed class RefreshGachaRecords(
         int pageCount = 0;
         int boundaryCount = 0;
 
-        foreach (string gachaType in GachaTypes)
+        foreach (string gachaType in types)
         {
             string? endId = null;
             int page = 1;
@@ -71,7 +80,9 @@ public sealed class RefreshGachaRecords(
                     sourceUrl,
                     gachaType,
                     endId,
-                    cancellationToken);
+                    cancellationToken,
+                    page);
+                ValidatePage(remotePage, request.System, gachaType, request.GameAccount.Uid, endId);
                 DateTimeOffset fetchedAt = DateTimeOffset.UtcNow;
                 var pageProvenance = new RecordProvenance(
                     DataOrigin.OfficialApi,
@@ -83,25 +94,17 @@ public sealed class RefreshGachaRecords(
                 var pageRecords = new List<GachaRemoteRecord>();
                 foreach (GachaRemoteRecord remote in remotePage.Records)
                 {
-                    if (!string.IsNullOrWhiteSpace(remote.Uid) &&
-                        !string.Equals(
-                            remote.Uid,
-                            request.GameAccount.Uid,
-                            StringComparison.Ordinal))
+                    string key = GachaSystems.RecordId(request.System, remote.ExternalRecordId);
+                    if (localIds.TryGetValue(key, out string? knownPool))
                     {
-                        throw new InvalidDataException(
-                            $"Gacha response UID {remote.Uid} does not match target UID {request.GameAccount.Uid}.");
-                    }
-
-                    if (request.Mode == GachaImportMode.Incremental &&
-                        localIds.Contains(remote.ExternalRecordId))
-                    {
+                        if (request.System == GachaSystem.Ode && knownPool != gachaType)
+                            throw new InvalidDataException("A local Ode record belongs to a different pool.");
                         reachedBoundary = true;
                         boundaryCount++;
                         break;
                     }
 
-                    if (collectedIds.Add(remote.ExternalRecordId))
+                    if (collectedIds.Add(key))
                     {
                         GachaRemoteRecord completed =
                             await CompleteMetadataAsync(
@@ -112,6 +115,10 @@ public sealed class RefreshGachaRecords(
                         collected.Add(completed.ToDomain(
                             request.GameAccount.Id,
                             pageProvenance));
+                    }
+                    else if (request.System == GachaSystem.Ode)
+                    {
+                        throw new InvalidDataException("Duplicate Ode record in the same refresh.");
                     }
                 }
 
@@ -134,7 +141,8 @@ public sealed class RefreshGachaRecords(
             }
         }
 
-        progress?.Report(new GachaRefreshProgress("200", 0, collected.Count, GachaRefreshProgressStage.Saving, []));
+        cancellationToken.ThrowIfCancellationRequested();
+        progress?.Report(new GachaRefreshProgress(types[^1], 0, collected.Count, GachaRefreshProgressStage.Saving, []));
         CommitGachaRecordsResult saveResult =
             await commitGachaRecords.ExecuteAsync(
                 new CommitGachaRecordsRequest(
@@ -181,6 +189,7 @@ public sealed class RefreshGachaRecords(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var types = QueryTypes(request.System);
         Uri sourceUrl = request.Source switch
         {
             GachaRefreshSource.ManualUrl =>
@@ -196,7 +205,7 @@ public sealed class RefreshGachaRecords(
                 "Unsupported gacha refresh source.")
         };
 
-        foreach (string gachaType in GachaTypes)
+        foreach (string gachaType in types)
         {
             cancellationToken.ThrowIfCancellationRequested();
             GachaRemotePage page = await gachaLogClient.GetPageAsync(
@@ -204,6 +213,7 @@ public sealed class RefreshGachaRecords(
                 gachaType,
                 endId: null,
                 cancellationToken);
+            ValidatePage(page, request.System, gachaType, null, null);
             string[] uids = page.Records
                 .Select(record => record.Uid)
                 .Where(uid => !string.IsNullOrWhiteSpace(uid))
@@ -246,7 +256,8 @@ public sealed class RefreshGachaRecords(
         return await windowsCacheUrlProvider.FindAsync(
             request.GameInstallationPath,
             request.ServerRegionHint,
-            cancellationToken);
+            cancellationToken,
+            request.System);
     }
 
     private async Task<Uri> ResolveSourceUrlAsync(
@@ -294,7 +305,8 @@ public sealed class RefreshGachaRecords(
                 return await windowsCacheUrlProvider.FindAsync(
                     request.GameInstallationPath,
                     request.GameAccount.ServerRegion,
-                    cancellationToken);
+                    cancellationToken,
+                    request.System);
 
             case GachaRefreshSource.ManualUrl:
                 return GachaRefreshUrl.Parse(request.ManualUrl ?? string.Empty);
@@ -307,8 +319,37 @@ public sealed class RefreshGachaRecords(
         }
     }
 
-    private async Task<HashSet<string>> LoadExistingIdsAsync(
+    // Validate the entire response, including the tail after a possible incremental boundary.
+    // Raw API cursors are per pool. Only the local repository sees the system-qualified ID.
+    private static void ValidatePage(
+        GachaRemotePage page, GachaSystem system, string pool, string? targetUid, string? endId)
+    {
+        string? uid = targetUid;
+        string? previous = endId;
+        foreach (var remote in page.Records)
+        {
+            uid ??= remote.Uid;
+            if (string.IsNullOrWhiteSpace(remote.Uid) || remote.Uid != uid)
+                throw new InvalidDataException("Gacha response UID does not match the target.");
+            if (remote.System != system || GachaSystems.IsOdeId(remote.ExternalRecordId))
+                throw new InvalidDataException("Gacha response does not match the selected system.");
+            if (system != GachaSystem.Ode) continue;
+
+            if (GachaSystems.NormalizeType(remote.GachaType) != pool ||
+                !GachaSystems.IsNumber(remote.ExternalRecordId) ||
+                !ulong.TryParse(remote.ExternalRecordId, out var id) || id == 0 ||
+                previous is not null && (!ulong.TryParse(previous, out var last) || id >= last))
+                throw new InvalidDataException("Invalid Ode pool or record order.");
+            previous = remote.ExternalRecordId;
+        }
+        if (page.NextEndId is { } cursor &&
+            (page.Records.Count == 0 || cursor != page.Records[^1].ExternalRecordId || cursor == endId))
+            throw new InvalidDataException("Invalid Gacha page cursor.");
+    }
+
+    private async Task<Dictionary<string, string?>> LoadExistingIdsAsync(
         Guid gameAccountId,
+        GachaSystem system,
         CancellationToken cancellationToken)
     {
         int count = await recordRepository.CountAsync(
@@ -316,7 +357,7 @@ public sealed class RefreshGachaRecords(
             cancellationToken);
         if (count == 0)
         {
-            return new HashSet<string>(StringComparer.Ordinal);
+            return [];
         }
 
         IReadOnlyList<GachaRecord> records = await recordRepository.GetPageAsync(
@@ -324,9 +365,8 @@ public sealed class RefreshGachaRecords(
             offset: 0,
             count,
             cancellationToken);
-        return records
-            .Select(record => record.ExternalRecordId)
-            .ToHashSet(StringComparer.Ordinal);
+        return records.Where(record => record.System == system)
+            .ToDictionary(record => record.ExternalRecordId, record => record.UigfGachaType, StringComparer.Ordinal);
     }
 
     private async Task<GachaRemoteRecord> CompleteMetadataAsync(
@@ -348,7 +388,7 @@ public sealed class RefreshGachaRecords(
             try
             {
                 metadata = await metadataProvider.FindByNameAsync(
-                    GachaGame.GenshinImpact,
+                    record.System == GachaSystem.Ode ? GachaGame.GenshinBeyond : GachaGame.GenshinImpact,
                     itemName,
                     cancellationToken);
             }

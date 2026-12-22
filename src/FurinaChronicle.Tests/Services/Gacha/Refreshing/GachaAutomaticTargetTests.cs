@@ -243,7 +243,8 @@ public sealed class GachaAutomaticTargetTests
     private sealed class WindowsSource : IWindowsGachaCacheUrlProvider
     {
         public bool IsSupported => true;
-        public Task<Uri> FindAsync(string path, GameServerRegion region, CancellationToken cancellationToken = default) =>
+        public Task<Uri> FindAsync(string path, GameServerRegion region, CancellationToken cancellationToken = default,
+            GachaSystem system = GachaSystem.Prayer) =>
             Task.FromResult(new Uri(Url));
     }
 
@@ -252,7 +253,7 @@ public sealed class GachaAutomaticTargetTests
         private int firstPoolRequests;
         public string? Scenario { get; init; }
         public Task<GachaRemotePage> GetPageAsync(
-            Uri sourceUrl, string gachaType, string? endId, CancellationToken cancellationToken = default)
+            Uri sourceUrl, string gachaType, string? endId, CancellationToken cancellationToken = default, int page = 1)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Scenario == "network" && gachaType == "302") throw new HttpRequestException("Synthetic failure");

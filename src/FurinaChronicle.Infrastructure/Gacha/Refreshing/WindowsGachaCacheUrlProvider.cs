@@ -3,13 +3,14 @@
 
 using System.Text;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Refreshing;
 
 public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
 {
-    private static readonly byte[][] UrlPrefixes =
+    private static readonly byte[][] PrayerPrefixes =
     [
         "https://webstatic.mihoyo.com/hk4e/event/e20190909gacha"u8.ToArray(),
         "https://gs.hoyoverse.com/genshin/event/e20190909gacha"u8.ToArray(),
@@ -17,12 +18,21 @@ public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
         "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog"u8.ToArray()
     ];
 
+    private static readonly byte[][] OdePrefixes =
+    [
+        "https://webstatic.mihoyo.com/hk4e/event/e20250716gacha"u8.ToArray(),
+        "https://gs.hoyoverse.com/genshin/event/e20250716gacha"u8.ToArray(),
+        "https://public-operation-hk4e.mihoyo.com/gacha_info/api/getBeyondGachaLog"u8.ToArray(),
+        "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getBeyondGachaLog"u8.ToArray()
+    ];
+
     public bool IsSupported => OperatingSystem.IsWindows();
 
     public async Task<Uri> FindAsync(
         string gameInstallationPath,
         GameServerRegion region,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GachaSystem system = GachaSystem.Prayer)
     {
         if (!IsSupported)
         {
@@ -53,7 +63,7 @@ public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
 
         byte[] bytes = new byte[checked((int)stream.Length)];
         await stream.ReadExactlyAsync(bytes, cancellationToken);
-        string? url = FindLastUrl(bytes);
+        string? url = FindLastUrl(bytes, system);
         if (url is null)
         {
             throw new InvalidDataException(
@@ -106,10 +116,16 @@ public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
             ?? candidates[0];
     }
 
-    internal static string? FindLastUrl(ReadOnlySpan<byte> bytes)
+    internal static string? FindLastUrl(ReadOnlySpan<byte> bytes, GachaSystem system = GachaSystem.Prayer)
     {
+        var prefixes = system switch
+        {
+            GachaSystem.Prayer => PrayerPrefixes,
+            GachaSystem.Ode => OdePrefixes,
+            _ => throw new ArgumentOutOfRangeException(nameof(system))
+        };
         var candidates = new List<(int Index, byte[] Prefix)>();
-        foreach (byte[] prefix in UrlPrefixes)
+        foreach (byte[] prefix in prefixes)
         {
             int searchStart = 0;
             while (searchStart < bytes.Length)
@@ -130,7 +146,7 @@ public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
             .OrderByDescending(candidate => candidate.Index))
         {
             int end = index + prefix.Length;
-            while (end < bytes.Length && bytes[end] is >= 0x20 and < 0x7F)
+            while (end < bytes.Length && bytes[end] is > 0x20 and < 0x7F and not (byte)'"')
             {
                 end++;
             }

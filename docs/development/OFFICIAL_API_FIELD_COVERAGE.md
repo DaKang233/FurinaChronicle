@@ -102,6 +102,20 @@
 - `action_id` 相同的明细存在不同来源描述，逐笔显示原描述。实测存在时间、来源编号、文案、金额与货币均相同的奖励，重开后按顺序逐项比较，保留所有重复次数。原石的官方来源类别可能覆盖多个明细名称，不能把名称模糊匹配的结果直接当作该类别的明细。
 - 另用合成数据覆盖跨年、满页后空页、月报与明细不符、响应出现新字段、登录失效重试、账号变更、旧库迁移回滚和整档替换保护。Windows 和 Android 均用隔离档案验证分页、来源筛选、同 UID 多档案隔离和筛选后整月 Markdown 导出。
 
+## 原神颂愿
+
+依据 ADR 0038 和本地 Snap.Hutao.Remastered 的 `BeyondGachaLogItem`、`BeyondGachaLogPage` 及 Starward 的 `GenshinBeyondGachaClient`、`GenshinBeyondGachaItem` 核对 `getBeyondGachaLog`。当前证据为客户端实现和合成响应测试，国服、国际服均未用真实账号验收。
+
+| 字段或范围 | 用途和处置 |
+|---|---|
+| `retcode`、`message`、`data` | 只接受成功状态的完整对象。限流时有限重试，错误只报告状态码，消息不进入记录、日志或异常。 |
+| `data.total`、`data.list` | 校验数值和数组。存在非空列表但总数为零的情况，按池从零游标开始，每页 5 条，整页时以末条原始 ID 续页。空页和短页结束，增量模式也允许停在同系统同池已知 ID。 |
+| `uid`、`region`、`time` | 验证 UID、角色所在服区和接口区域相符，按服区时间转换并保存。 |
+| `id`、`op_gacha_type`、`schedule_id`、`is_up` | 逐页校验 ID 递减、原始池号与查询池匹配，保留原始池号、期次和 UP 标识。持久化时才给记录键添加系统前缀。 |
+| `item_type`、`item_id`、`item_name`、`rank_type` | 保存原始物品信息，按常驻 2～4 星、活动 3～5 星校验。每条一件。 |
+
+成功响应任一层缺失、重复、未知字段或字段值不合法均拒绝整次刷新。两个查询池 1000 与 2000 全部完成后原子写入。单条记录通过校验及命中本地 ID 均不能证明整段抽卡历史完整。
+
 ## 已核对的入口
 
 | 路径 | 当前证据 | 下一步／验收缺口 |
@@ -110,7 +124,7 @@
 | `MiYouSheSpiralAbyssResponseReader.cs` | 国服两期均通过新读取器，覆盖纯免打、免打后实战、无楼层和楼层结算秒数占位 | 未实测全部低层、零星、未解锁和国际服分支 |
 | `MiYouSheRoleCombatResponseReader.cs` | 国服两期均通过新读取器，含普通幕和同幕号两次圣牌挑战。实测摘要与详情的四项计数可不同，已分开承载 | 未实测全部隐藏表现、无详情及国际服分支 |
 | `MiYouSheHardChallengeResponseReader.cs` | 国服两期均通过新读取器，覆盖单人三关及联机明确无成绩 | 联机有战绩、双分支均有战绩和国际服仍需实测 |
-| `src/FurinaChronicle.Infrastructure/Gacha/Refreshing/MiHoYoGachaLogClient.cs` | JsonDocument 选取 list 中的指定字段；没有逐字段消费清单；ParsePage 将缺 data/list 情况返回空页 | 对照正式响应记录和分页／控制字段；区分有效空页与结构错误，补齐全字段校验及后续字段承载，不能据空结果误报成功 |
+| `src/FurinaChronicle.Infrastructure/Gacha/Refreshing/MiHoYoGachaLogClient.cs` | 祈愿和颂愿均拒绝缺 data/list 的成功响应。颂愿字段见上表，祈愿仍仅读取指定字段 | 对照祈愿正式响应记录和分页／控制字段，补齐全字段校验及后续字段承载 |
 
 此表不宣称已审计全部官方接口。后续涉及其他游戏数据、账号资料或公共元数据的接入同样遵守 ADR 0032；登录／验证／凭据响应仍由安全适配器处理，秘密不能因全字段要求进入游戏事实或公开导出。
 

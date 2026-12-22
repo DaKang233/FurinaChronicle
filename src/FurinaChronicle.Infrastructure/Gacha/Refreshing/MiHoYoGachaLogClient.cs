@@ -4,12 +4,15 @@
 using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Refreshing;
 
-public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
+public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
 {
+    private const int PrayerPageSize = 20;
+    private const int OdePageSize = 5;
     private readonly HttpClient httpClient;
     private readonly bool ownsHttpClient;
     private readonly TimeProvider timeProvider;
@@ -24,7 +27,11 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
         TimeSpan? minimumRequestInterval = null,
         IReadOnlyList<TimeSpan>? rateLimitRetryDelays = null)
     {
-        this.httpClient = httpClient ?? new HttpClient
+        this.httpClient = httpClient ?? new HttpClient(new HttpClientHandler
+        {
+            UseCookies = false,
+            AllowAutoRedirect = false
+        })
         {
             Timeout = TimeSpan.FromSeconds(30)
         };
@@ -44,11 +51,12 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
         Uri sourceUrl,
         string gachaType,
         string? endId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int page = 1)
     {
         ArgumentNullException.ThrowIfNull(sourceUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(gachaType);
-        Uri requestUrl = BuildRequestUrl(sourceUrl, gachaType, endId);
+        Uri requestUrl = BuildRequestUrl(sourceUrl, gachaType, endId, page);
         await requestGate.WaitAsync(cancellationToken);
         try
         {
@@ -65,9 +73,13 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
                     cancellationToken);
                 using JsonDocument document = await JsonDocument.ParseAsync(
                     stream,
+                    new JsonDocumentOptions { AllowDuplicateProperties = false },
                     cancellationToken: cancellationToken);
                 JsonElement root = document.RootElement;
-                int retcode = root.GetProperty("retcode").GetInt32();
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("retcode", out var code) || code.ValueKind != JsonValueKind.Number ||
+                    !code.TryGetInt32(out int retcode))
+                    throw new InvalidDataException("Missing Gacha response status.");
                 if (retcode == -110 && attempt < rateLimitRetryDelays.Count)
                 {
                     await Task.Delay(
@@ -79,17 +91,17 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
 
                 if (retcode != 0)
                 {
-                    string message = root.TryGetProperty(
-                        "message",
-                        out JsonElement messageElement)
-                        ? messageElement.GetString() ?? "Unknown error"
-                        : "Unknown error";
-                    throw new InvalidOperationException(
-                        $"MiHoYo getGachaLog failed ({retcode}): {message}");
+                    throw new InvalidOperationException($"MiHoYo Gacha request failed ({retcode}).");
                 }
 
-                return ParsePage(root, gachaType);
+                return GachaSystems.SystemFor(gachaType) == GachaSystem.Ode
+                    ? ParseOdePage(root, GachaSystems.NormalizeType(gachaType), requestUrl.Host, endId)
+                    : ParsePage(root, gachaType);
             }
+        }
+        catch (JsonException)
+        {
+            throw new InvalidDataException("Malformed Gacha response.");
         }
         finally
         {
@@ -102,11 +114,11 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
         string gachaType)
     {
         if (!root.TryGetProperty("data", out JsonElement data) ||
-            data.ValueKind == JsonValueKind.Null ||
+            data.ValueKind != JsonValueKind.Object ||
             !data.TryGetProperty("list", out JsonElement list) ||
             list.ValueKind != JsonValueKind.Array)
         {
-            return new GachaRemotePage([], NextEndId: null);
+            throw new InvalidDataException("Missing Gacha record list.");
         }
 
         var records = new List<GachaRemoteRecord>(list.GetArrayLength());
@@ -117,7 +129,7 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
                 ?? throw new InvalidDataException("Gacha record does not contain id.");
             string type = GetString(item, "gacha_type") ?? gachaType;
             string timeText = GetString(item, "time")
-                ?? throw new InvalidDataException($"Gacha record {id} does not contain time.");
+                ?? throw new InvalidDataException("Gacha record does not contain time.");
             records.Add(new GachaRemoteRecord(
                 uid,
                 id,
@@ -132,7 +144,7 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
 
         return new GachaRemotePage(
             records,
-            records.Count < 20 ? null : records[^1].ExternalRecordId);
+            records.Count < PrayerPageSize ? null : records[^1].ExternalRecordId);
     }
 
     private async Task WaitForRequestSlotAsync(
@@ -154,29 +166,35 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
     internal static Uri BuildRequestUrl(
         Uri sourceUrl,
         string gachaType,
-        string? endId)
+        string? endId,
+        int page = 1)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(page);
+        bool ode = GachaSystems.SystemFor(gachaType) == GachaSystem.Ode;
+        if (ode && endId is not null && !GachaSystems.IsNumber(endId))
+            throw new ArgumentException("Expected a raw Ode cursor.", nameof(endId));
         IReadOnlyDictionary<string, string> sourceQuery =
             GachaRefreshUrl.ParseQuery(sourceUrl.Query);
         bool oversea = sourceUrl.Host.Contains("hoyoverse", StringComparison.OrdinalIgnoreCase) ||
             sourceQuery.TryGetValue("game_biz", out string? gameBiz) &&
             string.Equals(gameBiz, "hk4e_global", StringComparison.OrdinalIgnoreCase);
-        string endpoint = oversea
-            ? "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog"
-            : "https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog";
+        string host = oversea ? "public-operation-hk4e-sg.hoyoverse.com" : "public-operation-hk4e.mihoyo.com";
+        string operation = ode ? "getBeyondGachaLog" : "getGachaLog";
 
         var query = new Dictionary<string, string>(sourceQuery, StringComparer.OrdinalIgnoreCase)
         {
-            ["gacha_type"] = gachaType,
-            ["page"] = "1",
-            ["size"] = "20",
+            ["gacha_type"] = ode ? GachaSystems.NormalizeType(gachaType) : gachaType,
+            ["page"] = page.ToString(CultureInfo.InvariantCulture),
+            ["size"] = (ode ? OdePageSize : PrayerPageSize).ToString(CultureInfo.InvariantCulture),
             ["end_id"] = string.IsNullOrWhiteSpace(endId) ? "0" : endId
         };
+        query.Remove("op_gacha_type");
+        query.TryAdd("lang", "zh-cn");
         string queryText = string.Join(
             "&",
             query.Select(pair =>
                 $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));
-        return new Uri($"{endpoint}?{queryText}");
+        return new Uri($"https://{host}/gacha_info/api/{operation}?{queryText}");
     }
 
     private static string? GetString(JsonElement element, string propertyName)
@@ -208,7 +226,7 @@ public sealed class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
             DateTimeStyles.None,
             out DateTime localTime))
         {
-            throw new InvalidDataException($"Unsupported gacha record time: {value}");
+            throw new InvalidDataException("Unsupported gacha record time.");
         }
 
         TimeSpan offset = GameServerRegionResolver.Resolve(uid) switch

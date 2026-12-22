@@ -20,11 +20,23 @@ internal sealed class SyntheticGachaRefreshClient(bool fail) : IGachaLogClient
 
     public async Task<GachaRemotePage> GetPageAsync(
         Uri sourceUrl, string gachaType, string? endId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, int page = 1)
     {
         await Task.Delay(1300, cancellationToken);
-        if (fail && gachaType == "302")
+        if (fail && gachaType is "302" or "2000")
             throw new HttpRequestException("Synthetic refresh failure.");
+        if (endId is null && gachaType is "1000" or "2000")
+        {
+            bool standard = gachaType == "1000";
+            string pool = standard ? "1000" : "20021";
+            var time = new DateTimeOffset(2026, 11, 19, 12, 0, 0, TimeSpan.FromHours(8));
+            return new([
+                new("100000001", standard ? "990010003" : "990010006", "合成套装", standard ? "100001" : "100003", "套装",
+                    standard ? 4 : 5, pool, time, ScheduleId: "1", IsUp: standard ? 0 : 1),
+                new("100000001", standard ? "990010002" : "990010005", "合成饰品", standard ? "100002" : "100004", "饰品",
+                    standard ? 2 : 3, pool, time, ScheduleId: "1", IsUp: 0)
+            ], null);
+        }
         if (endId is not null || gachaType is not ("301" or "302"))
             return new([], null);
         bool character = gachaType == "301";

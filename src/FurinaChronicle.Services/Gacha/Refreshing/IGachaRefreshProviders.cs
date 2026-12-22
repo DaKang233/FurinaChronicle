@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Passport;
 
 namespace FurinaChronicle.Services.Gacha.Refreshing;
@@ -21,7 +22,8 @@ public interface IWindowsGachaCacheUrlProvider
     Task<Uri> FindAsync(
         string gameInstallationPath,
         GameServerRegion region,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        GachaSystem system = GachaSystem.Prayer);
 }
 
 public interface IGachaLogClient
@@ -30,5 +32,6 @@ public interface IGachaLogClient
         Uri sourceUrl,
         string gachaType,
         string? endId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        int page = 1);
 }

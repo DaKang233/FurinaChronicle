@@ -162,27 +162,33 @@ public sealed class RefreshGachaRecordsTests
             received.Records.Select(record => record.ExternalRecordId));
     }
 
-    [Fact]
-    public async Task ExecuteAsync_STokenSource_LoadsPassportAccountAndUsesProvider()
+    [Theory]
+    [InlineData(GachaSystem.Prayer, "301,302,500,100,200")]
+    [InlineData(GachaSystem.Ode, "1000,2000")]
+    public async Task ExecuteAsync_STokenSource_LoadsPassportAccountAndUsesProvider(
+        GachaSystem system, string pools)
     {
         var repository = new InMemoryGachaRecordRepository([]);
-        PassportAccount passportAccount = Passport("root-token");
+        PassportAccount passportAccount = Passport(Guid.NewGuid().ToString("N"));
         var passportStore = new StubPassportStore(passportAccount);
         var sTokenProvider = new StubSTokenProvider();
+        var client = new StubGachaLogClient();
         var service = new RefreshGachaRecords(
             repository,
             new RepositoryCommitter(repository),
             passportStore,
             sTokenProvider,
             new StubWindowsProvider(false),
-            new StubGachaLogClient(),
+            client,
             new StubMetadataProvider());
 
         await service.ExecuteAsync(new GachaRefreshRequest(
             GameAccount,
             GachaRefreshSource.SToken,
-            PassportAccountId: passportAccount.Id));
+            PassportAccountId: passportAccount.Id,
+            System: system));
 
+        Assert.Equal(pools.Split(','), client.Calls.Select(call => call.GachaType));
         Assert.Same(passportAccount, sTokenProvider.PassportAccount);
         Assert.Same(GameAccount, sTokenProvider.GameAccount);
     }
@@ -455,7 +461,8 @@ public sealed class RefreshGachaRecordsTests
             Uri sourceUrl,
             string gachaType,
             string? endId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            int page = 1)
         {
             Calls.Add((gachaType, endId));
             return Task.FromResult(
@@ -547,7 +554,8 @@ public sealed class RefreshGachaRecordsTests
         public Task<Uri> FindAsync(
             string gameInstallationPath,
             GameServerRegion region,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            GachaSystem system = GachaSystem.Prayer)
         {
             return Task.FromResult(ValidUrl);
         }

@@ -1,13 +1,15 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 
 namespace FurinaChronicle.Services.Gacha.Refreshing;
 
 public sealed record GachaUnselectedRefreshRequest(
     GachaRefreshSource Source, GachaImportMode Mode, Guid? ArchiveId,
-    string? ManualUrl = null, string? GameInstallationPath = null);
+    string? ManualUrl = null, string? GameInstallationPath = null,
+    GachaSystem System = GachaSystem.Prayer);
 
 public sealed record GachaUnselectedRefreshResult(
     PreparedGachaRefreshTarget Target, GachaRefreshResult Refresh)
@@ -31,11 +33,12 @@ public sealed class RefreshUnselectedGachaRecords(
             throw new ArgumentOutOfRangeException(nameof(request));
         if (request.ArchiveId == Guid.Empty) throw new ArgumentException("Invalid archive selection.");
         var identity = await refresher.DiscoverIdentityAsync(new(request.Source,
-            request.ManualUrl, request.GameInstallationPath), cancellationToken);
+            request.ManualUrl, request.GameInstallationPath, System: request.System), cancellationToken);
         var target = await targets.ExecuteAsync(identity, request.ArchiveId, cancellationToken: cancellationToken);
         GachaRefreshResult result = await refresher.ExecuteAsync(new(target.Account, request.Source,
             request.Mode, ManualUrl: request.ManualUrl, GameInstallationPath: request.GameInstallationPath,
-            ArchiveToCreate: target.ArchiveToCreate, AccountToCreate: target.AccountToCreate),
+            ArchiveToCreate: target.ArchiveToCreate, AccountToCreate: target.AccountToCreate,
+            System: request.System),
             progress, cancellationToken);
         return new(target, result);
     }

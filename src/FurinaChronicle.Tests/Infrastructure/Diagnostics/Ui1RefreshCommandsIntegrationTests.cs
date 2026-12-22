@@ -267,7 +267,8 @@ public sealed class Ui1RefreshCommandsIntegrationTests
             Uri sourceUrl,
             string gachaType,
             string? endId,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default,
+            int page = 1) =>
             Task.FromResult(gachaType == "301" && endId is null
                 ? new GachaRemotePage(Records.ToArray(), null)
                 : new GachaRemotePage([], null));

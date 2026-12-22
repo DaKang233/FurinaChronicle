@@ -22,13 +22,15 @@ public sealed record GachaRefreshRequest(
     string? ManualUrl = null,
     string? GameInstallationPath = null,
     PlayerArchive? ArchiveToCreate = null,
-    GameAccount? AccountToCreate = null);
+    GameAccount? AccountToCreate = null,
+    GachaSystem System = GachaSystem.Prayer);
 
 public sealed record GachaRefreshDiscoveryRequest(
     GachaRefreshSource Source,
     string? ManualUrl = null,
     string? GameInstallationPath = null,
-    GameServerRegion ServerRegionHint = GameServerRegion.Unknown);
+    GameServerRegion ServerRegionHint = GameServerRegion.Unknown,
+    GachaSystem System = GachaSystem.Prayer);
 
 public sealed record GachaRefreshIdentity(
     string Uid,
@@ -52,15 +54,19 @@ public sealed record GachaRemoteRecord(
     int? RankType,
     string GachaType,
     DateTimeOffset Time,
-    int Count = 1)
+    int Count = 1,
+    string? ScheduleId = null,
+    int? IsUp = null)
 {
+    public GachaSystem System => GachaSystems.SystemFor(GachaType);
+
     public GachaRecord ToDomain(
         Guid gameAccountId,
         RecordProvenance? provenance = null)
     {
         return new GachaRecord(
             gameAccountId,
-            ExternalRecordId,
+            GachaSystems.RecordId(System, ExternalRecordId),
             ItemName,
             RankType,
             Time)
@@ -68,7 +74,9 @@ public sealed record GachaRemoteRecord(
             ItemId = ItemId,
             ItemType = ItemType,
             GachaType = GachaType,
-            UigfGachaType = GachaType == "400" ? "301" : GachaType,
+            UigfGachaType = GachaSystems.NormalizeType(GachaType),
+            ScheduleId = ScheduleId,
+            IsUp = IsUp,
             Count = Count,
             Provenance = provenance ?? RecordProvenance.Unknown
         };

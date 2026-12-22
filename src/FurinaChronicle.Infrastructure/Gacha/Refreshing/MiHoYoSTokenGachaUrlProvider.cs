@@ -27,7 +27,8 @@ public sealed class MiHoYoSTokenGachaUrlProvider : ISTokenGachaUrlProvider, IDis
                 // The account cookie is supplied explicitly for every request.
                 // AndroidMessageHandler otherwise retains Set-Cookie values from
                 // genAuthKey and can replace the persisted SToken on later calls.
-                UseCookies = false
+                UseCookies = false,
+                AllowAutoRedirect = false
             })
         {
             Timeout = TimeSpan.FromSeconds(30)
@@ -102,11 +103,7 @@ public sealed class MiHoYoSTokenGachaUrlProvider : ISTokenGachaUrlProvider, IDis
         int retcode = root.GetProperty("retcode").GetInt32();
         if (retcode != 0)
         {
-            string message = root.TryGetProperty("message", out JsonElement messageElement)
-                ? messageElement.GetString() ?? "Unknown error"
-                : "Unknown error";
-            throw new InvalidOperationException(
-                $"MiHoYo genAuthKey failed ({retcode}): {message}");
+            throw new InvalidOperationException($"MiHoYo genAuthKey failed ({retcode}).");
         }
 
         JsonElement data = root.GetProperty("data");
