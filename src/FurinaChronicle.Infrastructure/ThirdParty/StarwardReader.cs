@@ -24,9 +24,11 @@ public static partial class StarwardReader
         token.ThrowIfCancellationRequested();
         bool gacha = output.HasTable("GenshinGachaItem", "Uid", "Id", "Time", "ItemId",
             "Name", "ItemType", "RankType", "GachaType", "Count");
+        bool odes = output.HasTable("GenshinBeyondGachaItem", "Uid", "Id", "ItemId", "OpGachaType");
         if (gacha) ReadGacha(db, output, token);
+        if (odes) ReadOdes(db, output, token);
 
-        bool found = gacha;
+        bool found = gacha || odes;
         foreach (var (table, mode) in new[]
         {
             ("SpiralAbyssInfo", ChallengeMode.SpiralAbyss),
@@ -66,16 +68,8 @@ public static partial class StarwardReader
                 continue;
             }
 
-            // Starward stores server wall time, just as in its UIGF export.
-            int offset = GameServerRegionResolver.Resolve(row.Uid) switch
-            {
-                GameServerRegion.America => -5,
-                GameServerRegion.Europe => 1,
-                _ => 8
-            };
             int? rank = row.RankType is "3" or "4" or "5" ? row.RankType[0] - '0' : null;
-            output.Gacha(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, rank,
-                new DateTimeOffset(time, TimeSpan.FromHours(offset)))
+            output.Gacha(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, rank, ServerTime(row.Uid, time))
             {
                 ItemId = row.ItemId,
                 ItemType = row.ItemType,
@@ -84,6 +78,47 @@ public static partial class StarwardReader
             });
         }
     }
+
+    private static void ReadOdes(SQLiteConnection db, ThirdPartyBuffer output, CancellationToken token)
+    {
+        if (!output.HasTable("GenshinBeyondGachaItem", "ItemType", "ItemName", "RankType", "Time", "ScheduleId"))
+        {
+            output.Skip("Starward 颂愿记录表缺少物品、时间或期次列",
+                db.ExecuteScalar<int>("SELECT COUNT(*) FROM GenshinBeyondGachaItem"));
+            return;
+        }
+        string flag = output.HasTable("GenshinBeyondGachaItem", "IsUp") ? "IsUp" : "NULL";
+        string query = $"""
+            SELECT Uid, Id, Time, ItemId, ItemName AS Name, ItemType, RankType, OpGachaType AS GachaType,
+                ScheduleId, {flag} AS IsUp
+            FROM GenshinBeyondGachaItem ORDER BY Uid, Id
+            """;
+        foreach (var row in db.DeferredQuery<GachaRow>(query))
+        {
+            token.ThrowIfCancellationRequested();
+            if (!GameUidValidation.IsValidUid(row.Uid) || !ParseTime(row.Time, out var time) ||
+                row.RankType is not ("2" or "3" or "4" or "5"))
+            {
+                output.Skip("Starward 颂愿记录的账号、时间或星级无效");
+                continue;
+            }
+            output.Ode(row.Uid, new GachaRecord(Guid.Empty, row.Id, row.Name, row.RankType[0] - '0',
+                ServerTime(row.Uid, time))
+            {
+                ItemId = row.ItemId, ItemType = row.ItemType, GachaType = row.GachaType,
+                UigfGachaType = GachaSystems.NormalizeType(row.GachaType), ScheduleId = row.ScheduleId,
+            }, row.IsUp);
+        }
+    }
+
+    // Starward stores server wall time for both systems.
+    private static DateTimeOffset ServerTime(string uid, DateTime time) =>
+        new(time, TimeSpan.FromHours(GameServerRegionResolver.Resolve(uid) switch
+        {
+            GameServerRegion.America => -5,
+            GameServerRegion.Europe => 1,
+            _ => 8
+        }));
 
     private static bool PositiveId(string? value) =>
         long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long id) && id > 0;
@@ -150,6 +185,8 @@ public static partial class StarwardReader
         public string? Name { get; set; }
         public string? ItemType { get; set; }
         public string? RankType { get; set; }
+        public string? ScheduleId { get; set; }
+        public string? IsUp { get; set; }
         public string GachaType { get; set; } = "";
         public string Count { get; set; } = "";
     }

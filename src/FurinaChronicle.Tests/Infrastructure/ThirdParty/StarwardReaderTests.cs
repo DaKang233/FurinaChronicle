@@ -25,6 +25,36 @@ public sealed class StarwardReaderTests
     }
 
     [Fact]
+    public async Task SameRawIdInBothTablesSurvivesAndMissingOdeFlagRemainsUnknown()
+    {
+        using var db = new SQLiteConnection(":memory:");
+        CreateGacha(db);
+        db.Execute("""
+            INSERT INTO GenshinGachaItem VALUES
+            (600000001,42,'示例','2026-03-01 09:11:12',11501,'武器',5,400,1,NULL)
+            """);
+        db.Execute("""
+            CREATE TABLE GenshinBeyondGachaItem
+            (Uid, Id, OpGachaType, ScheduleId, ItemType, ItemId, ItemName, RankType, Time)
+            """);
+        db.Execute("""
+            INSERT INTO GenshinBeyondGachaItem VALUES
+            (600000001,42,20011,13,'示例类别',999999,'未收录物品',5,'2026-03-01 09:11:12')
+            """);
+        var result = await ReadAsync(db);
+        Assert.Empty(result.Skipped);
+        var pulls = Assert.Single(result.Groups).Gacha;
+        Assert.Equal(2, pulls.Count);
+        Assert.Contains(pulls, record => record.ExternalRecordId == "42");
+        var ode = Assert.Single(pulls, record => record.ExternalRecordId == "ugc:42");
+        Assert.Equal("20011", ode.GachaType);
+        Assert.Equal("2000", ode.UigfGachaType);
+        Assert.Equal(TimeSpan.FromHours(-5), ode.Time.Offset);
+        Assert.Null(ode.IsUp);
+        Assert.Equal("未收录物品", ode.ItemName);
+    }
+
+    [Fact]
     public async Task GachaKeepsInt64IdsAndSourceWallClockPerServer()
     {
         using var db = new SQLiteConnection(":memory:");

@@ -105,6 +105,35 @@ public sealed class ThirdPartyBuffer(SQLiteConnection db, ThirdPartySource sourc
         });
     }
 
+    internal void Ode(string uid, GachaRecord raw, string? isUp)
+    {
+        if (raw.System != GachaSystem.Ode || !Positive(raw.ExternalRecordId) ||
+            !Positive(raw.ItemId) || !Positive(raw.ScheduleId) || isUp is not (null or "0" or "1") ||
+            raw.Time.Year < 2025 || raw.UigfGachaType != GachaSystems.NormalizeType(raw.GachaType!))
+        {
+            Skip("颂愿编号、物品、期次、卡池、UP 标记或时间无效");
+            return;
+        }
+
+        var record = ThirdPartyItemCatalog.Enrich(raw with
+        {
+            ExternalRecordId = GachaSystems.RecordId(GachaSystem.Ode, raw.ExternalRecordId),
+            // Hutao also writes zero when importing a record without the UP flag.
+            IsUp = isUp switch { "1" => 1, "0" when Source == ThirdPartySource.Starward => 0, _ => null },
+            Provenance = Provenance(null),
+        });
+        if (!GachaSystems.ValidRank(record.GachaType, record.RankType))
+        {
+            Skip("颂愿物品星级未知或与卡池不符，请更新物品目录后重试");
+            return;
+        }
+        GachaSystems.Validate(record);
+        Account(uid)?.Pulls.Add(record);
+
+        static bool Positive(string? value) =>
+            GachaSystems.IsNumber(value) && long.TryParse(value, out long number) && number > 0;
+    }
+
     public void Achievements(string key, string label, string? uid, IEnumerable<AchievementRecord> records)
     {
         if (uid is not null && !GameUidValidation.IsValidUid(uid))

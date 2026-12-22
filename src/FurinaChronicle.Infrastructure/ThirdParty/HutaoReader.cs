@@ -54,12 +54,15 @@ public static class HutaoReader
         token.ThrowIfCancellationRequested();
         bool gacha = output.HasTable("gacha_archives", "InnerId", "Uid") &&
             output.HasTable("gacha_items", "ArchiveId", "GachaType", "Id", "ItemId", "QueryType", "Time");
+        bool odes = output.HasTable("gacha_archives", "InnerId", "Uid") &&
+            output.HasTable("beyond_gacha_items", "ArchiveId", "GachaType", "Id", "ItemId");
         bool achievements = output.HasTable("achievement_archives", "InnerId", "Name") &&
             output.HasTable("achievements", "ArchiveId", "Id", "Current", "Status", "Time");
         if (gacha) ReadGacha(db, output, token);
+        if (odes) ReadOdes(db, output, token);
         if (achievements) ReadAchievements(db, output, token);
 
-        bool found = gacha || achievements;
+        bool found = gacha || odes || achievements;
         foreach (var (table, column, mode) in new[]
         {
             ("spiral_abysses", "SpiralAbyss", ChallengeMode.SpiralAbyss),
@@ -114,10 +117,36 @@ public static class HutaoReader
                 UigfGachaType = row.QueryType
             });
         }
+    }
 
-        if (output.HasTable("beyond_gacha_items", "ArchiveId", "GachaType", "Id", "ItemId"))
-            output.Skip("胡桃千星奇域祈愿不属于原神本体抽卡",
+    private static void ReadOdes(SQLiteConnection db, ThirdPartyBuffer output, CancellationToken token)
+    {
+        if (!output.HasTable("beyond_gacha_items", "QueryType", "Time", "ScheduleId"))
+        {
+            output.Skip("胡桃颂愿记录表缺少卡池、时间或期次列",
                 db.ExecuteScalar<int>("SELECT COUNT(*) FROM beyond_gacha_items"));
+            return;
+        }
+        string flag = output.HasTable("beyond_gacha_items", "IsUp") ? "g.IsUp" : "NULL";
+        string query = $"""
+            SELECT a.Uid, g.Id, g.GachaType, g.QueryType, g.ItemId, g.Time, g.ScheduleId, {flag} AS IsUp
+            FROM beyond_gacha_items g LEFT JOIN gacha_archives a ON g.ArchiveId = a.InnerId
+            ORDER BY a.Uid, g.Id
+            """;
+        foreach (var row in db.DeferredQuery<GachaRow>(query))
+        {
+            token.ThrowIfCancellationRequested();
+            if (!TryReadTime(row.Time, out var time))
+            {
+                output.Skip("胡桃颂愿记录时间或时区无效");
+                continue;
+            }
+            output.Ode(row.Uid, new GachaRecord(Guid.Empty, row.Id, null, null, time)
+            {
+                ItemId = row.ItemId, GachaType = row.GachaType, UigfGachaType = row.QueryType,
+                ScheduleId = row.ScheduleId,
+            }, row.IsUp);
+        }
     }
 
     private static void ReadAchievements(SQLiteConnection db, ThirdPartyBuffer output, CancellationToken token)
@@ -189,6 +218,8 @@ public static class HutaoReader
         public string ItemId { get; set; } = "";
         public string GachaType { get; set; } = "";
         public string QueryType { get; set; } = "";
+        public string? ScheduleId { get; set; }
+        public string? IsUp { get; set; }
         public string Time { get; set; } = "";
     }
 

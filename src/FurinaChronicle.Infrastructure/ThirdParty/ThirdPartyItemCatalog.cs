@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Infrastructure.Gacha.Metadata;
 
 namespace FurinaChronicle.Infrastructure.ThirdParty;
 
@@ -15,6 +16,17 @@ public static class ThirdPartyItemCatalog
 
     public static GachaRecord Enrich(GachaRecord record)
     {
+        if (record.System == GachaSystem.Ode)
+        {
+            if (record.ItemId is null || OdeGachaItems.FindById(record.ItemId, "chs") is not { } ode)
+                return record;
+            return record with
+            {
+                ItemName = string.IsNullOrWhiteSpace(record.ItemName) ? ode.Name : record.ItemName,
+                ItemType = string.IsNullOrWhiteSpace(record.ItemType) ? ode.ItemType : record.ItemType,
+                RankType = record.RankType ?? ode.RankType,
+            };
+        }
         if (record.ItemId is null || !Items.Value.TryGetValue(record.ItemId, out var item))
             return record;
         return record with

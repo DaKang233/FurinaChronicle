@@ -305,6 +305,90 @@ public sealed class ThirdPartyImporterTests
         Assert.Equal(localRank, saved.Record.RankType);
     }
 
+    [Theory]
+    [InlineData(ThirdPartySource.Hutao)]
+    [InlineData(ThirdPartySource.Starward)]
+    public async Task OdeOnlySourcePreservesSchedulesAndDoesNotCollideWithPrayerOnReopen(ThirdPartySource source)
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var target = await AddTargetAsync(db, "A");
+        await db.Gacha.SaveBatchAsync([Pull("11301", 3) with { GameAccountId = target.Id }]);
+        var file = Source(db) with { Source = source };
+        using (var sql = new SQLiteConnection(file.Path))
+        {
+            if (source == ThirdPartySource.Hutao)
+            {
+                sql.Execute("CREATE TABLE gacha_archives (InnerId TEXT PRIMARY KEY, Uid TEXT)");
+                sql.Execute("INSERT INTO gacha_archives VALUES ('a', ?)", Uid);
+                sql.Execute("CREATE TABLE beyond_gacha_items (ArchiveId, GachaType, QueryType, Id, ItemId, Time, ScheduleId, IsUp)");
+                sql.Execute("""
+                    INSERT INTO beyond_gacha_items VALUES
+                    ('a',1000,1000,?,250013,'2026-01-03 14:15:00+01:00',13,0),
+                    ('a',20021,2000,42,250001,'2026-01-03 14:15:01+01:00',53,1),
+                    ('a',20021,2000,43,999999,'2026-01-03 14:15:01+01:00',53,1),
+                    ('a',20021,2000,44,250001,'2026-01-03 14:15:01+01:00',0,0),
+                    ('a',20021,20021,45,250001,'2026-01-03 14:15:01+01:00',53,0)
+                    """, PullId);
+            }
+            else
+            {
+                sql.Execute("""
+                    CREATE TABLE GenshinBeyondGachaItem
+                    (Uid, Id, Region, OpGachaType, ScheduleId, ItemType, ItemId, ItemName, RankType, IsUp, Time)
+                    """);
+                sql.Execute("""
+                    INSERT INTO GenshinBeyondGachaItem VALUES
+                    (800000001,?,'os_asia',1000,13,'装扮',250013,'来源名称',2,0,'2026-01-03 21:15:00'),
+                    (800000001,42,'os_asia',20021,53,'装扮',250001,'活动物品',5,1,'2026-01-03 21:15:01'),
+                    (800000001,43,'os_asia',1000,13,'装扮',250001,'等级错误',5,0,'2026-01-03 21:15:01'),
+                    (800000001,44,'os_asia',301,53,'装扮',250001,'池错误',5,1,'2026-01-03 21:15:01'),
+                    (800000001,45,'os_asia',20021,53,'装扮',250001,'标记错误',5,2,'2026-01-03 21:15:01')
+                    """, PullId);
+            }
+        }
+        byte[] before = File.ReadAllBytes(file.Path);
+        var scan = await ThirdPartyDatabase.ScanAsync(file);
+        Assert.Equal(before, File.ReadAllBytes(file.Path));
+        Assert.Equal(3, scan.Skipped.Values.Sum());
+        var importer = new ThirdPartyImporter(db.Database, db.AtomicGacha);
+        var mapping = new ThirdPartyMapping(Assert.Single(scan.Groups), target, ThirdPartyDomain.Gacha);
+        var plan = Assert.Single(await importer.PreviewAsync(scan, [mapping]));
+        Assert.Equal(2, plan.Changes);
+        Assert.Equal(2, (await plan.ApplyAsync()).Written);
+        var again = Assert.Single(await importer.PreviewAsync(scan, [mapping]));
+        Assert.Equal(2, again.Duplicates);
+        Assert.Equal(0, again.Changes);
+
+        var group = mapping.Group;
+        int index = group.Pulls.FindIndex(r => r.ExternalRecordId == "ugc:42");
+        var original = group.Pulls[index];
+        foreach (var conflicting in new[] { original with { ScheduleId = "54" }, original with { IsUp = 0 } })
+        {
+            group.Pulls[index] = conflicting;
+            var conflict = Assert.Single(await importer.PreviewAsync(scan, [mapping]));
+            Assert.Equal(1, conflict.Conflicts);
+            Assert.Equal(0, conflict.Changes);
+            Assert.DoesNotContain("ugc:", conflict.Note);
+        }
+
+        await db.Database.DisposeAsync();
+        await using var reopened = new FurinaDatabase(new SqliteDatabaseOptions(db.DatabasePath));
+        var all = await new SqliteGachaRecordRepository(reopened).GetRecentAsync(target.Id, 10);
+        Assert.Equal(3, all.Count);
+        Assert.Contains(all, r => r.ExternalRecordId == PullId && r.System == GachaSystem.Prayer);
+        var permanent = Assert.Single(all, r => r.ExternalRecordId == "ugc:" + PullId);
+        Assert.Equal(2, permanent.RankType);
+        Assert.Equal(source == ThirdPartySource.Hutao ? null : (int?)0, permanent.IsUp);
+        Assert.Equal(source == ThirdPartySource.Hutao ? "明丽珍材·精良" : "来源名称", permanent.ItemName);
+        Assert.Equal(DateTimeOffset.Parse("2026-01-03T13:15:00Z"), permanent.Time);
+        Assert.Equal(TimeSpan.FromHours(source == ThirdPartySource.Hutao ? 1 : 8), permanent.Time.Offset);
+        Assert.Contains(original with { GameAccountId = target.Id }, all);
+        Assert.Equal("20021", original.GachaType);
+        Assert.Equal("2000", original.UigfGachaType);
+        Assert.Equal("53", original.ScheduleId);
+        Assert.Equal(1, original.IsUp);
+    }
+
     private static GachaRecord Pull(string itemId, int? rank) =>
         new(Guid.Empty, PullId, null, rank, DateTimeOffset.FromUnixTimeSeconds(1740000000))
         {

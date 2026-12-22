@@ -124,18 +124,20 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
         {
             token.ThrowIfCancellationRequested();
             // An unknown rank matches either known rank, so it must never mask two different known ranks.
-            var candidate = group.FirstOrDefault(item => item.RankType.HasValue) ?? group.First();
+            var candidate = group.FirstOrDefault(item => item.IsUp.HasValue) ??
+                group.FirstOrDefault(item => item.RankType.HasValue) ?? group.First();
+            string label = candidate.System == GachaSystem.Ode ? $"颂愿 {candidate.SourceRecordId}" : group.Key;
             if (group.Any(item => !SamePull(candidate, item)))
             {
                 conflicts += group.Count();
-                disputed.Add(group.Key);
+                disputed.Add(label);
                 continue;
             }
             duplicates += group.Count() - 1;
             if (existing.TryGetValue(group.Key, out var old))
             {
                 if (SamePull(ThirdPartyItemCatalog.Enrich(old), candidate)) duplicates++;
-                else { conflicts++; disputed.Add(group.Key); }
+                else { conflicts++; disputed.Add(label); }
                 continue;
             }
             var record = candidate with { GameAccountId = target.Id };
@@ -160,6 +162,7 @@ public sealed partial class ThirdPartyImporter(FurinaDatabase database, SqliteGa
     // Display strings can differ between clients and languages.
     private static bool SamePull(GachaRecord a, GachaRecord b) =>
         a.ItemId == b.ItemId && a.Time == b.Time && a.Count == b.Count && a.GachaType == b.GachaType &&
+        a.ScheduleId == b.ScheduleId && (a.IsUp == b.IsUp || a.IsUp is null || b.IsUp is null) &&
         (a.RankType == b.RankType || a.RankType is null || b.RankType is null);
 
     private async Task<ThirdPartyPlan> PlanAchievementsAsync(ThirdPartyMapping mapping, string provider, CancellationToken token)
