@@ -29,7 +29,7 @@ public sealed class MiHoYoAccountProfileClientTests
                     "data": {
                       "user_info": {
                         "nickname": "芙宁娜",
-                        "avatar_url": "https://example.test/avatar.png"
+                        "avatar_url": "https://upload-bbs.miyoushe.com/avatar.png?x-oss-process=image/resize,w_120"
                       }
                     }
                   }
@@ -59,7 +59,8 @@ public sealed class MiHoYoAccountProfileClientTests
         var profile = await client.GetAsync(account);
 
         Assert.Equal("芙宁娜", profile.DisplayName);
-        Assert.Equal("https://example.test/avatar.png", profile.AvatarUrl!.AbsoluteUri);
+        Assert.True(profile.HasCommunityNickname);
+        Assert.Equal("https://upload-bbs.miyoushe.com/avatar.png", profile.AvatarUrl!.AbsoluteUri);
         var role = Assert.Single(profile.Roles);
         Assert.Equal("100000001", role.Uid);
         Assert.Equal("旅行者", role.Nickname);
@@ -174,11 +175,137 @@ public sealed class MiHoYoAccountProfileClientTests
 
         // The cosmetic half degrades; the role list still decides the sign-in.
         Assert.Equal("米游社用户 12345", profile.DisplayName);
+        Assert.False(profile.HasCommunityNickname);
         Assert.Null(profile.AvatarUrl);
         Assert.Equal("100000001", Assert.Single(profile.Roles).Uid);
     }
 
-    private static PassportAccount CreateAccount()
+    [Theory]
+    [InlineData(PassportRealm.MainlandChina, "100000001", "cn_gf01", "api-takumi-record.mihoyo.com")]
+    [InlineData(PassportRealm.Oversea, "800000001", "os_asia", "bbs-api-os.hoyolab.com")]
+    public async Task ExplicitProfile_UsesRoleBasicInfoOnlyForMissingGenshinPortraits(
+        PassportRealm realm, string uid, string server, string recordHost)
+    {
+        var requests = new List<HttpRequestMessage>();
+        using var httpClient = new HttpClient(new StubHttpHandler(request =>
+        {
+            requests.Add(request);
+            string path = request.RequestUri!.AbsolutePath;
+            string json = path.Contains("/binding/", StringComparison.Ordinal)
+                ? $$$"""
+                  {"retcode":0,"data":{"list":[
+                    {"game_uid":"{{{uid}}}","region":"{{{server}}}","nickname":"旅行者","level":55},
+                    {"game_biz":"hkrpg_cn","game_uid":"100000002","region":"cn_gf01"},
+                    {"game_uid":"100000003","region":"cn_gf01","game_head_icon":"https://act-webstatic.mihoyo.com/old.png"}
+                  ]}}
+                  """
+                : path.EndsWith("/roleBasicInfo", StringComparison.Ordinal)
+                    ? """{"retcode":0,"data":{"AvatarUrl":"https://act-webstatic.mihoyo.com/new.png","nickname":"其他","level":1}}"""
+                    : """{"retcode":0,"data":{"user_info":{"nickname":"社群","avatar":{"url":"//upload-os-bbs.hoyolab.com/p.png"}}}}""";
+            return Task.FromResult(JsonResponse(json));
+        }));
+        using var client = new MiHoYoAccountProfileClient(httpClient);
+
+        var profile = await client.GetWithRoleAvatarsAsync(CreateAccount(realm));
+
+        Assert.Equal(3, requests.Count);
+        HttpRequestMessage portrait = requests[^1];
+        Assert.Equal($"https://{recordHost}/game_record/app/genshin/api/roleBasicInfo?role_id={uid}&server={server}",
+            portrait.RequestUri!.AbsoluteUri);
+        Assert.DoesNotContain("stoken", Assert.Single(portrait.Headers.GetValues("Cookie")));
+        Assert.Single(portrait.Headers.GetValues("DS"));
+        Assert.Equal("https://upload-os-bbs.hoyolab.com/p.png", profile.AvatarUrl!.AbsoluteUri);
+        Assert.Equal("https://act-webstatic.mihoyo.com/new.png", profile.Roles[0].AvatarUrl!.AbsoluteUri);
+        Assert.Equal("旅行者", profile.Roles[0].Nickname);
+        Assert.Equal(55, profile.Roles[0].Level);
+        Assert.Null(profile.Roles[1].AvatarUrl);
+        Assert.Equal("https://act-webstatic.mihoyo.com/old.png", profile.Roles[2].AvatarUrl!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task ExplicitProfile_PortraitFailureKeepsTheBindingAndSkipsUntrustedImages()
+    {
+        var requests = new List<string>();
+        using var httpClient = new HttpClient(new StubHttpHandler(request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            requests.Add(path);
+            return Task.FromResult(JsonResponse(
+                path.Contains("/binding/", StringComparison.Ordinal)
+                    ? """{"retcode":0,"data":{"list":[{"game_uid":"100000001","region":"cn_gf01","avatar_url":"file:///local.png"}]}}"""
+                    : path.EndsWith("/roleBasicInfo", StringComparison.Ordinal)
+                        ? """{"retcode":-100}"""
+                        : """{"retcode":0,"data":{"user_info":{"nickname":"社群","avatar_url":"https://upload-bbs.mihoyo.com.example.test/p.png"}}}"""));
+        }));
+        using var client = new MiHoYoAccountProfileClient(httpClient);
+
+        var profile = await client.GetWithRoleAvatarsAsync(CreateAccount());
+
+        Assert.Equal(3, requests.Count);
+        Assert.Equal("社群", profile.DisplayName);
+        Assert.Null(profile.AvatarUrl);
+        Assert.Null(Assert.Single(profile.Roles).AvatarUrl);
+    }
+
+    [Fact]
+    public async Task ExplicitProfile_WithoutDerivedSessionNeverRequestsRoleBasicInfo()
+    {
+        var account = CreateAccount();
+        account = account.WithCredentials(
+            new PassportCredentials(Guid.NewGuid().ToString("N"), null, null, account.UpdatedAt, null, null, null),
+            account.UpdatedAt);
+        int requests = 0;
+        using var httpClient = new HttpClient(new StubHttpHandler(request =>
+        {
+            requests++;
+            return Task.FromResult(JsonResponse(request.RequestUri!.AbsolutePath.Contains("/binding/", StringComparison.Ordinal)
+                ? """{"retcode":0,"data":{"list":[{"game_uid":"100000001","region":"cn_gf01"}]}}"""
+                : """{"retcode":0,"data":{"user_info":{"nickname":"社群"}}}"""));
+        }));
+        using var client = new MiHoYoAccountProfileClient(httpClient);
+
+        var profile = await client.GetWithRoleAvatarsAsync(account);
+
+        Assert.Equal(2, requests);
+        Assert.Equal("社群", profile.DisplayName);
+        Assert.Null(Assert.Single(profile.Roles).AvatarUrl);
+    }
+
+    [Fact]
+    public async Task ExplicitProfile_CallerCancellationDuringPortraitLookupPropagates()
+    {
+        using var cancellation = new CancellationTokenSource();
+        using var httpClient = new HttpClient(new StubHttpHandler(request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/roleBasicInfo", StringComparison.Ordinal))
+            {
+                cancellation.Cancel();
+                return Task.FromCanceled<HttpResponseMessage>(cancellation.Token);
+            }
+            return Task.FromResult(JsonResponse(path.Contains("/binding/", StringComparison.Ordinal)
+                ? """{"retcode":0,"data":{"list":[{"game_uid":"100000001","region":"cn_gf01"}]}}"""
+                : """{"retcode":0,"data":{"user_info":{"nickname":"社群"}}}"""));
+        }));
+        using var client = new MiHoYoAccountProfileClient(httpClient);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            client.GetWithRoleAvatarsAsync(CreateAccount(), cancellation.Token));
+    }
+
+    [Theory]
+    [InlineData("image.jpg")]
+    [InlineData("http://upload-bbs.mihoyo.com/p.png")]
+    [InlineData("https://user@upload-bbs.mihoyo.com/p.png")]
+    [InlineData("https://upload-bbs.mihoyo.com:8443/p.png")]
+    [InlineData("https://upload-bbs.mihoyo.com/p.png?extra=1")]
+    [InlineData("https://upload-bbs.mihoyo.com/p.png#fragment")]
+    public void AvatarValidation_OnlyAcceptsCleanPublicCdnUris(string address)
+    {
+        Assert.False(PassportAvatar.IsTrusted(new Uri(address, UriKind.RelativeOrAbsolute)));
+    }
+
+    private static PassportAccount CreateAccount(PassportRealm realm = PassportRealm.MainlandChina)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         return new PassportAccount(
@@ -197,7 +324,8 @@ public sealed class MiHoYoAccountProfileClientTests
                 now),
             new PassportDeviceIdentity("stable-device", null),
             now,
-            now);
+            now,
+            realm);
     }
 
     private static HttpResponseMessage JsonResponse(string json)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Passport;
+using FurinaChronicle.Services.Passport;
 
 namespace FurinaChronicle.Presentation.Management;
 
@@ -16,15 +17,26 @@ public sealed record IsolatedCredentialSummary(
     bool IsUsable,
     string? FailureReason,
     IReadOnlyList<string>? RoleUids = null,
-    bool CanRefreshGacha = true)
+    bool CanRefreshGacha = true,
+    PassportRealm Realm = PassportRealm.MainlandChina,
+    string? Nickname = null,
+    Uri? AvatarUrl = null,
+    IReadOnlyList<PassportGameRole>? Roles = null,
+    bool IsManualBinding = false)
 {
     public bool MatchesRole(string uid) =>
-        string.Equals(BoundRoleUid, uid, StringComparison.Ordinal) ||
-        RoleUids?.Contains(uid, StringComparer.Ordinal) == true;
+        !string.IsNullOrEmpty(uid) && (Roles is not null
+            ? Roles.Any(role => string.Equals(role.Uid, uid, StringComparison.Ordinal))
+            : string.Equals(BoundRoleUid, uid, StringComparison.Ordinal) ||
+                RoleUids?.Contains(uid, StringComparer.Ordinal) == true);
 
-    public string RoleLabel => RoleUids is { Count: > 0 }
-        ? string.Join("、", RoleUids)
-        : string.IsNullOrEmpty(BoundRoleUid) ? "尚未读取角色" : BoundRoleUid;
+    public string RoleLabel => Roles switch
+    {
+        { Count: 0 } => "没有绑定角色",
+        not null => string.Join("、", Roles.Select(role => role.Uid).Distinct(StringComparer.Ordinal)),
+        _ when RoleUids is { Count: > 0 } => string.Join("、", RoleUids),
+        _ => string.IsNullOrEmpty(BoundRoleUid) ? "尚未读取角色" : BoundRoleUid
+    };
 }
 
 public interface IIsolatedCredentialStore

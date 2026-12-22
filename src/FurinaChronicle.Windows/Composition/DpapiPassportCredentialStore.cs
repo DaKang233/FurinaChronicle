@@ -1,9 +1,11 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Passport;
@@ -11,6 +13,7 @@ using FurinaChronicle.Services.Passport;
 namespace FurinaChronicle.Windows.Composition;
 
 // WinUI credential vault. Credentials are encrypted with DPAPI (CurrentUser).
+[SupportedOSPlatform("windows")]
 public sealed class DpapiPassportCredentialStore :
     IIsolatedCredentialStore,
     IPassportAccountStore
@@ -24,10 +27,14 @@ public sealed class DpapiPassportCredentialStore :
     private readonly string filePath;
     private string? loadWarning;
 
-    public DpapiPassportCredentialStore(WindowsPaths paths)
+    public DpapiPassportCredentialStore(WindowsPaths paths) : this(paths.CredentialFilePath)
     {
-        directory = Path.GetFullPath(paths.CredentialDirectory);
-        filePath = Path.GetFullPath(paths.CredentialFilePath);
+    }
+
+    internal DpapiPassportCredentialStore(string credentialFilePath)
+    {
+        filePath = Path.GetFullPath(credentialFilePath);
+        directory = Path.GetDirectoryName(filePath)!;
     }
 
     public string? LoadWarning => loadWarning;
@@ -42,13 +49,18 @@ public sealed class DpapiPassportCredentialStore :
                 item.Id,
                 item.DisplayName,
                 CredentialValidation.MaskMid(item.Mid),
-                item.BoundRoleUid ?? (item.LoginMethod is null ? item.Aid : string.Empty),
+                item.ManualUid ?? string.Empty,
                 item.UpdatedAt,
                 item.IsUsable,
                 item.FailureReason,
                 item.RoleUids,
                 item.Realm == PassportRealm.MainlandChina &&
-                    !string.IsNullOrWhiteSpace(item.SToken) && !string.IsNullOrWhiteSpace(item.Mid)))
+                    !string.IsNullOrWhiteSpace(item.SToken) && !string.IsNullOrWhiteSpace(item.Mid),
+                item.Realm,
+                item.Nickname,
+                item.AvatarUrl,
+                item.Roles,
+                IsManualBinding: item.ManualUid is not null))
             .ToArray();
 
     public async Task<Guid> SaveAsync(
@@ -75,7 +87,7 @@ public sealed class DpapiPassportCredentialStore :
             Payload payload = await ReadCoreAsync(cancellationToken);
             DateTimeOffset now = DateTimeOffset.Now;
             StoredEntry? existing = payload.Entries.FirstOrDefault(item =>
-                item.LoginMethod is null && string.Equals(item.Aid, normalizedUid, StringComparison.Ordinal));
+                string.Equals(item.ManualUid, normalizedUid, StringComparison.Ordinal));
             Guid id = existing?.Id ?? Guid.NewGuid();
             StoredEntry entry = new(
                 id,
@@ -247,19 +259,50 @@ public sealed class DpapiPassportCredentialStore :
         }
     }
 
-    public async Task UpdateRolesAsync(PassportAccount account, IReadOnlyList<PassportGameRole> roles,
-        CancellationToken cancellationToken = default)
+    public Task UpdateRolesAsync(PassportAccount account, IReadOnlyList<PassportGameRole> roles,
+        CancellationToken cancellationToken = default) =>
+        UpdateProfileCoreAsync(account, roles, null, cancellationToken);
+
+    public Task UpdateProfileAsync(PassportAccount account, PassportAccountProfile profile,
+        CancellationToken cancellationToken = default) =>
+        UpdateProfileCoreAsync(account, profile.Roles, profile, cancellationToken);
+
+    private async Task UpdateProfileCoreAsync(
+        PassportAccount account,
+        IReadOnlyList<PassportGameRole> roles,
+        PassportAccountProfile? profile,
+        CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
         try
         {
             Payload payload = await ReadCoreAsync(cancellationToken);
             int index = payload.Entries.FindIndex(item =>
-                item.Id == account.Id && item.UpdatedAt == account.UpdatedAt);
+                item.Id == account.Id && item.UpdatedAt == account.UpdatedAt &&
+                item.Aid == account.Aid && item.Realm == account.Realm);
             if (index < 0) return;
-            payload.Entries[index] = payload.Entries[index] with
+            StoredEntry current = payload.Entries[index];
+            string gameBiz = account.Realm == PassportRealm.Oversea
+                ? GenshinGameRoleIdentity.GlobalGameBiz : GenshinGameRoleIdentity.MainlandGameBiz;
+            // Replace the binding set even when it is empty. Only a missing portrait may
+            // fall back to a cached value for the same still-bound role.
+            PassportGameRole[] updated = roles.Where(role => role.GameBiz == gameBiz)
+                .Select(role => role with
+                {
+                    AvatarUrl = PassportAvatar.IsTrusted(role.AvatarUrl)
+                        ? role.AvatarUrl
+                        : current.Roles?.FirstOrDefault(old =>
+                            old.GameBiz == role.GameBiz && old.Region == role.Region && old.Uid == role.Uid)?.AvatarUrl
+                })
+                .ToArray();
+            payload.Entries[index] = current with
             {
-                RoleUids = roles.Select(role => role.Uid).Distinct(StringComparer.Ordinal).ToArray()
+                BoundRoleUid = null,
+                RoleUids = updated.Select(role => role.Uid).Distinct(StringComparer.Ordinal).ToArray(),
+                Roles = updated,
+                Nickname = profile is { HasCommunityNickname: true } &&
+                    !string.IsNullOrWhiteSpace(profile.DisplayName) ? profile.DisplayName : current.Nickname,
+                AvatarUrl = PassportAvatar.IsTrusted(profile?.AvatarUrl) ? profile!.AvatarUrl : current.AvatarUrl
             };
             await WriteAsync(payload, cancellationToken);
         }
@@ -340,15 +383,19 @@ public sealed class DpapiPassportCredentialStore :
         (!string.IsNullOrWhiteSpace(entry.SToken) || !string.IsNullOrWhiteSpace(entry.LToken) ||
             !string.IsNullOrWhiteSpace(entry.CookieToken));
 
-    private static StoredEntry FromAccount(PassportAccount account, StoredEntry? existing) =>
-        new(account.Id, account.Aid, account.Mid, account.Credentials.SToken,
+    private static StoredEntry FromAccount(PassportAccount account, StoredEntry? existing)
+    {
+        if (existing is not null && (existing.Aid != account.Aid || existing.Realm != account.Realm))
+            existing = null;
+        return new(account.Id, account.Aid, account.Mid, account.Credentials.SToken,
             account.DisplayName, account.Device.DeviceId, account.CreatedAt, account.UpdatedAt,
             true, null, account.LoginMethod, account.Realm, account.Credentials.LToken,
             account.Credentials.CookieToken, account.Credentials.STokenUpdatedAt,
             account.Credentials.LTokenUpdatedAt, account.Credentials.CookieTokenUpdatedAt,
             account.Credentials.SessionVerifiedAt, account.Device.DeviceFingerprint,
-            existing?.BoundRoleUid ?? (existing is { LoginMethod: null } ? existing.Aid : null),
-            existing?.RoleUids);
+            account.LoginMethod == PassportLoginMethod.ManualCookie ? existing?.ManualUid : null,
+            existing?.RoleUids, existing?.Nickname, existing?.AvatarUrl, existing?.Roles);
+    }
 
     private static PassportAccount ToAccount(StoredEntry entry) =>
         new(
@@ -400,7 +447,16 @@ public sealed class DpapiPassportCredentialStore :
         DateTimeOffset? SessionVerifiedAt = null,
         string? DeviceFingerprint = null,
         string? BoundRoleUid = null,
-        string[]? RoleUids = null)
+        string[]? RoleUids = null,
+        string? Nickname = null,
+        Uri? AvatarUrl = null,
+        PassportGameRole[]? Roles = null)
     {
+        // Legacy manually entered credentials used the UID as Aid. Once a verified
+        // role list exists it supersedes both this fallback and any old manual UID.
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? ManualUid => RoleUids is null && Roles is null
+            ? BoundRoleUid ?? (LoginMethod is null ? Aid : null)
+            : null;
     }
 }

@@ -9,7 +9,7 @@ using FurinaChronicle.Services.Passport;
 
 namespace FurinaChronicle.Infrastructure.Passport;
 
-public sealed class MiHoYoAccountProfileClient :
+public sealed partial class MiHoYoAccountProfileClient :
     IMiHoYoAccountProfileClient,
     IDisposable
 {
@@ -62,7 +62,8 @@ public sealed class MiHoYoAccountProfileClient :
                     DecompressionMethods.GZip | DecompressionMethods.Deflate,
                 // Authentication cookies come from the selected persisted
                 // account and must not be replaced by handler state.
-                UseCookies = false
+                UseCookies = false,
+                AllowAutoRedirect = false
             })
         {
             Timeout = TimeSpan.FromSeconds(20)
@@ -91,7 +92,10 @@ public sealed class MiHoYoAccountProfileClient :
         return new PassportAccountProfile(
             displayName,
             metadata.AvatarUrl,
-            roles);
+            roles)
+        {
+            HasCommunityNickname = metadata.DisplayName is not null
+        };
     }
 
     public async Task<IReadOnlyList<PassportGameRole>> GetGameRolesAsync(
@@ -181,15 +185,16 @@ public sealed class MiHoYoAccountProfileClient :
                 return default;
             }
 
-            Uri? avatarUrl = Uri.TryCreate(
-                OptionalString(userInfo, "avatar_url"),
-                UriKind.Absolute,
-                out Uri? parsedAvatar)
-                ? parsedAvatar
-                : null;
-            return new ProfileMetadata(
-                OptionalString(userInfo, "nickname"),
-                avatarUrl);
+            Uri? avatarUrl = ParseAvatar(userInfo, "avatar_url");
+            if (avatarUrl is null && userInfo.TryGetProperty("avatar", out JsonElement avatar))
+            {
+                avatarUrl = avatar.ValueKind == JsonValueKind.Object
+                    ? ParseAvatar(avatar, "url")
+                    : ParseAvatar(userInfo, "avatar");
+            }
+            string? nickname = userInfo.TryGetProperty("nickname", out var name) &&
+                name.ValueKind == JsonValueKind.String ? name.GetString()?.Trim() : null;
+            return new ProfileMetadata(string.IsNullOrEmpty(nickname) ? null : nickname, avatarUrl);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -364,7 +369,8 @@ public sealed class MiHoYoAccountProfileClient :
                     uid,
                     OptionalString(role, "nickname") ?? uid,
                     OptionalInt(role, "level"),
-                    OptionalString(role, "region_name") ?? string.Empty));
+                    OptionalString(role, "region_name") ?? string.Empty,
+                    ParseRoleAvatar(role)));
             }
         }
 

@@ -16,6 +16,7 @@
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
@@ -33,6 +34,12 @@
              Link="Windows\JsonFileArchiveSelectionStore.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsGamePaths.cs"
              Link="Windows\WindowsGamePaths.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsPassportSelection.cs"
+             Link="Windows\WindowsPassportSelection.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsPaths.cs"
+             Link="Windows\WindowsPaths.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\DpapiPassportCredentialStore.cs"
+             Link="Windows\DpapiPassportCredentialStore.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsYaeCollector.cs"
              Link="Windows\WindowsYaeCollector.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\RuntimeMetrics.cs"
