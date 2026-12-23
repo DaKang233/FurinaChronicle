@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.Exporting;
 
 namespace FurinaChronicle.App.Exporting;
@@ -27,11 +28,11 @@ public sealed class UigfExportOptionsPage : ContentPage
         Guid? lockedAccountId)
     {
         ArgumentNullException.ThrowIfNull(accounts);
-        Title = "导出 UIGF 4.2";
+        Title = AppLanguage.Text("Export UIGF 4.2");
 
         languagePicker = new Picker
         {
-            Title = "导出语言",
+            Title = AppLanguage.Text("Export language"),
             ItemsSource = ExportLanguageOption.All,
             SelectedIndex = 0
         };
@@ -44,17 +45,16 @@ public sealed class UigfExportOptionsPage : ContentPage
             {
                 new Label
                 {
-                    Text = "必要字段始终导出：uid、timezone、list、" +
-                        "gacha_type、item_id、time、id、uigf_gacha_type。",
+                    Text = AppLanguage.Text("Required fields are always exported: uid, timezone, list, gacha_type, item_id, time, id, uigf_gacha_type."),
                     FontSize = 12
                 },
                 CreateOptionRow("info.lang", infoLanguageCheck),
-                CreateOptionRow("账号 lang", accountLanguageCheck),
+                CreateOptionRow(AppLanguage.Text("Account lang"), accountLanguageCheck),
                 CreateOptionRow("count", countCheck),
                 CreateOptionRow("name", nameCheck),
                 CreateOptionRow("item_type", itemTypeCheck),
                 CreateOptionRow("rank_type", rankTypeCheck),
-                CreateOptionRow("空 hk4e_ugc 兼容节点", ugcCheck)
+                CreateOptionRow(AppLanguage.Text("Empty hk4e_ugc compatibility section"), ugcCheck)
             }
         };
 
@@ -78,33 +78,33 @@ public sealed class UigfExportOptionsPage : ContentPage
 
         var advancedButton = new Button
         {
-            Text = "展开高级字段选项"
+            Text = AppLanguage.Text("Show advanced fields")
         };
         advancedButton.Clicked += (_, _) =>
         {
             advancedOptions.IsVisible = !advancedOptions.IsVisible;
             advancedButton.Text = advancedOptions.IsVisible
-                ? "折叠高级字段选项"
-                : "展开高级字段选项";
+                ? AppLanguage.Text("Hide advanced fields")
+                : AppLanguage.Text("Show advanced fields");
         };
 
         var compatibleButton = new Button
         {
-            Text = "兼容预设"
+            Text = AppLanguage.Text("Compatible")
         };
         compatibleButton.Clicked += (_, _) =>
             ApplyPreset(UigfV42ExportOptions.Compatible);
 
         var minimalButton = new Button
         {
-            Text = "最小预设"
+            Text = AppLanguage.Text("Minimal")
         };
         minimalButton.Clicked += (_, _) =>
             ApplyPreset(UigfV42ExportOptions.Minimal);
 
         var resetButton = new Button
         {
-            Text = "恢复默认"
+            Text = AppLanguage.Text("Reset defaults")
         };
         resetButton.Clicked += (_, _) =>
         {
@@ -112,11 +112,11 @@ public sealed class UigfExportOptionsPage : ContentPage
             ApplyPreset(UigfV42ExportOptions.Compatible);
         };
 
-        var cancelButton = new Button { Text = "取消" };
+        var cancelButton = new Button { Text = AppLanguage.Text("Cancel") };
         cancelButton.Clicked += async (_, _) =>
             await CloseAsync(null);
 
-        var exportButton = new Button { Text = "导出" };
+        var exportButton = new Button { Text = AppLanguage.Text("Export") };
         exportButton.Clicked += async (_, _) =>
             await ConfirmAsync();
 
@@ -130,14 +130,13 @@ public sealed class UigfExportOptionsPage : ContentPage
                 {
                     new Label
                     {
-                        Text = "导出 UIGF 4.2",
+                        Text = AppLanguage.Text("Export UIGF 4.2"),
                         FontSize = 24,
                         FontAttributes = FontAttributes.Bold
                     },
                     new Label
                     {
-                        Text = "选择要导出的账号。档案层可以选择一个或多个账号；" +
-                            "账号层固定为当前账号。"
+                        Text = AppLanguage.Text("Select one or more accounts when exporting an archive. An account export uses the current account.")
                     },
                     new Border
                     {
@@ -203,9 +202,9 @@ public sealed class UigfExportOptionsPage : ContentPage
         if (accountIds.Length == 0)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "请至少选择一个账号。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("Select at least one account."),
+                AppLanguage.Text("OK"));
             return;
         }
 

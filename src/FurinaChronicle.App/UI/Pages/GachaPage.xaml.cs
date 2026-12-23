@@ -443,7 +443,7 @@ public partial class GachaPage : ContentPage
             bool confirmed = await DisplayAlertAsync(
                 AppLanguage.Text("Confirm Portable import"),
                 AppLanguage.Format($"{ViewModel.PortableSummary}\n{overwriteNotice}\n{undoNotice}\nSource information is retained. The app records the local import separately."),
-                AppLanguage.Text("About"),
+                AppLanguage.Text("Import"),
                 AppLanguage.Text("Cancel"));
             if (!confirmed)
             {

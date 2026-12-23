@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 #if WINDOWS
 using Microsoft.UI.Xaml;
 using Windows.Storage;
@@ -136,7 +138,7 @@ public sealed class PlatformExportFileSaver
         MainActivity activity =
             Platform.CurrentActivity as MainActivity
             ?? throw new InvalidOperationException(
-                "无法获取当前 Android Activity。");
+                AppLanguage.Text("The Android activity is unavailable."));
         int requestCode = MainActivity.NextFileSaveRequestCode();
         var completion =
             new TaskCompletionSource<Android.Net.Uri?>(
@@ -179,7 +181,7 @@ public sealed class PlatformExportFileSaver
             await using Stream output =
                 activity.ContentResolver?.OpenOutputStream(uri, "wt")
                 ?? throw new IOException(
-                    "系统没有返回可写的文件流。");
+                    AppLanguage.Text("The file provider did not return a writable stream."));
             await source.CopyToAsync(output, cancellationToken);
             await output.FlushAsync(cancellationToken);
             return new ExportSaveResult(
@@ -222,7 +224,7 @@ public sealed class PlatformExportFileSaver
                 // The Android Downloads provider only stores under the public
                 // Download directory, even when it does not expose the
                 // document's relative path (observed on API 36).
-                folder = "下载目录";
+                folder = AppLanguage.Text("Downloads");
             }
 
             return string.IsNullOrWhiteSpace(folder)
@@ -386,7 +388,7 @@ public sealed class PlatformExportFileSaver
         int separator = relative.LastIndexOf('/');
         if (separator <= 0)
         {
-            return "内部存储";
+            return AppLanguage.Text("Internal storage");
         }
 
         return DescribeRelativeFolder(relative.Substring(0, separator + 1));
@@ -404,7 +406,7 @@ public sealed class PlatformExportFileSaver
             .Trim('/');
         if (normalized.Length == 0)
         {
-            return "内部存储";
+            return AppLanguage.Text("Internal storage");
         }
 
         const string downloads = "Download";
@@ -413,17 +415,17 @@ public sealed class PlatformExportFileSaver
                 downloads,
                 StringComparison.OrdinalIgnoreCase))
         {
-            return "下载目录";
+            return AppLanguage.Text("Downloads");
         }
 
         if (normalized.StartsWith(
                 downloads + "/",
                 StringComparison.OrdinalIgnoreCase))
         {
-            return $"下载目录 / {normalized.Substring(downloads.Length + 1)}";
+            return AppLanguage.Format($"Downloads / {normalized.Substring(downloads.Length + 1)}");
         }
 
-        return $"内部存储 / {normalized}";
+        return AppLanguage.Format($"Internal storage / {normalized}");
     }
 
     private static string GetMimeType(string fileName) =>

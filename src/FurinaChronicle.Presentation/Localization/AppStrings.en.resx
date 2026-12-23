@@ -9857,4 +9857,88 @@ Previous record: {2} · {3} {4} {5}</value>
   <data name="{0} · 1 record" xml:space="preserve">
     <value>{0} · 1 record</value>
   </data>
+  <data name="Account lang" xml:space="preserve">
+    <value>Account lang</value>
+  </data>
+  <data name="CSV (.csv)" xml:space="preserve">
+    <value>CSV (.csv)</value>
+  </data>
+  <data name="Compatible" xml:space="preserve">
+    <value>Compatible</value>
+  </data>
+  <data name="Downloads / {0}" xml:space="preserve">
+    <value>Downloads / {0}</value>
+  </data>
+  <data name="Empty hk4e_ugc compatibility section" xml:space="preserve">
+    <value>Empty hk4e_ugc compatibility section</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Excel workbook (.xlsx)" xml:space="preserve">
+    <value>Excel workbook (.xlsx)</value>
+  </data>
+  <data name="Export UIGF 4.2" xml:space="preserve">
+    <value>Export UIGF 4.2</value>
+  </data>
+  <data name="Export gacha spreadsheet" xml:space="preserve">
+    <value>Export gacha spreadsheet</value>
+  </data>
+  <data name="Export language" xml:space="preserve">
+    <value>Export language</value>
+  </data>
+  <data name="Export spreadsheet" xml:space="preserve">
+    <value>Export spreadsheet</value>
+  </data>
+  <data name="Hide advanced fields" xml:space="preserve">
+    <value>Hide advanced fields</value>
+  </data>
+  <data name="Internal storage" xml:space="preserve">
+    <value>Internal storage</value>
+  </data>
+  <data name="Internal storage / {0}" xml:space="preserve">
+    <value>Internal storage / {0}</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>Minimal</value>
+  </data>
+  <data name="Records are grouped by account." xml:space="preserve">
+    <value>Records are grouped by account.</value>
+  </data>
+  <data name="Required fields are always exported: uid, timezone, list, gacha_type, item_id, time, id, uigf_gacha_type." xml:space="preserve">
+    <value>Required fields are always exported: uid, timezone, list, gacha_type, item_id, time, id, uigf_gacha_type.</value>
+  </data>
+  <data name="Reset defaults" xml:space="preserve">
+    <value>Reset defaults</value>
+  </data>
+  <data name="Select at least one account." xml:space="preserve">
+    <value>Select at least one account.</value>
+  </data>
+  <data name="Select one or more accounts when exporting an archive. An account export uses the current account." xml:space="preserve">
+    <value>Select one or more accounts when exporting an archive. An account export uses the current account.</value>
+  </data>
+  <data name="Show advanced fields" xml:space="preserve">
+    <value>Show advanced fields</value>
+  </data>
+  <data name="Simplified Chinese" xml:space="preserve">
+    <value>Simplified Chinese</value>
+  </data>
+  <data name="Spreadsheet format" xml:space="preserve">
+    <value>Spreadsheet format</value>
+  </data>
+  <data name="Spreadsheet language" xml:space="preserve">
+    <value>Spreadsheet language</value>
+  </data>
+  <data name="The Android activity is unavailable." xml:space="preserve">
+    <value>The Android activity is unavailable.</value>
+  </data>
+  <data name="The file provider did not return a writable stream." xml:space="preserve">
+    <value>The file provider did not return a writable stream.</value>
+  </data>
+  <data name="The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes." xml:space="preserve">
+    <value>The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes.</value>
+  </data>
+  <data name="Traditional Chinese" xml:space="preserve">
+    <value>Traditional Chinese</value>
+  </data>
 </root>

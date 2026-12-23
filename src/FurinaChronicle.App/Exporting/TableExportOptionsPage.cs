@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.Exporting;
 
 namespace FurinaChronicle.App.Exporting;
@@ -20,7 +21,7 @@ public sealed class TableExportOptionsPage : ContentPage
         Guid? lockedAccountId)
     {
         ArgumentNullException.ThrowIfNull(accounts);
-        Title = "导出表格";
+        Title = AppLanguage.Text("Export spreadsheet");
 
         var accountLayout = new VerticalStackLayout { Spacing = 4 };
         foreach (GameAccount account in accounts)
@@ -42,21 +43,21 @@ public sealed class TableExportOptionsPage : ContentPage
 
         languagePicker = new Picker
         {
-            Title = "表格语言",
+            Title = AppLanguage.Text("Spreadsheet language"),
             ItemsSource = ExportLanguageOption.All,
             SelectedIndex = 0
         };
         formatPicker = new Picker
         {
-            Title = "表格格式",
+            Title = AppLanguage.Text("Spreadsheet format"),
             ItemsSource = TableFormatOption.All,
             SelectedIndex = 0
         };
 
-        var cancelButton = new Button { Text = "取消" };
+        var cancelButton = new Button { Text = AppLanguage.Text("Cancel") };
         cancelButton.Clicked += async (_, _) =>
             await CloseAsync(null);
-        var exportButton = new Button { Text = "导出" };
+        var exportButton = new Button { Text = AppLanguage.Text("Export") };
         exportButton.Clicked += async (_, _) =>
             await ConfirmAsync();
 
@@ -81,13 +82,13 @@ public sealed class TableExportOptionsPage : ContentPage
                 {
                     new Label
                     {
-                        Text = "导出祈愿表格",
+                        Text = AppLanguage.Text("Export gacha spreadsheet"),
                         FontSize = 24,
                         FontAttributes = FontAttributes.Bold
                     },
                     new Label
                     {
-                        Text = "同一账号的记录会连续写出，完成后才进入下一个账号。"
+                        Text = AppLanguage.Text("Records are grouped by account.")
                     },
                     new Border
                     {
@@ -99,8 +100,7 @@ public sealed class TableExportOptionsPage : ContentPage
                     new Label
                     {
                         FontSize = 12,
-                        Text = "表格包含抽卡字段、档案与账号身份、来源、" +
-                            "采集时间及导出说明；使用固定列结构。"
+                        Text = AppLanguage.Text("The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes.")
                     },
                     actions
                 }
@@ -126,9 +126,9 @@ public sealed class TableExportOptionsPage : ContentPage
         if (accountIds.Length == 0)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "请至少选择一个账号。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("Select at least one account."),
+                AppLanguage.Text("OK"));
             return;
         }
 

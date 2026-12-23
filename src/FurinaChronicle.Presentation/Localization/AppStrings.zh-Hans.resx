@@ -9858,4 +9858,88 @@ SToken：不在界面显示。</value>
   <data name="{0} · 1 record" xml:space="preserve">
     <value>{0} · 1 条</value>
   </data>
+  <data name="Account lang" xml:space="preserve">
+    <value>账号 lang</value>
+  </data>
+  <data name="CSV (.csv)" xml:space="preserve">
+    <value>CSV（.csv）</value>
+  </data>
+  <data name="Compatible" xml:space="preserve">
+    <value>兼容预设</value>
+  </data>
+  <data name="Downloads / {0}" xml:space="preserve">
+    <value>下载目录 / {0}</value>
+  </data>
+  <data name="Empty hk4e_ugc compatibility section" xml:space="preserve">
+    <value>空 hk4e_ugc 兼容节点</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Excel workbook (.xlsx)" xml:space="preserve">
+    <value>Excel 工作簿（.xlsx）</value>
+  </data>
+  <data name="Export UIGF 4.2" xml:space="preserve">
+    <value>导出 UIGF 4.2</value>
+  </data>
+  <data name="Export gacha spreadsheet" xml:space="preserve">
+    <value>导出祈愿表格</value>
+  </data>
+  <data name="Export language" xml:space="preserve">
+    <value>导出语言</value>
+  </data>
+  <data name="Export spreadsheet" xml:space="preserve">
+    <value>导出表格</value>
+  </data>
+  <data name="Hide advanced fields" xml:space="preserve">
+    <value>折叠高级字段选项</value>
+  </data>
+  <data name="Internal storage" xml:space="preserve">
+    <value>内部存储</value>
+  </data>
+  <data name="Internal storage / {0}" xml:space="preserve">
+    <value>内部存储 / {0}</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>最小预设</value>
+  </data>
+  <data name="Records are grouped by account." xml:space="preserve">
+    <value>同一账号的记录会连续写出，完成后才进入下一个账号。</value>
+  </data>
+  <data name="Required fields are always exported: uid, timezone, list, gacha_type, item_id, time, id, uigf_gacha_type." xml:space="preserve">
+    <value>必要字段始终导出：uid、timezone、list、gacha_type、item_id、time、id、uigf_gacha_type。</value>
+  </data>
+  <data name="Reset defaults" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="Select at least one account." xml:space="preserve">
+    <value>请至少选择一个账号。</value>
+  </data>
+  <data name="Select one or more accounts when exporting an archive. An account export uses the current account." xml:space="preserve">
+    <value>选择要导出的账号。档案层可以选择一个或多个账号；账号层固定为当前账号。</value>
+  </data>
+  <data name="Show advanced fields" xml:space="preserve">
+    <value>展开高级字段选项</value>
+  </data>
+  <data name="Simplified Chinese" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="Spreadsheet format" xml:space="preserve">
+    <value>表格格式</value>
+  </data>
+  <data name="Spreadsheet language" xml:space="preserve">
+    <value>表格语言</value>
+  </data>
+  <data name="The Android activity is unavailable." xml:space="preserve">
+    <value>无法获取当前 Android Activity。</value>
+  </data>
+  <data name="The file provider did not return a writable stream." xml:space="preserve">
+    <value>系统没有返回可写的文件流。</value>
+  </data>
+  <data name="The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes." xml:space="preserve">
+    <value>表格包含抽卡字段、档案与账号身份、来源、采集时间及导出说明；使用固定列结构。</value>
+  </data>
+  <data name="Traditional Chinese" xml:space="preserve">
+    <value>繁體中文</value>
+  </data>
 </root>

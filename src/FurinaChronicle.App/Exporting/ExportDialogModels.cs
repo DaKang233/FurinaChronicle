@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.Exporting;
 
 namespace FurinaChronicle.App.Exporting;
@@ -19,11 +20,11 @@ internal sealed record ExportLanguageOption(
 {
     public override string ToString() => DisplayName;
 
-    public static ExportLanguageOption[] All { get; } =
+    public static ExportLanguageOption[] All =>
     [
-        new("简体中文", GachaExportLanguages.SimplifiedChinese),
-        new("繁體中文", GachaExportLanguages.TraditionalChinese),
-        new("English", GachaExportLanguages.English)
+        new(AppLanguage.Text("Simplified Chinese"), GachaExportLanguages.SimplifiedChinese),
+        new(AppLanguage.Text("Traditional Chinese"), GachaExportLanguages.TraditionalChinese),
+        new(AppLanguage.Text("English"), GachaExportLanguages.English)
     ];
 }
 
@@ -33,9 +34,9 @@ internal sealed record TableFormatOption(
 {
     public override string ToString() => DisplayName;
 
-    public static TableFormatOption[] All { get; } =
+    public static TableFormatOption[] All =>
     [
-        new("Excel 工作簿（.xlsx）", GachaTableFormat.Xlsx),
-        new("CSV（.csv）", GachaTableFormat.Csv)
+        new(AppLanguage.Text("Excel workbook (.xlsx)"), GachaTableFormat.Xlsx),
+        new(AppLanguage.Text("CSV (.csv)"), GachaTableFormat.Csv)
     ];
 }
