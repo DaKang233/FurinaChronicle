@@ -19,6 +19,7 @@ public sealed record ChronicleCard
     public ChronicleDomain Domain { get; init; }
     public string Subtitle { get; init; } = "";
     private bool HasPeriod { get; init; }
+    private IReadOnlyDictionary<string, string>? AvatarNames { get; init; }
     public string? AchievementSeriesIcon { get; init; }
     public ChallengeMode? Mode { get; init; }
     public int? Difficulty { get; init; }
@@ -61,6 +62,7 @@ public sealed record ChronicleCard
                 Domain = entry.Domain,
                 Subtitle = subtitle,
                 HasPeriod = challenge.PeriodStart.HasValue || challenge.PeriodEnd.HasValue,
+                AvatarNames = challenge.AvatarNames,
                 Mode = challenge.Mode,
             };
             return challenge.Mode switch
@@ -143,8 +145,8 @@ public sealed record ChronicleCard
             if (rows.Count > 0) rankings.Add(Metric(label, rows[0], true));
         }
 
-        static ChronicleMetric Metric(string label, SpiralAbyssRankEntry row, bool side) =>
-            new(label, Number(row.Value), new ChallengePortrait($"角色 {row.AvatarId}",
+        ChronicleMetric Metric(string label, SpiralAbyssRankEntry row, bool side) =>
+            new(label, Number(row.Value), new ChallengePortrait(AvatarLabel(row.AvatarId),
                 ChallengeArtworkUri.Parse(row.IconUrl), row.Rarity, true) { IsSidePortrait = side });
     }
 
@@ -192,8 +194,10 @@ public sealed record ChronicleCard
         };
     }
 
-    private static ChallengePortrait Portrait(ChallengeParticipant participant) =>
-        new(participant.Name ?? $"角色 {participant.Id}", ChallengeArtworkUri.Parse(participant.IconUrl),
+    private string AvatarLabel(string id) => AvatarNames?.GetValueOrDefault(id) ?? $"角色 {id}";
+
+    private ChallengePortrait Portrait(ChallengeParticipant participant) =>
+        new(participant.Name ?? AvatarLabel(participant.Id), ChallengeArtworkUri.Parse(participant.IconUrl),
             participant.Rarity, true) { IsSidePortrait = true };
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);

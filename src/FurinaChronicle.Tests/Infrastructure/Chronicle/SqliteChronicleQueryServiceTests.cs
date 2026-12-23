@@ -76,8 +76,12 @@ public sealed class SqliteChronicleQueryServiceTests
         await using var context = SqliteRepositoryTestContext.Create();
         (_, GameAccount account) = await Parents(context);
         var provenance = new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: Time(41)));
+        var abyss = CompletedAbyssFixture.Create(account.Id, "901", Time(40), provenance);
         ChallengeObservation[] challenges = [
-            CompletedAbyssFixture.Create(account.Id, "901", Time(40), provenance),
+            new(abyss.ObservationId, account.Id, abyss.Mode, abyss.SeasonId, abyss.PeriodStart, abyss.PeriodEnd,
+                abyss.Completeness, abyss.SpiralAbyssFloors, provenance,
+                spiralAbyssStatistics: new(6, 6, "12-3", 33, damageRank: [new("10000089", 405589, null, 5)],
+                    isJustSkippedFloor: false, skippedFloor: "10-3")),
             CompleteChallengeFixture.Observation(ChallengeMode.ImaginariumTheater, account.Id, "37", provenance),
             CompleteChallengeFixture.Observation(ChallengeMode.StygianOnslaught, account.Id, "5269007", provenance),
         ];
@@ -107,6 +111,7 @@ public sealed class SqliteChronicleQueryServiceTests
                 .ToDictionary(item => item.Title, item => item.Card);
             Assert.All(cards.Values, card => Assert.StartsWith("统计周期", card.Subtitle));
             Assert.Contains(cards["深境螺旋·最深抵达12-3"].Metrics, row => row.IsStar && row.Value == "33");
+            Assert.Equal("芙宁娜", Assert.Single(cards["深境螺旋·最深抵达12-3"].Rankings).Portrait?.Label);
             Assert.Contains(cards["幻想真境剧诗·第1幕"].Metrics, row => row.IsStar && row.Value == "1");
             Assert.Equal(["50s", "60s", "70s"], cards["幽境危战·绝境·180s"].Groups.Select(group => group.Value));
         }

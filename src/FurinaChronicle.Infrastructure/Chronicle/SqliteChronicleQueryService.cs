@@ -175,8 +175,8 @@ public sealed class SqliteChronicleQueryService(
                     accountId, gacha, manual, effectiveCatalog,
                     new ChronicleProjectionEvidence()));
                 entries.AddRange(new InventoryChronicleContributor().Project(accountId, itemObservations));
-                await CompleteItemLabelsAsync(entries, firstIndex, itemObservations, effectiveCatalog, cancellationToken);
                 entries.AddRange(new ChallengeChronicleContributor().Project(accountId, challengeObservations));
+                await CompleteItemLabelsAsync(entries, firstIndex, itemObservations, effectiveCatalog, cancellationToken);
                 entries.AddRange(await ReadAchievementsAsync(accountId, cancellationToken));
                 if (entries.Count > MaximumProjectedEntriesPerScope)
                 {
@@ -373,16 +373,27 @@ public sealed class SqliteChronicleQueryService(
         for (int index = firstIndex; index < entries.Count; index++)
         {
             ChronicleEntry entry = entries[index];
+            if (entry.Challenge is { } challenge)
+            {
+                var avatars = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (string avatarId in challenge.RankedAvatarIds().Distinct(StringComparer.Ordinal))
+                {
+                    if (Name(avatarId) is { Length: > 0 } label) avatars.Add(avatarId, label);
+                }
+                if (avatars.Count > 0)
+                    entries[index] = entry with { Challenge = challenge with { AvatarNames = avatars } };
+                continue;
+            }
             if (entry.ItemId is not { } id) continue;
-            var descriptor = catalog.Find(id);
-            equipment.TryGetValue(id, out var item);
-            string? name = descriptor?.Name ?? names.GetValueOrDefault(id)?.GetValueOrDefault("chs")
-                ?? item.Name ?? entry.ItemName;
-            string? icon = ChallengeArtworkUri.Parse(descriptor?.IconUrl)?.AbsoluteUri
-                ?? ChallengeArtworkUri.Parse(item.Icon)?.AbsoluteUri;
+            string? name = Name(id) ?? entry.ItemName;
+            string? icon = ChallengeArtworkUri.Parse(catalog.Find(id)?.IconUrl)?.AbsoluteUri
+                ?? ChallengeArtworkUri.Parse(equipment.GetValueOrDefault(id).Icon)?.AbsoluteUri;
             if (entry.ItemName != name || entry.ItemIconUrl != icon)
                 entries[index] = entry with { ItemName = name, ItemIconUrl = icon };
         }
+
+        string? Name(string id) => catalog.Find(id)?.Name ?? names.GetValueOrDefault(id)?.GetValueOrDefault("chs")
+            ?? equipment.GetValueOrDefault(id).Name;
     }
 
     private async Task<IReadOnlyList<ChronicleEntry>> ReadAchievementsAsync(
