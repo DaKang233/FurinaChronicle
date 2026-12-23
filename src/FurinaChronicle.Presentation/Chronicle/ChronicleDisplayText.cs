@@ -5,7 +5,6 @@ using System.Globalization;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
-using FurinaChronicle.Services.Chronicle;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
@@ -23,25 +22,6 @@ public static class ChronicleKeyCatalog
     public const string InventoryObservationTitle = "chronicle.inventory.observation";
     public const string InventoryStateChangeTitle = "chronicle.inventory.state-change";
     public const string AchievementUnlockedTitle = "chronicle.achievement.unlocked";
-
-    public const string ItemIdUnknownReason = "chronicle.evidence.item-id-unknown";
-    public const string OrderUnknownReason = "chronicle.evidence.order-unknown";
-    public const string AcquisitionOrderAmbiguousReason =
-        "chronicle.evidence.acquisition-order-ambiguous";
-    public const string DeclaredCompleteOrderReason =
-        "chronicle.evidence.declared-complete-order";
-    public const string LocalRecordOrderReason =
-        "chronicle.evidence.local-record-order";
-    public const string SavedObservationReason =
-        "chronicle.evidence.saved-observation";
-    public const string SpiralAbyssCompletionReason =
-        ChronicleVersions.SpiralAbyssCompletionRule;
-    public const string CompleteAdjacentObservationsReason =
-        "chronicle.evidence.complete-adjacent-observations";
-    public const string CoveredAdjacentFieldsReason =
-        "chronicle.evidence.covered-adjacent-fields";
-    public const string ImportantAchievementCatalogReason =
-        "chronicle.evidence.important-achievement-catalog";
 
     public const string FirstAcquisitionMilestone = "first-acquisition";
     public const string LocalFirstRecordMilestone = "local-first-record";
@@ -62,21 +42,6 @@ public static class ChronicleKeyCatalog
             AchievementUnlockedTitle,
         };
 
-    private static readonly HashSet<string> EvidenceReasonKeys =
-        new(StringComparer.Ordinal)
-        {
-            ItemIdUnknownReason,
-            OrderUnknownReason,
-            AcquisitionOrderAmbiguousReason,
-            DeclaredCompleteOrderReason,
-            LocalRecordOrderReason,
-            SavedObservationReason,
-            SpiralAbyssCompletionReason,
-            CompleteAdjacentObservationsReason,
-            CoveredAdjacentFieldsReason,
-            ImportantAchievementCatalogReason,
-        };
-
     private static readonly HashSet<string> MilestoneKeys =
         new(StringComparer.Ordinal)
         {
@@ -90,16 +55,10 @@ public static class ChronicleKeyCatalog
 
     public static IReadOnlyCollection<string> KnownTitleKeys => TitleKeys;
 
-    public static IReadOnlyCollection<string> KnownEvidenceReasonKeys =>
-        EvidenceReasonKeys;
-
     public static IReadOnlyCollection<string> KnownMilestoneKeys => MilestoneKeys;
 
     public static bool IsKnownTitleKey(string? key) =>
         key is not null && TitleKeys.Contains(key);
-
-    public static bool IsKnownEvidenceReasonKey(string? key) =>
-        key is not null && EvidenceReasonKeys.Contains(key);
 
     public static bool IsKnownMilestoneKey(string? key) =>
         key is not null && MilestoneKeys.Contains(key);
@@ -252,50 +211,6 @@ public static class ChronicleDisplayText
         _ => null,
     };
 
-    public static string EvidenceReason(string? reasonKey) => reasonKey switch
-    {
-        ChronicleKeyCatalog.ItemIdUnknownReason =>
-            "条目缺少稳定物品编号，无法判断获取序号。",
-        ChronicleKeyCatalog.OrderUnknownReason =>
-            "当前档案记录不足以确认获取序号。",
-        ChronicleKeyCatalog.AcquisitionOrderAmbiguousReason =>
-            "同一物品的获取顺序无法从本地记录唯一确认。",
-        ChronicleKeyCatalog.DeclaredCompleteOrderReason =>
-            "获取序号依据声明完整的抽卡历史计算。",
-        ChronicleKeyCatalog.LocalRecordOrderReason =>
-            "获取序号只依据当前档案的本地记录。",
-        ChronicleKeyCatalog.SavedObservationReason =>
-            "依据本地已保存的领域观察。",
-        ChronicleKeyCatalog.SpiralAbyssCompletionReason =>
-            "依据深境螺旋第 12 层第 3 间完成证据。",
-        ChronicleKeyCatalog.CompleteAdjacentObservationsReason =>
-            "两次相邻观察都完整，差异按覆盖字段比较。",
-        ChronicleKeyCatalog.CoveredAdjacentFieldsReason =>
-            "仅在两次观察共同覆盖的字段中发现差异。",
-        ChronicleKeyCatalog.ImportantAchievementCatalogReason =>
-            "依据版本化的重要成就目录。",
-        null or "" => "未提供依据说明。",
-        _ => "依据说明不可用（未知依据类型）。",
-    };
-
-    public static string EvidenceStatus(ChronicleEvidenceStatus status) => status switch
-    {
-        ChronicleEvidenceStatus.Known => "依据明确",
-        ChronicleEvidenceStatus.Ambiguous => "依据不确定",
-        ChronicleEvidenceStatus.Unknown => "依据未知",
-        _ => "依据未知",
-    };
-
-    public static string EvidenceScope(ChronicleEvidenceScope scope) => scope switch
-    {
-        ChronicleEvidenceScope.LocalArchiveRecords => "本地档案记录",
-        ChronicleEvidenceScope.LocalGachaRecords => "本地抽卡记录",
-        ChronicleEvidenceScope.DeclaredCompleteHistory => "声明完整的历史",
-        ChronicleEvidenceScope.AccountHistory => "账号历史",
-        ChronicleEvidenceScope.Unknown => "未知范围",
-        _ => "未知范围",
-    };
-
     public static string Origin(DataOrigin origin) => origin switch
     {
         DataOrigin.OfficialApi => "官方 API",
@@ -307,24 +222,6 @@ public static class ChronicleDisplayText
         DataOrigin.Derived => "派生结果",
         DataOrigin.Unknown => "未知来源",
         _ => "未知来源",
-    };
-
-    public static string Confidence(DataConfidence confidence) => confidence switch
-    {
-        DataConfidence.Low => "低",
-        DataConfidence.Medium => "中",
-        DataConfidence.High => "高",
-        DataConfidence.Confirmed => "已确认",
-        DataConfidence.Unknown => "未知",
-        _ => "未知",
-    };
-
-    public static string Completeness(DataCompleteness completeness) => completeness switch
-    {
-        DataCompleteness.Partial => "部分",
-        DataCompleteness.Complete => "完整",
-        DataCompleteness.Unknown => "未知",
-        _ => "未知",
     };
 
     public static string Importance(ChronicleImportance importance) => importance switch

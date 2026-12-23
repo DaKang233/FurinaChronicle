@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using FurinaChronicle.Core.Records;
 
 namespace FurinaChronicle.Services.Ai;
 
@@ -154,7 +155,39 @@ public sealed class PreparedAiContext(AiContextPacket packet, IReadOnlyList<AiLo
     public bool IncludesUids => Packet.IdentityMode == "archive_uid_with_confirmation";
     public string Json => JsonSerializer.Serialize(Packet, AiJson.Options);
     public AiContextState Snapshot() => new(Packet, Evidence, PrivateIdentifiers, uidAliases ?? new Dictionary<string,string>());
-    public static PreparedAiContext Restore(AiContextState state) => new(state.Packet, state.Evidence, state.PrivateIdentifiers, state.UidAliases);
+    public static PreparedAiContext Restore(AiContextState state)
+    {
+        var packet = state.Packet with
+        {
+            Evidence = state.Packet.Evidence.Select(WithoutLegacyChronicleConfidence).ToArray(),
+        };
+        var localEvidence = state.Evidence
+            .Select(item => item with { Fact = WithoutLegacyChronicleConfidence(item.Fact) })
+            .ToArray();
+        return new(packet, localEvidence, state.PrivateIdentifiers, state.UidAliases);
+    }
+
+    private static AiEvidenceFact WithoutLegacyChronicleConfidence(AiEvidenceFact fact)
+    {
+        // Earlier app versions inserted this sentence into generated Chronicle facts.
+        const string marker = "。可信度 ";
+        if (fact.Dataset != "chronicle" ||
+            !fact.Description.StartsWith("派生历程节点：", StringComparison.Ordinal))
+            return fact;
+
+        int markerIndex = fact.Description.IndexOf(marker, StringComparison.Ordinal);
+        if (markerIndex < 0)
+            return fact;
+
+        int valueStart = markerIndex + marker.Length;
+        int valueEnd = fact.Description.IndexOf('。', valueStart);
+        if (valueEnd < 0 ||
+            !Enum.TryParse(fact.Description.AsSpan(valueStart, valueEnd - valueStart), out DataConfidence legacyRating) ||
+            !Enum.IsDefined(legacyRating))
+            return fact;
+
+        return fact with { Description = fact.Description.Remove(markerIndex + 1, valueEnd - markerIndex) };
+    }
 }
 public static class AiJson
 {

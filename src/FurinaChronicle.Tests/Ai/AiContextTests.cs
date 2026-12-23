@@ -19,6 +19,7 @@ using FurinaChronicle.Services.Gacha.Abstractions;
 using FurinaChronicle.Services.Gacha.Analytics;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Tests.Presentation;
 
 namespace FurinaChronicle.Tests.Ai;
 
@@ -122,10 +123,69 @@ public sealed class AiContextTests
         Assert.Contains(context.Packet.Coverage, note => note.Contains("示例", StringComparison.Ordinal));
         Assert.Equal(context.Evidence.Select(e => e.Fact), context.Packet.Evidence);
     }
-    private static BuildAiContext Builder(SqliteRepositoryTestContext db)
+
+    [Fact]
+    public async Task ChronicleContextKeepsEvidenceScopeAndDistinguishesMissingEvidenceFromAmbiguousOrder()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var (archive, first, _, _) = await Seed(db);
+        var time = ChronicleTestEntries.WithObservation(
+            new(2026, 11, 10, 0, 0, 0, TimeSpan.Zero),
+            new(2026, 11, 11, 0, 0, 0, TimeSpan.Zero));
+        var missing = ChronicleTestEntries.Create(
+            time: time, accountId: first.Id, seed: "PRIVATE_MISSING",
+            baseOrigin: DataOrigin.OfficialApi, confidence: DataConfidence.High,
+            evidence: ChronicleEvidence.Unknown(ChronicleEvidenceText.OrderUnknown, "PRIVATE_INPUT"));
+        var ambiguous = ChronicleTestEntries.Create(
+            time: time, accountId: first.Id, seed: "PRIVATE_AMBIGUOUS",
+            baseOrigin: DataOrigin.OfficialApi, confidence: DataConfidence.High,
+            evidence: new(ChronicleEvidenceStatus.Ambiguous, ChronicleEvidenceScope.LocalGachaRecords,
+                ChronicleEvidenceText.AcquisitionOrderAmbiguous, ["PRIVATE_INPUT"]));
+        var result = await Builder(db, [missing, ambiguous]).ExecuteAsync(
+            new(archive.Id, first.Id, Datasets: AiDatasets.Chronicle));
+
+        Assert.Collection(result.Packet.Evidence,
+            fact => Assert.Contains("记录不足以确认获取序号", fact.Coverage, StringComparison.Ordinal),
+            fact =>
+            {
+                Assert.Contains("本地抽卡记录", fact.Coverage, StringComparison.Ordinal);
+                Assert.Contains("无法从本地记录唯一确认", fact.Coverage, StringComparison.Ordinal);
+            });
+        Assert.All(result.Packet.Evidence, fact =>
+        {
+            Assert.Equal(nameof(DataOrigin.OfficialApi), fact.Origin);
+            Assert.Equal("2026-11-10", fact.OccurredDate);
+            Assert.Equal("2026-11-11", fact.ObservedDate);
+        });
+        Assert.Equal(new[] { "PRIVATE_MISSING", "PRIVATE_AMBIGUOUS" }, result.Evidence.Select(fact => fact.EntityId));
+        foreach (string hidden in new[] { "可信度", nameof(DataConfidence.High), "PRIVATE_", "chronicle.evidence" })
+            Assert.DoesNotContain(hidden, result.Json, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Unknown")]
+    [InlineData("High")]
+    public void RestoredChronicleContextDropsOnlyTheGeneratedLegacyRating(string rating)
+    {
+        var fact = new AiEvidenceFact("E001", "账号 01", "chronicle", "2026-11-10", null, null,
+            "OfficialApi", "本地记录", $"派生历程节点：Gacha/GachaAcquisition，合成物品。可信度 {rating}。本地相邻抽取数 25。");
+        var packet = new AiContextPacket("genshin", "session_aliases_only", null, null, ["账号 01"], [], [], [fact]);
+        var source = new AiLocalEvidence(fact, Guid.NewGuid(), "gacha-record", "local-id");
+        var state = new AiContextState(packet, [source], [], new Dictionary<string, string>());
+
+        PreparedAiContext restored = PreparedAiContext.Restore(state);
+
+        const string expected = "派生历程节点：Gacha/GachaAcquisition，合成物品。本地相邻抽取数 25。";
+        Assert.Equal(expected, Assert.Single(restored.Packet.Evidence).Description);
+        Assert.Equal(expected, Assert.Single(restored.Evidence).Fact.Description);
+        Assert.Equal("local-id", restored.Evidence[0].EntityId);
+        Assert.Contains("可信度", state.Packet.Evidence[0].Description, StringComparison.Ordinal);
+    }
+
+    private static BuildAiContext Builder(SqliteRepositoryTestContext db, IReadOnlyList<ChronicleEntry>? entries = null)
     {
         var metadata = new Names();
-        return new(db.Archives, db.Accounts, db.Gacha, new BuildGachaAnalytics(db.Gacha, metadata), db.AtomicGacha, metadata, new Chronicle());
+        return new(db.Archives, db.Accounts, db.Gacha, new BuildGachaAnalytics(db.Gacha, metadata), db.AtomicGacha, metadata, new Chronicle(entries ?? []));
     }
     private static async Task<(PlayerArchive, GameAccount, GameAccount, GameAccount)> Seed(SqliteRepositoryTestContext db)
     {
@@ -157,9 +217,9 @@ public sealed class AiContextTests
         public ValueTask<GachaItemMetadata?> FindByIdAsync(GachaGame game, string itemId, CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<GachaItemMetadata?>(new(game, itemId, "合成公共物品", itemId.StartsWith("100", StringComparison.Ordinal) ? "角色" : "武器", itemId == "11301" ? 3 : itemId == "10000087" ? 4 : 5));
     }
-    private sealed class Chronicle : IChronicleQueryService
+    private sealed class Chronicle(IReadOnlyList<ChronicleEntry> entries) : IChronicleQueryService
     {
-        public Task<ChroniclePage> QueryAsync(ChronicleQuery query, CancellationToken cancellationToken = default) => Task.FromResult(new ChroniclePage([], null, "synthetic"));
+        public Task<ChroniclePage> QueryAsync(ChronicleQuery query, CancellationToken cancellationToken = default) => Task.FromResult(new ChroniclePage(entries, null, "synthetic"));
         public Task RebuildAsync(ChronicleScope scope, IChronicleItemCatalogSnapshot itemCatalog, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task ClearCacheAsync(ChronicleScope scope, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task ExportMarkdownAsync(ChronicleQuery query, TextWriter destination, CancellationToken cancellationToken = default) => Task.CompletedTask;

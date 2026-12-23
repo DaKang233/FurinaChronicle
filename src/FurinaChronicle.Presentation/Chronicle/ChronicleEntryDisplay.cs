@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Chronicle;
-using FurinaChronicle.Core.Records;
+using FurinaChronicle.Services.Chronicle;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
 /// <summary>
 /// Platform-independent display projection of one Chronicle entry. It keeps
-/// time basis, provenance, evidence and completeness separate so a host can
+/// time basis, provenance and evidence separate so a host can
 /// render them as distinct labels instead of collapsing them into one date.
 /// </summary>
 public sealed record ChronicleEntryDisplay
@@ -26,10 +26,6 @@ public sealed record ChronicleEntryDisplay
     public required string SourceText { get; init; }
 
     public string? AnnotationText { get; init; }
-
-    public string? CompletenessText { get; init; }
-
-    public string? ConfidenceText { get; init; }
 
     public required string EvidenceText { get; init; }
 
@@ -75,8 +71,6 @@ public sealed record ChronicleEntryDisplay
             AccountText,
             SourceText,
             AnnotationText,
-            CompletenessText,
-            ConfidenceText,
             EvidenceText,
             EvidenceScopeText,
             PityText,
@@ -98,6 +92,7 @@ public sealed record ChronicleEntryDisplay
         ChronicleDisplayContext effective = context ?? ChronicleDisplayContext.Empty;
         string? itemName = effective.ResolveItemName(entry);
         var time = ChronicleTimeDisplay.From(entry.Time, effective.DisplayTimeZone);
+        string? evidenceScope = ChronicleEvidenceText.DescribeScope(entry.Evidence.Scope);
         return new ChronicleEntryDisplay
         {
             EntryId = entry.EntryId.Value,
@@ -109,16 +104,8 @@ public sealed record ChronicleEntryDisplay
             AnnotationText = entry.AnnotationOrigin == entry.BaseOrigin
                 ? null
                 : $"派生注释：{ChronicleDisplayText.Origin(entry.AnnotationOrigin)}",
-            CompletenessText = entry.Completeness == DataCompleteness.Unknown
-                ? null
-                : $"完整度：{ChronicleDisplayText.Completeness(entry.Completeness)}（按所属领域声明范围）",
-            ConfidenceText = entry.Confidence == DataConfidence.Unknown
-                ? null
-                : $"可信度：{ChronicleDisplayText.Confidence(entry.Confidence)}",
-            EvidenceText = $"依据：{ChronicleDisplayText.EvidenceReason(entry.Evidence.ReasonKey)}",
-            EvidenceScopeText = entry.Evidence.Scope == ChronicleEvidenceScope.Unknown
-                ? null
-                : $"依据范围：{ChronicleDisplayText.EvidenceScope(entry.Evidence.Scope)}",
+            EvidenceText = $"依据：{ChronicleEvidenceText.DescribeReason(entry.Evidence.ReasonKey)}",
+            EvidenceScopeText = evidenceScope is null ? null : $"依据范围：{evidenceScope}",
             PityText = Pity(entry),
             MilestoneText = ChronicleDisplayText.Milestone(entry.Milestone),
             ItemText = itemName,

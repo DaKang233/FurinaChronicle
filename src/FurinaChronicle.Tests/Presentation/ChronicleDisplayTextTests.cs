@@ -48,10 +48,7 @@ public sealed class ChronicleDisplayTextTests
                     ChronicleKeyCatalog.IsKnownMilestoneKey(entry.Milestone),
                     $"Unmapped milestone: {entry.Milestone}");
             }
-            Assert.True(
-                ChronicleKeyCatalog.IsKnownEvidenceReasonKey(
-                    entry.Evidence.ReasonKey),
-                $"Unmapped evidence reason: {entry.Evidence.ReasonKey}");
+            Assert.Contains(entry.Evidence.ReasonKey, ChronicleEvidenceText.KnownReasonKeys);
         }
 
         var context = new ChronicleDisplayContext
@@ -276,8 +273,6 @@ public sealed class ChronicleDisplayTextTests
     public void UnknownEnums_RenderAsUnknownInsteadOfRawNames()
     {
         Assert.Equal("未知来源", ChronicleDisplayText.Origin((DataOrigin)99));
-        Assert.Equal("未知", ChronicleDisplayText.Confidence((DataConfidence)99));
-        Assert.Equal("未知", ChronicleDisplayText.Completeness((DataCompleteness)99));
         Assert.Equal("未知领域", ChronicleDisplayText.Domain((ChronicleDomain)99));
         Assert.Equal("未知", ChronicleDisplayText.EntryKind((ChronicleEntryKind)99));
         Assert.Equal("未知时间线", ChronicleDisplayText.Timeline((ChronicleTimeline)99));
@@ -288,9 +283,9 @@ public sealed class ChronicleDisplayTextTests
     [Fact]
     public void EveryKnownEvidenceReason_MapsToSpecificWording()
     {
-        foreach (string key in ChronicleKeyCatalog.KnownEvidenceReasonKeys)
+        foreach (string key in ChronicleEvidenceText.KnownReasonKeys)
         {
-            string text = ChronicleDisplayText.EvidenceReason(key);
+            string text = ChronicleEvidenceText.DescribeReason(key);
             Assert.False(string.IsNullOrWhiteSpace(text));
             Assert.DoesNotContain("不可用", text, StringComparison.Ordinal);
         }

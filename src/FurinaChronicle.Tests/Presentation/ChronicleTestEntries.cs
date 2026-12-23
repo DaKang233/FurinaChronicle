@@ -89,7 +89,7 @@ internal static class ChronicleTestEntries
             observed.AddMinutes(1));
 
     public static ChronicleEvidence KnownEvidence(
-        string reason = ChronicleKeyCatalog.SavedObservationReason) => new(
+        string reason = ChronicleEvidenceText.SavedObservation) => new(
         ChronicleEvidenceStatus.Known,
         ChronicleEvidenceScope.LocalArchiveRecords,
         reason,

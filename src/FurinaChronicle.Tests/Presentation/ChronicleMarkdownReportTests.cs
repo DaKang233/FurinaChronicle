@@ -2,12 +2,37 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Chronicle;
+using FurinaChronicle.Core.Records;
 using FurinaChronicle.Presentation.Chronicle;
 
 namespace FurinaChronicle.Tests.Presentation;
 
 public sealed class ChronicleMarkdownReportTests
 {
+    [Theory]
+    [InlineData(DataConfidence.Unknown)]
+    [InlineData(DataConfidence.High)]
+    [InlineData(DataConfidence.Confirmed)]
+    public void DetailsAndMarkdownKeepEvidenceWithoutPublishingLegacyRatings(DataConfidence confidence)
+    {
+        ChronicleEntry entry = ChronicleTestEntries.Create(
+            baseOrigin: DataOrigin.OfficialApi,
+            confidence: confidence,
+            completeness: DataCompleteness.Partial);
+        ChronicleEntryDisplay display = ChronicleEntryDisplay.FromEntry(entry);
+        string markdown = ChronicleMarkdownReport.Write([display]);
+
+        Assert.Equal(confidence, entry.Confidence);
+        foreach (string output in new[] { display.DetailsText, markdown })
+        {
+            Assert.DoesNotContain("可信度", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("完整度", output, StringComparison.Ordinal);
+            Assert.Contains("官方 API", output, StringComparison.Ordinal);
+            Assert.Contains("本地档案记录", output, StringComparison.Ordinal);
+            Assert.Contains("依据本地已保存的领域观察", output, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void Write_GroupsByMonthInDescendingOrderAndMarksUndated()
     {

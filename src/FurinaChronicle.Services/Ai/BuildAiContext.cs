@@ -170,13 +170,18 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
                 {
                     var kind = entry.Domain == ChronicleDomain.Inventory ? InventoryItemKind.Weapon : InventoryItemKind.Character;
                     string name = entry.ItemId is null ? "" : await Name(kind, entry.ItemId);
-                    string description = $"派生历程节点：{entry.Domain}/{entry.Kind}，{name}。可信度 {entry.Confidence}。" +
+                    string description = $"派生历程节点：{entry.Domain}/{entry.Kind}，{name}。" +
                         (entry.LocalRecordedPulls is int pulls ? $"本地相邻抽取数 {pulls}（非完整保底承诺）。" : "") +
                         (entry.ExactPity is int pity ? $"已证明的精确保底抽数 {pity}。" : "");
+                    string reason = ChronicleEvidenceText.DescribeReason(entry.Evidence.ReasonKey);
+                    string? evidenceScope = ChronicleEvidenceText.DescribeScope(entry.Evidence.Scope);
+                    string evidenceCoverage = evidenceScope is null ? reason : $"依据范围为{evidenceScope}。{reason}";
                     var provenance = new RecordProvenance(entry.BaseOrigin,
                         new RecordTimestamps(ObservedAt: entry.Time.ObservedAt, FetchedAt: entry.Time.FetchedAt));
                     Add(alias, "chronicle", description, account.Id, entry.SourceEntityType, entry.SourceEntityId,
-                        entry.Time.Occurred?.Kind == OccurrenceTimeKind.Instant ? entry.Time.Occurred.Start : null, provenance, $"派生节点 {entry.Completeness}；发生时间类型 {entry.Time.Occurred?.Kind}、精度 {entry.Time.Occurred?.Precision}、范围 {Day(entry.Time.Occurred?.Start) ?? "未知"} ～ {Day(entry.Time.Occurred?.End) ?? "不适用"}；以基础记录为准");
+                        entry.Time.Occurred?.Kind == OccurrenceTimeKind.Instant ? entry.Time.Occurred.Start : null,
+                        provenance,
+                        $"{evidenceCoverage} 发生时间类型 {entry.Time.Occurred?.Kind}、精度 {entry.Time.Occurred?.Precision}、范围 {Day(entry.Time.Occurred?.Start) ?? "未知"} ～ {Day(entry.Time.Occurred?.End) ?? "不适用"}。以基础记录为准。");
                 }
                 notes.Add($"{alias}：主时间线仅选当前规则可见的节点，未发送全部领域事实；{(page.NextCursor is null ? "已到本页末" : "还有未发送的后续节点")}。");
             }
