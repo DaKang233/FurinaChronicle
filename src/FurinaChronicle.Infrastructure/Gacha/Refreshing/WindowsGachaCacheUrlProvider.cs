@@ -66,8 +66,7 @@ public sealed class WindowsGachaCacheUrlProvider : IWindowsGachaCacheUrlProvider
         string? url = FindLastUrl(bytes, system);
         if (url is null)
         {
-            throw new InvalidDataException(
-                "No gacha URL was found in the Genshin web cache.");
+            throw new GachaCacheLinkNotFoundException();
         }
 
         return GachaRefreshUrl.Parse(url);

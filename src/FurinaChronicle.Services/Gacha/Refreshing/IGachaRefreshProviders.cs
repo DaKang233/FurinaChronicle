@@ -26,6 +26,9 @@ public interface IWindowsGachaCacheUrlProvider
         GachaSystem system = GachaSystem.Prayer);
 }
 
+public sealed class GachaCacheLinkNotFoundException()
+    : IOException("No gacha URL was found in the Genshin web cache.");
+
 public interface IGachaLogClient
 {
     Task<GachaRemotePage> GetPageAsync(

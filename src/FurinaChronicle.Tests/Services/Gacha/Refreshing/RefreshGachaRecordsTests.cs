@@ -130,6 +130,176 @@ public sealed class RefreshGachaRecordsTests
         Assert.NotNull(batchIds[0]);
     }
 
+    [Theory]
+    [InlineData("repeat-page", "descending ID")]
+    [InlineData("repeat-pool", "Duplicate Gacha record")]
+    [InlineData("pool-mismatch", "requested pool")]
+    [InlineData("wrong-uid", "does not match the target")]
+    [InlineData("cursor-mismatch", "Invalid Gacha page cursor")]
+    [InlineData("empty-wrong-region", "expected server region")]
+    [InlineData("complete", null)]
+    public async Task ExecuteAsync_ValidatesAllPoolsAndPagesBeforeCommitting(string scenario, string? error)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        PlayerArchive archive = SqliteRepositoryTestContext.CreateArchive();
+        GameAccount account = SqliteRepositoryTestContext.CreateAccount(
+            archive.Id, uid: GameAccount.Uid, region: GameAccount.ServerRegion);
+        await context.Archives.AddAsync(archive);
+        await context.Accounts.AddAsync(account);
+        var client = new StubGachaLogClient();
+        var service = CreateSqliteService(context, client);
+        var request = new GachaRefreshRequest(
+            account, GachaRefreshSource.ManualUrl, GachaImportMode.Full, ManualUrl: ValidUrl.AbsoluteUri);
+
+        client.Add("301", null, Page(Remote("102") with { ItemName = "原记录" }));
+        await service.ExecuteAsync(request);
+        var previous = Assert.Single(await context.Gacha.GetRecentAsync(account.Id, 10));
+
+        client.Add("301", null, new GachaRemotePage(
+            [Remote("103") with { GachaType = "400" }, Remote("102")],
+            scenario == "cursor-mismatch" ? "103" : "102"));
+        client.Add("301", "102", Page(Remote(scenario == "repeat-page" ? "102" : "101")));
+        client.Add("302", null, Page(Remote(scenario == "repeat-pool" ? "101" : "105") with
+        {
+            GachaType = scenario == "pool-mismatch" ? "301" : "302",
+            Uid = scenario == "wrong-uid" ? "223456789" : GameAccount.Uid
+        }));
+        client.Add("200", null, Page() with
+        {
+            ReportedRegion = scenario == "empty-wrong-region"
+                ? GameServerRegion.ChinaBilibili
+                : GameServerRegion.ChinaOfficial
+        });
+
+        if (error is not null)
+        {
+            var failure = await Assert.ThrowsAsync<InvalidDataException>(() => service.ExecuteAsync(request));
+            Assert.Contains(error, failure.Message);
+            Assert.Equal(previous, Assert.Single(await context.Gacha.GetRecentAsync(account.Id, 10)));
+            Assert.Single(await context.AtomicGacha.GetHistoryAsync(archive.Id, 10));
+            return;
+        }
+
+        GachaRefreshResult result = await service.ExecuteAsync(request);
+        Assert.Equal(3, result.InsertedCount);
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.Equal(6, result.PageCount);
+        var stored = await context.Gacha.GetRecentAsync(account.Id, 10);
+        Assert.Equal(4, stored.Count);
+        Assert.Contains(stored, item =>
+            item.ExternalRecordId == "103" && item.GachaType == "400" && item.UigfGachaType == "301");
+        Assert.Single(stored.Select(item => item.Provenance.AcquisitionBatchId).Distinct());
+        Assert.Equal(2, (await context.AtomicGacha.GetHistoryAsync(archive.Id, 10)).Count);
+    }
+
+    [Theory]
+    [InlineData("400", "301", true)]
+    [InlineData("301", "302", false)]
+    public async Task ExecuteAsync_LocalOverlapMustMatchCanonicalPool(
+        string localPool, string requestedPool, bool mayStop)
+    {
+        var repository = new InMemoryGachaRecordRepository(
+            [(Remote("102") with { GachaType = localPool }).ToDomain(GameAccountId)]);
+        var client = new StubGachaLogClient();
+        client.Add(requestedPool, null, new GachaRemotePage(
+            [Remote("103") with { GachaType = requestedPool }, Remote("102") with { GachaType = requestedPool }],
+            "102"));
+        var service = CreateService(repository, client);
+        var request = new GachaRefreshRequest(GameAccount, GachaRefreshSource.ManualUrl, ManualUrl: ValidUrl.AbsoluteUri);
+
+        if (mayStop)
+        {
+            var result = await service.ExecuteAsync(request);
+            Assert.Equal(1, result.ReachedLocalBoundaryCount);
+            Assert.Equal(1, result.InsertedCount);
+            Assert.Single(client.Calls, call => call.GachaType == requestedPool);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<InvalidDataException>(() => service.ExecuteAsync(request));
+            Assert.Contains("different pool", failure.Message);
+            Assert.Equal("102", Assert.Single(await repository.GetRecentAsync(GameAccountId, 10)).ExternalRecordId);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ValidatesTheTailOfTheIncrementalBoundaryPage()
+    {
+        var repository = new InMemoryGachaRecordRepository([Record("102")]);
+        var client = new StubGachaLogClient();
+        client.Add("301", null, Page(Remote("103"), Remote("102"), Remote("101") with { Uid = "223456789" }));
+        var service = CreateService(repository, client);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.ExecuteAsync(new GachaRefreshRequest(
+            GameAccount, GachaRefreshSource.ManualUrl, ManualUrl: ValidUrl.AbsoluteUri)));
+
+        Assert.Equal("102", Assert.Single(await repository.GetRecentAsync(GameAccountId, 10)).ExternalRecordId);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AllPoolsReturnEmptyPagesWithoutChangingExistingFacts()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        PlayerArchive archive = SqliteRepositoryTestContext.CreateArchive();
+        GameAccount account = SqliteRepositoryTestContext.CreateAccount(
+            archive.Id, uid: GameAccount.Uid, region: GameAccount.ServerRegion);
+        await context.Archives.AddAsync(archive);
+        await context.Accounts.AddAsync(account);
+        var client = new StubGachaLogClient();
+        var service = CreateSqliteService(context, client);
+        var request = new GachaRefreshRequest(
+            account, GachaRefreshSource.ManualUrl, GachaImportMode.Full, ManualUrl: ValidUrl.AbsoluteUri);
+        client.Add("301", null, Page(Remote("102")));
+        await service.ExecuteAsync(request);
+        var previous = Assert.Single(await context.Gacha.GetRecentAsync(account.Id, 10));
+
+        client.Add("301", null, Page());
+        var result = await service.ExecuteAsync(request);
+
+        Assert.Equal(5, result.PageCount);
+        Assert.Equal(0, result.FetchedCount);
+        Assert.Equal(previous, Assert.Single(await context.Gacha.GetRecentAsync(account.Id, 10)));
+        Assert.Single(await context.AtomicGacha.GetHistoryAsync(archive.Id, 10));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CancellationAfterAValidPageLeavesNoFacts()
+    {
+        var repository = new InMemoryGachaRecordRepository([]);
+        var client = new StubGachaLogClient();
+        client.Add("301", null, Page(Remote("102")));
+        using var cancellation = new CancellationTokenSource();
+        var progress = new CaptureProgress<GachaRefreshProgress>(update =>
+        {
+            if (update is { Stage: GachaRefreshProgressStage.PageReceived, GachaType: "301" })
+                cancellation.Cancel();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateService(repository, client).ExecuteAsync(
+            new GachaRefreshRequest(GameAccount, GachaRefreshSource.ManualUrl, ManualUrl: ValidUrl.AbsoluteUri),
+            progress,
+            cancellation.Token));
+
+        Assert.Single(client.Calls);
+        Assert.Empty(await repository.GetRecentAsync(GameAccountId, 10));
+    }
+
+    [Fact]
+    public async Task UnknownLocalPoolDoesNotProveAnIncrementalBoundary()
+    {
+        var repository = new InMemoryGachaRecordRepository([Record("102") with { GachaType = null, UigfGachaType = null }]);
+        var client = new StubGachaLogClient();
+        client.Add("301", null, new GachaRemotePage([Remote("103"), Remote("102")], "102"));
+        client.Add("301", "102", Page(Remote("101")));
+
+        var result = await CreateService(repository, client).ExecuteAsync(new GachaRefreshRequest(
+            GameAccount, GachaRefreshSource.ManualUrl, ManualUrl: ValidUrl.AbsoluteUri));
+
+        Assert.Equal(0, result.ReachedLocalBoundaryCount);
+        Assert.Contains(("301", "102"), client.Calls);
+        Assert.Contains(await repository.GetRecentAsync(GameAccountId, 10), item => item.ExternalRecordId == "101");
+    }
+
     [Fact]
     public async Task ExecuteAsync_ProgressReportsPoolAndNewPageRecords()
     {
@@ -272,15 +442,8 @@ public sealed class RefreshGachaRecordsTests
         await context.Archives.AddAsync(archive);
         await context.Accounts.AddAsync(account);
         var client = new StubGachaLogClient();
-        client.Add("301", null, Page(Remote("sqlite-provenance")));
-        var service = new RefreshGachaRecords(
-            context.Gacha,
-            new CommitGachaRecords(context.AtomicGacha),
-            new StubPassportStore(),
-            new StubSTokenProvider(),
-            new StubWindowsProvider(false),
-            client,
-            new StubMetadataProvider());
+        client.Add("301", null, Page(Remote("1001")));
+        var service = CreateSqliteService(context, client);
 
         await service.ExecuteAsync(new GachaRefreshRequest(
             account,
@@ -307,15 +470,8 @@ public sealed class RefreshGachaRecordsTests
             uid: GameAccount.Uid,
             region: GameAccount.ServerRegion);
         var client = new StubGachaLogClient();
-        client.Add("301", null, Page(Remote("atomic-parent-refresh")));
-        var service = new RefreshGachaRecords(
-            context.Gacha,
-            new CommitGachaRecords(context.AtomicGacha),
-            new StubPassportStore(),
-            new StubSTokenProvider(),
-            new StubWindowsProvider(false),
-            client,
-            new StubMetadataProvider());
+        client.Add("301", null, Page(Remote("1002")));
+        var service = CreateSqliteService(context, client);
 
         GachaRefreshResult result = await service.ExecuteAsync(
             new GachaRefreshRequest(
@@ -337,7 +493,7 @@ public sealed class RefreshGachaRecordsTests
     public async Task DiscoverIdentityAsync_UsesFirstNonEmptyPoolToFindUid()
     {
         var client = new StubGachaLogClient();
-        client.Add("302", null, Page(Remote("103")));
+        client.Add("302", null, Page(Remote("103") with { GachaType = "302" }));
         var service = CreateService(
             new InMemoryGachaRecordRepository([]),
             client);
@@ -349,6 +505,34 @@ public sealed class RefreshGachaRecordsTests
 
         Assert.Equal(GameAccount.Uid, identity.Uid);
         Assert.Equal(GameServerRegion.ChinaOfficial, identity.ServerRegion);
+        Assert.Equal(["301", "302"], client.Calls.Select(call => call.GachaType));
+    }
+
+    [Theory]
+    [InlineData(GameServerRegion.ChinaOfficial)]
+    [InlineData(GameServerRegion.ChinaBilibili)]
+    public async Task DiscoverIdentityAsync_RegionOnEmptyPageMustMatchTheLaterIdentity(GameServerRegion emptyRegion)
+    {
+        var client = new StubGachaLogClient();
+        client.Add("301", null, Page() with { ReportedRegion = emptyRegion });
+        client.Add("302", null, Page(Remote("103") with { GachaType = "302" }) with
+        {
+            ReportedRegion = GameServerRegion.ChinaOfficial
+        });
+        var service = CreateService(new InMemoryGachaRecordRepository([]), client);
+        var request = new GachaRefreshDiscoveryRequest(GachaRefreshSource.ManualUrl, ManualUrl: ValidUrl.AbsoluteUri);
+
+        if (emptyRegion == GameServerRegion.ChinaOfficial)
+        {
+            var identity = await service.DiscoverIdentityAsync(request);
+            Assert.Equal(GameAccount.Uid, identity.Uid);
+            Assert.Equal(GameServerRegion.ChinaOfficial, identity.ServerRegion);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<InvalidDataException>(() => service.DiscoverIdentityAsync(request));
+            Assert.Contains("expected server region", failure.Message);
+        }
         Assert.Equal(["301", "302"], client.Calls.Select(call => call.GachaType));
     }
 
@@ -400,6 +584,11 @@ public sealed class RefreshGachaRecordsTests
             client,
             new StubMetadataProvider());
     }
+
+    private static RefreshGachaRecords CreateSqliteService(
+        SqliteRepositoryTestContext context, StubGachaLogClient client) =>
+        new(context.Gacha, new CommitGachaRecords(context.AtomicGacha), new StubPassportStore(),
+            new StubSTokenProvider(), new StubWindowsProvider(false), client, new StubMetadataProvider());
 
     private static GachaRecord Record(string id)
     {

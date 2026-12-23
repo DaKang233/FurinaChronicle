@@ -37,11 +37,16 @@ public sealed class OdeGachaRefreshTests
             string pool = query["gacha_type"];
             if (uri.AbsolutePath.EndsWith("/getGachaLog", StringComparison.Ordinal))
             {
-                return pool == "301" ? Response(new
+                object[] list = pool == "301" ? [new
                 {
                     id = "7", uid = account.Uid, name = "合成武器", item_type = "武器", item_id = "11301",
-                    rank_type = "3", time = "2026-12-01 11:10:00", gacha_type = "301", count = "1"
-                }) : Response();
+                    rank_type = "3", time = "2026-12-01 11:10:00", gacha_type = "301", count = "1", lang = "zh-cn"
+                }] : [];
+                return JsonSerializer.Serialize(new
+                {
+                    retcode = 0, message = "OK",
+                    data = new { page = query["page"], size = "20", total = "0", region = "cn_gf01", list }
+                });
             }
             Assert.Equal("public-operation-hk4e.mihoyo.com", uri.Host);
             Assert.Equal("/gacha_info/api/getBeyondGachaLog", uri.AbsolutePath);

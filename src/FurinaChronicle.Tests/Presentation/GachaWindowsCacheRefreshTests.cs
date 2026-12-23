@@ -95,7 +95,7 @@ public sealed class GachaWindowsCacheRefreshTests
         harness.SetupTarget();
         GachaWindowsCacheRefreshPlan plan = (await harness.Coordinator.PlanAsync(
             GameFolder, ArchiveId, AccountId, GachaImportMode.Incremental)).Plan!;
-        harness.Gateway.DiscoverException = new InvalidDataException("no url");
+        harness.Gateway.DiscoverException = new GachaCacheLinkNotFoundException();
 
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
@@ -103,6 +103,23 @@ public sealed class GachaWindowsCacheRefreshTests
         Assert.Contains("没有找到可用的抽卡链接", outcome.Message);
         Assert.Contains("未写入任何数据", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
+    }
+
+    [Fact]
+    public async Task InvalidResponseAfterCacheDiscoveryIsReportedAsAnApiFailure()
+    {
+        var harness = new Harness();
+        harness.SetupTarget();
+        GachaWindowsCacheRefreshPlan plan = (await harness.Coordinator.PlanAsync(
+            GameFolder, ArchiveId, AccountId, GachaImportMode.Incremental)).Plan!;
+        harness.Gateway.RefreshException = new InvalidDataException("Unexpected response field.");
+
+        GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
+
+        Assert.False(outcome.Succeeded);
+        Assert.Contains("抽卡接口返回的记录未通过校验", outcome.Message);
+        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Equal(1, harness.Gateway.RefreshCalls);
     }
 
     [Fact]
@@ -270,6 +287,7 @@ public sealed class GachaWindowsCacheRefreshTests
         public GachaRefreshResult Result { get; set; } = new(0, 0, 0, 0, 0, 0);
 
         public Exception? DiscoverException { get; set; }
+        public Exception? RefreshException { get; set; }
 
         public int DiscoverCalls { get; private set; }
 
@@ -307,7 +325,9 @@ public sealed class GachaWindowsCacheRefreshTests
             LastTarget = targetAccount;
             LastMode = mode;
             LastPath = gameInstallationPath;
-            return Task.FromResult(Result);
+            return RefreshException is null
+                ? Task.FromResult(Result)
+                : Task.FromException<GachaRefreshResult>(RefreshException);
         }
     }
 }

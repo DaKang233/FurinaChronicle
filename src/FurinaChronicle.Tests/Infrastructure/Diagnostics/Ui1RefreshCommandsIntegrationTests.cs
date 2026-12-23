@@ -88,7 +88,7 @@ public sealed class Ui1RefreshCommandsIntegrationTests
             Assert.Equal(2, first.Result!.InsertedCount);
             Assert.Equal(63, (await environment.Records.GetRecentAsync(account.Id, 100)).Count);
 
-            logClient.Records[0] = logClient.Records[0] with { ItemName = "网页缓存覆盖物品" };
+            logClient.Records[1] = logClient.Records[1] with { ItemName = "网页缓存覆盖物品" };
             GachaWindowsCacheRefreshPlan fullPlan = (await coordinator.PlanAsync(
                 gameRoot,
                 archive.Id,
@@ -257,10 +257,10 @@ public sealed class Ui1RefreshCommandsIntegrationTests
     {
         public List<GachaRemoteRecord> Records { get; } =
         [
-            new("100000001", "990001", "网页缓存物品1", "10000089", "角色", 5, "301",
-                new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.FromHours(8))),
             new("100000001", "990002", "网页缓存物品2", "11401", "武器", 4, "301",
-                new DateTimeOffset(2026, 11, 10, 12, 1, 0, TimeSpan.FromHours(8)))
+                new DateTimeOffset(2026, 11, 10, 12, 1, 0, TimeSpan.FromHours(8))),
+            new("100000001", "990001", "网页缓存物品1", "10000089", "角色", 5, "301",
+                new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.FromHours(8)))
         ];
 
         public Task<GachaRemotePage> GetPageAsync(

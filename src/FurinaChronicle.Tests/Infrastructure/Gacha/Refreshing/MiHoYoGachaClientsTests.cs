@@ -113,15 +113,17 @@ public sealed class MiHoYoGachaClientsTests
                   "retcode": 0,
                   "message": "OK",
                   "data": {
+                    "page":"2", "size":"20", "total":"0", "region":"cn_gf01",
                     "list": [{
                       "uid":"123456789",
-                      "id":"9001",
+                      "id":"8001",
                       "item_id":"1001",
                       "name":"测试武器",
                       "item_type":"武器",
                       "rank_type":"4",
                       "gacha_type":"400",
                       "time":"2026-08-26 12:30:00",
+                      "lang":"zh-cn",
                       "count":"1"
                     }]
                   }
@@ -136,7 +138,8 @@ public sealed class MiHoYoGachaClientsTests
                 "https://webstatic.mihoyo.com/hk4e/event/e20190909gacha/index.html" +
                 "?authkey=abc&auth_appid=webview_gacha&lang=zh-cn"),
             "301",
-            "8123");
+            "8123",
+            page: 2);
 
         Assert.NotNull(requestedUrl);
         Assert.Equal(
@@ -146,8 +149,9 @@ public sealed class MiHoYoGachaClientsTests
         Assert.Equal("301", query["gacha_type"]);
         Assert.Equal("8123", query["end_id"]);
         Assert.Equal("20", query["size"]);
+        Assert.Equal("2", query["page"]);
         var record = Assert.Single(page.Records);
-        Assert.Equal("9001", record.ExternalRecordId);
+        Assert.Equal("8001", record.ExternalRecordId);
         Assert.Equal(TimeSpan.FromHours(8), record.Time.Offset);
         Assert.Equal("400", record.GachaType);
     }
@@ -161,7 +165,7 @@ public sealed class MiHoYoGachaClientsTests
             callCount++;
             return Task.FromResult(JsonResponse(callCount == 1
                 ? """{"retcode":-110,"message":"visit too frequently","data":null}"""
-                : """{"retcode":0,"message":"OK","data":{"list":[]}}"""));
+                : """{"retcode":0,"message":"OK","data":{"page":"1","size":"20","total":"0","region":"cn_gf01","list":[]}}"""));
         });
         using var httpClient = new HttpClient(handler);
         using var client = new MiHoYoGachaLogClient(

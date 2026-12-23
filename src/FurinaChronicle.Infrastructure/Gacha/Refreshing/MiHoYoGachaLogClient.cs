@@ -13,6 +13,7 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
 {
     private const int PrayerPageSize = 20;
     private const int OdePageSize = 5;
+    private const int MaxPrayerResponseBytes = 256 * 1024;
     private readonly HttpClient httpClient;
     private readonly bool ownsHttpClient;
     private readonly TimeProvider timeProvider;
@@ -56,6 +57,7 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
     {
         ArgumentNullException.ThrowIfNull(sourceUrl);
         ArgumentException.ThrowIfNullOrWhiteSpace(gachaType);
+        bool ode = GachaSystems.SystemFor(gachaType) == GachaSystem.Ode;
         Uri requestUrl = BuildRequestUrl(sourceUrl, gachaType, endId, page);
         await requestGate.WaitAsync(cancellationToken);
         try
@@ -68,7 +70,12 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
                     requestUrl,
                     HttpCompletionOption.ResponseHeadersRead,
                     cancellationToken);
-                response.EnsureSuccessStatusCode();
+                if (!response.IsSuccessStatusCode)
+                    throw new HttpRequestException(
+                        $"Gacha request failed with HTTP status {(int)response.StatusCode}.",
+                        inner: null, response.StatusCode);
+                if (!ode)
+                    await response.Content.LoadIntoBufferAsync(MaxPrayerResponseBytes, cancellationToken);
                 await using Stream stream = await response.Content.ReadAsStreamAsync(
                     cancellationToken);
                 using JsonDocument document = await JsonDocument.ParseAsync(
@@ -94,9 +101,9 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
                     throw new InvalidOperationException($"MiHoYo Gacha request failed ({retcode}).");
                 }
 
-                return GachaSystems.SystemFor(gachaType) == GachaSystem.Ode
+                return ode
                     ? ParseOdePage(root, GachaSystems.NormalizeType(gachaType), requestUrl.Host, endId)
-                    : ParsePage(root, gachaType);
+                    : ParsePrayerPage(root, gachaType, requestUrl, endId, page);
             }
         }
         catch (JsonException)
@@ -107,44 +114,6 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
         {
             requestGate.Release();
         }
-    }
-
-    private static GachaRemotePage ParsePage(
-        JsonElement root,
-        string gachaType)
-    {
-        if (!root.TryGetProperty("data", out JsonElement data) ||
-            data.ValueKind != JsonValueKind.Object ||
-            !data.TryGetProperty("list", out JsonElement list) ||
-            list.ValueKind != JsonValueKind.Array)
-        {
-            throw new InvalidDataException("Missing Gacha record list.");
-        }
-
-        var records = new List<GachaRemoteRecord>(list.GetArrayLength());
-        foreach (JsonElement item in list.EnumerateArray())
-        {
-            string uid = GetString(item, "uid") ?? string.Empty;
-            string id = GetString(item, "id")
-                ?? throw new InvalidDataException("Gacha record does not contain id.");
-            string type = GetString(item, "gacha_type") ?? gachaType;
-            string timeText = GetString(item, "time")
-                ?? throw new InvalidDataException("Gacha record does not contain time.");
-            records.Add(new GachaRemoteRecord(
-                uid,
-                id,
-                GetString(item, "name"),
-                GetString(item, "item_id"),
-                GetString(item, "item_type"),
-                ParseInt(GetString(item, "rank_type")),
-                type,
-                ParseTime(timeText, uid),
-                ParseInt(GetString(item, "count")) ?? 1));
-        }
-
-        return new GachaRemotePage(
-            records,
-            records.Count < PrayerPageSize ? null : records[^1].ExternalRecordId);
     }
 
     private async Task WaitForRequestSlotAsync(
@@ -171,8 +140,8 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(page);
         bool ode = GachaSystems.SystemFor(gachaType) == GachaSystem.Ode;
-        if (ode && endId is not null && !GachaSystems.IsNumber(endId))
-            throw new ArgumentException("Expected a raw Ode cursor.", nameof(endId));
+        if (endId is not null && !TryReadUnsignedDecimal(endId, out _))
+            throw new ArgumentException("Expected a decimal Gacha cursor.", nameof(endId));
         IReadOnlyDictionary<string, string> sourceQuery =
             GachaRefreshUrl.ParseQuery(sourceUrl.Query);
         bool oversea = sourceUrl.Host.Contains("hoyoverse", StringComparison.OrdinalIgnoreCase) ||
@@ -195,19 +164,6 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
             query.Select(pair =>
                 $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));
         return new Uri($"https://{host}/gacha_info/api/{operation}?{queryText}");
-    }
-
-    private static string? GetString(JsonElement element, string propertyName)
-    {
-        if (!element.TryGetProperty(propertyName, out JsonElement property) ||
-            property.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        return property.ValueKind == JsonValueKind.String
-            ? property.GetString()
-            : property.ToString();
     }
 
     private static int? ParseInt(string? value)
@@ -235,6 +191,9 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
             GameServerRegion.Europe => TimeSpan.FromHours(1),
             _ => TimeSpan.FromHours(8)
         };
+        long utcTicks = localTime.Ticks - offset.Ticks;
+        if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks)
+            throw new InvalidDataException("Gacha record time is outside the supported range.");
         return new DateTimeOffset(localTime, offset);
     }
 

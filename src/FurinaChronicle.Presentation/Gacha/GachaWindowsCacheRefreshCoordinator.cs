@@ -208,8 +208,10 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
         FileNotFoundException or DirectoryNotFoundException =>
             "未在所选目录找到原神网页缓存文件（data_2）。请选择包含“YuanShen_Data”或" +
             "“GenshinImpact_Data”的游戏安装目录，或先在游戏内打开抽卡历史后重试。未写入任何数据。",
-        InvalidDataException =>
+        GachaCacheLinkNotFoundException =>
             "网页缓存中没有找到可用的抽卡链接。请先在游戏内打开抽卡历史，再重试。未写入任何数据。",
+        InvalidDataException =>
+            "抽卡接口返回的记录未通过校验，未写入任何数据。请确认抽卡链接对应的角色和区服，或稍后重试。",
         FormatException =>
             "网页缓存中的抽卡链接无效或缺少 authkey，未写入任何数据。请重新打开游戏抽卡历史后重试。",
         UnauthorizedAccessException or IOException =>

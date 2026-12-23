@@ -85,7 +85,8 @@ public sealed record GachaRemoteRecord(
 
 public sealed record GachaRemotePage(
     IReadOnlyList<GachaRemoteRecord> Records,
-    string? NextEndId);
+    string? NextEndId,
+    GameServerRegion? ReportedRegion = null);
 
 public enum GachaRefreshProgressStage
 {
