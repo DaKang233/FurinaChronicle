@@ -4,6 +4,7 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
@@ -53,7 +54,7 @@ public sealed record ChronicleWorkspaceSnapshot
 }
 
 /// <summary>
-/// Page-local Chronicle workspace for the isolated WinUI host. It composes the
+/// Page-local Chronicle workspace shared by WinUI and MAUI. It composes the
 /// existing shared query controller (cancellation, cursor paging, generation
 /// invalidation) with page-local archive/account selection and filter options.
 /// Nothing here resolves a global "current account".
@@ -66,18 +67,12 @@ public sealed class ChronicleWorkspaceState
     private readonly GetGameAccounts accounts;
     private readonly IDomainMetadataService metadata;
     private readonly ChronicleQueryController controller;
-    private readonly Dictionary<string, string> itemNames =
-        new(StringComparer.Ordinal);
-    private readonly Dictionary<Guid, string> accountLabels = [];
-    private IReadOnlyList<PlayerArchive> archiveEntities = [];
-    private IReadOnlyList<GameAccount> accountEntities = [];
     private Guid? preferredArchiveId;
     private Guid? preferredAccountId;
     private string? preferredEntryId;
-    private bool archiveLoadFailed;
-    private bool accountLoadFailed;
-    private int generation;
-    private int contextGeneration;
+    private CancellationTokenSource? activeLoad;
+
+    public bool SelectAllAccountsByDefault { get; init; }
 
     public ChronicleWorkspaceState(
         IChronicleQueryService chronicleQueryService,
@@ -148,34 +143,25 @@ public sealed class ChronicleWorkspaceState
         new HistoryOption<int?>(3, "三星"),
     ];
 
-    public async Task EnterAsync(CancellationToken cancellationToken = default)
-    {
-        await LoadContextAsync(cancellationToken);
-        await ReloadAsync(cancellationToken);
-    }
+    public Task EnterAsync(CancellationToken cancellationToken = default) =>
+        ReloadAsync(cancellationToken);
 
-    public async Task SelectArchiveAsync(
+    public Task SelectArchiveAsync(
         Guid archiveId,
         CancellationToken cancellationToken = default)
     {
         preferredArchiveId = archiveId;
         preferredAccountId = null;
         preferredEntryId = null;
-        Set(Snapshot with
-        {
-            SelectedArchiveId = archiveId,
-            Accounts = [],
-            SelectedAccountId = null,
-        });
-        await LoadAccountsAsync(cancellationToken);
-        await ReloadAsync(cancellationToken);
+        return ReloadAsync(cancellationToken);
     }
 
     public Task SelectAccountAsync(
         Guid? accountId,
         CancellationToken cancellationToken = default)
     {
-        preferredAccountId = accountId == Guid.Empty ? null : accountId;
+        // Guid.Empty records an explicit choice of the whole archive, even on reload.
+        preferredAccountId = accountId ?? Guid.Empty;
         preferredEntryId = null;
         return ReloadAsync(cancellationToken);
     }
@@ -264,67 +250,61 @@ public sealed class ChronicleWorkspaceState
         return ReloadAsync(cancellationToken);
     }
 
-    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    public Task ReloadAsync(CancellationToken cancellationToken = default) =>
+        LoadAsync(append: false, cancellationToken);
+
+    public Task LoadMoreAsync(CancellationToken cancellationToken = default) =>
+        Snapshot.IsBusy || !Snapshot.HasMore
+            ? Task.CompletedTask
+            : LoadAsync(append: true, cancellationToken);
+
+    private async Task LoadAsync(bool append, CancellationToken cancellationToken)
     {
-        int request = ++generation;
-        if (archiveLoadFailed)
+        Cancel();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        activeLoad = request;
+        CancellationToken token = request.Token;
+        try
         {
-            ShowError("读取本地档案失败，请稍后重试。");
-            return;
+            if (append)
+            {
+                Set(Snapshot with { IsBusy = true, Status = "正在载入更早的历程…" });
+                await controller.LoadMoreAsync(token);
+            }
+            else
+            {
+                // A new first page can have the same size and entirely different entries.
+                controller.Reset();
+                Set(Snapshot with
+                {
+                    IsBusy = true,
+                    HasMore = false,
+                    GenerationId = string.Empty,
+                    Entries = [],
+                    SelectedEntryId = null,
+                    Error = null,
+                    StaleMessage = null,
+                    EmptyMessage = null,
+                    Status = "正在载入游戏历程…",
+                });
+                if (!await LoadContextAsync(token)) return;
+                await controller.LoadFirstPageAsync(BuildQuery(Snapshot.SelectedArchiveId!.Value), token);
+            }
+            token.ThrowIfCancellationRequested();
+            await ApplyAsync(token);
         }
-        if (Snapshot.SelectedArchiveId is not Guid archiveId)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            ShowEmpty(ChronicleEmptyReason.NoArchive);
-            return;
+            // A newer selection or navigation has superseded this request.
         }
-        if (accountLoadFailed)
+        finally
         {
-            ShowError("读取游戏账号失败，请稍后重试。");
-            return;
+            if (ReferenceEquals(activeLoad, request))
+            {
+                activeLoad = null;
+                if (Snapshot.IsBusy) Set(Snapshot with { IsBusy = false });
+            }
         }
-        if (accountEntities.Count == 0)
-        {
-            ShowEmpty(ChronicleEmptyReason.NoAccount);
-            return;
-        }
-
-        Set(Snapshot with
-        {
-            IsBusy = true,
-            Error = null,
-            StaleMessage = null,
-            EmptyMessage = null,
-            Status = "正在载入游戏历程…",
-        });
-
-        ChronicleQuery query = BuildQuery(archiveId);
-        await controller.LoadFirstPageAsync(query, cancellationToken);
-        if (request != generation)
-        {
-            return;
-        }
-        await ApplyAsync(request);
-    }
-
-    public async Task LoadMoreAsync(CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.IsBusy || !Snapshot.HasMore)
-        {
-            return;
-        }
-
-        int request = ++generation;
-        Set(Snapshot with
-        {
-            IsBusy = true,
-            Status = "正在载入更早的历程…",
-        });
-        await controller.LoadMoreAsync(cancellationToken);
-        if (request != generation)
-        {
-            return;
-        }
-        await ApplyAsync(request);
     }
 
     public void SelectEntry(string? entryId)
@@ -335,8 +315,7 @@ public sealed class ChronicleWorkspaceState
 
     public void Cancel()
     {
-        generation++;
-        controller.CancelActive();
+        activeLoad?.Cancel();
         if (Snapshot.IsBusy)
         {
             Set(Snapshot with { IsBusy = false });
@@ -349,104 +328,70 @@ public sealed class ChronicleWorkspaceState
             Snapshot.ScopeLabel,
             DateTimeOffset.Now);
 
-    private async Task LoadContextAsync(CancellationToken cancellationToken)
+    private async Task<bool> LoadContextAsync(CancellationToken cancellationToken)
     {
-        int request = ++contextGeneration;
         IReadOnlyList<PlayerArchive> loaded;
         try
         {
             loaded = await archives.ExecuteAsync(cancellationToken);
-            archiveLoadFailed = false;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception)
         {
-            archiveLoadFailed = true;
-            if (request == contextGeneration)
-            {
-                archiveEntities = [];
-                Set(Snapshot with
-                {
-                    Archives = [],
-                    Accounts = [],
-                    SelectedArchiveId = null,
-                    SelectedAccountId = null,
-                });
-            }
-            return;
+            cancellationToken.ThrowIfCancellationRequested();
+            Set(Snapshot with { Archives = [], SelectedArchiveId = null, Accounts = [], SelectedAccountId = null });
+            ShowError("读取本地档案失败，请稍后重试。");
+            return false;
         }
-        if (request != contextGeneration)
-        {
-            return;
-        }
-        archiveEntities = loaded;
-        Guid? archiveId = ResolveArchive(preferredArchiveId);
-        IReadOnlyList<HistoryChoice> archiveChoices = archiveEntities
-            .Select(item => new HistoryChoice(item.Id, item.Name))
-            .ToArray();
-        preferredArchiveId = archiveId;
+        cancellationToken.ThrowIfCancellationRequested();
+        PlayerArchive? archive = loaded.FirstOrDefault(item => item.Id == preferredArchiveId) ??
+            loaded.FirstOrDefault();
+        if (archive?.Id != preferredArchiveId) preferredAccountId = null;
+        preferredArchiveId = archive?.Id;
         Set(Snapshot with
         {
-            Archives = archiveChoices,
-            SelectedArchiveId = archiveId,
+            Archives = loaded.Select(item => new HistoryChoice(item.Id, item.Name)).ToArray(),
+            SelectedArchiveId = archive?.Id,
+            Accounts = [],
+            SelectedAccountId = null,
         });
-        await LoadAccountsAsync(cancellationToken);
-    }
-
-    private async Task LoadAccountsAsync(CancellationToken cancellationToken)
-    {
-        accountEntities = [];
-        accountLabels.Clear();
-        if (Snapshot.SelectedArchiveId is not Guid archiveId)
+        if (archive is null)
         {
-            Set(Snapshot with
-            {
-                Accounts = [],
-                SelectedAccountId = null,
-            });
-            return;
+            ShowEmpty(ChronicleEmptyReason.NoArchive);
+            return false;
         }
 
-        IReadOnlyList<GameAccount> loaded;
+        IReadOnlyList<GameAccount> loadedAccounts;
         try
         {
-            loaded = await accounts.ExecuteAsync(archiveId, cancellationToken);
-            accountLoadFailed = false;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
+            loadedAccounts = await accounts.ExecuteAsync(archive.Id, cancellationToken);
         }
         catch (Exception)
         {
-            accountLoadFailed = true;
-            Set(Snapshot with
-            {
-                Accounts = [],
-                SelectedAccountId = null,
-            });
-            return;
+            cancellationToken.ThrowIfCancellationRequested();
+            ShowError("读取游戏账号失败，请稍后重试。");
+            return false;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (loadedAccounts.Count == 0)
+        {
+            ShowEmpty(ChronicleEmptyReason.NoAccount);
+            return false;
         }
 
-        accountEntities = loaded;
-        foreach (GameAccount account in accountEntities)
+        Guid? accountId = loadedAccounts.FirstOrDefault(item => item.Id == preferredAccountId)?.Id;
+        if (accountId is null && preferredAccountId != Guid.Empty && !SelectAllAccountsByDefault)
         {
-            accountLabels[account.Id] = ChronicleAccountLabel.Build(account);
+            accountId = loadedAccounts[0].Id;
         }
-        Guid? accountId = ResolveAccount(preferredAccountId);
-        preferredAccountId = accountId;
+        preferredAccountId = accountId ?? Guid.Empty;
         Set(Snapshot with
         {
-            Accounts = accountEntities
-                .Select(item => new HistoryChoice(
-                    item.Id,
-                    accountLabels[item.Id]))
+            Accounts = loadedAccounts
+                .Select(item => new HistoryChoice(item.Id, ChronicleAccountLabel.Build(item)))
                 .ToArray(),
             SelectedAccountId = accountId,
         });
+        return true;
     }
 
     private ChronicleQuery BuildQuery(Guid archiveId)
@@ -473,7 +418,7 @@ public sealed class ChronicleWorkspaceState
         return new ChronicleQuery(scope, profile, filter, DefaultPageSize);
     }
 
-    private async Task ApplyAsync(int request)
+    private async Task ApplyAsync(CancellationToken cancellationToken)
     {
         ChroniclePageState state = controller.State;
         IReadOnlyList<ChronicleEntryDisplay> entries = Snapshot.Entries;
@@ -487,12 +432,8 @@ public sealed class ChronicleWorkspaceState
             ChronicleEntry[] pending = state.Entries
                 .Skip(entries.Count)
                 .ToArray();
-            await PrefetchItemNamesAsync(pending, request);
-            if (request != generation)
-            {
-                return;
-            }
-            ChronicleDisplayContext context = BuildContext();
+            ChronicleDisplayContext context = await BuildContextAsync(pending, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var merged = entries.ToList();
             foreach (ChronicleEntry entry in pending)
             {
@@ -534,85 +475,70 @@ public sealed class ChronicleWorkspaceState
         };
     }
 
-    private async Task PrefetchItemNamesAsync(
+    private async Task<ChronicleDisplayContext> BuildContextAsync(
         IReadOnlyList<ChronicleEntry> entries,
-        int request)
+        CancellationToken cancellationToken)
     {
+        var itemNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        var itemIcons = new Dictionary<string, string>(StringComparer.Ordinal);
+        var resolved = new Dictionary<(InventoryItemKind, string), DomainItemMetadata?>();
+        // Share one deadline across the page, including unavailable or uncached metadata.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(2));
         foreach (ChronicleEntry entry in entries)
         {
+            if (budget.IsCancellationRequested) break;
+            if (!string.IsNullOrWhiteSpace(entry.ItemName) && !string.IsNullOrWhiteSpace(entry.ItemIconUrl))
+                continue;
+
             InventoryItemKind kind;
             string typeId;
-            string? stableKey = null;
-            if (entry.SummaryArguments.TryGetValue("item_key", out string? key) &&
-                ChronicleItemKey.TryParse(key, out kind, out typeId))
+            string key;
+            if (entry.SummaryArguments.TryGetValue("item_key", out string? stableKey) &&
+                ChronicleItemKey.TryParse(stableKey, out kind, out typeId))
             {
-                stableKey = key;
+                key = stableKey;
             }
-            else if (entry.ItemId is { Length: > 0 } itemId)
+            else if (entry.ItemId is { Length: > 0 } itemId &&
+                (entry.Timelines & (ChronicleTimeline.Character | ChronicleTimeline.Weapon)) != 0)
             {
                 kind = (entry.Timelines & ChronicleTimeline.Character) != 0
                     ? InventoryItemKind.Character
                     : InventoryItemKind.Weapon;
-                typeId = itemId;
+                key = typeId = itemId;
             }
-            else
-            {
-                continue;
-            }
+            else continue;
 
-            if (itemNames.ContainsKey(typeId) &&
-                (stableKey is null || itemNames.ContainsKey(stableKey)))
+            if (!resolved.TryGetValue((kind, typeId), out DomainItemMetadata? item))
             {
-                continue;
+                try
+                {
+                    item = await metadata.ResolveItemAsync(kind, typeId, budget.Token)
+                        .AsTask().WaitAsync(budget.Token);
+                }
+                catch (Exception)
+                {
+                    // Metadata is optional, including when a provider times out.
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                resolved[(kind, typeId)] = item;
             }
-
-            string? name = null;
-            try
-            {
-                var item = await metadata.ResolveItemAsync(kind, typeId);
-                name = item?.Name;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // Optional metadata must never block the entry.
-            }
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-            itemNames[typeId] = name;
-            if (stableKey is not null)
-            {
-                itemNames[stableKey] = name;
-            }
-            if (request != generation)
-            {
-                return;
-            }
+            if (string.IsNullOrWhiteSpace(entry.ItemName) && !string.IsNullOrWhiteSpace(item?.Name))
+                itemNames[key] = item.Name;
+            if (string.IsNullOrWhiteSpace(entry.ItemIconUrl) && !string.IsNullOrWhiteSpace(item?.IconUrl))
+                itemIcons[key] = item.IconUrl;
         }
+        return new ChronicleDisplayContext
+        {
+            ItemNames = itemNames,
+            ItemIcons = itemIcons,
+            AccountLabels = Snapshot.Accounts.ToDictionary(item => item.Id, item => item.Label),
+            DisplayTimeZone = TimeZoneInfo.Local,
+        };
     }
-
-    private ChronicleDisplayContext BuildContext() => new()
-    {
-        ItemNames = itemNames,
-        AccountLabels = accountLabels,
-        DisplayTimeZone = TimeZoneInfo.Local,
-    };
 
     private ChronicleEmptyReason DetermineEmptyReason()
     {
-        if (archiveEntities.Count == 0)
-        {
-            return ChronicleEmptyReason.NoArchive;
-        }
-        if (Snapshot.SelectedArchiveId is not null && accountEntities.Count == 0)
-        {
-            return ChronicleEmptyReason.NoAccount;
-        }
         bool filtered = Snapshot.TimeRange != ChronicleTimeRangePreset.All ||
             Snapshot.Domain is not null ||
             Snapshot.Rank is not null ||
@@ -622,29 +548,8 @@ public sealed class ChronicleWorkspaceState
             : ChronicleEmptyReason.NoData;
     }
 
-    private Guid? ResolveArchive(Guid? preferred)
-    {
-        if (preferred is Guid wanted &&
-            archiveEntities.Any(item => item.Id == wanted))
-        {
-            return wanted;
-        }
-        return archiveEntities.FirstOrDefault()?.Id;
-    }
-
-    private Guid? ResolveAccount(Guid? preferred)
-    {
-        if (preferred is Guid wanted &&
-            accountEntities.Any(item => item.Id == wanted))
-        {
-            return wanted;
-        }
-        return accountEntities.FirstOrDefault()?.Id;
-    }
-
     private void ShowEmpty(ChronicleEmptyReason reason)
     {
-        generation++;
         controller.Reset();
         Set(Snapshot with
         {
@@ -661,7 +566,6 @@ public sealed class ChronicleWorkspaceState
 
     private void ShowError(string message)
     {
-        generation++;
         controller.Reset();
         Set(Snapshot with
         {

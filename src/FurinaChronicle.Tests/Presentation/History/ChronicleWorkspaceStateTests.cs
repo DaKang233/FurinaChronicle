@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Chronicle;
 using FurinaChronicle.Services.Gacha.History;
@@ -34,12 +38,36 @@ public sealed class ChronicleWorkspaceStateTests
         Assert.NotEmpty(state.Snapshot.Entries);
         Assert.Contains(
             state.Snapshot.Entries,
-            entry => entry.Title.Contains("获得五星角色", StringComparison.Ordinal));
+            entry => entry.Title.Contains("获取五星角色", StringComparison.Ordinal));
         Assert.NotNull(state.Snapshot.SelectedEntry);
         Assert.Contains("已载入", state.Snapshot.Status);
         string markdown = state.BuildMarkdownReport();
         Assert.Contains("# 游戏历程", markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("chronicle.", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MissingArtwork_ResolvesOncePerPageWithoutReplacingRecordedNames()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await CommitGachaAsync(context, account.Id, "1", Time);
+        await CommitGachaAsync(context, account.Id, "2", Time.AddMinutes(1));
+        var metadata = new ItemMetadata();
+        var state = new ChronicleWorkspaceState(
+            Service(context),
+            new GetPlayerArchives(context.Archives),
+            new GetGameAccounts(context.Archives, context.Accounts), metadata);
+
+        await state.EnterAsync();
+
+        Assert.Equal(1, metadata.Calls);
+        Assert.Equal(2, state.Snapshot.Entries.Count);
+        Assert.All(state.Snapshot.Entries, entry =>
+        {
+            Assert.Contains("Synthetic", entry.Title);
+            Assert.Equal(ItemMetadata.Artwork, entry.Card.Artwork?.Icon?.AbsoluteUri);
+        });
     }
 
     [Fact]
@@ -82,7 +110,7 @@ public sealed class ChronicleWorkspaceStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Entries);
-        Assert.Contains("还没有足够的领域数据", state.Snapshot.EmptyMessage);
+        Assert.Contains("还没有可显示的历程", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -182,6 +210,100 @@ public sealed class ChronicleWorkspaceStateTests
         Assert.Contains("快照已过期", state.Snapshot.StaleMessage);
         Assert.NotEmpty(state.Snapshot.Entries);
         Assert.False(state.Snapshot.HasMore);
+
+        await CommitGachaAsync(context, account.Id, "0036", Time.AddMinutes(36));
+        string previousFirst = state.Snapshot.Entries[0].EntryId;
+        await state.ReloadAsync();
+
+        Assert.Null(state.Snapshot.StaleMessage);
+        Assert.True(state.Snapshot.HasMore);
+        Assert.Equal(30, state.Snapshot.Entries.Count);
+        Assert.NotEqual(previousFirst, state.Snapshot.Entries[0].EntryId);
+        await state.LoadMoreAsync();
+        Assert.Equal(36, state.Snapshot.Entries.Count);
+    }
+
+    [Fact]
+    public async Task AccountSelection_ReplacesSameSizePageAndRetainsExplicitArchiveScope()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (PlayerArchive archive, GameAccount first) = await Parents(context);
+        GameAccount second = SqliteRepositoryTestContext.CreateAccount(archive.Id, "800000002");
+        await context.Accounts.AddAsync(second);
+        await CommitGachaAsync(context, first.Id, "1", Time);
+        await CommitGachaAsync(context, second.Id, "2", Time.AddMinutes(1));
+
+        var state = CreateState(context);
+        await state.EnterAsync();
+        await state.SelectAccountAsync(first.Id);
+        var original = Assert.Single(state.Snapshot.Entries);
+        Assert.Contains(first.Uid, original.AccountText);
+
+        await state.SelectAccountAsync(second.Id);
+        Assert.Equal(second.Id, state.Snapshot.SelectedAccountId);
+        var current = Assert.Single(state.Snapshot.Entries);
+        Assert.Contains(second.Uid, current.AccountText);
+        Assert.NotEqual(original.EntryId, current.EntryId);
+        Assert.DoesNotContain(first.Uid, state.BuildMarkdownReport());
+
+        await state.SelectAccountAsync(Guid.Empty);
+        Assert.Equal(2, state.Snapshot.Entries.Count);
+        await state.ReloadAsync();
+        Assert.Null(state.Snapshot.SelectedAccountId);
+        Assert.Equal(2, state.Snapshot.Entries.Count);
+    }
+
+    [Fact]
+    public async Task Reload_RetriesArchiveReadAndDiscoversNewAccounts()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (PlayerArchive archive, _) = await Parents(context);
+        var repo = new DeferredArchiveRepository(context.Archives) { FailOnce = true };
+        var state = new ChronicleWorkspaceState(
+            Service(context),
+            new GetPlayerArchives(repo),
+            new GetGameAccounts(context.Archives, context.Accounts)) { SelectAllAccountsByDefault = true };
+
+        await state.EnterAsync();
+        Assert.NotNull(state.Snapshot.Error);
+        await state.ReloadAsync();
+        Assert.Null(state.Snapshot.Error);
+        Assert.Single(state.Snapshot.Accounts);
+        GameAccount another = SqliteRepositoryTestContext.CreateAccount(archive.Id, "800000002");
+        await context.Accounts.AddAsync(another);
+        await CommitGachaAsync(context, another.Id, "2", Time);
+
+        await state.ReloadAsync();
+        Assert.Null(state.Snapshot.SelectedAccountId);
+        Assert.Equal(2, state.Snapshot.Accounts.Count);
+        Assert.Contains(another.Uid, Assert.Single(state.Snapshot.Entries).AccountText);
+    }
+
+    [Fact]
+    public async Task DelayedAccountList_CannotOverwriteANewerArchiveSelection()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (PlayerArchive first, _) = await Parents(context);
+        (PlayerArchive second, GameAccount target) = await Parents(context);
+        await CommitGachaAsync(context, target.Id, "2", Time);
+        var repo = new DeferredArchiveRepository(context.Archives) { PauseFor = first.Id };
+        var state = new ChronicleWorkspaceState(
+            Service(context),
+            new GetPlayerArchives(context.Archives),
+            new GetGameAccounts(repo, context.Accounts));
+
+        Task pending = state.SelectArchiveAsync(first.Id);
+        await repo.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await state.SelectArchiveAsync(second.Id);
+        repo.Release.SetResult();
+        await pending;
+
+        Assert.Equal(second.Id, state.Snapshot.SelectedArchiveId);
+        Assert.Equal(target.Id, state.Snapshot.SelectedAccountId);
+        Assert.Equal(target.Id, Assert.Single(state.Snapshot.Accounts).Id);
+        Assert.Single(state.Snapshot.Entries);
+        Assert.False(state.Snapshot.IsBusy);
+        Assert.Null(state.Snapshot.Error);
     }
 
     [Fact]
@@ -282,6 +404,56 @@ public sealed class ChronicleWorkspaceStateTests
         GachaAtomicChangeResult result = await context.AtomicGacha.CommitAsync(
             request);
         Assert.Equal(ChangeExecutionStatus.Applied, result.Status);
+    }
+
+    private sealed class ItemMetadata : IDomainMetadataService
+    {
+        public const string Artwork = "https://enka.network/ui/UI_AvatarIcon_Synthetic.png";
+        public int Calls { get; private set; }
+
+        public ValueTask<DomainItemMetadata?> ResolveItemAsync(
+            InventoryItemKind kind, string typeId, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return ValueTask.FromResult<DomainItemMetadata?>(
+                new(kind, typeId, "后备名称", 5, Artwork, "Synthetic"));
+        }
+
+        public ValueTask<ChallengeScheduleMetadata?> ResolveScheduleAsync(
+            ChallengeMode mode, string seasonId, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ChallengeScheduleMetadata?>(null);
+    }
+
+    private sealed class DeferredArchiveRepository(IPlayerArchiveRepository inner) : IPlayerArchiveRepository
+    {
+        public Guid? PauseFor { get; init; }
+        public bool FailOnce { get; set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<IReadOnlyList<PlayerArchive>> GetAllAsync(CancellationToken cancellationToken = default)
+        {
+            if (!FailOnce) return inner.GetAllAsync(cancellationToken);
+            FailOnce = false;
+            throw new IOException("Synthetic read failure");
+        }
+
+        public async Task<PlayerArchive?> GetByIdAsync(Guid archiveId, CancellationToken cancellationToken = default)
+        {
+            var archive = await inner.GetByIdAsync(archiveId, cancellationToken);
+            if (archiveId == PauseFor)
+            {
+                Started.TrySetResult();
+                await Release.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            return archive;
+        }
+
+        public Task AddAsync(PlayerArchive archive, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task UpdateAsync(PlayerArchive archive, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FirstQuerySlowChronicleService(
