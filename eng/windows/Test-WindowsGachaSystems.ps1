@@ -98,7 +98,7 @@ function Assert-GachaAccount {
 function Assert-GachaTabs {
     $tabs = Get-GachaControl 'GachaView'
     $right = (Get-GachaControl 'GachaSystem').Current.BoundingRectangle.Right
-    foreach ($label in @('总览', '明细', '历史', '日历', '物品')) {
+    foreach ($label in @('概览', '明细', '历史', '日历', '物品')) {
         $tab = Get-GachaControl $label -Name -Under $tabs
         $b = $tab.Current.BoundingRectangle
         if ($b.Width -le 0 -or $b.Left -lt $right -or $b.Right -gt $window.Current.BoundingRectangle.Right) {
@@ -153,6 +153,7 @@ $window = $null
 try {
     $settings = [IO.Directory]::CreateDirectory((Join-Path $sandbox 'UI4/WinUI/settings'))
     [IO.File]::WriteAllText((Join-Path $settings.FullName 'ui-preferences.json'), (@{ Theme = $Theme } | ConvertTo-Json -Compress))
+    [IO.File]::WriteAllText((Join-Path $settings.FullName 'app-language.txt'), 'zh-Hans')
     if ($ScreenshotDirectory) { $null = [IO.Directory]::CreateDirectory($ScreenshotDirectory) }
     $app = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -WindowStyle Hidden -PassThru -Environment @{
         FURINA_UI1_DIRECTORY = $sandbox
@@ -195,12 +196,15 @@ try {
             if ($case.Id -eq 'CalendarSummaryText' -and !$panel.Current.Name.Contains('共 15 抽')) {
                 throw 'Expected the calendar to include only the selected 15 Ode records.'
             }
-            if ($case.Summary -and !(Get-GachaControl 'Ui1Summary').Current.Name.Contains($case.Summary)) {
-                throw "Incorrect count for $($case.Name)."
+            if ($case.Summary) {
+                $summary = Get-GachaControl 'Ui1Summary'
+                $null = Wait-GachaCondition "$($case.Summary) in $($case.Name)" {
+                    $summary.Current.Name.StartsWith($case.Summary, [StringComparison]::Ordinal)
+                }
             }
             Save-GachaWindow $case.Id
         }
-        Select-GachaControl (Get-GachaControl '总览' -Name -Under (Get-GachaControl 'GachaView'))
+        Select-GachaControl (Get-GachaControl '概览' -Name -Under (Get-GachaControl 'GachaView'))
         Assert-GachaOverview
         Select-GachaSystem '原神·祈愿'
         $null = Get-GachaControl '角色活动祈愿' -Name

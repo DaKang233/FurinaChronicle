@@ -871,7 +871,7 @@ SToken：不在界面显示。</value>
     <value>读取游戏历程时遇到未知查询错误，请重新载入。</value>
   </data>
   <data name="Analysis entries" xml:space="preserve">
-    <value>本地记录</value>
+    <value>分析条目</value>
   </data>
   <data name="Analysis view" xml:space="preserve">
     <value>分析视图</value>
@@ -4674,7 +4674,7 @@ SToken：不在界面显示。</value>
     <value>已载入本地聚合；本页只读，不修改任何业务数据。</value>
   </data>
   <data name="Local records" xml:space="preserve">
-    <value>分析条目</value>
+    <value>本地记录</value>
   </data>
   <data name="Local records cannot uniquely establish the acquisition order of this item." xml:space="preserve">
     <value>本地记录无法唯一确定该物品的获取顺序。</value>
