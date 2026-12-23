@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.App.ViewModels;
+using FurinaChronicle.Presentation.Chronicle;
 
 namespace FurinaChronicle.App.UI.Pages;
 
@@ -34,12 +35,25 @@ public partial class ChroniclePage : ContentPage
         AdvancedFilters.IsVisible = !AdvancedFilters.IsVisible;
         if (sender is Button button)
         {
-            button.Text = AdvancedFilters.IsVisible ? "收起筛选" : "更多筛选";
+            button.Text = AdvancedFilters.IsVisible ? "收起筛选" : "筛选";
         }
     }
 
-    private async void OnReloadClicked(object? sender, EventArgs e)
+    protected override void OnSizeAllocated(double width, double height)
     {
-        await viewModel.ReloadAsync();
+        base.OnSizeAllocated(width, height);
+        if (height > 0 && AdvancedFilters is not null)
+        {
+            AdvancedFilters.MaximumHeightRequest = Math.Min(230, height * 0.45);
+        }
+    }
+
+    private async void OnEntrySelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is CollectionView list && e.CurrentSelection.FirstOrDefault() is ChronicleEntryDisplay entry)
+        {
+            list.SelectedItem = null;
+            await DisplayAlertAsync(entry.Title, entry.DetailsText, "关闭");
+        }
     }
 }

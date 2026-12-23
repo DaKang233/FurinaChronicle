@@ -4,43 +4,21 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using FurinaChronicle.Core.Archives;
-using FurinaChronicle.Core.Chronicle;
-using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Presentation.Chronicle;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Chronicle;
 
 namespace FurinaChronicle.App.ViewModels;
 
-/// <summary>
-/// MAUI Chronicle page state. Query/paging/stale logic lives in the shared
-/// <see cref="ChronicleQueryController"/>; this view model only owns page-local
-/// selection, filter options and display projection.
-/// </summary>
 public partial class ChroniclePageViewModel : ObservableObject
 {
-    private const int DefaultPageSize = 30;
-
-    private readonly GetPlayerArchives getPlayerArchives;
-    private readonly GetGameAccounts getGameAccounts;
-    private readonly IDomainMetadataService metadata;
-    private readonly ChronicleQueryController controller;
-    private readonly Dictionary<string, string> itemNames =
-        new(StringComparer.Ordinal);
-    private readonly Dictionary<Guid, string> accountLabels = [];
-
-    private IReadOnlyList<PlayerArchive> archives = [];
-    private IReadOnlyList<GameAccount> accounts = [];
-    private Guid? preferredArchiveId;
-    private Guid? preferredAccountId;
-    private bool suppressSelectionReload;
-    private bool resetDisplays = true;
-    private bool archiveLoadFailed;
-    private bool accountsLoadFailed;
+    private readonly ChronicleWorkspaceState state;
+    private IReadOnlyList<HistoryChoice> archives = [];
+    private IReadOnlyList<HistoryChoice> accounts = [];
+    private bool rendering;
     private int loadVersion;
-    private int contextVersion;
 
     public ChroniclePageViewModel(
         IChronicleQueryService chronicleQueryService,
@@ -48,35 +26,22 @@ public partial class ChroniclePageViewModel : ObservableObject
         GetGameAccounts getGameAccounts,
         IDomainMetadataService metadata)
     {
-        ArgumentNullException.ThrowIfNull(chronicleQueryService);
-        this.getPlayerArchives = getPlayerArchives ??
-            throw new ArgumentNullException(nameof(getPlayerArchives));
-        this.getGameAccounts = getGameAccounts ??
-            throw new ArgumentNullException(nameof(getGameAccounts));
-        this.metadata = metadata ??
-            throw new ArgumentNullException(nameof(metadata));
-        controller = new ChronicleQueryController(chronicleQueryService);
-
-        TimelineNames = ChronicleProfileOptions.Timelines
-            .Select(ChronicleDisplayText.Timeline)
-            .ToArray();
-        GranularityNames = ChronicleProfileOptions.Granularities
-            .Select(ChronicleDisplayText.Granularity)
-            .ToArray();
-        TimeRangeNames = ChronicleTimeRangeOptions.Presets
-            .Select(ChronicleTimeRangeOptions.Name)
-            .ToArray();
-        DomainNames =
-        [
-            "全部领域",
-            .. ChronicleFilterOptions.Domains.Select(ChronicleDisplayText.Domain),
-        ];
-        RankNames = ["全部星级", "五星", "四星", "三星"];
+        state = new ChronicleWorkspaceState(chronicleQueryService, getPlayerArchives, getGameAccounts, metadata)
+        {
+            SelectAllAccountsByDefault = true,
+        };
+        TimelineNames = state.TimelineOptions.Select(item => item.Label).ToArray();
+        GranularityNames = state.GranularityOptions.Select(item => item.Label).ToArray();
+        TimeRangeNames = state.TimeRangeOptions.Select(item => item.Label).ToArray();
+        DomainNames = state.DomainOptions.Select(item => item.Label).ToArray();
+        RankNames = state.RankOptions.Select(item => item.Label).ToArray();
     }
 
-    public ObservableCollection<string> ArchiveNames { get; } = [];
+    [ObservableProperty]
+    public partial string[] ArchiveNames { get; set; } = [];
 
-    public ObservableCollection<string> AccountNames { get; } = [];
+    [ObservableProperty]
+    public partial string[] AccountNames { get; set; } = [];
 
     public ObservableCollection<ChronicleEntryDisplay> Entries { get; } = [];
 
@@ -136,7 +101,7 @@ public partial class ChroniclePageViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusMessage { get; set; } = "正在载入游戏历程…";
 
-    public bool CanLoadMore => !IsBusy && controller.State.HasMore;
+    public bool CanLoadMore => !IsBusy && state.Snapshot.HasMore;
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
@@ -144,535 +109,113 @@ public partial class ChroniclePageViewModel : ObservableObject
 
     public bool HasEmptyMessage => !string.IsNullOrWhiteSpace(EmptyMessage);
 
-    private PlayerArchive? SelectedArchive =>
-        SelectedArchiveIndex >= 0 && SelectedArchiveIndex < archives.Count
-            ? archives[SelectedArchiveIndex]
-            : null;
-
-    private GameAccount? SelectedAccount =>
-        SelectedAccountIndex > 0 && SelectedAccountIndex <= accounts.Count
-            ? accounts[SelectedAccountIndex - 1]
-            : null;
+    public Task InitializeAsync() => ReloadAsync();
 
     [RelayCommand]
-    public async Task InitializeAsync()
-    {
-        await LoadArchivesAsync();
-        await ReloadAsync();
-    }
+    public Task ReloadAsync() => RenderAsync(state.ReloadAsync());
 
     [RelayCommand]
-    public async Task ReloadAsync()
-    {
-        if (archiveLoadFailed)
-        {
-            ShowError("读取本地档案失败，请稍后重试。");
-            return;
-        }
-        if (archives.Count == 0)
-        {
-            ShowEmpty(ChronicleEmptyReason.NoArchive);
-            return;
-        }
-        if (SelectedArchive is not { } archive)
-        {
-            ShowEmpty(ChronicleEmptyReason.NoArchive);
-            return;
-        }
-        if (accountsLoadFailed)
-        {
-            ShowError("读取游戏账号失败，请稍后重试。");
-            return;
-        }
-        if (accounts.Count == 0)
-        {
-            ShowEmpty(ChronicleEmptyReason.NoAccount);
-            return;
-        }
-
-        int version = ++loadVersion;
-        resetDisplays = true;
-        IsBusy = true;
-        ErrorMessage = null;
-        StaleMessage = null;
-        EmptyMessage = null;
-        StatusMessage = ChronicleStatusText.DescribeLoadState(
-            ChronicleLoadState.LoadingFirstPage,
-            0);
-
-        ChronicleQuery query = BuildQuery(archive);
-        await controller.LoadFirstPageAsync(query);
-        if (version != loadVersion)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        await ApplyStateAsync(version);
-    }
-
-    [RelayCommand]
-    public async Task LoadMoreAsync()
-    {
-        if (IsBusy || !controller.State.HasMore)
-        {
-            return;
-        }
-
-        int version = ++loadVersion;
-        resetDisplays = false;
-        IsBusy = true;
-        StatusMessage = ChronicleStatusText.DescribeLoadState(
-            ChronicleLoadState.LoadingMore,
-            controller.State.LoadedCount);
-        await controller.LoadMoreAsync();
-        if (version != loadVersion)
-        {
-            return;
-        }
-
-        IsBusy = false;
-        await ApplyStateAsync(version);
-    }
+    public Task LoadMoreAsync() => CanLoadMore
+        ? RenderAsync(state.LoadMoreAsync(), append: true)
+        : Task.CompletedTask;
 
     public void CancelActiveLoad()
     {
         loadVersion++;
+        state.Cancel();
         IsBusy = false;
-        controller.CancelActive();
-        OnPropertyChanged(nameof(CanLoadMore));
     }
 
     partial void OnSelectedArchiveIndexChanged(int value)
     {
-        if (suppressSelectionReload || value < 0)
-        {
-            return;
-        }
-
-        preferredArchiveId = archives.ElementAtOrDefault(value)?.Id;
-        preferredAccountId = null;
-        _ = ReloadForArchiveAsync();
+        if (!rendering && value >= 0 && value < archives.Count)
+            _ = RenderAsync(state.SelectArchiveAsync(archives[value].Id));
     }
 
     partial void OnSelectedAccountIndexChanged(int value)
     {
-        if (suppressSelectionReload || value < 0)
-        {
-            return;
-        }
-
-        preferredAccountId = value > 0
-            ? accounts.ElementAtOrDefault(value - 1)?.Id
-            : null;
-        _ = ReloadAsync();
+        if (!rendering && value >= 0 && value < accounts.Count)
+            _ = RenderAsync(state.SelectAccountAsync(accounts[value].Id));
     }
 
-    partial void OnSelectedTimelineIndexChanged(int value) => QueueReload();
+    partial void OnSelectedTimelineIndexChanged(int value) =>
+        Select(value, state.TimelineOptions, state.SetTimelineAsync);
 
-    partial void OnSelectedGranularityIndexChanged(int value) => QueueReload();
+    partial void OnSelectedGranularityIndexChanged(int value) =>
+        Select(value, state.GranularityOptions, state.SetGranularityAsync);
 
-    partial void OnSelectedTimeRangeIndexChanged(int value) => QueueReload();
+    partial void OnSelectedTimeRangeIndexChanged(int value) =>
+        Select(value, state.TimeRangeOptions, state.SetTimeRangeAsync);
 
-    partial void OnSelectedDomainIndexChanged(int value) => QueueReload();
+    partial void OnSelectedDomainIndexChanged(int value) =>
+        Select(value, state.DomainOptions, state.SetDomainAsync);
 
-    partial void OnSelectedRankIndexChanged(int value) => QueueReload();
+    partial void OnSelectedRankIndexChanged(int value) =>
+        Select(value, state.RankOptions, state.SetRankAsync);
 
-    partial void OnIncludeStateChangesChanged(bool value) => QueueReload();
-
-    partial void OnIncludeUndatedChanged(bool value) => QueueReload();
-
-    private void QueueReload()
+    partial void OnIncludeStateChangesChanged(bool value)
     {
-        if (suppressSelectionReload)
-        {
-            return;
-        }
-
-        _ = ReloadAsync();
+        if (!rendering) _ = RenderAsync(state.SetIncludeStateChangesAsync(value));
     }
 
-    private async Task ReloadForArchiveAsync()
+    partial void OnIncludeUndatedChanged(bool value)
     {
-        await LoadAccountsAsync();
-        await ReloadAsync();
+        if (!rendering) _ = RenderAsync(state.SetIncludeUndatedAsync(value));
     }
 
-    private async Task LoadArchivesAsync()
+    private void Select<T>(int index, IReadOnlyList<HistoryOption<T>> options, Func<T, CancellationToken, Task> select)
     {
-        int version = ++contextVersion;
-        IReadOnlyList<PlayerArchive> loaded;
+        if (!rendering && index >= 0 && index < options.Count)
+            _ = RenderAsync(select(options[index].Value, default));
+    }
+
+    private async Task RenderAsync(Task loading, bool append = false)
+    {
+        int version = ++loadVersion;
+        IsBusy = true;
+        ErrorMessage = StaleMessage = EmptyMessage = null;
+        StatusMessage = state.Snapshot.Status;
+        if (!append) Entries.Clear();
+        await loading;
+        if (version != loadVersion) return;
+
+        rendering = true;
         try
         {
-            loaded = await getPlayerArchives.ExecuteAsync();
-        }
-        catch (Exception)
-        {
-            if (version == contextVersion)
+            ChronicleWorkspaceSnapshot snapshot = state.Snapshot;
+            if (!archives.SequenceEqual(snapshot.Archives))
             {
-                archiveLoadFailed = true;
-                archives = [];
-                ArchiveNames.Clear();
-                SelectedArchiveIndex = -1;
+                archives = snapshot.Archives;
+                ArchiveNames = archives.Select(item => item.Label).ToArray();
             }
-            return;
-        }
-
-        if (version != contextVersion)
-        {
-            return;
-        }
-
-        archiveLoadFailed = false;
-        archives = loaded;
-        suppressSelectionReload = true;
-        try
-        {
-            ArchiveNames.Clear();
-            foreach (PlayerArchive archive in archives)
+            if (!accounts.SequenceEqual(snapshot.AccountChoices))
             {
-                ArchiveNames.Add(archive.Name);
+                accounts = snapshot.AccountChoices;
+                AccountNames = accounts.Select(item => item.Label).ToArray();
             }
+            SelectedArchiveIndex = IndexOf(archives, snapshot.SelectedArchiveId);
+            SelectedAccountIndex = IndexOf(accounts, snapshot.SelectedAccountId ?? Guid.Empty);
 
-            int index = 0;
-            if (preferredArchiveId is { } preferred)
-            {
-                int found = IndexOfArchive(preferred);
-                if (found >= 0)
-                {
-                    index = found;
-                }
-            }
-            SelectedArchiveIndex = archives.Count == 0 ? -1 : index;
-            preferredArchiveId = archives.Count == 0
-                ? null
-                : archives[index].Id;
+            if (snapshot.Entries.Count < Entries.Count) Entries.Clear();
+            foreach (ChronicleEntryDisplay item in snapshot.Entries.Skip(Entries.Count)) Entries.Add(item);
+            StatusMessage = snapshot.Status;
+            ErrorMessage = snapshot.Error;
+            StaleMessage = snapshot.StaleMessage;
+            EmptyMessage = snapshot.EmptyMessage;
         }
         finally
         {
-            suppressSelectionReload = false;
-        }
-
-        await LoadAccountsAsync();
-    }
-
-    private async Task LoadAccountsAsync()
-    {
-        if (SelectedArchive is not { } archive)
-        {
-            accounts = [];
-            accountsLoadFailed = false;
-            accountLabels.Clear();
-            AccountNames.Clear();
-            SelectedAccountIndex = -1;
-            return;
-        }
-
-        IReadOnlyList<GameAccount> loaded;
-        try
-        {
-            loaded = await getGameAccounts.ExecuteAsync(archive.Id);
-            accountsLoadFailed = false;
-        }
-        catch (Exception)
-        {
-            accountsLoadFailed = true;
-            loaded = [];
-        }
-
-        accounts = loaded;
-        accountLabels.Clear();
-        foreach (GameAccount account in accounts)
-        {
-            accountLabels[account.Id] = ChronicleAccountLabel.Build(account);
-        }
-
-        suppressSelectionReload = true;
-        try
-        {
-            AccountNames.Clear();
-            AccountNames.Add("全部账号（档案）");
-            foreach (GameAccount account in accounts)
-            {
-                AccountNames.Add(accountLabels[account.Id]);
-            }
-
-            int index = 0;
-            if (preferredAccountId is { } preferred)
-            {
-                int found = IndexOfAccount(preferred);
-                if (found >= 0)
-                {
-                    index = found + 1;
-                }
-            }
-            SelectedAccountIndex = index;
-            preferredAccountId = index > 0
-                ? accounts[index - 1].Id
-                : null;
-        }
-        finally
-        {
-            suppressSelectionReload = false;
+            rendering = false;
+            IsBusy = false;
         }
     }
 
-    private int IndexOfArchive(Guid id)
+    private static int IndexOf(IReadOnlyList<HistoryChoice> choices, Guid? id)
     {
-        for (int index = 0; index < archives.Count; index++)
+        for (int index = 0; index < choices.Count; index++)
         {
-            if (archives[index].Id == id)
-            {
-                return index;
-            }
+            if (choices[index].Id == id) return index;
         }
         return -1;
-    }
-
-    private int IndexOfAccount(Guid id)
-    {
-        for (int index = 0; index < accounts.Count; index++)
-        {
-            if (accounts[index].Id == id)
-            {
-                return index;
-            }
-        }
-        return -1;
-    }
-
-    private ChronicleQuery BuildQuery(PlayerArchive archive)
-    {
-        ChronicleScope scope = SelectedAccount is { } account
-            ? new ChronicleScope(ChronicleScopeKind.Account, account.Id)
-            : new ChronicleScope(ChronicleScopeKind.Archive, archive.Id);
-
-        ChronicleTimeline timeline = ChronicleProfileOptions.Timelines[
-            Math.Clamp(
-                SelectedTimelineIndex,
-                0,
-                ChronicleProfileOptions.Timelines.Count - 1)];
-        ChronicleGranularity granularity = ChronicleProfileOptions.Granularities[
-            Math.Clamp(
-                SelectedGranularityIndex,
-                0,
-                ChronicleProfileOptions.Granularities.Count - 1)];
-        bool includeStateChanges = IncludeStateChanges &&
-            timeline is ChronicleTimeline.Character or ChronicleTimeline.Weapon;
-        ChronicleProfileRequest profile = ChronicleProfileOptions.Build(
-            timeline,
-            granularity,
-            includeStateChanges);
-
-        ChronicleTimeRangePreset preset = ChronicleTimeRangeOptions.Presets[
-            Math.Clamp(
-                SelectedTimeRangeIndex,
-                0,
-                ChronicleTimeRangeOptions.Presets.Count - 1)];
-        ChronicleTimeRange range = ChronicleTimeRangeOptions.Resolve(
-            preset,
-            DateTimeOffset.Now,
-            TimeZoneInfo.Local);
-        ChronicleDomain? domain = SelectedDomainIndex > 0 &&
-            SelectedDomainIndex <= ChronicleFilterOptions.Domains.Count
-                ? ChronicleFilterOptions.Domains[SelectedDomainIndex - 1]
-                : null;
-        int? rank = SelectedRankIndex > 0 &&
-            SelectedRankIndex <= ChronicleFilterOptions.Ranks.Count
-                ? ChronicleFilterOptions.Ranks[SelectedRankIndex - 1]
-                : null;
-        ChronicleFilter filter = ChronicleFilterOptions.Build(
-            range,
-            IncludeUndated,
-            domain,
-            rank);
-        return new ChronicleQuery(
-            scope,
-            profile,
-            filter,
-            DefaultPageSize);
-    }
-
-    private async Task ApplyStateAsync(int version)
-    {
-        ChroniclePageState state = controller.State;
-        if (resetDisplays || state.LoadedCount < Entries.Count)
-        {
-            Entries.Clear();
-        }
-        resetDisplays = false;
-
-        if (state.LoadedCount > Entries.Count)
-        {
-            ChronicleEntry[] pending = state.Entries
-                .Skip(Entries.Count)
-                .ToArray();
-            await PrefetchItemNamesAsync(pending);
-            if (version != loadVersion)
-            {
-                return;
-            }
-
-            ChronicleDisplayContext context = BuildContext();
-            foreach (ChronicleEntry entry in pending)
-            {
-                Entries.Add(ChronicleEntryDisplay.FromEntry(entry, context));
-            }
-        }
-
-        UpdateStatus();
-    }
-
-    private async Task PrefetchItemNamesAsync(
-        IReadOnlyList<ChronicleEntry> entries)
-    {
-        foreach (ChronicleEntry entry in entries)
-        {
-            InventoryItemKind kind;
-            string typeId;
-            string? stableKey = null;
-            if (entry.SummaryArguments.TryGetValue("item_key", out string? key) &&
-                ChronicleItemKey.TryParse(key, out kind, out typeId))
-            {
-                stableKey = key;
-            }
-            else if (entry.ItemId is { Length: > 0 } itemId)
-            {
-                kind = (entry.Timelines & ChronicleTimeline.Character) != 0
-                    ? InventoryItemKind.Character
-                    : InventoryItemKind.Weapon;
-                typeId = itemId;
-            }
-            else
-            {
-                continue;
-            }
-
-            if (itemNames.ContainsKey(typeId) &&
-                (stableKey is null || itemNames.ContainsKey(stableKey)))
-            {
-                continue;
-            }
-
-            string? name = null;
-            try
-            {
-                var item = await metadata.ResolveItemAsync(kind, typeId);
-                name = item?.Name;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // Metadata is optional: an unresolved name must never block
-                // the entry itself.
-            }
-
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            itemNames[typeId] = name;
-            if (stableKey is not null)
-            {
-                itemNames[stableKey] = name;
-            }
-        }
-    }
-
-    private ChronicleDisplayContext BuildContext() => new()
-    {
-        ItemNames = itemNames,
-        AccountLabels = accountLabels,
-        DisplayTimeZone = TimeZoneInfo.Local,
-    };
-
-    private void UpdateStatus()
-    {
-        ChroniclePageState state = controller.State;
-        OnPropertyChanged(nameof(CanLoadMore));
-        if (state.RequiresReload)
-        {
-            StaleMessage = state.ErrorMessage;
-            ErrorMessage = null;
-            EmptyMessage = null;
-            StatusMessage = ChronicleStatusText.DescribeStale(state.StaleReason);
-            return;
-        }
-
-        StaleMessage = null;
-        if (state.LoadState == ChronicleLoadState.Error)
-        {
-            ErrorMessage = state.ErrorMessage ?? "读取游戏历程失败，请稍后重试。";
-            EmptyMessage = null;
-            StatusMessage = "读取游戏历程失败。";
-            return;
-        }
-
-        ErrorMessage = null;
-        if (state.LoadState == ChronicleLoadState.Empty)
-        {
-            EmptyMessage = ChronicleEmptyStateText.Describe(
-                DetermineEmptyReason());
-            StatusMessage = "当前条件下没有可显示的历程记录。";
-            return;
-        }
-
-        EmptyMessage = null;
-        StatusMessage = ChronicleStatusText.DescribeLoadState(
-            state.LoadState,
-            state.LoadedCount);
-    }
-
-    private ChronicleEmptyReason DetermineEmptyReason()
-    {
-        if (archives.Count == 0)
-        {
-            return ChronicleEmptyReason.NoArchive;
-        }
-        if (SelectedArchive is not null && accounts.Count == 0)
-        {
-            return ChronicleEmptyReason.NoAccount;
-        }
-        return HasActiveDataFilter
-            ? ChronicleEmptyReason.FilteredOut
-            : ChronicleEmptyReason.NoData;
-    }
-
-    private bool HasActiveDataFilter =>
-        SelectedTimeRangeIndex != 0 ||
-        SelectedDomainIndex != 0 ||
-        SelectedRankIndex != 0 ||
-        !IncludeUndated;
-
-    private void ShowEmpty(ChronicleEmptyReason reason)
-    {
-        loadVersion++;
-        controller.Reset();
-        Entries.Clear();
-        resetDisplays = true;
-        IsBusy = false;
-        StaleMessage = null;
-        ErrorMessage = null;
-        EmptyMessage = ChronicleEmptyStateText.Describe(reason);
-        StatusMessage = "当前条件下没有可显示的历程记录。";
-        OnPropertyChanged(nameof(CanLoadMore));
-    }
-
-    private void ShowError(string message)
-    {
-        loadVersion++;
-        controller.Reset();
-        Entries.Clear();
-        resetDisplays = true;
-        IsBusy = false;
-        StaleMessage = null;
-        EmptyMessage = null;
-        ErrorMessage = message;
-        StatusMessage = "读取游戏历程失败。";
-        OnPropertyChanged(nameof(CanLoadMore));
     }
 }

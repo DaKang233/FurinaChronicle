@@ -70,6 +70,20 @@
 		<MauiImage Include="Resources\Images\Item\UI_ItemIcon_201.png" Link="Resources\Images\item_primogem.png" />
 		<MauiImage Include="Resources\Images\Item\Icon_Mora.png" Link="Resources\Images\item_mora.png" />
 		<MauiImage Include="Resources\Images\Navigation\Achievement.png" Link="Resources\Images\nav_achievement.png" />
+		<MauiImage Include="Resources\Images\Navigation\SpiralAbyss.png" Link="Resources\Images\nav_spiralabyss.png" />
+		<MauiImage Include="Resources\Images\Navigation\HardChallenge.png" Link="Resources\Images\nav_hardchallenge.png" />
+		<MauiImage Include="Resources\Images\Navigation\RoleCombat.png" Link="Resources\Images\nav_rolecombat.png" />
+		<MauiImage Include="Resources\Images\Navigation\WikiAvatar.png" Link="Resources\Images\nav_avatar.png" />
+		<MauiImage Include="Resources\Images\Navigation\AvatarProperty.png" Link="Resources\Images\nav_avatar_property.png" />
+		<MauiImage Include="Resources\Images\Navigation\WikiWeapon.png" Link="Resources\Images\nav_weapon.png" />
+		<MauiImage Include="Resources\Images\Abyss\UI_Icon_Tower_Star.png" Link="Resources\Images\abyss_star.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_Icon_Tower_Star1.png" Link="Resources\Images\theater_star.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_0.png" Link="Resources\Images\theater_medal_0.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_1.png" Link="Resources\Images\theater_medal_1.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_2.png" Link="Resources\Images\theater_medal_2.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_3.png" Link="Resources\Images\theater_medal_3.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_4.png" Link="Resources\Images\theater_medal_4.png" />
+		<MauiImage Include="Resources\Images\RoleCombat\UI_RoleCombat_Medal_S_5.png" Link="Resources\Images\theater_medal_5.png" />
 		<MauiImage Include="Resources\Images\AchievementSeries\*.png" />
 		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
 		
