@@ -11,6 +11,7 @@
 *.sln.docstates
 furinaarchive.db3
 furinachronicle.db3
+.codex-attachments
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
