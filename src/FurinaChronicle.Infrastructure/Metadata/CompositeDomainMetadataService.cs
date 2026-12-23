@@ -21,6 +21,9 @@ public sealed class CompositeDomainMetadataService(
     SnapMetadataClient snap,
     IGachaItemMetadataProvider fallback) : IDomainMetadataService
 {
+    public IReadOnlyDictionary<string, string>? GetDisplayNames(DisplayNameKind kind, string typeId) =>
+        EmbeddedDisplayNames.Get(kind, typeId);
+
     public async ValueTask<DomainItemMetadata?> ResolveItemAsync(
         InventoryItemKind kind,
         string typeId,

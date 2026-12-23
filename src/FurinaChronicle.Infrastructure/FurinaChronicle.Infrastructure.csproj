@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <OfflineMetadata Include="Achievements\Assets\achievement-catalog.json" />
+    <OfflineMetadata Include="Metadata\Assets\genshin-display-names.v1.json" />
     <OfflineMetadata Include="Gacha\Metadata\Assets\genshin-gacha-events.v1.json" />
     <OfflineMetadata Include="Gacha\Metadata\Assets\genshin-localizations.json" />
     <OfflineMetadata Include="Gacha\Metadata\Assets\genshin-ode-events.v1.json" />

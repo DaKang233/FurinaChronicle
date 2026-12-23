@@ -14,6 +14,9 @@ namespace FurinaChronicle.Services.Abstractions;
 /// </summary>
 public interface IDomainMetadataService
 {
+    /// <summary>Offline display names only. Never resolves a data identity from text.</summary>
+    IReadOnlyDictionary<string, string>? GetDisplayNames(DisplayNameKind kind, string typeId) => null;
+
     ValueTask<DomainItemMetadata?> ResolveItemAsync(
         InventoryItemKind kind,
         string typeId,

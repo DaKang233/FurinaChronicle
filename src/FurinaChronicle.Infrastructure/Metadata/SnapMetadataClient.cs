@@ -42,6 +42,7 @@ public sealed partial class SnapMetadataClient : IDisposable
     private readonly HttpClient httpClient;
     private readonly bool ownsClient;
     private readonly TimeProvider timeProvider;
+    private readonly SnapMetadataClient? chinese;
     private readonly SemaphoreSlim versionGate = new(1, 1);
     private string? version;
     private Dictionary<int, WeaponEntry>? weapons;
@@ -63,6 +64,8 @@ public sealed partial class SnapMetadataClient : IDisposable
             Timeout = TimeSpan.FromSeconds(20),
         };
         this.timeProvider = timeProvider ?? TimeProvider.System;
+        if (options.ChineseFallback is { } fallback)
+            chinese = new(fallback, this.httpClient, this.timeProvider);
     }
 
     public async Task<DomainItemMetadata?> ResolveAvatarAsync(
@@ -75,9 +78,9 @@ public sealed partial class SnapMetadataClient : IDisposable
         }
         AvatarEntry? avatar = await ReadJsonAsync(
             $"Avatar/{id}.json", SnapJson.Default.AvatarEntry, cancellationToken);
-        if (avatar is null || string.IsNullOrWhiteSpace(avatar.Name))
+        if (avatar is null || avatar.Id is int avatarId && avatarId != id || string.IsNullOrWhiteSpace(avatar.Name))
         {
-            return null;
+            return chinese is null ? null : await chinese.ResolveAvatarAsync(typeId, cancellationToken);
         }
         return new DomainItemMetadata(
             InventoryItemKind.Character,
@@ -85,7 +88,8 @@ public sealed partial class SnapMetadataClient : IDisposable
             avatar.Name.Trim(),
             avatar.Quality,
             IconUrl(avatar.Icon),
-            "Snap.Metadata");
+            "Snap.Metadata",
+            options.Language);
     }
 
     public async Task<DomainItemMetadata?> ResolveWeaponAsync(
@@ -98,15 +102,17 @@ public sealed partial class SnapMetadataClient : IDisposable
         }
         weapons ??= await ReadIndexAsync("Weapon.json", SnapJson.Default.Weapons,
             static weapon => string.IsNullOrWhiteSpace(weapon.Name) ? 0 : weapon.Id, cancellationToken);
-        return weapons.TryGetValue(id, out WeaponEntry? weapon)
-            ? new DomainItemMetadata(
-                InventoryItemKind.Weapon,
-                id.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                weapon.Name!.Trim(),
-                weapon.RankLevel,
-                IconUrl(weapon.Icon),
-                "Snap.Metadata")
-            : null;
+        if (!weapons.TryGetValue(id, out WeaponEntry? weapon))
+            return chinese is null ? null : await chinese.ResolveWeaponAsync(typeId, cancellationToken);
+
+        return new DomainItemMetadata(
+            InventoryItemKind.Weapon,
+            id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            weapon.Name!.Trim(),
+            weapon.RankLevel,
+            IconUrl(weapon.Icon),
+            "Snap.Metadata",
+            options.Language);
     }
 
     public async Task<ChallengeScheduleMetadata?> ResolveScheduleAsync(
@@ -114,6 +120,9 @@ public sealed partial class SnapMetadataClient : IDisposable
         string seasonId,
         CancellationToken cancellationToken = default)
     {
+        if (chinese is not null)
+            return await chinese.ResolveScheduleAsync(mode, seasonId, cancellationToken);
+
         if (!int.TryParse(seasonId, out int id) || id <= 0)
         {
             return null;
@@ -337,6 +346,7 @@ public sealed partial class SnapMetadataClient : IDisposable
 
     public void Dispose()
     {
+        chinese?.Dispose();
         versionGate.Dispose();
         if (ownsClient)
         {
@@ -345,7 +355,7 @@ public sealed partial class SnapMetadataClient : IDisposable
     }
 
     private sealed record AvatarEntry(
-        int Id, string? Name, string? Icon, int? Quality);
+        int? Id, string? Name, string? Icon, int? Quality);
 
     private sealed record WeaponEntry(
         int Id, string? Name, string? Icon, int? RankLevel);

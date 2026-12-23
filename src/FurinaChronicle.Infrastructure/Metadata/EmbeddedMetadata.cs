@@ -6,6 +6,7 @@ namespace FurinaChronicle.Infrastructure.Metadata;
 internal static class EmbeddedMetadata
 {
     internal const string Achievements = "achievement-catalog.json";
+    internal const string DisplayNames = "genshin-display-names.v1.json";
     internal const string GachaEvents = "genshin-gacha-events.v1.json";
     internal const string GachaItems = "genshin-gacha-items.json";
     internal const string GachaLocalizations = "genshin-localizations.json";

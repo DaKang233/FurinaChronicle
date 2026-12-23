@@ -110,7 +110,9 @@ public sealed class GachaAcquisitionChronicleContributor
             record.Provenance.Origin,
             IsGacha: true,
             pityResult,
-            Normalize(descriptor?.Name) ?? Normalize(record.ItemName),
+            record.Provenance.Origin is DataOrigin.OfficialApi or DataOrigin.UserEntered
+                ? Normalize(record.ItemName) ?? Normalize(descriptor?.Name)
+                : Normalize(descriptor?.Name) ?? Normalize(record.ItemName),
             descriptor?.IconUrl);
     }
 

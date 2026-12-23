@@ -9,7 +9,8 @@ public sealed record SnapMetadataOptions
         string cacheDirectory,
         Uri? baseAddress = null,
         TimeSpan? manifestCheckInterval = null,
-        Uri? monsterIconBaseAddress = null)
+        Uri? monsterIconBaseAddress = null,
+        string language = "zh-Hans")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheDirectory);
         if (manifestCheckInterval is { } interval && interval <= TimeSpan.Zero)
@@ -26,12 +27,24 @@ public sealed record SnapMetadataOptions
             MonsterIconBaseAddress.Query.Length > 0 || MonsterIconBaseAddress.Fragment.Length > 0 ||
             !MonsterIconBaseAddress.AbsolutePath.EndsWith('/'))
             throw new ArgumentException("The monster icon base must be an HTTPS directory URI.", nameof(monsterIconBaseAddress));
-        CacheDirectory = cacheDirectory;
-        BaseAddress = baseAddress ?? new Uri(
+        var chineseAddress = baseAddress ?? new Uri(
             "https://raw.githubusercontent.com/" +
             "SnapHutaoRemasteringProject/Snap.Metadata/main/Genshin/CHS/");
         ManifestCheckInterval =
             manifestCheckInterval ?? TimeSpan.FromHours(24);
+        if (string.Equals(language, "zh-Hans", StringComparison.OrdinalIgnoreCase))
+        {
+            Language = "zh-Hans";
+            CacheDirectory = cacheDirectory;
+            BaseAddress = chineseAddress;
+        }
+        else
+        {
+            Language = "en";
+            CacheDirectory = Path.Combine(cacheDirectory, "EN");
+            BaseAddress = new Uri(chineseAddress, "../EN/");
+            ChineseFallback = new(cacheDirectory, chineseAddress, ManifestCheckInterval, MonsterIconBaseAddress);
+        }
     }
 
     public string CacheDirectory { get; }
@@ -41,4 +54,8 @@ public sealed record SnapMetadataOptions
     public TimeSpan ManifestCheckInterval { get; }
 
     public Uri MonsterIconBaseAddress { get; }
+
+    public string Language { get; }
+
+    internal SnapMetadataOptions? ChineseFallback { get; }
 }

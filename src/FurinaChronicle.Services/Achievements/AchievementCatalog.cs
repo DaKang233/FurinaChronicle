@@ -9,7 +9,8 @@ public sealed record AchievementSeries(
     int Order,
     string Icon,
     int? RewardItemId,
-    int? RewardCount);
+    int? RewardCount,
+    IReadOnlyDictionary<string, string>? LocalizedNames = null);
 
 public sealed record AchievementDefinition(
     int Id,
@@ -22,7 +23,9 @@ public sealed record AchievementDefinition(
     int? PreviousId,
     int Order,
     string? Version,
-    bool? IsDailyQuest)
+    bool? IsDailyQuest,
+    IReadOnlyDictionary<string, string>? LocalizedNames = null,
+    IReadOnlyDictionary<string, string>? LocalizedDescriptions = null)
 {
     // Series 0 is a real group (天地万象). Missing metadata has no series at all.
     public bool IsKnown => Series is not null;

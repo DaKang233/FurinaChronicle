@@ -23,7 +23,8 @@ public static class EmbeddedAchievementCatalog
         foreach (Entry row in data.Achievements)
         {
             if (!series.TryGetValue(row.SeriesId, out AchievementSeries? group) ||
-                row.Id <= 0 || string.IsNullOrWhiteSpace(row.Name) ||
+                row.Id <= 0 || string.IsNullOrWhiteSpace(row.Name) || string.IsNullOrWhiteSpace(row.Description) ||
+                string.IsNullOrWhiteSpace(group.Name) ||
                 row.Target <= 0 || row.Primogems < 0)
             {
                 throw new InvalidDataException($"Invalid achievement definition {row.Id}.");
@@ -31,7 +32,8 @@ public static class EmbeddedAchievementCatalog
 
             definitions.Add(new AchievementDefinition(
                 row.Id, row.Name, row.Description, group, row.Target, row.Primogems,
-                row.IsHidden, row.PreviousId, row.Order, row.Version, row.IsDailyQuest));
+                row.IsHidden, row.PreviousId, row.Order, row.Version, row.IsDailyQuest,
+                row.LocalizedNames, row.LocalizedDescriptions));
         }
 
         return new AchievementCatalog(series.Values, definitions);
@@ -50,7 +52,9 @@ public static class EmbeddedAchievementCatalog
         bool? IsHidden,
         int? PreviousId,
         string Version,
-        bool IsDailyQuest);
+        bool IsDailyQuest,
+        IReadOnlyDictionary<string, string>? LocalizedNames = null,
+        IReadOnlyDictionary<string, string>? LocalizedDescriptions = null);
 }
 
 [JsonSerializable(typeof(EmbeddedAchievementCatalog.Dataset))]

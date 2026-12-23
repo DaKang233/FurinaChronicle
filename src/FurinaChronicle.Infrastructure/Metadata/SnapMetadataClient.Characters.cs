@@ -20,32 +20,56 @@ public sealed partial class SnapMetadataClient
             return null;
         var avatar = await ReadJsonAsync(
             $"Avatar/{id}.json", SnapJson.Default.MechanicsAvatar, cancellationToken);
-        if (avatar?.SkillDepot is not { } depot)
-            return null;
+        if (avatar?.SkillDepot is not { } depot || avatar.Id is int avatarId && avatarId != id)
+            return await FallbackAsync();
 
-        var combat = (depot.Skills ?? []).Concat(depot.EnergySkill is { } energy ? [energy] : []);
+        var levels = observedTalents.GroupBy(item => item.Id)
+            .ToDictionary(group => group.Key, group => group.FirstOrDefault(item => item.Level is not null)?.Level);
+        var combat = (depot.Skills ?? []).OfType<MechanicsSkill>().Concat(depot.EnergySkill is { } energy ? [energy] : []);
         var talents = combat.Select(item => (Skill: item, Id: item.Id, Type: (int?)CharacterTalent.CombatType))
-            .Concat((depot.SpecialSkills ?? []).Select(item => (Skill: item, Id: item.Id, Type: (int?)null)))
-            .Concat((depot.Inherents ?? []).Select(item => (Skill: item,
-                Id: item.GroupId is > 0 ? item.GroupId.Value : item.Id, Type: (int?)CharacterTalent.InherentType)));
-        var levels = observedTalents.Where(item => item.Level is not null).GroupBy(item => item.Id)
-            .ToDictionary(group => group.Key, group => group.First().Level);
-        return new(talents.Where(item => item.Id > 0).DistinctBy(item => item.Id).Select(item =>
-            new CharacterTalent(item.Id, item.Type, null, item.Skill.Name, IconUrl(item.Skill.Icon), null,
-                item.Skill.Description, ReadSkillValues(item.Skill.Proud, levels.GetValueOrDefault(item.Id)))).ToArray(),
-            (depot.Talents ?? []).Select((item, index) =>
-                new CharacterConstellation(item.Id, index + 1, item.Name, IconUrl(item.Icon), null, item.Description)).ToArray());
+            .Concat((depot.SpecialSkills ?? []).OfType<MechanicsSkill>().Select(item =>
+                (Skill: item, Id: MatchId(item, inherent: false), Type: (int?)null)))
+            .Concat((depot.Inherents ?? []).OfType<MechanicsSkill>().Select(item =>
+                (Skill: item, Id: MatchId(item, inherent: true), Type: (int?)CharacterTalent.InherentType)));
+        var skills = talents.Where(item => item.Id > 0).DistinctBy(item => item.Id).Select(item =>
+            new CharacterTalent(item.Id, item.Type, null, NonEmpty(item.Skill.Name), IconUrl(item.Skill.Icon), null,
+                NonEmpty(item.Skill.Description), ReadSkillValues(item.Skill.Proud, levels.GetValueOrDefault(item.Id)))).ToArray();
+        var constellations = (depot.Talents ?? []).Select((item, index) =>
+            item is { Id: > 0 }
+                ? new CharacterConstellation(item.Id, index + 1, NonEmpty(item.Name), IconUrl(item.Icon), null, NonEmpty(item.Description))
+                : null).OfType<CharacterConstellation>().ToArray();
+        if (skills.Length == 0 && constellations.Length == 0)
+            return await FallbackAsync();
+        bool missingText = skills.Any(item => item.Name is null || item.Description is null) ||
+            constellations.Any(item => item.Name is null || item.Description is null);
+        return new(skills, constellations, options.Language)
+        {
+            Fallback = missingText && chinese is not null ? await FallbackAsync() : null,
+        };
+
+        static string? NonEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+        int MatchId(MechanicsSkill skill, bool inherent)
+        {
+            if (levels.ContainsKey(skill.Id) || skill.GroupId is not int groupId || groupId <= 0)
+                return skill.Id;
+            return inherent || levels.ContainsKey(groupId) ? groupId : skill.Id;
+        }
+
+        async Task<CharacterMechanicsMetadata?> FallbackAsync() => chinese is null ? null :
+            await chinese.ResolveCharacterMechanicsAsync(typeId, observedTalents, cancellationToken);
     }
 
     private static IReadOnlyList<CharacterTalentValue>? ReadSkillValues(MechanicsProud? proud, int? level)
     {
         if (level is null || proud?.Descriptions is not { } descriptions ||
-            proud.Parameters?.FirstOrDefault(item => item.Level == level)?.Parameters is not { } values)
+            proud.Parameters?.FirstOrDefault(item => item?.Level == level)?.Parameters is not { } values)
             return null;
 
         var output = new List<CharacterTalentValue>();
         foreach (var description in descriptions)
         {
+            if (string.IsNullOrWhiteSpace(description)) continue;
             int split = description.IndexOf('|');
             if (split <= 0 || split == description.Length - 1) continue;
             string result = SkillParameter.Replace(description[(split + 1)..], match =>
@@ -67,7 +91,7 @@ public sealed partial class SnapMetadataClient
         return output.Count == 0 ? null : output;
     }
 
-    private sealed record MechanicsAvatar(MechanicsDepot? SkillDepot);
+    private sealed record MechanicsAvatar(int? Id, MechanicsDepot? SkillDepot);
     private sealed record MechanicsDepot(MechanicsSkill[]? Skills, MechanicsSkill? EnergySkill,
         MechanicsSkill[]? SpecialSkills, MechanicsSkill[]? Inherents, MechanicsSkill[]? Talents);
     private sealed record MechanicsSkill(int Id, string? Name, string? Icon, string? Description, MechanicsProud? Proud, int? GroupId);

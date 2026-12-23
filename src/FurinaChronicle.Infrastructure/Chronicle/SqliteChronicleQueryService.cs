@@ -30,10 +30,11 @@ public sealed class SqliteChronicleQueryService(
     private const int MaximumSourceFactsPerAccount = 250_000;
     private const int MaximumProjectedEntriesPerScope = 250_000;
     private const int MaximumGenerationsPerScope = 2;
+    private const string DisplayCatalogVersion = ArchonQuestAchievements.Version + "|item-labels-v2";
     private static readonly TimeSpan GenerationLifetime = TimeSpan.FromHours(24);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly Lazy<Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>> Localizations =
-        new(() => new EmbeddedGachaLocalizationSource().LoadAsync(GachaGame.GenshinImpact));
+        new(() => new EmbeddedGachaLocalizationSource().LoadDisplayAsync(GachaGame.GenshinImpact));
 
     public Task<ChroniclePage> QueryAsync(
         ChronicleQuery query,
@@ -191,7 +192,7 @@ public sealed class SqliteChronicleQueryService(
             {
                 continue;
             }
-            await PublishAsync(scope, after, $"{effectiveCatalog.Version}|{ArchonQuestAchievements.Version}",
+            await PublishAsync(scope, after, $"{effectiveCatalog.Version}|{DisplayCatalogVersion}",
                 entries, cancellationToken);
             return;
         }
@@ -385,7 +386,7 @@ public sealed class SqliteChronicleQueryService(
                 continue;
             }
             if (entry.ItemId is not { } id) continue;
-            string? name = Name(id) ?? entry.ItemName;
+            string? name = entry.ItemName ?? Name(id);
             string? icon = ChallengeArtworkUri.Parse(catalog.Find(id)?.IconUrl)?.AbsoluteUri
                 ?? ChallengeArtworkUri.Parse(equipment.GetValueOrDefault(id).Icon)?.AbsoluteUri;
             if (entry.ItemName != name || entry.ItemIconUrl != icon)
@@ -500,7 +501,7 @@ public sealed class SqliteChronicleQueryService(
         {
             var metadata = await metadataDatabase.GetStateAsync(GachaGame.GenshinImpact, cancellationToken);
             string version = LocalCatalogSnapshot.VersionFor(metadata?.ContentSha256 ?? "local-empty-v1");
-            return generation.CatalogVersion == $"{version}|{ArchonQuestAchievements.Version}";
+            return generation.CatalogVersion == $"{version}|{DisplayCatalogVersion}";
         }
         catch (Exception error) when (IsMetadataUnavailable(error))
         {
@@ -528,7 +529,7 @@ public sealed class SqliteChronicleQueryService(
             state.SourceEpoch,
             state.DestructiveEpoch, ChronicleVersions.Projection,
             ChronicleVersions.Profile, DateTimeOffset.UtcNow.UtcTicks,
-            $"%|{ArchonQuestAchievements.Version}")).SingleOrDefault();
+            $"%|{DisplayCatalogVersion}")).SingleOrDefault();
     }
 
     private async Task<GenerationRow?> FindGenerationAsync(
@@ -543,7 +544,7 @@ public sealed class SqliteChronicleQueryService(
             WHERE GenerationId = ? AND ScopeKind = ? AND ScopeId = ? AND ScopeSelectionHash = ?
               AND ProjectionVersion = ? AND ProfileVersion = ? AND CatalogVersion LIKE ?;
             """, id, (int)scope.Kind, scope.Id.ToString("D"), ScopeSelectionHash(scope),
-            ChronicleVersions.Projection, ChronicleVersions.Profile, $"%|{ArchonQuestAchievements.Version}"))
+            ChronicleVersions.Projection, ChronicleVersions.Profile, $"%|{DisplayCatalogVersion}"))
             .SingleOrDefault();
     }
 

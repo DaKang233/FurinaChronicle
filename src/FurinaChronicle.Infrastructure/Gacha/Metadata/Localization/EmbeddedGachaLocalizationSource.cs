@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
 using FurinaChronicle.Infrastructure.Metadata;
 
@@ -11,6 +12,20 @@ namespace FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 
 public sealed class EmbeddedGachaLocalizationSource : IGachaLocalizationSource
 {
+    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDisplayAsync(
+        GachaGame game, CancellationToken cancellationToken = default)
+    {
+        var catalog = await LoadAsync(game, cancellationToken);
+        if (game != GachaGame.GenshinImpact) return catalog;
+
+        // Keep the reverse lookup used by import and export unchanged.
+        var display = new Dictionary<string, IReadOnlyDictionary<string, string>>(catalog, StringComparer.Ordinal);
+        foreach (var pair in EmbeddedDisplayNames.Items(DisplayNameKind.Character)
+            .Concat(EmbeddedDisplayNames.Items(DisplayNameKind.Weapon)))
+            display.TryAdd(pair.Key, pair.Value);
+        return display;
+    }
+
     public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadAsync(
         GachaGame game,
         CancellationToken cancellationToken = default)

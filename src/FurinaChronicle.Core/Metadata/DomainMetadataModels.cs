@@ -16,7 +16,16 @@ public sealed record DomainItemMetadata(
     string Name,
     int? Rarity,
     string? IconUrl,
-    string Source);
+    string Source,
+    string? Language = null);
+
+public enum DisplayNameKind
+{
+    Character,
+    Weapon,
+    Artifact,
+    ArtifactSet,
+}
 
 /// <summary>
 /// Optional display metadata matched to an official challenge season id.
@@ -41,4 +50,8 @@ public sealed record TheaterScheduleMetadata(
 public sealed record ChallengeBlessingMetadata(string? Name, IReadOnlyList<string> Descriptions);
 
 public sealed record CharacterMechanicsMetadata(
-    IReadOnlyList<CharacterTalent> Talents, IReadOnlyList<CharacterConstellation> Constellations);
+    IReadOnlyList<CharacterTalent> Talents, IReadOnlyList<CharacterConstellation> Constellations,
+    string? Language = null)
+{
+    public CharacterMechanicsMetadata? Fallback { get; init; }
+}
