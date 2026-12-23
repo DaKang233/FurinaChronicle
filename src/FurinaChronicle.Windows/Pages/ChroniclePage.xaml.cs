@@ -5,6 +5,7 @@ using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Notifications;
+using FurinaChronicle.Services.Abstractions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -16,17 +17,21 @@ public sealed partial class ChroniclePage : UserControl
 {
     private readonly IDiagnosticService diagnostics;
     private readonly ChronicleWorkspaceState state;
+    private readonly ChallengeArtworkSource? artwork;
     private bool rendering;
     private string? lastReportedFailure;
 
     public ChroniclePage(
         ChronicleWorkspaceState state,
-        IDiagnosticService diagnostics)
+        IDiagnosticService diagnostics,
+        IChallengeArtworkCache? artworkCache = null)
     {
         this.state = state ?? throw new ArgumentNullException(nameof(state));
         this.diagnostics = diagnostics ??
             throw new ArgumentNullException(nameof(diagnostics));
         InitializeComponent();
+        artwork = artworkCache is null ? null : new ChallengeArtworkSource(artworkCache);
+        ((ChronicleCardConverter)Resources["CardParts"]).Artwork = artwork;
         TimelinePicker.ItemsSource = state.TimelineOptions;
         GranularityPicker.ItemsSource = state.GranularityOptions;
         TimeRangePicker.ItemsSource = state.TimeRangeOptions;
@@ -44,24 +49,21 @@ public sealed partial class ChroniclePage : UserControl
         RankPicker.SelectionChanged += OnRankSelectionChanged;
         StateChangesSwitch.Toggled += OnStateChangesToggled;
         UndatedSwitch.Toggled += OnUndatedToggled;
+        EntryList.ContainerContentChanging += OnEntryContainerChanging;
         EntryList.SelectionChanged += OnEntrySelectionChanged;
     }
 
-    public async Task EnterAsync(CancellationToken cancellationToken = default)
+    public Task EnterAsync(CancellationToken cancellationToken = default)
     {
-        SetLoading(true);
-        try
-        {
-            await state.EnterAsync(cancellationToken);
-        }
-        finally
-        {
-            SetLoading(false);
-            Render();
-        }
+        artwork?.Reset();
+        return RunAsync(() => state.EnterAsync(cancellationToken));
     }
 
-    public void Leave() => state.Cancel();
+    public void Leave()
+    {
+        artwork?.Cancel();
+        state.Cancel();
+    }
 
     private void Render()
     {
@@ -97,19 +99,24 @@ public sealed partial class ChroniclePage : UserControl
             StateChangesSwitch.IsOn = snapshot.IncludeStateChanges;
             UndatedSwitch.IsOn = snapshot.IncludeUndated;
 
-            EntryList.ItemsSource = snapshot.Entries;
+            if (!ReferenceEquals(EntryList.ItemsSource, snapshot.Entries))
+            {
+                ReportBox.Text = string.Empty;
+                CopyReportButton.IsEnabled = false;
+                EntryList.ItemsSource = snapshot.Entries;
+            }
             EntryList.SelectedItem = snapshot.SelectedEntry;
             bool stale = !string.IsNullOrWhiteSpace(snapshot.StaleMessage);
-            StalePanel.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
-            StaleText.Text = stale ? ShortStale(snapshot.StaleMessage!) : string.Empty;
+            bool failed = !string.IsNullOrWhiteSpace(snapshot.Error);
+            StalePanel.Visibility = stale || failed ? Visibility.Visible : Visibility.Collapsed;
+            StaleText.Text = stale ? ShortStale(snapshot.StaleMessage!) :
+                failed ? "读取游戏历程失败，请重新载入。" : string.Empty;
             EmptyText.Text = snapshot.EmptyMessage ?? string.Empty;
-            EmptyText.Visibility = !stale &&
-                string.IsNullOrWhiteSpace(snapshot.Error) &&
+            EmptyText.Visibility = !stale && !failed &&
                 !string.IsNullOrWhiteSpace(snapshot.EmptyMessage)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-            ReloadButton.IsEnabled = !snapshot.IsBusy;
-            LoadMoreButton.IsEnabled = snapshot.HasMore && !snapshot.IsBusy;
+            SetLoading(snapshot.IsBusy);
             PageText.Text = $"{snapshot.Entries.Count} 条已载入";
             ReportFailureState(snapshot);
             RenderDetail();
@@ -123,6 +130,7 @@ public sealed partial class ChroniclePage : UserControl
     private void RenderDetail()
     {
         ChronicleEntryDisplay? entry = state.Snapshot.SelectedEntry;
+        if (DetailScroll.VerticalOffset > 0) DetailScroll.ChangeView(null, 0, null, true);
         DetailTitleText.Text = entry?.Title ?? "选择一条历程查看详情";
         DetailBodyText.Text = entry?.DetailsText ?? string.Empty;
         AutomationProperties.SetName(
@@ -218,7 +226,6 @@ public sealed partial class ChroniclePage : UserControl
         }
         finally
         {
-            SetLoading(false);
             Render();
         }
     }
@@ -347,6 +354,13 @@ public sealed partial class ChroniclePage : UserControl
             UndatedSwitch.IsOn));
     }
 
+    private static void OnEntryContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        AutomationProperties.SetName(args.ItemContainer, !args.InRecycleQueue && args.Item is ChronicleEntryDisplay entry
+            ? $"{entry.Title}，{entry.Card.Subtitle}，{entry.AccountText}"
+            : string.Empty);
+    }
+
     private void OnEntrySelectionChanged(
         object sender,
         SelectionChangedEventArgs e)
@@ -373,6 +387,7 @@ public sealed partial class ChroniclePage : UserControl
     private void OnGenerateReport(object sender, RoutedEventArgs e)
     {
         ReportBox.Text = state.BuildMarkdownReport();
+        CopyReportButton.IsEnabled = ReportBox.Text.Length > 0;
     }
 
     private void OnCopyReport(object sender, RoutedEventArgs e)

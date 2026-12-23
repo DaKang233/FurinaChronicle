@@ -8,6 +8,7 @@ using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
+using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Remote;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
@@ -215,14 +216,16 @@ public sealed class WindowsComposition : IAsyncDisposable
                 environment.Database,
                 sp.GetRequiredService<IGachaRecordRepository>(),
                 sp.GetRequiredService<IGameAccountRepository>(),
-                sp.GetRequiredService<IArchiveDomainHistoryStore>());
+                sp.GetRequiredService<IArchiveDomainHistoryStore>(),
+                sp.GetService<GachaMetadataDatabase>());
         });
         services.AddTransient(sp => new ChronicleWorkspaceState(
             sp.GetRequiredService<IChronicleQueryService>(),
             new GetPlayerArchives(sp.GetRequiredService<IPlayerArchiveRepository>()),
             new GetGameAccounts(
                 sp.GetRequiredService<IPlayerArchiveRepository>(),
-                sp.GetRequiredService<IGameAccountRepository>())));
+                sp.GetRequiredService<IGameAccountRepository>()),
+            sp.GetService<IDomainMetadataService>() ?? NullDomainMetadataService.Instance));
         services.AddTransient<CharacterWeaponHistoryState>();
         services.AddTransient<ChallengeHistoryState>();
         services.AddAiAnalysis(paths, conversations);

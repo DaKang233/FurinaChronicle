@@ -333,7 +333,8 @@ public sealed partial class MainWindow : Window
 
         chroniclePage = new ChroniclePage(
             composition.Services.GetRequiredService<ChronicleWorkspaceState>(),
-            diagnostics)
+            diagnostics,
+            composition.Services.GetRequiredService<FurinaChronicle.Services.Abstractions.IChallengeArtworkCache>())
         {
             Visibility = Visibility.Collapsed
         };
