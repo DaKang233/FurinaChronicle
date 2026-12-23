@@ -129,10 +129,10 @@ public sealed partial class CharacterWeaponPage
         var rarity = detail?.Rarity ?? detail?.Roster?.Rarity ?? avatar?.Rarity;
         var info = new StackPanel { Spacing = 8 };
         var title = new Grid { ColumnSpacing = 8 };
-        if (CharacterDetailPresentation.ElementIcon(detail?.Element ?? detail?.Roster?.Element) is { } element)
+        if (CharacterDetailPresentation.ElementAssetName(detail?.Element ?? detail?.Roster?.Element) is { } asset)
         {
             title.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            title.Children.Add(CharacterAsset($"ui_gcg_buff_common_element_{element}.png", 24));
+            title.Children.Add(CharacterAsset(asset, 24));
         }
         title.ColumnDefinitions.Add(new());
         var heading = CharacterText(name, 26, true);
@@ -178,9 +178,8 @@ public sealed partial class CharacterWeaponPage
         progression.Children.Add(CharacterText($"{CharacterDetailPresentation.Level(weapon.Level)}  ·  精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
         progression.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(weapon.Ascension)));
         info.Children.Add(progression);
-        var stats = new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
-            .Select(stat => CharacterDetailPresentation.Project(stat, metadata)).ToArray();
-        if (stats.Length > 0) info.Children.Add(StatTable(stats));
+        var stats = CharacterDetailPresentation.WeaponStats(weapon, metadata);
+        if (stats.Count > 0) info.Children.Add(StatTable(stats));
         return CharacterCard("武器", ItemSummary(weapon.Icon, weapon.Rarity, "CharacterWeaponIcon", name + "图标", info));
     }
 
@@ -217,7 +216,7 @@ public sealed partial class CharacterWeaponPage
             int row = table.RowDefinitions.Count;
             table.RowDefinitions.Add(new() { Height = GridLength.Auto, MinHeight = 30 });
             // Official property icons are translucent white masks. Keep their alpha, tint with the theme foreground.
-            if (OfficialCharacterUri(stat.Icon) is { } uri)
+            if (CharacterDetailPresentation.ArtworkUri(stat.Icon) is { } uri)
                 AddCell(table, new BitmapIcon { UriSource = uri, ShowAsMonochrome = true, Width = 15, Height = 15 }, 0, row);
             var label = CharacterText(stat.Name, 13);
             label.HorizontalAlignment = HorizontalAlignment.Left;
@@ -390,18 +389,9 @@ public sealed partial class CharacterWeaponPage
     }
 
     private static Image? OfficialCharacterImage(string? url, double size) =>
-        OfficialCharacterUri(url) is { } uri
+        CharacterDetailPresentation.ArtworkUri(url) is { } uri
             ? new Image { Source = new BitmapImage(uri), Width = size, Height = size, Stretch = Stretch.Uniform }
             : null;
-
-    private static Uri? OfficialCharacterUri(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-        uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
-        (uri.Host == "enka.network" || uri.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.EndsWith(".hoyolab.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.EndsWith(".hoyoverse.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.EndsWith(".yuanshen.com", StringComparison.OrdinalIgnoreCase) ||
-            uri.Host.EndsWith(".miyoushe.com", StringComparison.OrdinalIgnoreCase)) ? uri : null;
 
     private static Image CharacterAsset(string asset, double size) => new()
     {

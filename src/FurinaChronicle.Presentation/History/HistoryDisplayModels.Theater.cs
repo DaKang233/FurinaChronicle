@@ -44,7 +44,7 @@ public sealed partial record ChallengeObservationCard
         {
             if (setup.AllowedElements.Count > 0)
                 sections.Add(new ChallengeDetailSection("本期配置",
-                    ["准入元素：" + string.Join("、", setup.AllowedElements.Select(ElementName))], []) { Kind = ChallengeSectionKind.TheaterSetup });
+                    ["准入元素：" + string.Join("、", setup.AllowedElements.Select(CharacterElement.TheaterName))], []) { Kind = ChallengeSectionKind.TheaterSetup });
             await AddRosterSectionAsync(sections, "初始角色（期次配置）",
                 setup.InitialAvatarIds.Select(id => new ChallengeParticipant(id, null, null, null, null)).ToArray(),
                 metadata, names, cancellationToken);
@@ -174,11 +174,5 @@ public sealed partial record ChallengeObservationCard
         2 => " 圣牌 2",
         null => "",
         _ => "",
-    };
-
-    private static string ElementName(int element) => element switch
-    {
-        1 => "火", 2 => "水", 3 => "草", 4 => "雷", 5 => "冰", 7 => "风", 8 => "岩",
-        _ => $"未知元素（{element}）",
     };
 }

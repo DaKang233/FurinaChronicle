@@ -119,8 +119,7 @@ public partial class CharacterHistoryPage
             info.Add(ProfileLabel(weapon.Name ?? $"武器 {weapon.Id}", 16, true));
             info.Add(ProfileLabel($"{CharacterDetailPresentation.Level(weapon.Level)} · 精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
             info.Add(ProfileLabel(CharacterDetailPresentation.Ascension(weapon.Ascension)));
-            info.Add(ProfileStats(new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
-                .Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata))));
+            info.Add(ProfileStats(CharacterDetailPresentation.WeaponStats(weapon, observation.CharacterMetadata)));
             card.Add(info, 1, 0);
             ProfileContent.Add(ProfileCard(card));
         }
@@ -143,8 +142,8 @@ public partial class CharacterHistoryPage
             ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
             ColumnSpacing = 5,
         };
-        if (CharacterDetailPresentation.ElementIcon(detail?.Element) is { } element)
-            name.Add(LocalIcon($"ui_gcg_buff_common_element_{element}.png", 21));
+        if (CharacterDetailPresentation.ElementAssetName(detail?.Element) is { } asset)
+            name.Add(LocalIcon(asset, 21));
         name.Add(ProfileLabel(detail?.Name ?? CharacterDetailPresentation.Name(entry), 19, true), 1, 0);
         name.Add(ProfileLabel(CharacterDetailPresentation.Level(entry.Level)), 2, 0);
         name.Add(GoldLabel(CharacterDetailPresentation.Rarity(rank), 13), 3, 0);
@@ -442,14 +441,8 @@ public partial class CharacterHistoryPage
     private static Image? ProfileArtwork(string? url, double size) => ArtworkSource(url) is { } source
         ? new Image { Source = source, WidthRequest = size, HeightRequest = size, Aspect = Aspect.AspectFit } : null;
 
-    private static ImageSource? ArtworkSource(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
-        (uri.Host == "enka.network" || uri.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.EndsWith(".hoyolab.com", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.EndsWith(".hoyoverse.com", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.EndsWith(".yuanshen.com", StringComparison.OrdinalIgnoreCase) ||
-         uri.Host.EndsWith(".miyoushe.com", StringComparison.OrdinalIgnoreCase))
-        ? ImageSource.FromUri(uri) : null;
+    private static ImageSource? ArtworkSource(string? url) =>
+        CharacterDetailPresentation.ArtworkUri(url) is { } uri ? ImageSource.FromUri(uri) : null;
 
     private static Image LocalIcon(string filename, double size) =>
         new() { Source = filename, WidthRequest = size, HeightRequest = size, Aspect = Aspect.AspectFit };

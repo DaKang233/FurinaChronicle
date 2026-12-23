@@ -35,7 +35,7 @@ public sealed class TheaterObservationViewTests
             view.DetailSections.Select(section => section.Title).Where(title => title.StartsWith("第 ", StringComparison.Ordinal) || title.StartsWith("圣牌挑战", StringComparison.Ordinal)));
         var summary = Assert.Single(view.DetailSections, section => section.Title == "演出总览");
         Assert.Contains("演出总时长：90761 秒（25:12:41）", summary.Lines);
-        Assert.Contains("准入元素：火、风", view.DetailSections[0].Lines);
+        Assert.Contains("准入元素：火、水、草、雷、冰、未知元素（6）、风、岩", view.DetailSections[0].Lines);
         var backup = Assert.Single(view.DetailSections, section => section.Title == "候补角色");
         var people = backup.Battles[0].Groups[0].Portraits;
         Assert.Contains(people, person => person.Label.Contains("试用", StringComparison.Ordinal));
@@ -56,6 +56,6 @@ public sealed class TheaterObservationViewTests
         public ValueTask<ChallengeScheduleMetadata?> ResolveScheduleAsync(
             ChallengeMode mode, string seasonId, CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<ChallengeScheduleMetadata?>(new(mode, seasonId, null, null, null, "fixture",
-                Theater: new TheaterScheduleMetadata([1,7], ["10000016"], ["10000089"])));
+                Theater: new TheaterScheduleMetadata([1, 2, 3, 4, 5, 6, 7, 8], ["10000016"], ["10000089"])));
     }
 }

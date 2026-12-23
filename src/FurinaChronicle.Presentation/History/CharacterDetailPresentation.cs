@@ -56,43 +56,38 @@ public static class CharacterDetailPresentation
     public static string Rarity(int? rarity) => rarity is > 0 and <= 5 ? new string('★', rarity.Value) : string.Empty;
 
     public static string StatName(int propertyId, CharacterResponseMetadata? metadata) =>
-        First(Lookup(propertyId, metadata)?.Name) ?? propertyId switch
+        StatLabel(propertyId, Lookup(propertyId, metadata));
+
+    private static string StatLabel(int propertyId, CharacterPropertyMetadata? property) =>
+        !string.IsNullOrWhiteSpace(property?.Name) ? property.Name : propertyId switch
         {
-            1 => "基础生命值", 2 => "生命值", 3 => "生命值",
-            4 => "基础攻击力", 5 => "攻击力", 6 => "攻击力",
-            7 => "基础防御力", 8 => "防御力", 9 => "防御力",
+            1 => "基础生命值", 2 or 3 => "生命值", 2000 => "生命值上限",
+            4 => "基础攻击力", 5 or 6 or 2001 => "攻击力",
+            7 => "基础防御力", 8 or 9 or 2002 => "防御力",
             20 => "暴击率", 22 => "暴击伤害", 23 => "元素充能效率",
             26 => "治疗加成", 27 => "受治疗加成", 28 => "元素精通",
             29 => "物理抗性", 30 => "物理伤害加成",
-            40 => "火元素伤害加成", 41 => "雷元素伤害加成", 42 => "水元素伤害加成",
-            43 => "草元素伤害加成", 44 => "风元素伤害加成", 45 => "岩元素伤害加成",
-            46 => "冰元素伤害加成",
-            50 => "火元素抗性", 51 => "雷元素抗性", 52 => "水元素抗性",
-            53 => "草元素抗性", 54 => "风元素抗性", 55 => "岩元素抗性", 56 => "冰元素抗性",
             80 => "冷却缩减", 81 => "护盾强效",
-            2000 => "生命值上限", 2001 => "攻击力", 2002 => "防御力",
-            _ => $"属性 {propertyId}",
+            _ => CharacterElement.PropertyName(propertyId) ?? $"属性 {propertyId}",
         };
 
-    public static string? ElementIcon(string? element) => element?.ToLowerInvariant() switch
-    {
-        "pyro" or "fire" or "火" => "fire",
-        "electro" or "electric" or "雷" => "electric",
-        "hydro" or "water" or "水" => "water",
-        "dendro" or "grass" or "草" => "grass",
-        "anemo" or "wind" or "风" => "wind",
-        "geo" or "rock" or "岩" => "rock",
-        "cryo" or "ice" or "冰" => "ice",
-        _ => null,
-    };
+    public static string? ElementIcon(string? element) => CharacterElement.FromName(element)?.IconKey;
+
+    public static string? ElementAssetName(string? element) =>
+        ElementIcon(element) is { } key ? $"ui_gcg_buff_common_element_{key}.png" : null;
+
+    public static Uri? ArtworkUri(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+        uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
+        (uri.Host == "enka.network" || uri.Host.EndsWith(".mihoyo.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".hoyolab.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".hoyoverse.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".yuanshen.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".miyoushe.com", StringComparison.OrdinalIgnoreCase)) ? uri : null;
 
     public static IReadOnlyList<CharacterStatView> Overview(CharacterDetail detail, CharacterResponseMetadata? metadata)
     {
-        int elementProperty = ElementIcon(detail.Element) switch
-        {
-            "fire" => 40, "electric" => 41, "water" => 42, "grass" => 43,
-            "wind" => 44, "rock" => 45, "ice" => 46, _ => 30,
-        };
+        int elementProperty = CharacterElement.FromName(detail.Element)?.DamagePropertyId ?? 30;
         int[] ids = [2000, 2001, 2002, 28, elementProperty, 20, 22, 26, 27, 23];
         var stats = AllGroups(detail).SelectMany(section => section.Stats)
             .GroupBy(stat => stat.PropertyId).ToDictionary(group => group.Key, group => group.First());
@@ -113,11 +108,18 @@ public static class CharacterDetailPresentation
         }
     }
 
-    public static CharacterStatView Project(CharacterStat stat, CharacterResponseMetadata? metadata) =>
-        new(stat.PropertyId, StatName(stat.PropertyId, metadata),
-            stat.PropertyId is >= 2000 and <= 2002 ? First(stat.Base) : null,
-            stat.PropertyId is >= 2000 and <= 2002 ? First(stat.Bonus) : null,
-            First(stat.Total, stat.Base) ?? "—", Lookup(stat.PropertyId, metadata)?.Icon);
+    public static CharacterStatView Project(CharacterStat stat, CharacterResponseMetadata? metadata)
+    {
+        var property = Lookup(stat.PropertyId, metadata);
+        bool split = stat.PropertyId is >= 2000 and <= 2002;
+        return new(stat.PropertyId, StatLabel(stat.PropertyId, property),
+            split ? First(stat.Base) : null, split ? First(stat.Bonus) : null,
+            First(stat.Total, stat.Base) ?? "—", property?.Icon);
+    }
+
+    public static IReadOnlyList<CharacterStatView> WeaponStats(CharacterWeaponDetail weapon, CharacterResponseMetadata? metadata) =>
+        new[] { weapon.MainStat, weapon.SecondaryStat }.OfType<CharacterStat>()
+            .Select(stat => Project(stat, metadata)).ToArray();
 
     public static string Export(ItemStateObservation observation, InventoryStateEntry? character = null) =>
         JsonSerializer.Serialize(new
