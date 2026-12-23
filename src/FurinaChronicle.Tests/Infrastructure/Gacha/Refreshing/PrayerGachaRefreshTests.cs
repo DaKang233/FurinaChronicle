@@ -72,6 +72,47 @@ public sealed class PrayerGachaRefreshTests
     }
 
     [Fact]
+    public async Task CurrentAndLegacyPoolFieldsPreserveTheRawAndNormalizedTypes()
+    {
+        JsonObject legacy = Item(31, "301");
+        JsonObject current = Item(30, "400");
+        current["op_gacha_type"] = "400";
+        JsonObject currentNumeric = Item(29, "301");
+        currentNumeric["op_gacha_type"] = 301;
+        using HttpClient http = Http(_ => Payload(1, "cn_gf01", legacy, current, currentNumeric).ToJsonString());
+        using var client = new MiHoYoGachaLogClient(http);
+
+        GachaRemotePage response = await client.GetPageAsync(MainlandUrl, "301", null);
+
+        Assert.Equal(["301", "400", "301"], response.Records.Select(record => record.GachaType));
+        Assert.All(response.Records, record => Assert.Equal("301", record.ToDomain(Guid.NewGuid()).UigfGachaType));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("\"\"")]
+    [InlineData("\"0301\"")]
+    [InlineData("\"302\"")]
+    [InlineData("\"400\"")]
+    [InlineData("301.0")]
+    public async Task PresentOperationPoolMustBeAValidCopyOfTheRawPool(string value)
+    {
+        JsonObject item = Item(31, "301");
+        item["op_gacha_type"] = JsonNode.Parse(value);
+        await Reject(Payload(1, "cn_gf01", item).ToJsonString());
+    }
+
+    [Fact]
+    public async Task KnownOperationPoolDoesNotHideAnAdditionalUnknownField()
+    {
+        JsonObject item = Item(31, "301");
+        item["op_gacha_type"] = "301";
+        item["unknown_field"] = 1;
+        await Reject(Payload(1, "cn_gf01", item).ToJsonString());
+    }
+
+    [Fact]
     public async Task FullPageUsesLastRawIdAndZeroTotalDoesNotPreventFollowingPage()
     {
         using HttpClient http = Http(uri =>
@@ -214,6 +255,8 @@ public sealed class PrayerGachaRefreshTests
                 "302" when laterPoolFails => Payload(1, "cn_gf01", Item(16, "302")),
                 _ => Payload(1, "cn_gf01")
             };
+            foreach (JsonNode? item in payload["data"]!["list"]!.AsArray())
+                item!["op_gacha_type"] = item["gacha_type"]!.DeepClone();
             if (pool == "302" && laterPoolFails)
                 payload["data"]!["list"]![0]!["future_field"] = true;
             return payload.ToJsonString();

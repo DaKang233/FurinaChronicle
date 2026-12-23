@@ -51,7 +51,8 @@ public sealed partial class MiHoYoGachaLogClient
         foreach (JsonElement item in list.EnumerateArray())
         {
             RequirePrayerFields(item, "record",
-                ["uid", "gacha_type", "item_id", "count", "time", "name", "lang", "item_type", "rank_type", "id"]);
+                ["uid", "gacha_type", "item_id", "count", "time", "name", "lang", "item_type", "rank_type", "id"],
+                optional: ["op_gacha_type"]);
 
             string uid = ReadPrayerDecimal(item, "uid");
             pageUid ??= uid;
@@ -70,6 +71,8 @@ public sealed partial class MiHoYoGachaLogClient
             if (GachaPoolGroupResolver.Definition(GachaPoolGroupResolver.FromType(type))?.System != GachaSystem.Prayer ||
                 GachaSystems.NormalizeType(type) != pool)
                 throw new InvalidDataException("Prayer record does not belong to the requested pool.");
+            if (item.TryGetProperty("op_gacha_type", out _) && ReadPrayerDecimal(item, "op_gacha_type") != type)
+                throw new InvalidDataException("Prayer record pool fields disagree.");
 
             ulong rank = ReadPrayerNumber(item, "rank_type");
             ulong count = ReadPrayerNumber(item, "count");
@@ -93,7 +96,8 @@ public sealed partial class MiHoYoGachaLogClient
         return new(records, records.Count == PrayerPageSize ? records[^1].ExternalRecordId : null, server);
     }
 
-    private static void RequirePrayerFields(JsonElement obj, string location, ReadOnlySpan<string> fields)
+    private static void RequirePrayerFields(JsonElement obj, string location, ReadOnlySpan<string> fields,
+        ReadOnlySpan<string> optional = default)
     {
         if (obj.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException($"Invalid Prayer {location} object.");
@@ -102,8 +106,14 @@ public sealed partial class MiHoYoGachaLogClient
             if (!obj.TryGetProperty(field, out _))
                 throw new InvalidDataException($"Missing Prayer {location} field {field}.");
         }
-        if (obj.GetPropertyCount() != fields.Length)
-            throw new InvalidDataException($"Unexpected Prayer {location} fields.");
+        if (obj.GetPropertyCount() == fields.Length)
+            return;
+
+        foreach (var property in obj.EnumerateObject())
+        {
+            if (!fields.Contains(property.Name) && !optional.Contains(property.Name))
+                throw new InvalidDataException($"Unexpected Prayer {location} fields.");
+        }
     }
 
     private static string ReadPrayerText(JsonElement obj, string field, bool allowEmpty = false)
