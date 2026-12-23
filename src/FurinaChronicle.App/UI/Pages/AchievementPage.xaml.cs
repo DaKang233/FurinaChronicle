@@ -25,7 +25,7 @@ public partial class AchievementPage : ContentPage
         ArchivePicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         AccountPicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         GroupPicker.ItemDisplayBinding = Binding.Create(static (AchievementGroup group) => group.Label);
-        StatusPicker.ItemsSource = AchievementState.StatusLabels;
+        StatusPicker.ItemsSource = AchievementOptions.FilterLabels;
         StatusPicker.SelectedIndex = 0;
     }
 

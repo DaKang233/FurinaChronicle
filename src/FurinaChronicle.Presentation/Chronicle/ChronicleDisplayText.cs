@@ -211,18 +211,7 @@ public static class ChronicleDisplayText
         _ => null,
     };
 
-    public static string Origin(DataOrigin origin) => origin switch
-    {
-        DataOrigin.OfficialApi => "官方 API",
-        DataOrigin.StandardImport => "标准导入",
-        DataOrigin.FurinaImport => "Furina 导入",
-        DataOrigin.LocalObservation => "本地观察",
-        DataOrigin.LocalCollector => "本地采集",
-        DataOrigin.UserEntered => "用户录入",
-        DataOrigin.Derived => "派生结果",
-        DataOrigin.Unknown => "未知来源",
-        _ => "未知来源",
-    };
+    public static string Origin(DataOrigin origin) => DataOriginLabels.Format(origin);
 
     public static string Importance(ChronicleImportance importance) => importance switch
     {

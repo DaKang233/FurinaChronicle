@@ -36,7 +36,7 @@ public sealed partial class AchievementPage : UserControl
         this.notifications = notifications;
         this.diagnostics = diagnostics;
         InitializeComponent();
-        StatusPicker.ItemsSource = AchievementState.StatusLabels;
+        StatusPicker.ItemsSource = AchievementOptions.FilterLabels;
         StatusPicker.SelectedIndex = 0;
         rendering = false;
     }

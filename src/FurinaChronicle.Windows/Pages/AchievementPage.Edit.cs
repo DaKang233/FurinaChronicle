@@ -23,8 +23,8 @@ public sealed partial class AchievementPage
         {
             Header = "完成状态",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemsSource = new[] { "未完成", "已完成", "已领取" },
-            SelectedIndex = row.EditStatus - 1
+            ItemsSource = AchievementOptions.EditLabels,
+            SelectedIndex = row.EditIndex
         };
         var current = new TextBox
         {
@@ -37,13 +37,12 @@ public sealed partial class AchievementPage
             Header = "完成时间（UTC+8，可留空）",
             PlaceholderText = "yyyy-MM-dd HH:mm:ss",
             Text = row.EditTime,
-            MaxLength = 19,
-            IsEnabled = status.SelectedIndex != 0
+            MaxLength = 19
         };
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
         void UpdateHint()
         {
-            time.IsEnabled = status.SelectedIndex != 0;
+            time.IsEnabled = AchievementOptions.CanEditTime(status.SelectedIndex);
             hint.Text = time.IsEnabled ? "留空表示完成时间未知。保存为手动记录，后续导入将默认保留。"
                 : "保存为未完成将清除完成时间。后续导入默认保留手动记录。";
         }
@@ -79,7 +78,7 @@ public sealed partial class AchievementPage
         AchievementPlan? plan = null;
         dialog.PrimaryButtonClick += (_, args) =>
         {
-            try { plan = state.PreviewEdit(row, status.SelectedIndex + 1, current.Text, time.Text); }
+            try { plan = state.PreviewEdit(row, AchievementOptions.EditStatusAt(status.SelectedIndex), current.Text, time.Text); }
             catch (InvalidDataException ex)
             {
                 args.Cancel = true;

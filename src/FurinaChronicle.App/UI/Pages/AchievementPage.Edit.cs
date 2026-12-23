@@ -38,8 +38,8 @@ public partial class AchievementPage
             var status = new Picker
             {
                 AutomationId = "AchievementEditStatus",
-                ItemsSource = new[] { "未完成", "已完成", "已领取" },
-                SelectedIndex = row.EditStatus - 1
+                ItemsSource = AchievementOptions.EditLabels,
+                SelectedIndex = row.EditIndex
             };
             var current = new Entry
             {
@@ -54,7 +54,7 @@ public partial class AchievementPage
             var timeHint = new Label { FontSize = 12, Opacity = 0.8 };
             void ShowTime()
             {
-                completedAt.IsVisible = status.SelectedIndex > 0;
+                completedAt.IsVisible = AchievementOptions.CanEditTime(status.SelectedIndex);
                 timeHint.Text = completedAt.IsVisible
                     ? "完成时间（UTC+8），留空表示未知。"
                     : "保存为未完成时会清除完成时间。";
@@ -70,7 +70,7 @@ public partial class AchievementPage
             {
                 try
                 {
-                    var plan = state.PreviewEdit(row, status.SelectedIndex + 1, current.Text ?? "",
+                    var plan = state.PreviewEdit(row, AchievementOptions.EditStatusAt(status.SelectedIndex), current.Text ?? "",
                         completedAt.IsVisible ? completedAt.Text ?? "" : "");
                     if (plan.CanApply)
                     {

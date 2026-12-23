@@ -30,31 +30,19 @@ public sealed record AchievementRow(AchievementDefinition Definition, Achievemen
     public bool IsRecorded => Record is not null;
     public bool IsCompleted => Record?.IsCompleted == true;
     public bool IsRewardTaken => Record?.Status == AchievementStatus.RewardTaken;
-    public int EditStatus => IsRewardTaken ? 3 : IsCompleted ? 2 : 1;
+    public int EditIndex => Math.Max(0, AchievementOptions.EditIndex(Record?.Status));
+    public int EditStatus => (int)AchievementOptions.EditStatusAt(EditIndex);
     public string EditCurrent => (Record?.Current ?? 0).ToString(CultureInfo.InvariantCulture);
     public string EditTime => Record?.CompletedAt is null ? "" : TimeText;
     public string RewardText => Definition.Primogems?.ToString(CultureInfo.InvariantCulture) ?? "—";
-    public string StatusText => Record?.Status switch
-    {
-        AchievementStatus.Invalid => "无效状态",
-        AchievementStatus.Unfinished => "未完成",
-        AchievementStatus.Finished => "已完成",
-        AchievementStatus.RewardTaken => "已领取",
-        _ => "未记录",
-    };
+    public string StatusText => AchievementOptions.StatusLabel(Record?.Status);
     public string ProgressText => Definition.Target is int goal
         ? $"{Record?.Current.ToString(CultureInfo.InvariantCulture) ?? "—"} / {goal}"
         : Record?.Current.ToString(CultureInfo.InvariantCulture) ?? "—";
     public string TimeText => Record?.CompletedAt is { } time
         ? time.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
         : IsCompleted ? "完成时间未知" : "";
-    public string SourceText => Record?.Origin switch
-    {
-        DataOrigin.LocalCollector => $"Yae {Record.CollectorVersion} · 原神 {Record.GameVersion}",
-        DataOrigin.StandardImport => "外部导入",
-        DataOrigin.UserEntered => "手动记录",
-        _ => "",
-    };
+    public string SourceText => DataOriginLabels.ForAchievement(Record);
 }
 
 public sealed class AchievementState(
@@ -63,13 +51,11 @@ public sealed class AchievementState(
     IAchievementStore store,
     AchievementCatalog catalog)
 {
-    public static string[] StatusLabels { get; } =
-        ["全部状态", "已完成（含已领取）", "已完成（领取未标记）", "已领取", "未完成", "未记录", "已记录", "隐藏成就", "每日委托", "手动记录"];
     private const int UnknownGroup = -1;
     private GameAccount? account;
     private int generation;
     private string search = "";
-    private int status;
+    private int filterIndex;
     private IReadOnlyList<AchievementRow> all = [];
     private IReadOnlyList<AchievementRecord> records = [];
 
@@ -134,49 +120,41 @@ public sealed class AchievementState(
         StatusText = !HasAccount ? "请先在档案中添加原神账号并补全 UID 和服务器。" :
             !HasRecords ? "尚无成就记录。可导入 UIAF 查看进度。" :
             $"已记录 {records.Count:N0} 项。未记录不代表未完成。时间按 UTC+8 显示。";
-        Filter(SelectedGroup, search, status);
+        Filter(SelectedGroup, search, filterIndex);
     }
 
     public void Filter(int? group, string query, int filter)
     {
         SelectedGroup = Groups.Any(g => g.Id == group) ? group : null;
         search = query.Trim();
-        status = filter;
+        filterIndex = filter;
+        var matches = AchievementOptions.FilterAt(filter);
         Rows = !HasAccount ? [] : all.Where(r =>
             (SelectedGroup is null || (r.Definition.SeriesId ?? UnknownGroup) == SelectedGroup) &&
             (search.Length == 0 || r.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 r.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 r.SeriesName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 r.Id.ToString(CultureInfo.InvariantCulture).Contains(search, StringComparison.Ordinal)) &&
-            (status switch
-            {
-                1 => r.IsCompleted,
-                2 => r.Record?.Status == AchievementStatus.Finished,
-                3 => r.IsRewardTaken,
-                4 => r.Record?.Status == AchievementStatus.Unfinished,
-                5 => !r.IsRecorded,
-                6 => r.IsRecorded,
-                7 => r.IsHidden == true,
-                8 => r.IsDailyQuest == true,
-                9 => r.Record?.Origin == DataOrigin.UserEntered,
-                _ => true,
-            })).ToArray();
+            matches(r)).ToArray();
     }
 
     private string TargetLabel => $"{Archives.First(a => a.Id == SelectedArchiveId).Label} · {HistoryLabels.AccountLabel(account!)}";
 
     public string EditTarget => HasAccount ? TargetLabel : "";
 
-    public AchievementPlan PreviewEdit(AchievementRow row, int status, string current, string completedAt)
+    public AchievementPlan PreviewEdit(AchievementRow row, int status, string current, string completedAt) =>
+        PreviewEdit(row, (AchievementStatus)status, current, completedAt);
+
+    public AchievementPlan PreviewEdit(AchievementRow row, AchievementStatus status, string current, string completedAt)
     {
         if (!HasAccount || !all.Any(item => ReferenceEquals(row, item)))
             throw new InvalidDataException("成就或目标账号已切换，请重新打开编辑。");
-        if (status is < 1 or > 3) throw new InvalidDataException("请选择完成状态。");
+        if (AchievementOptions.EditIndex(status) < 0) throw new InvalidDataException("请选择完成状态。");
         if (!uint.TryParse(current.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint value))
             throw new InvalidDataException("进度应为 0 至 4294967295 之间的整数。");
         DateTimeOffset? time = null;
         var now = DateTimeOffset.UtcNow;
-        if (status != 1 && !string.IsNullOrWhiteSpace(completedAt))
+        if (AchievementRecord.IsCompletedStatus(status) && !string.IsNullOrWhiteSpace(completedAt))
         {
             if (!DateTimeOffset.TryParseExact(completedAt.Trim() + " +08:00", "yyyy-MM-dd HH:mm:ss zzz",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ||
@@ -185,7 +163,7 @@ public sealed class AchievementState(
             time = date;
         }
         return AchievementPlan.PrepareEdit(account!, TargetLabel, records,
-            new(row.Id, value, (AchievementStatus)status, time, now, DataOrigin.UserEntered));
+            new(row.Id, value, status, time, now, DataOrigin.UserEntered));
     }
 
     public Task<AchievementPlan> PreviewAsync(byte[] utf8, CancellationToken token = default) =>

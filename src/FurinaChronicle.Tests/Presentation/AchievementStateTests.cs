@@ -107,6 +107,8 @@ public sealed class AchievementStateTests
         Assert.Equal(2, summary.Completed);
         Assert.Equal(0.5, state.Groups.Single(group => group.Id == 0).Progress);
         Assert.Equal("无效状态", state.Rows.Single(row => row.Id == 990).StatusText);
+        Assert.Equal("外部导入", state.Rows.Single(row => row.Id == 990).SourceText);
+        Assert.Empty(state.Rows.Single(row => row.Id == 804).SourceText);
         Assert.Equal("0 / 2", state.Rows.Single(row => row.Id == 803).ProgressText);
         Assert.Equal("— / 4", state.Rows.Single(row => row.Id == 804).ProgressText);
         Assert.Contains("未记录不代表未完成", state.StatusText);
@@ -116,6 +118,9 @@ public sealed class AchievementStateTests
             state.Filter(series, search, filter);
             Assert.Equal(expected, state.Rows.Select(row => row.Id));
         }
+        Assert.Equal(new[] { "全部状态", "已完成（含已领取）", "已完成（领取未标记）", "已领取", "未完成",
+            "未记录", "已记录", "隐藏成就", "每日委托", "手动记录" }, AchievementOptions.FilterLabels);
+        Check(null, "", 0, 801, 802, 803, 804, 990);
         Check(null, "", 1, 801, 803);
         Check(null, "", 2, 803);
         Check(null, "", 3, 801);
@@ -124,6 +129,9 @@ public sealed class AchievementStateTests
         Check(null, "", 6, 801, 802, 803, 990);
         Check(null, "", 7, 801);
         Check(null, "", 8, 802);
+        Check(null, "", 9);
+        Check(null, "", -1, 801, 802, 803, 804, 990);
+        Check(null, "", AchievementOptions.FilterLabels.Count, 801, 802, 803, 804, 990);
         Check(0, "  test ", 4, 802);
         Check(7, "test", 0);
         Check(7, "同名", 0, 803, 804);
@@ -131,6 +139,34 @@ public sealed class AchievementStateTests
         Check(state.Groups.Single(group => group.Name == "未知系列").Id, "990", 0, 990);
         Assert.Equal(4, state.RecordedCount);
         Assert.Equal(summary, state.Groups.First());
+    }
+
+    [Fact]
+    public async Task BothEditorsOfferOnlyValidStatusesAndUseTheSameCompletionTimeRule()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        await AddArchiveAsync(db, "编辑选项");
+        var state = CreateState(db);
+        await state.EnterAsync();
+        await state.ApplyAsync(await state.PreviewAsync(Sample));
+
+        Assert.Equal(new[] { "未完成", "已完成", "已领取" }, AchievementOptions.EditLabels);
+        foreach (var row in state.Rows)
+        {
+            int expected = row.Id switch { 801 => 2, 803 => 1, _ => 0 };
+            Assert.Equal(expected, row.EditIndex);
+            Assert.Equal((AchievementStatus)(expected + 1), AchievementOptions.EditStatusAt(row.EditIndex));
+            Assert.Equal(row.IsCompleted, AchievementOptions.CanEditTime(row.EditIndex));
+            if (row.Record is { Status: not AchievementStatus.Invalid })
+                Assert.Equal(row.StatusText, AchievementOptions.EditLabels[row.EditIndex]);
+        }
+
+        foreach (int missing in new[] { -1, AchievementOptions.EditLabels.Count })
+        {
+            Assert.False(AchievementOptions.CanEditTime(missing));
+            var status = AchievementOptions.EditStatusAt(missing);
+            Assert.Throws<InvalidDataException>(() => state.PreviewEdit(state.Rows[0], status, "0", ""));
+        }
     }
 
     [Fact]

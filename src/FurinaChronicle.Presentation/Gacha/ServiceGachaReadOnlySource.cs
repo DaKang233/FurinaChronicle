@@ -222,11 +222,5 @@ public sealed class ServiceGachaReadOnlySource(
 
     private static string FormatPool(GachaRecord record) => GachaPoolGroupResolver.GetDisplayName(GachaPoolGroupResolver.Resolve(record));
 
-    private static string FormatOrigin(DataOrigin origin) => origin switch
-    {
-        DataOrigin.OfficialApi => "官方接口", DataOrigin.StandardImport => "标准导入",
-        DataOrigin.FurinaImport => "Furina 导入", DataOrigin.LocalObservation => "本地观察",
-        DataOrigin.LocalCollector => "本地采集", DataOrigin.UserEntered => "用户输入",
-        DataOrigin.Derived => "派生结果", _ => "来源未知"
-    };
+    private static string FormatOrigin(DataOrigin origin) => DataOriginLabels.Format(origin, forGacha: true);
 }

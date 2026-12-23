@@ -24,7 +24,10 @@ public sealed record AchievementRecord(
     string? CollectorVersion = null,
     string? GameVersion = null)
 {
-    public bool IsCompleted => Status is AchievementStatus.Finished or AchievementStatus.RewardTaken;
+    public bool IsCompleted => IsCompletedStatus(Status);
+
+    public static bool IsCompletedStatus(AchievementStatus status) =>
+        status is AchievementStatus.Finished or AchievementStatus.RewardTaken;
 
     public bool IsValid() =>
         Id > 0 && Current is >= 0 and <= uint.MaxValue && Enum.IsDefined(Status) &&
