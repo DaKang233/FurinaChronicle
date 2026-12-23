@@ -18,6 +18,9 @@ public sealed partial class SnapMetadataClient
     {
         if (!int.TryParse(typeId, NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id <= 0)
             return null;
+        if (id is TravelerMaleId or TravelerFemaleId)
+            return await ResolveTravelerMechanicsAsync(id, observedTalents, cancellationToken);
+
         var avatar = await ReadJsonAsync(
             $"Avatar/{id}.json", SnapJson.Default.MechanicsAvatar, cancellationToken);
         if (avatar?.SkillDepot is not { } depot || avatar.Id is int avatarId && avatarId != id)
@@ -62,9 +65,13 @@ public sealed partial class SnapMetadataClient
 
     private static IReadOnlyList<CharacterTalentValue>? ReadSkillValues(MechanicsProud? proud, int? level)
     {
-        if (level is null || proud?.Descriptions is not { } descriptions ||
-            proud.Parameters?.FirstOrDefault(item => item?.Level == level)?.Parameters is not { } values)
-            return null;
+        var values = level is null ? null : proud?.Parameters?.FirstOrDefault(item => item?.Level == level)?.Parameters;
+        return ReadSkillValues(proud?.Descriptions, values);
+    }
+
+    private static IReadOnlyList<CharacterTalentValue>? ReadSkillValues(string[]? descriptions, decimal[]? values)
+    {
+        if (descriptions is null || values is null) return null;
 
         var output = new List<CharacterTalentValue>();
         foreach (var description in descriptions)
