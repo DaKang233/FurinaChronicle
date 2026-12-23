@@ -14,7 +14,7 @@
 | 周期挑战 | 深境螺旋、幻想真境剧诗、幽境危战支持采集、单期详情、历史查询与交换 | 同模式检查本期和上期后批量提交。展示与统计使用同一份合格快照，不跨来源拼接。无合格记录无法证明玩家未参加。见[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据) |
 | 成就 | 双端可按系列和状态筛选，手动编辑，读入剪贴板或文件，导出 UIAF 和 Markdown。Windows 可选用独立 YaeAchievement 进程 | 未记录的条目不推定为未完成。逻辑备份保留当前状态和来源，本地更正日志留在原设备。见 [ADR 0035](../decisions/0035-achievement-records.md) |
 | 旅行者札记 | 双端按月查看原石和摩拉逐笔收入、分布、月度对比、分币种年历和每日明细，可导出整月 Markdown | 原石使用官方分类，摩拉按明细计算。保留相同奖励的重复次数，不推算支出、余额或空白日期的活动。见 [ADR 0033](../decisions/0033-travelers-diary.md) |
-| 游戏历程与 AI | 从本地事实生成可重建的时间线。可选 AI 聊天支持附件、多个供应商、三种协议和受限只读查询 | 主时间线的挑战完成节点限符合判据的深境螺旋。AI 外发需审查与授权，见[AI 架构](../architecture/AI_ANALYSIS.md) |
+| 游戏历程与 AI | [游戏历程](../decisions/0040-chronicle-game-milestones.md)默认展示物品获取、三类整期战绩和魔神任务完成成就。可选 AI 聊天支持附件、多个供应商、三种协议和受限只读查询 | 挑战回顾中只有满足 12-3 判据的深境螺旋生成完成节点。AI 外发需审查与授权，见[AI 架构](../architecture/AI_ANALYSIS.md) |
 
 Windows 主程序使用 WinUI 3，支持托盘、登录时自启动、启动或关闭时收起，以及保存多个原神客户端路径。[第三方导入](../../README.md#windows-第三方导入)可通过独立入口或主程序打开，按来源能力迁移胡桃、Starward 和 FufuLauncher 的记录。未绑定角色的成就档案须手动分配，同期战绩只有符合 [ADR 0037](../decisions/0037-windows-third-party-import.md) 的等价或已涵盖情况可自动跳过。Android 使用 MAUI，未提供 Windows 数据库导入器及 Yae 进程。
 
@@ -51,4 +51,4 @@ Furina 专用格式处于内部使用阶段，尚未作为稳定格式公开发�
 1. **补齐数据证据。** 按[字段缺口](../development/OFFICIAL_API_FIELD_COVERAGE.md#已核对的入口)补齐祈愿响应校验，核对非空活动颂愿、联机危战和海外分支。按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 清理 AI 资料里仍输出的通用置信等级。
 2. **验证新格式互通。** 用包含祈愿与颂愿同号记录、手动成就、札记重复明细及完整挑战的样本，做 Windows 与 Android 真机双向文件往返。核对重开、再次导出、重复导入和旧包替换保护。[Phase 8C](PHASE_8C_EXIT_REVIEW.md) 的实机结果只覆盖当时的版本。
 3. **继续减少重复代码。** 按[源码生成 P1](../architecture/SOURCE_GENERATION.md#优先级)先统一离线资源名和读取入口，再建立服区映射兼容样本。保留各协议独立的身份与校验规则。
-4. **推进后续领域。** 成就历史浏览、重要成就分类和时间线接入仍待完善。背包快照与差异、便签和游玩会话尚未交付，范围见[路线图](ROADMAP.md)。可选 AI 协议的人工补测见[验收记录](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md#人工补测)。
+4. **推进后续领域。** 补齐成就更正历史查询，随游戏版本维护魔神任务成就清单。背包快照与差异、便签和游玩会话尚未交付，范围见[路线图](ROADMAP.md)。可选 AI 协议的人工补测见[验收记录](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md#人工补测)。

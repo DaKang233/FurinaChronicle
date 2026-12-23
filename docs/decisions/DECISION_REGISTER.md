@@ -66,3 +66,5 @@ Windows 第三方导入和第三方札记的兼容边界见 [ADR 0037](0037-wind
 原神祈愿和千星奇域颂愿的采集、记录身份及统计口径见 [ADR 0038](0038-genshin-odes.md)。
 
 编译期静态映射、生成器项目的依赖边界与编译诊断见 [ADR 0039](0039-compile-time-source-generation.md)。
+
+默认历程的三类挑战战绩、魔神任务完成成就和投影刷新见 [ADR 0040](0040-chronicle-game-milestones.md)。

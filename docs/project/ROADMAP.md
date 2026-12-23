@@ -53,7 +53,7 @@
 
 | 工作 | 已交付 | 待完成或验证 |
 |---|---|---|
-| [成就记录](../decisions/0035-achievement-records.md) | 系列目录与图标、筛选、手动更正、UIAF 读写、Markdown、Windows 可选 Yae 采集和 [Archive 成就备份](../decisions/0036-achievement-archive.md) | 独立更正历史查询、重要成就分类规则和正式 Chronicle 接入 |
+| [成就记录](../decisions/0035-achievement-records.md) | 系列目录与图标、筛选、手动更正、UIAF 读写、Markdown、Windows 可选 Yae 采集、[Archive 成就备份](../decisions/0036-achievement-archive.md)和[魔神任务完成成就历程](../decisions/0040-chronicle-game-milestones.md) | 独立更正历史查询，随游戏版本核对新增成就 |
 | [挑战整期证据](../development/CHALLENGE_SEASON_ACCEPTANCE.md) | 三模式单期校验、按模式提交双期、历史详情、离线重开和交换。第三方同一期差异按 [ADR 0037](../decisions/0037-windows-third-party-import.md) 处理 | 国际服及危战联机等未覆盖分支。剧诗与危战尚无主时间线完成节点 |
 | [祈愿与颂愿](../decisions/0038-genshin-odes.md) | 双系统采集、分析、元数据、UIGF 4.2、抽卡分类包 2.0 和全备份 1.3 | 补齐祈愿字段核验、颂愿活动池非空真实响应和新版文件的跨端实机验证 |
 | 平台与导入 | Windows 已接入通行证和角色默认选择、第三方数据库导入、托盘、自启动、游戏路径及签名安装程序 | Android 采集入口仍有不同前置条件，见[平台说明](../architecture/DATA_ACQUISITION.md) |

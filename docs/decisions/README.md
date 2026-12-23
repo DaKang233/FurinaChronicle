@@ -43,3 +43,4 @@
 - [0037：Windows 第三方导入](0037-windows-third-party-import.md)
 - [0038：原神祈愿与千星奇域颂愿](0038-genshin-odes.md)
 - [0039：编译期源码生成与静态映射](0039-compile-time-source-generation.md)
+- [0040：历程中的游戏进展与魔神任务成就](0040-chronicle-game-milestones.md)

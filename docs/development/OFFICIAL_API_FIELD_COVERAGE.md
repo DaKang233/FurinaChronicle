@@ -138,7 +138,7 @@
 
 1. **提交前复核。** `CollectChallengeMode`、`CollectSpiralAbyss` 使用 Core 的[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据)复核每份快照。单个模式的本轮检查完成后一次提交。缺少必要明细返回 `IncompleteSeason`，结构不兼容或字段冲突受控拒绝，既有观察不被改写。
 2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战 2.4 和 Archive 必需挑战子数据集往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
-3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，[当前投影版本](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)为 3。原始历史和机器导出保留未通过展示判据的观察。
+3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，[投影版本 4](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)在默认历程展示三类整期战绩。原始历史和机器导出保留未通过展示判据的观察。
 4. **让证据决定结论。** 现有四类 Chronicle Contributor 均写入 `DataConfidence.Unknown`，界面隐藏该值，AI 仍将其写进资料。优先复用 `ChronicleEvidence`，去掉固定评级输出。拆分抽卡区间和全途径获取的覆盖判断，统一领域比较器与 Chronicle 对未知值的处理。
 
 ## 接口适配通则

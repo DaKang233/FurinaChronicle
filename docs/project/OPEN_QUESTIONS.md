@@ -4,7 +4,6 @@
 
 ## 当前待定规则
 
-- **重要成就与游戏历程** 已有普通成就目录、系列和手动记录。哪些成就属于重要节点、如何维护版本化分类、缺失完成时间如何进入主时间线，仍待确定。沿用 [ADR 0035](../decisions/0035-achievement-records.md)，未标明重要性的成就不自动进入主时间线。
 - **主库恢复点回切** 限定范围替换前已建立本机恢复点。真正切回主库时如何确认、处理回切之后的数据和保障失败安全，仍需单独决策，见 [ADR 0023](../decisions/0023-scoped-archive-replace-and-recovery-point.md)。
 
 祈愿字段核验、新格式跨设备往返等属于[待验证工作](DEVELOPMENT_STATUS.md#建议的后续顺序)。既有身份、覆盖范围与旧包保护规则继续有效。
@@ -47,7 +46,7 @@
 | 获取序号和五星间隔 | 8B.6 | ADR 0018 已接受：必须标明 Known／Unknown／Ambiguous 与适用范围；无覆盖证明不宣称真实首次、满命或 ExactPity |
 | Chronicle 子系统 | 8B.6 | ADR 0018 已接受：本地稳定 EntryId、Undated、有界 generation、严格游标绑定，以及纠正／Undo／删除后的显式失效 |
 | 完整 Archive | 8C | ADR 0021／0022／0023 已接受。双端文件和中断恢复功能验收已关闭，Archive v1 保持 internal / unpublished。资源测量留项见 [8C.7 退出评审](PHASE_8C_EXIT_REVIEW.md)。主库恢复点回切需独立决策 |
-| 成就与札记 | Phase 11 及提前实施的经济数据 | [ADR 0033～0036](../decisions/README.md) 已明确收入、成就和逻辑备份。重要成就分类仍见本页待定规则 |
+| 成就与札记 | Phase 11 及提前实施的经济数据 | [ADR 0033～0036](../decisions/README.md) 已明确收入、成就和逻辑备份。[ADR 0040](../decisions/0040-chronicle-game-milestones.md) 已明确按版本化清单展示魔神任务完成成就，缺失时间归入未注明时间 |
 | 祈愿与颂愿 | Phase 11 | [ADR 0038](../decisions/0038-genshin-odes.md) 确定系统隔离、首段计数、分类包 2.0 和全备份 1.3 的兼容策略 |
 
 三类周期挑战均已接入。整期展示与双期提交按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 和[挑战历史规范](../specifications/CHALLENGE_HISTORY_V1.md)执行。挑战观察进入领域时间线与生成主时间线完成节点各有独立条件。
