@@ -69,28 +69,49 @@ try {
     $hash = (Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 
     if ($Development) {
-        $tools = Get-ChildItem -Directory (Join-Path $env:ANDROID_SDK_ROOT 'build-tools') |
-            Where-Object { ($_.Name -as [version]) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'apksigner.bat')) } |
-            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-        if (!$tools) { throw 'Android build tools with apksigner are required.' }
-        $signing = (& (Join-Path $tools.FullName 'apksigner.bat') verify --print-certs $apk.FullName) -join "`n"
-        $badging = (& (Join-Path $tools.FullName 'aapt.exe') dump badging $apk.FullName) -join "`n"
-        $package = [regex]::Match($badging, "(?m)^package: name='com\.companyname\.furinachronicle\.dev' versionCode='([0-9]+)' versionName='([^']+)'")
-        $abi = [regex]::Match($badging, "(?m)^native-code: 'arm64-v8a'\s*$")
-        $minSdk = [regex]::Match($badging, "(?m)^sdkVersion:'([0-9]+)'")
-        $signer = [regex]::Match($signing, "(?m)^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})\s*$")
-        if (!$package.Success -or !$abi.Success -or !$minSdk.Success -or !$signer.Success) {
-            throw 'The APK did not report the expected package ID, ARM64 ABI, SDK or signer.'
+        $tools = Join-Path $env:ANDROID_SDK_ROOT 'build-tools/36.0.0'
+        if (!(Test-Path -LiteralPath (Join-Path $tools 'apksigner.bat')) -or
+            !(Test-Path -LiteralPath (Join-Path $tools 'aapt.exe'))) {
+            throw 'Android SDK Build Tools 36.0.0 are required to validate the APK.'
         }
+        $signing = (& (Join-Path $tools 'apksigner.bat') verify --print-certs $apk.FullName) -join "`n"
+        $badging = (& (Join-Path $tools 'aapt.exe') dump badging $apk.FullName) -join "`n"
+        $packageLine = [regex]::Match($badging, '(?m)^package:[^\r\n]*').Value
+        $package = [regex]::Match($packageLine, "\bname='([^']+)'")
+        $versionCode = [regex]::Match($packageLine, "\bversionCode='([0-9]+)'")
+        $versionName = [regex]::Match($packageLine, "\bversionName='([^']+)'")
+        $minSdk = [regex]::Match($badging, "(?m)^sdkVersion:\s*'([0-9]+)'")
+        $signer = [regex]::Match($signing, "(?im)^Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})\b")
+
+        # Inspect packaged libraries directly since aapt's native-code line differs across SDK versions.
+        $archive = [IO.Compression.ZipFile]::OpenRead($apk.FullName)
+        try {
+            $abis = @($archive.Entries | ForEach-Object {
+                if ($_.FullName -cmatch '^lib/([^/]+)/[^/]+\.so$') { $Matches[1] }
+            } | Sort-Object -Unique)
+        } finally {
+            $archive.Dispose()
+        }
+        Write-Output "APK manifest: $packageLine"
+        Write-Output "APK native libraries: $($abis -join ', ')"
+        if ($package.Groups[1].Value -cne 'com.companyname.furinachronicle.dev' -or
+            !$versionCode.Success -or !$versionName.Success) {
+            throw 'The APK manifest did not report the expected package ID and version.'
+        }
+        if ($abis.Count -ne 1 -or $abis[0] -cne 'arm64-v8a') {
+            throw 'The APK must contain only arm64-v8a native libraries.'
+        }
+        if (!$minSdk.Success) { throw 'The APK manifest did not report the minimum SDK.' }
+        if (!$signer.Success) { throw 'The APK signature check did not report the signer SHA-256 digest.' }
 
         [ordered]@{
             commit = (& git -C $repoRoot rev-parse HEAD)
-            version_name = $package.Groups[2].Value
-            version_code = [int]$package.Groups[1].Value
+            version_name = $versionName.Groups[1].Value
+            version_code = [int]$versionCode.Groups[1].Value
             min_sdk = [int]$minSdk.Groups[1].Value
             abi = 'arm64-v8a'
             sha256 = $hash
-            signer_sha256 = $signer.Groups[1].Value
+            signer_sha256 = $signer.Groups[1].Value.ToLowerInvariant()
         } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputPath 'BUILD-INFO.json') -Encoding utf8NoBOM
     }
     Copy-Item -LiteralPath $apk.FullName -Destination (Join-Path $outputPath $fileName)
