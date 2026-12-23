@@ -79,12 +79,14 @@ public sealed class PrayerGachaRefreshTests
         current["op_gacha_type"] = "400";
         JsonObject currentNumeric = Item(29, "301");
         currentNumeric["op_gacha_type"] = 301;
-        using HttpClient http = Http(_ => Payload(1, "cn_gf01", legacy, current, currentNumeric).ToJsonString());
+        JsonObject secondBanner = Item(28, "400");
+        secondBanner["op_gacha_type"] = "301";
+        using HttpClient http = Http(_ => Payload(1, "cn_gf01", legacy, current, currentNumeric, secondBanner).ToJsonString());
         using var client = new MiHoYoGachaLogClient(http);
 
         GachaRemotePage response = await client.GetPageAsync(MainlandUrl, "301", null);
 
-        Assert.Equal(["301", "400", "301"], response.Records.Select(record => record.GachaType));
+        Assert.Equal(["301", "400", "301", "400"], response.Records.Select(record => record.GachaType));
         Assert.All(response.Records, record => Assert.Equal("301", record.ToDomain(Guid.NewGuid()).UigfGachaType));
     }
 
@@ -96,7 +98,7 @@ public sealed class PrayerGachaRefreshTests
     [InlineData("\"302\"")]
     [InlineData("\"400\"")]
     [InlineData("301.0")]
-    public async Task PresentOperationPoolMustBeAValidCopyOfTheRawPool(string value)
+    public async Task PresentOperationPoolMustMatchTheRawOrNormalizedPool(string value)
     {
         JsonObject item = Item(31, "301");
         item["op_gacha_type"] = JsonNode.Parse(value);

@@ -71,8 +71,13 @@ public sealed partial class MiHoYoGachaLogClient
             if (GachaPoolGroupResolver.Definition(GachaPoolGroupResolver.FromType(type))?.System != GachaSystem.Prayer ||
                 GachaSystems.NormalizeType(type) != pool)
                 throw new InvalidDataException("Prayer record does not belong to the requested pool.");
-            if (item.TryGetProperty("op_gacha_type", out _) && ReadPrayerDecimal(item, "op_gacha_type") != type)
-                throw new InvalidDataException("Prayer record pool fields disagree.");
+            if (item.TryGetProperty("op_gacha_type", out _))
+            {
+                string operationPool = ReadPrayerDecimal(item, "op_gacha_type");
+                // The second character event banner can report raw 400 and operation pool 301.
+                if (operationPool != type && operationPool != pool)
+                    throw new InvalidDataException("Prayer record pool fields disagree.");
+            }
 
             ulong rank = ReadPrayerNumber(item, "rank_type");
             ulong count = ReadPrayerNumber(item, "count");
