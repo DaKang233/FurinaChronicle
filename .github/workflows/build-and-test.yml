@@ -7,13 +7,18 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_android_dev:
+        type: boolean
+        description: Publish to the Android development download channel from the default branch
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: build-and-test-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -95,6 +100,8 @@ jobs:
     needs: test
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      ANDROID_DEV_BUILD: ${{ github.repository == 'DaKang233/FurinaChronicle' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_android_dev)) }}
 
     steps:
       - name: Check out repository
@@ -127,81 +134,12 @@ jobs:
       - name: Publish signed Android APK
         shell: pwsh
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
-          ANDROID_KEY_ALIAS: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_ALIAS || '' }}
-          ANDROID_KEY_PASSWORD: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_PASSWORD || '' }}
-          ANDROID_STORE_PASSWORD: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_STORE_PASSWORD || '' }}
+          ANDROID_KEYSTORE_BASE64: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEYSTORE_BASE64) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEYSTORE_BASE64) || '' }}
+          ANDROID_KEY_ALIAS: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEY_ALIAS) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_ALIAS) || '' }}
+          ANDROID_KEY_PASSWORD: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEY_PASSWORD) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_PASSWORD) || '' }}
+          ANDROID_STORE_PASSWORD: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_STORE_PASSWORD) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_STORE_PASSWORD) || '' }}
         run: |
-          $publishArguments = @(
-            'publish'
-            '.\src\FurinaChronicle.App\FurinaChronicle.App.csproj'
-            '--framework', 'net10.0-android'
-            '--configuration', 'Release'
-            '--no-restore'
-            "-p:AndroidSdkDirectory=$env:ANDROID_SDK_ROOT"
-            "-p:JavaSdkDirectory=$env:JAVA_HOME"
-            '-p:AndroidPackageFormats=apk'
-            '-p:EmbedAssembliesIntoApk=true'
-            '-p:FurinaRequireReliableVersion=true'
-          )
-
-          $signingValues = @(
-            $env:ANDROID_KEYSTORE_BASE64
-            $env:ANDROID_KEY_ALIAS
-            $env:ANDROID_KEY_PASSWORD
-            $env:ANDROID_STORE_PASSWORD
-          )
-          $configuredSigningValueCount = @($signingValues | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count
-
-          if ($configuredSigningValueCount -ne 0 -and $configuredSigningValueCount -ne $signingValues.Count) {
-            throw 'Android signing is only partially configured. Configure all four ANDROID_* repository secrets or remove all of them.'
-          }
-
-          if ($configuredSigningValueCount -eq $signingValues.Count) {
-            $keyStorePath = Join-Path $env:RUNNER_TEMP 'furinachronicle-release.keystore'
-            [IO.File]::WriteAllBytes(
-              $keyStorePath,
-              [Convert]::FromBase64String($env:ANDROID_KEYSTORE_BASE64))
-
-            $publishArguments += @(
-              '-p:AndroidKeyStore=true'
-              "-p:AndroidSigningKeyStore=$keyStorePath"
-              "-p:AndroidSigningKeyAlias=$env:ANDROID_KEY_ALIAS"
-              '-p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD'
-              '-p:AndroidSigningStorePass=env:ANDROID_STORE_PASSWORD'
-            )
-          }
-          else {
-            Write-Warning 'Stable Android signing secrets are not configured. The APK will use the SDK-generated development signature and is intended for testing only.'
-          }
-
-          & dotnet @publishArguments
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-
-      - name: Collect Android APK
-        shell: pwsh
-        run: |
-          $publishPath = Join-Path $env:GITHUB_WORKSPACE 'src\FurinaChronicle.App\bin\Release\net10.0-android\publish'
-          $signedApk = Get-ChildItem $publishPath -File -Filter '*-Signed.apk' |
-            Sort-Object LastWriteTimeUtc -Descending |
-            Select-Object -First 1
-
-          if ($null -eq $signedApk) {
-            throw "No signed APK was produced under $publishPath."
-          }
-
-          $artifactPath = Join-Path $env:GITHUB_WORKSPACE 'artifacts\android'
-          New-Item -ItemType Directory -Path $artifactPath -Force | Out-Null
-          $artifactApk = Join-Path $artifactPath 'FurinaChronicle-android.apk'
-          Copy-Item $signedApk.FullName $artifactApk
-
-          $hash = (Get-FileHash $artifactApk -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  FurinaChronicle-android.apk" |
-            Set-Content (Join-Path $artifactPath 'SHA256SUMS.txt') -Encoding utf8NoBOM
-
-          Copy-Item .\README.md, .\LICENSE.txt, .\THIRD-PARTY-NOTICES.txt $artifactPath
+          ./eng/android/Publish-Android.ps1 -OutputDirectory artifacts/android -Development:($env:ANDROID_DEV_BUILD -eq 'true')
 
       - name: Upload Android application
         uses: actions/upload-artifact@v7
@@ -210,3 +148,33 @@ jobs:
           path: artifacts/android
           if-no-files-found: error
           retention-days: 30
+
+  publish-android-dev:
+    name: Publish Android development release
+    needs: [test, windows, android]
+    if: >-
+      github.repository == 'DaKang233/FurinaChronicle' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_android_dev))
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out publication script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the validated Android package
+        uses: actions/download-artifact@v8
+        with:
+          name: FurinaChronicle-android-${{ github.sha }}
+          path: artifacts/android
+
+      - name: Publish the development release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./eng/android/Publish-DevelopmentRelease.ps1 -PackageDirectory artifacts/android

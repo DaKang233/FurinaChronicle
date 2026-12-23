@@ -36,14 +36,15 @@ Phase 8C 的本地 Windows 进程和 Android 真机证据由独立验收工具�
 - `ANDROID_KEY_PASSWORD`：密钥密码；
 - `ANDROID_STORE_PASSWORD`：密钥库密码。
 
-四项必须同时配置。工作流不会把密码作为命令行明文传给构建工具。正式密钥仅在手动运行工作流或推送 Git tag 时注入 Android 发布步骤；普通分支推送和拉取请求不会获得正式签名材料。
+四项必须同时配置。正式密钥用于手动运行工作流的正式包或 Git tag 构建。构建脚本通过环境变量向签名工具提供密码。
 
-如果没有配置任何签名 secret，.NET Android SDK 仍会生成带开发签名的可安装 APK。该产物只用于测试：不同 GitHub Actions 运行生成的开发签名可能不同，因此不能承诺直接覆盖安装此前的 APK。面向长期分发或网站部署时必须配置并安全备份固定的正式密钥库；密钥库及密码不得提交到仓库。
+普通 CI 的测试 APK 可使用 .NET Android SDK 生成的签名，具体签名可能随着运行变化。公开的开发版使用一套持久的独立签名。
 
-Windows PowerShell 可用下列命令生成密钥库文件的 Base64 文本，再将结果保存到 GitHub secret：
+公开开发版要求同时配置 `ANDROID_DEV_KEYSTORE_BASE64`、`ANDROID_DEV_KEY_ALIAS`、`ANDROID_DEV_KEY_PASSWORD` 和 `ANDROID_DEV_STORE_PASSWORD`。密钥库及密码保存在私有存储中。Base64 密钥库可通过标准输入配置仓库 secret。
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes('FurinaChronicle.keystore'))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($developmentKeyStorePath)) |
+    gh secret set ANDROID_DEV_KEYSTORE_BASE64 --repo DaKang233/FurinaChronicle
 ```
 
 ## 发布物
@@ -55,4 +56,10 @@ Windows PowerShell 可用下列命令生成密钥库文件的 Base64 文本，�
 
 Windows 宿主的本地等价发布命令见 [WinUI 发布与默认入口](../project/UI6_RELEASE_PACKAGING.md)；发布脚本会生成 `BUILD-INFO.txt` 与 `SHA256SUMS.txt`。Android artifact 同时包含 `SHA256SUMS.txt`。两个 artifact 均附带仓库的 `README.md`、`LICENSE.txt` 与 `THIRD-PARTY-NOTICES.txt`。
 
-工作流只生成 GitHub Actions artifact，不会自动创建 GitHub Release，也不会自动部署到网站。公开发布仍是独立、可审计的操作。
+## Android 公开开发版
+
+默认分支推送时，CI 构建包名为 `com.companyname.furinachronicle.dev` 的 ARM64 Release APK。也可在默认分支手动运行同一工作流并勾选 `publish_android_dev`。独立包名让开发版与正式包在同一设备上并存。跨包转移档案使用备份与恢复。同一开发版签名可继续覆盖安装。
+
+单元测试、Windows 构建和 Android 构建均通过后，发布任务将 APK、`SHA256SUMS.txt` 和 `BUILD-INFO.json` 上传到固定的 GitHub 预发行页。构建信息记录源码提交、版本名、版本代码、ABI、最低系统 API 和签名指纹。更新前会核对默认分支提交、签名和版本，保留固定下载地址。上传和发行说明更新成功后，工作流移动自己管理的 `android-dev` 标签。实际构建提交以发行说明和 `BUILD-INFO.json` 为准。
+
+其他分支和拉取请求继续提供测试 artifact。下载入口见 [Android 开发版发布页](https://github.com/DaKang233/FurinaChronicle/releases/tag/android-dev)。
