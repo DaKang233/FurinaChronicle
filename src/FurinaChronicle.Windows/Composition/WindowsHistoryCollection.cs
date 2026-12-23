@@ -57,10 +57,11 @@ public sealed class WindowsHistoryCollection(
         });
         try
         {
+            GameRecordVerificationPrompt verificationPrompt = new WindowsPassportVerification(root).VerifyGeetestAsync;
             if (mode is null)
             {
                 CharacterWeaponCollectionResult result =
-                    await characterWeapon.ExecuteAsync(archiveId, accountId, selected, token, target);
+                    await characterWeapon.ExecuteAsync(archiveId, accountId, selected, token, target, verificationPrompt);
                 return Finish(result.Commit, result.Status.ToString(), result.ProviderCode, result.HttpStatus);
             }
             if (mode == ChallengeMode.SpiralAbyss)
@@ -70,11 +71,11 @@ public sealed class WindowsHistoryCollection(
                     accountId,
                     selected,
                     token,
-                    verificationPrompt: new WindowsPassportVerification(root).VerifyGeetestAsync, target: target);
+                    verificationPrompt: verificationPrompt, target: target);
                 return Finish(result.Commit, result.Status.ToString(), result.ProviderCode, result.HttpStatus);
             }
             ChallengeModeCollectionResult other =
-                await challenge.ExecuteAsync(archiveId, accountId, selected, mode.Value, token, target);
+                await challenge.ExecuteAsync(archiveId, accountId, selected, mode.Value, token, target, verificationPrompt);
             return Finish(other.Commit, other.Status.ToString(), other.ProviderCode, other.HttpStatus);
         }
         catch (Exception)
@@ -145,6 +146,8 @@ public sealed class WindowsHistoryCollection(
             "RoleNotBound" or "ResponseRoleMismatch" => "所选通行证与当前档案角色不匹配。",
             "AccessDenied" => "官方服务限制了此角色的数据访问。",
             "VerificationRequired" => "官方服务要求额外安全验证，请完成验证后重试。",
+            "VerificationCanceled" => Presentation.Localization.AppLanguage.Text("Miyoushe verification canceled"),
+            "VerificationFailed" => Presentation.Localization.AppLanguage.Text("Miyoushe verification failed. Try again."),
             "IncompleteSeason" => "本期或上期战绩明细不足，本次未保存，请稍后重新采集。",
             "InvalidResponse" => "官方响应无法解析；本次未保存，请更新应用或查看诊断。",
             "RateLimited" => "请求过于频繁，请稍后重试。",

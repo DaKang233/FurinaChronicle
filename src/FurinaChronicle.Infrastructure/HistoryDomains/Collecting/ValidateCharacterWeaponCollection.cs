@@ -29,7 +29,8 @@ public sealed class ValidateCharacterWeaponCollection(
     public async Task<CharacterWeaponValidationResult> ExecuteAsync(
         GameAccount target,
         PassportAccount passport,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         cancellationToken.ThrowIfCancellationRequested();
@@ -64,14 +65,14 @@ public sealed class ValidateCharacterWeaponCollection(
                     accounts, profile, source,
                     new SqliteGachaAtomicChangeStore(database), clock);
                 first = await collect.ExecuteAsync(
-                    archive.Id, copy.Id, passport, cancellationToken);
+                    archive.Id, copy.Id, passport, cancellationToken, verificationPrompt: verificationPrompt);
                 if (first.Commit?.Status != ChangeExecutionStatus.Applied)
                 {
                     return new(first, null, []);
                 }
 
                 repeated = await collect.ExecuteAsync(
-                    archive.Id, copy.Id, passport, cancellationToken);
+                    archive.Id, copy.Id, passport, cancellationToken, verificationPrompt: verificationPrompt);
             }
 
             await using var reopened = new FurinaDatabase(

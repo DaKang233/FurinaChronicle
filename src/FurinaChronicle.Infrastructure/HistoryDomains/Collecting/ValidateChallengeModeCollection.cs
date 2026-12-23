@@ -29,7 +29,8 @@ public sealed class ValidateChallengeModeCollection(
         GameAccount target,
         PassportAccount passport,
         ChallengeMode mode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         cancellationToken.ThrowIfCancellationRequested();
@@ -64,14 +65,16 @@ public sealed class ValidateChallengeModeCollection(
                 var collect = new CollectChallengeMode(
                     accounts, profile, source, history, clock);
                 first = await collect.ExecuteAsync(
-                    archive.Id, copy.Id, passport, mode, cancellationToken);
+                    archive.Id, copy.Id, passport, mode, cancellationToken,
+                    verificationPrompt: verificationPrompt);
                 if (first.Commit?.Status != ChangeExecutionStatus.Applied)
                 {
                     return new(first, null, []);
                 }
 
                 repeated = await collect.ExecuteAsync(
-                    archive.Id, copy.Id, passport, mode, cancellationToken);
+                    archive.Id, copy.Id, passport, mode, cancellationToken,
+                    verificationPrompt: verificationPrompt);
             }
 
             await using var reopened = new FurinaDatabase(

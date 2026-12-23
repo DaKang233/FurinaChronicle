@@ -150,6 +150,32 @@ public sealed partial class ChallengeModeCollectionTests
     }
 
     [Fact]
+    public async Task CanceledVerificationPreservesSavedChallenge()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        var target = await AddAccountAsync(context, "verification-canceled");
+        var source = new TestSource();
+        var collector = CreateCollector(context, source, target);
+        var passport = CreatePassport();
+        const ChallengeMode mode = ChallengeMode.StygianOnslaught;
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await collector.ExecuteAsync(target.PlayerArchiveId, target.Id, passport, mode)).Commit?.Status);
+        var before = Assert.Single(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+
+        source.FailureStatus = SpiralAbyssCollectionStatus.VerificationCanceled;
+        GameRecordVerificationPrompt prompt = (_, _) => Task.FromResult<PassportGeetestResult?>(null);
+        ChallengeModeCollectionResult canceled = await collector.ExecuteAsync(
+            target.PlayerArchiveId, target.Id, passport, mode, verificationPrompt: prompt);
+
+        Assert.Same(prompt, source.ReceivedPrompt);
+        Assert.Equal(SpiralAbyssCollectionStatus.VerificationCanceled, canceled.Status);
+        Assert.Null(canceled.Commit);
+        var after = Assert.Single(await context.AtomicGacha.GetChallengeObservationsAsync(target.Id));
+        Assert.Equal(before.ObservationId, after.ObservationId);
+        Assert.Equal(before.Provenance.Timestamps, after.Provenance.Timestamps);
+    }
+
+    [Fact]
     public async Task RoleMismatchStopsBeforeRequest()
     {
         await using var context = SqliteRepositoryTestContext.Create();
@@ -242,6 +268,8 @@ public sealed partial class ChallengeModeCollectionTests
         public bool DuplicateSeason { get; set; }
         public int? PreviousDifficulty { get; set; }
         public ChallengeMode? PreviousMode { get; set; }
+        public SpiralAbyssCollectionStatus? FailureStatus { get; set; }
+        public GameRecordVerificationPrompt? ReceivedPrompt { get; private set; }
         public TestTime Time { get; } = new();
         public int RequestCount { get; private set; }
 
@@ -263,11 +291,15 @@ public sealed partial class ChallengeModeCollectionTests
             ChallengeMode mode,
             PassportAccount passport,
             GameRoleNaturalIdentity role,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            GameRecordVerificationPrompt? verificationPrompt = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             RequestCount++;
             Time.Now = Time.Now.AddMinutes(1);
+            ReceivedPrompt = verificationPrompt;
+            if (FailureStatus is { } failure)
+                return Task.FromResult(new ChallengeModeSourceResult(failure));
             if (OverrideSnapshot is { } supplied)
                 return Task.FromResult(new ChallengeModeSourceResult(SpiralAbyssCollectionStatus.Received, supplied with { FetchedAt = Time.Now }));
             ChallengeModeSnapshot snapshot = mode switch

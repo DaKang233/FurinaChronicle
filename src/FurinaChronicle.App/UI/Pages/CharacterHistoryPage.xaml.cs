@@ -30,6 +30,7 @@ public partial class CharacterHistoryPage : ContentPage
     private readonly ValidateCharacterWeaponCollection validation;
     private readonly CollectCharacterWeapon business;
     private CancellationTokenSource? operation;
+    private bool presentingVerification;
     private int offset;
     private int total;
     private IReadOnlyList<ItemStateObservation> loadedObservations =
@@ -86,7 +87,7 @@ public partial class CharacterHistoryPage : ContentPage
 
     protected override void OnDisappearing()
     {
-        operation?.Cancel();
+        if (!presentingVerification) operation?.Cancel();
         profileMetadataRequest?.Cancel();
         CloseCharacterSheet();
         base.OnDisappearing();
@@ -135,7 +136,7 @@ public partial class CharacterHistoryPage : ContentPage
 
             StatusLabel.Text = AppLanguage.Text("Updating characters and weapons in this archive…");
             CharacterWeaponCollectionResult result = await business.ExecuteAsync(
-                target.PlayerArchiveId, target.Id, passport, ct);
+                target.PlayerArchiveId, target.Id, passport, ct, verificationPrompt: PresentVerificationAsync);
             if (result.Commit?.Status is not (
                 ChangeExecutionStatus.Applied or ChangeExecutionStatus.NoOp))
             {
@@ -217,7 +218,7 @@ public partial class CharacterHistoryPage : ContentPage
 
             StatusLabel.Text = AppLanguage.Text("Checking character and weapon data in a test database…");
             CharacterWeaponValidationResult result =
-                await validation.ExecuteAsync(target, passport, ct);
+                await validation.ExecuteAsync(target, passport, ct, PresentVerificationAsync);
             if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
             {
                 StatusLabel.Text = DescribeFailure(result.First);
@@ -388,6 +389,22 @@ public partial class CharacterHistoryPage : ContentPage
         _ => null,
     };
 
+    private Task<PassportGeetestResult?> PresentVerificationAsync(
+        PassportGeetestChallenge challenge, CancellationToken cancellationToken) =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            presentingVerification = true;
+            try
+            {
+                return await GeetestVerificationPage.PresentAsync(Navigation, challenge, cancellationToken);
+            }
+            finally
+            {
+                presentingVerification = false;
+            }
+        });
+
     private async Task RunAsync(Func<CancellationToken, Task> action)
     {
         if (operation is not null)
@@ -441,6 +458,8 @@ public partial class CharacterHistoryPage : ContentPage
             CharacterWeaponCollectionStatus.AccessDenied => AppLanguage.Text("Access to character data is restricted"),
             CharacterWeaponCollectionStatus.VerificationRequired =>
                 AppLanguage.Text("The character service requires verification"),
+            CharacterWeaponCollectionStatus.VerificationCanceled => AppLanguage.Text("Miyoushe verification canceled"),
+            CharacterWeaponCollectionStatus.VerificationFailed => AppLanguage.Text("Miyoushe verification failed. Try again."),
             CharacterWeaponCollectionStatus.AuthenticationRequired =>
                 AppLanguage.Text("The account session is invalid"),
             CharacterWeaponCollectionStatus.RoleNotBound =>

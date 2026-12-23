@@ -16,8 +16,7 @@ namespace FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 
 /// <summary>
 /// Live character and equipped-weapon transport over the Game Record service.
-/// It is deliberately single-attempt: a duplicate risky request is worse than
-/// reporting the first failure, and the caller may retry explicitly.
+/// A request blocked by a card challenge is retried once with the provider's proof.
 /// </summary>
 public sealed partial class HoYoGameRecordCharacterWeaponSource
     : ICharacterWeaponSource, IDisposable
@@ -56,7 +55,8 @@ public sealed partial class HoYoGameRecordCharacterWeaponSource
     public async Task<CharacterWeaponSourceResult> FetchAsync(
         PassportAccount passport,
         GameRoleNaturalIdentity role,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
@@ -79,22 +79,17 @@ public sealed partial class HoYoGameRecordCharacterWeaponSource
             sort_type = 1,
         });
         string cookie = BuildCookie(passport, token, isOversea);
-        using var request = CreateRequest(
-            CharacterPath, body, passport, cookie, isOversea);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            using HttpResponseMessage response = await httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token);
-            CharacterWeaponSourceResult rosterResult = await reader.ReadAsync(response, timeout.Token);
+            CharacterWeaponSourceResult rosterResult = await ReadCharacterAsync(
+                CharacterPath, body, passport, cookie, isOversea, TimeSpan.FromSeconds(20),
+                reader.ReadAsync, result => result.ProviderCode,
+                failure => new(CharacterVerificationStatus(failure), HttpStatus: failure.HttpStatus,
+                    ProviderCode: failure.ProviderCode), verificationPrompt, cancellationToken);
             if (isOversea || rosterResult.Status != CharacterWeaponCollectionStatus.Received)
                 return rosterResult;
 
-            return await FetchDetailsAsync(passport, role, cookie, rosterResult, cancellationToken);
+            return await FetchDetailsAsync(passport, role, cookie, rosterResult, verificationPrompt, cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -108,7 +103,8 @@ public sealed partial class HoYoGameRecordCharacterWeaponSource
 
     private async Task<CharacterWeaponSourceResult> FetchDetailsAsync(
         PassportAccount passport, GameRoleNaturalIdentity role, string cookie,
-        CharacterWeaponSourceResult rosterResult, CancellationToken cancellationToken)
+        CharacterWeaponSourceResult rosterResult, GameRecordVerificationPrompt? verificationPrompt,
+        CancellationToken cancellationToken)
     {
         if (rosterResult.Snapshot is not { } snapshot || rosterResult.Roster is not { Count: > 0 and <= 400 } roster)
             return new(CharacterWeaponCollectionStatus.InvalidResponse);
@@ -124,12 +120,10 @@ public sealed partial class HoYoGameRecordCharacterWeaponSource
                 sort_type = 1,
                 character_ids = batch,
             });
-            using var request = CreateRequest(DetailPath, body, passport, cookie, isOversea: false);
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            deadline.CancelAfter(TimeSpan.FromSeconds(30));
-            using HttpResponseMessage response = await httpClient.SendAsync(
-                request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-            var result = await detailReader.ReadAsync(response, deadline.Token);
+            var result = await ReadCharacterAsync(DetailPath, body, passport, cookie, false,
+                TimeSpan.FromSeconds(30), detailReader.ReadAsync, item => item.ProviderCode,
+                failure => new(CharacterVerificationStatus(failure), failure.HttpStatus, failure.ProviderCode),
+                verificationPrompt, cancellationToken);
             if (result.Status != CharacterWeaponCollectionStatus.Received)
                 return new(result.Status, RetryAfter: result.RetryAfter,
                     HttpStatus: result.HttpStatus, ProviderCode: result.ProviderCode);
@@ -175,6 +169,43 @@ public sealed partial class HoYoGameRecordCharacterWeaponSource
             },
         };
     }
+
+    private async Task<T> ReadCharacterAsync<T>(
+        string path, string body, PassportAccount passport, string cookie, bool isOversea, TimeSpan deadline,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, Func<T, int?> providerCode,
+        Func<GameRecordVerification.Outcome, T> verificationFailure, GameRecordVerificationPrompt? prompt,
+        CancellationToken cancellationToken)
+    {
+        T first = await ReadAsync(null);
+        if (isOversea || prompt is null || providerCode(first) != 1034) return first;
+
+        // Both character POST operations use the roster scope, even when the
+        // challenge interrupted one batch of the detail request.
+        var verification = await GameRecordVerification.VerifyAsync(
+            httpClient, passport, CharacterPath, prompt, cancellationToken);
+        return verification.Proof is { } proof
+            ? await ReadAsync(proof)
+            : verificationFailure(verification);
+
+        async Task<T> ReadAsync(string? proof)
+        {
+            using var request = CreateRequest(path, body, passport, cookie, isOversea);
+            if (proof is not null) request.Headers.Add("x-rpc-challenge", proof);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(deadline);
+            using var response = await httpClient.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            return await read(response, timeout.Token);
+        }
+    }
+
+    private static CharacterWeaponCollectionStatus CharacterVerificationStatus(GameRecordVerification.Outcome failure) =>
+        failure.Status switch
+        {
+            SpiralAbyssCollectionStatus.VerificationCanceled => CharacterWeaponCollectionStatus.VerificationCanceled,
+            SpiralAbyssCollectionStatus.Unavailable => CharacterWeaponCollectionStatus.Unavailable,
+            _ => CharacterWeaponCollectionStatus.VerificationFailed,
+        };
 
     private static bool TryMergeMetadata(ref CharacterResponseMetadata? current, CharacterResponseMetadata? incoming)
     {

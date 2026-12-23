@@ -29,6 +29,8 @@ public enum CharacterWeaponCollectionStatus
     SourceRejected,
     InvalidResponse,
     VerificationRequired,
+    VerificationCanceled,
+    VerificationFailed,
 }
 
 /// <summary>
@@ -64,7 +66,8 @@ public interface ICharacterWeaponSource
     Task<CharacterWeaponSourceResult> FetchAsync(
         PassportAccount passport,
         GameRoleNaturalIdentity role,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null);
 }
 
 /// <summary>
@@ -84,7 +87,8 @@ public sealed class CollectCharacterWeapon(
         Guid gameAccountId,
         PassportAccount passport,
         CancellationToken cancellationToken = default,
-        PreparedCollectionTarget? target = null)
+        PreparedCollectionTarget? target = null,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
@@ -149,7 +153,7 @@ public sealed class CollectCharacterWeapon(
         }
 
         CharacterWeaponSourceResult fetched = await source.FetchAsync(
-            passport, role, cancellationToken);
+            passport, role, cancellationToken, verificationPrompt);
         if (fetched.Status != CharacterWeaponCollectionStatus.Received)
         {
             return new(

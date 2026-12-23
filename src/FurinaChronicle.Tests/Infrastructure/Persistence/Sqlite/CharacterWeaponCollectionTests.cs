@@ -360,7 +360,8 @@ public sealed class CharacterWeaponCollectionTests
         public Task<CharacterWeaponSourceResult> FetchAsync(
             PassportAccount passport,
             GameRoleNaturalIdentity role,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            GameRecordVerificationPrompt? verificationPrompt = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             RequestCount++;

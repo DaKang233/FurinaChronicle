@@ -139,7 +139,7 @@ internal sealed class MiYouSheCharacterDetailResponseReader
         properties?.Select(item => item.ToDomain()).ToArray();
 
     internal sealed record Entry(int Level, int ConstellationCount, CharacterDetail Detail);
-    internal sealed record Result(CharacterWeaponCollectionStatus Status, int HttpStatus, int? ProviderCode = null,
+    internal sealed record Result(CharacterWeaponCollectionStatus Status, int? HttpStatus, int? ProviderCode = null,
         IReadOnlyDictionary<int, Entry>? Entries = null, CharacterResponseMetadata? Metadata = null,
         TimeSpan? RetryAfter = null);
 

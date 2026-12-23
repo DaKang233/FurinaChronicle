@@ -49,7 +49,8 @@ public interface IChallengeModeSource
         ChallengeMode mode,
         PassportAccount passport,
         GameRoleNaturalIdentity role,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null);
 }
 
 public sealed record ChallengeModeCollectionResult(
@@ -76,7 +77,8 @@ public sealed class CollectChallengeMode(
         PassportAccount passport,
         ChallengeMode mode,
         CancellationToken cancellationToken = default,
-        PreparedCollectionTarget? target = null)
+        PreparedCollectionTarget? target = null,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         if (mode is not (
@@ -113,7 +115,7 @@ public sealed class CollectChallengeMode(
         }
 
         ChallengeModeSourceResult fetched = await source.FetchAsync(
-            mode, passport, role, cancellationToken);
+            mode, passport, role, cancellationToken, verificationPrompt);
         if (fetched.Status != SpiralAbyssCollectionStatus.Received)
         {
             return new(

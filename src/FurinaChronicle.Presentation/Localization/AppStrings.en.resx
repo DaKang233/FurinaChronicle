@@ -1129,6 +1129,9 @@ This request includes UIDs for the entire archive. Explicit consent is required.
 Latest 5-star pulls:
 </value>
   </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
   <data name="Back to Settings" xml:space="preserve">
     <value>Back to Settings</value>
   </data>
@@ -4616,6 +4619,9 @@ Change {1:+0;-0;0}% ({2:+#,0;-#,0;0})</value>
   <data name="Loading revisions…" xml:space="preserve">
     <value>Loading revisions…</value>
   </data>
+  <data name="Loading security verification…" xml:space="preserve">
+    <value>Loading security verification…</value>
+  </data>
   <data name="Loading settings…" xml:space="preserve">
     <value>Loading settings…</value>
   </data>
@@ -6703,6 +6709,12 @@ Item type: {2}</value>
   </data>
   <data name="Second-half disorder: " xml:space="preserve">
     <value>Second-half disorder: </value>
+  </data>
+  <data name="Security verification" xml:space="preserve">
+    <value>Security verification</value>
+  </data>
+  <data name="Security verification could not load. Select Refresh to try again." xml:space="preserve">
+    <value>Security verification could not load. Select Refresh to try again.</value>
   </data>
   <data name="Security: " xml:space="preserve">
     <value>Security: </value>

@@ -1129,6 +1129,9 @@ SToken：不在界面显示。</value>
 最近五星：
 </value>
   </data>
+  <data name="Back" xml:space="preserve">
+    <value>返回上一页</value>
+  </data>
   <data name="Back to Settings" xml:space="preserve">
     <value>返回设置</value>
   </data>
@@ -4616,6 +4619,9 @@ SToken：不在界面显示。</value>
   <data name="Loading revisions…" xml:space="preserve">
     <value>正在读取修订…</value>
   </data>
+  <data name="Loading security verification…" xml:space="preserve">
+    <value>正在加载安全验证…</value>
+  </data>
   <data name="Loading settings…" xml:space="preserve">
     <value>正在读取设置…</value>
   </data>
@@ -6703,6 +6709,12 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Second-half disorder: " xml:space="preserve">
     <value>下半异常：</value>
+  </data>
+  <data name="Security verification" xml:space="preserve">
+    <value>安全验证</value>
+  </data>
+  <data name="Security verification could not load. Select Refresh to try again." xml:space="preserve">
+    <value>安全验证加载失败，请选择刷新重试。</value>
   </data>
   <data name="Security: " xml:space="preserve">
     <value>安全说明：</value>

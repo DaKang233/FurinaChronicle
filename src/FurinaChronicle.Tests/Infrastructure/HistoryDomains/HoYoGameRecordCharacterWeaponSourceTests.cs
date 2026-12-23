@@ -40,6 +40,80 @@ public sealed class HoYoGameRecordCharacterWeaponSourceTests
     private static readonly GameRoleNaturalIdentity Role =
         new("hk4e_cn", "cn_gf01", "100000001");
 
+    [Theory]
+    [InlineData("list", false, false)]
+    [InlineData("detail", false, false)]
+    [InlineData("detail", true, false)]
+    [InlineData("detail", false, true)]
+    public async Task CardChallengeReplaysOnlyTheBlockedRequest(string blocked, bool cancel, bool rejectRetry)
+    {
+        const string roster = "/game_record/app/genshin/api/character/list";
+        const string detail = "/game_record/app/genshin/api/character/detail";
+        string blockedPath = blocked == "list" ? roster : detail;
+        string? firstBody = null;
+        int promptCount = 0, registrations = 0, submissions = 0, replays = 0;
+        using var client = new HttpClient(new RecordingHandler(request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/createVerification", StringComparison.Ordinal))
+            {
+                registrations++;
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.Equal("https://api-takumi-record.mihoyo.com" + roster,
+                    Assert.Single(request.Headers.GetValues("x-rpc-challenge_path")));
+                return Json("""{"retcode":0,"data":{"gt":"sample-gt","challenge":"sample-challenge"}}""");
+            }
+            if (path.EndsWith("/verifyVerification", StringComparison.Ordinal))
+            {
+                submissions++;
+                Assert.Equal(HttpMethod.Post, request.Method);
+                Assert.Equal("https://api-takumi-record.mihoyo.com" + roster,
+                    Assert.Single(request.Headers.GetValues("x-rpc-challenge_path")));
+                return Json("""{"retcode":0,"data":{"challenge":"sample-proof"}}""");
+            }
+
+            Assert.Equal(HttpMethod.Post, request.Method);
+            if (path == blockedPath)
+            {
+                string body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                if (firstBody is null)
+                {
+                    firstBody = body;
+                    Assert.False(request.Headers.Contains("x-rpc-challenge"));
+                    return Json("""{"retcode":1034}""");
+                }
+                Assert.Equal(firstBody, body);
+                Assert.Equal("sample-proof", Assert.Single(request.Headers.GetValues("x-rpc-challenge")));
+                replays++;
+                if (rejectRetry) return Json("""{"retcode":1034}""");
+            }
+            else
+            {
+                Assert.False(request.Headers.Contains("x-rpc-challenge"));
+            }
+            return Json(path == roster ? RosterBody : BuildDetails().ToJsonString());
+        }));
+        using var source = new HoYoGameRecordCharacterWeaponSource(TimeProvider.System, client);
+
+        var result = await source.FetchAsync(Passport(), Role, verificationPrompt: (challenge, _) =>
+        {
+            promptCount++;
+            Assert.Equal("sample-gt", challenge.Gt);
+            return Task.FromResult<PassportGeetestResult?>(cancel ? null :
+                new("sample-challenge", "sample-validate", "sample-seccode"));
+        });
+
+        Assert.Equal(1, promptCount);
+        Assert.Equal(1, registrations);
+        Assert.Equal(cancel ? 0 : 1, submissions);
+        Assert.Equal(cancel ? 0 : 1, replays);
+        Assert.Equal(cancel ? CharacterWeaponCollectionStatus.VerificationCanceled :
+            rejectRetry ? CharacterWeaponCollectionStatus.VerificationRequired : CharacterWeaponCollectionStatus.Received,
+            result.Status);
+        if (cancel || rejectRetry) Assert.Null(result.Snapshot);
+        else Assert.Equal(2, result.Snapshot!.Characters.Count);
+    }
+
     [Fact]
     public async Task PostsRosterAndMapsItIntoTwoScopes()
     {

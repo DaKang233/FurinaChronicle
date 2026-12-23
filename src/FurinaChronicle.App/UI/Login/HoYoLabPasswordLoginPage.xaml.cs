@@ -142,9 +142,7 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
             presentingVerification = true;
             try
             {
-                var page = new GeetestVerificationPage(challenge);
-                await Navigation.PushModalAsync(page);
-                return await page.WaitForResultAsync(cancellationToken);
+                return await GeetestVerificationPage.PresentAsync(Navigation, challenge, cancellationToken);
             }
             finally
             {

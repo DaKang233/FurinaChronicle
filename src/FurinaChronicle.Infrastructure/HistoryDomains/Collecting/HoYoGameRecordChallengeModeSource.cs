@@ -47,7 +47,8 @@ public sealed class HoYoGameRecordChallengeModeSource
         ChallengeMode mode,
         PassportAccount passport,
         GameRoleNaturalIdentity role,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        GameRecordVerificationPrompt? verificationPrompt = null)
     {
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
@@ -74,20 +75,19 @@ public sealed class HoYoGameRecordChallengeModeSource
                 "&need_detail=true"),
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
         };
-        using var request = GameRecordRequestFactory.Create(
-            HttpMethod.Get, isOversea, path, query, body: null, passport);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            using HttpResponseMessage response = await httpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token);
-            return mode == ChallengeMode.ImaginariumTheater
-                ? await roleCombat.ReadWindowAsync(response, timeout.Token)
-                : await hardChallenge.ReadWindowAsync(response, timeout.Token);
+            ChallengeModeSourceResult first = await ReadAsync();
+            if (isOversea || verificationPrompt is null ||
+                first is not { Status: SpiralAbyssCollectionStatus.VerificationRequired, ProviderCode: 1034 })
+                return first;
+
+            var verification = await GameRecordVerification.VerifyAsync(
+                httpClient, passport, path, verificationPrompt, cancellationToken);
+            return verification.Proof is { } proof
+                ? await ReadAsync(proof)
+                : new(verification.Status, HttpStatus: verification.HttpStatus,
+                    ProviderCode: verification.ProviderCode);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -100,6 +100,22 @@ public sealed class HoYoGameRecordChallengeModeSource
         catch (ArgumentException)
         {
             return new(SpiralAbyssCollectionStatus.AuthenticationRequired);
+        }
+
+        async Task<ChallengeModeSourceResult> ReadAsync(string? proof = null)
+        {
+            using var request = GameRecordRequestFactory.Create(
+                HttpMethod.Get, isOversea, path, query, body: null, passport);
+            if (proof is not null)
+                request.Headers.Add("x-rpc-challenge", proof);
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            using var response = await httpClient.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            return mode == ChallengeMode.ImaginariumTheater
+                ? await roleCombat.ReadWindowAsync(response, timeout.Token)
+                : await hardChallenge.ReadWindowAsync(response, timeout.Token);
         }
     }
 

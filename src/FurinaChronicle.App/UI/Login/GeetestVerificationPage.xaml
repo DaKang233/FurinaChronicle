@@ -9,20 +9,42 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
-    Title="{lang:Translate English='GeeTest verification'}">
-    <Grid RowDefinitions="Auto,*">
-        <Grid Padding="12" ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button Text="{lang:Translate English='Cancel'}" Clicked="OnCancelClicked" />
+    Title="{lang:Translate English='Security verification'}"
+    SafeAreaEdges="All"
+    NavigationPage.HasNavigationBar="False"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <Grid Padding="12" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Label
+            x:Name="VerificationPromptLabel"
+            FontAttributes="Bold"
+            FontSize="18" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+            <Button
+                Clicked="OnBrowserBackClicked"
+                IsEnabled="{Binding Source={x:Reference VerificationWebView}, Path=CanGoBack}"
+                Text="{lang:Translate English='Back'}" />
+            <Button
+                Grid.Column="1"
+                Clicked="OnRefreshClicked"
+                Text="{lang:Translate English='Refresh'}" />
+            <Button
+                Grid.Column="2"
+                Clicked="OnCloseClicked"
+                Text="{lang:Translate English='Close'}" />
+        </Grid>
+        <Grid x:Name="LoadStatus" Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <ActivityIndicator x:Name="LoadingIndicator" VerticalOptions="Center" />
             <Label
                 Grid.Column="1"
-                FontAttributes="Bold"
-                FontSize="18"
                 VerticalOptions="Center"
-                x:Name="VerificationPromptLabel" />
+                x:Name="LoadStatusLabel" />
         </Grid>
         <WebView
             x:Name="VerificationWebView"
-            Grid.Row="1"
-            Navigating="OnWebViewNavigating" />
+            Grid.Row="3"
+            HandlerChanged="OnWebViewHandlerChanged"
+            Navigating="OnWebViewNavigating"
+            Navigated="OnWebViewNavigated" />
     </Grid>
 </ContentPage>

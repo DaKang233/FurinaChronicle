@@ -194,7 +194,7 @@ public partial class ChallengeHistoryPage : ContentPage
     {
         StatusLabel.Text = AppLanguage.Text("Checking challenge data in a test database…");
         ChallengeModeValidationResult result =
-            await modeValidation.ExecuteAsync(target, passport, mode, ct);
+            await modeValidation.ExecuteAsync(target, passport, mode, ct, PresentVerificationAsync);
         if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
         {
             StatusLabel.Text = DescribeModeFailure(result.First);
@@ -221,6 +221,9 @@ public partial class ChallengeHistoryPage : ContentPage
         string message = result.Status switch
         {
             SpiralAbyssCollectionStatus.AccessDenied => AppLanguage.Text("Access to challenge data is restricted"),
+            SpiralAbyssCollectionStatus.VerificationRequired => AppLanguage.Text("The results service requires verification"),
+            SpiralAbyssCollectionStatus.VerificationCanceled => AppLanguage.Text("Miyoushe verification canceled"),
+            SpiralAbyssCollectionStatus.VerificationFailed => AppLanguage.Text("Miyoushe verification failed. Try again."),
             SpiralAbyssCollectionStatus.AuthenticationRequired => AppLanguage.Text("The account session is invalid"),
             SpiralAbyssCollectionStatus.RoleNotBound => AppLanguage.Text("This character is not linked to the selected account"),
             SpiralAbyssCollectionStatus.UnsupportedRealm => AppLanguage.Text("The selected account and character are on different servers"),
@@ -249,9 +252,7 @@ public partial class ChallengeHistoryPage : ContentPage
             StatusLabel.Text = AppLanguage.Text("Complete the Miyoushe verification.");
             try
             {
-                var page = new GeetestVerificationPage(challenge);
-                await Navigation.PushModalAsync(page);
-                var answer = await page.WaitForResultAsync(cancellationToken);
+                var answer = await GeetestVerificationPage.PresentAsync(Navigation, challenge, cancellationToken);
                 if (answer is not null)
                 {
                     StatusLabel.Text = AppLanguage.Text("Submitting verification and refreshing results…");
@@ -393,7 +394,7 @@ public partial class ChallengeHistoryPage : ContentPage
             {
                 ChallengeModeCollectionResult result =
                     await businessModes.ExecuteAsync(
-                        target.PlayerArchiveId, target.Id, passport, mode, ct);
+                        target.PlayerArchiveId, target.Id, passport, mode, ct, verificationPrompt: PresentVerificationAsync);
                 if (result.Commit?.Status is not (
                     ChangeExecutionStatus.Applied or
                     ChangeExecutionStatus.NoOp))

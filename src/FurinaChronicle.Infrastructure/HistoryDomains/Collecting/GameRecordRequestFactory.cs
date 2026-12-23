@@ -28,7 +28,9 @@ internal static class GameRecordRequestFactory
         string path,
         string query,
         string? body,
-        PassportAccount passport)
+        PassportAccount passport,
+        string? cookieOverride = null,
+        bool signBody = false)
     {
         ArgumentNullException.ThrowIfNull(passport);
         var request = new HttpRequestMessage(
@@ -66,10 +68,10 @@ internal static class GameRecordRequestFactory
             "DS",
             MiHoYoRequestSigning.CreateDsGen2(
                 isOversea ? OverseaGameRecordSalt : GameRecordSalt,
-                body: string.Empty,
+                body: signBody ? body ?? string.Empty : string.Empty,
                 query: query,
                 numericNonce: true));
-        request.Headers.Add("Cookie", BuildCookie(passport, isOversea));
+        request.Headers.Add("Cookie", cookieOverride ?? BuildCookie(passport, isOversea));
         return request;
     }
 

@@ -74,6 +74,8 @@ exchange）、`3f6575dc7`（Passport 与 GeeTest 修复）。
   `initGeetest4({ captchaId, riskType, userInfo })`，结果原样交给客户端；
   WinUI 与 MAUI 两个宿主都必须支持，否则海外登录在验证环节中断。
 
+战绩采集由同一个人工验证页面接收 GeeTest 结果。角色名单和详情以角色名单接口为验证作用域，验证后重发原名单或当批详情请求。剧诗与幽境各使用对应接口的作用域。深境先检查战绩首页的验证入口，也接受深境接口自身的 `1034`。服务端确认通过后，重新构建请求并携带当次签发的验证结果。页面加载失败时可以刷新，关闭时终止本次采集。账号级限制 `5003` 本身不创建验证挑战。
+
 ## 验证
 
 1. `dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj`

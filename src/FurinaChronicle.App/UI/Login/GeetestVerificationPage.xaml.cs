@@ -2,252 +2,236 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Presentation.Localization;
-using System.Text.Json;
+using FurinaChronicle.Presentation.Passport;
 using FurinaChronicle.Services.Passport;
+#if ANDROID
+using System.Text;
+using Microsoft.Maui.Handlers;
+using Microsoft.Maui.Platform;
+#endif
 
 namespace FurinaChronicle.App;
 
 public partial class GeetestVerificationPage : ContentPage
 {
-    private const string CallbackScheme = "furinachronicle-geetest";
+    private const string DocumentUrl = "https://appassets.androidplatform.net/furina/security-verification";
+    private const string BlankUrl = "about:blank";
+    private readonly GeetestVerificationDocument document;
     private readonly TaskCompletionSource<PassportGeetestResult?> completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly bool isVersion4;
-    private int isCompleted;
+    private CancellationTokenSource? loadTimeout;
+    private string? lastPageUrl;
 
-    public GeetestVerificationPage(PassportGeetestChallenge challenge)
+    private GeetestVerificationPage(PassportGeetestChallenge challenge)
     {
-        ArgumentNullException.ThrowIfNull(challenge);
+        document = new GeetestVerificationDocument(challenge);
         InitializeComponent();
-        isVersion4 = challenge.IsVersion4;
         VerificationPromptLabel.Text = challenge.IsOversea
             ? AppLanguage.Text("Complete HoYoLAB verification")
             : AppLanguage.Text("Complete Miyoushe verification");
-        VerificationWebView.Source = new HtmlWebViewSource
-        {
-            Html = CreateHtml(challenge)
-        };
     }
 
-    public async Task<PassportGeetestResult?> WaitForResultAsync(
-        CancellationToken cancellationToken = default)
+    public static Task<PassportGeetestResult?> PresentAsync(
+        INavigation navigation, PassportGeetestChallenge challenge,
+        CancellationToken cancellationToken = default) =>
+        MainThread.InvokeOnMainThreadAsync(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = new GeetestVerificationPage(challenge);
+            await navigation.PushAsync(page);
+            try
+            {
+                return await page.completion.Task.WaitAsync(cancellationToken);
+            }
+            finally
+            {
+                page.StopLoadingTimer();
+                if (ReferenceEquals(navigation.NavigationStack.LastOrDefault(), page))
+                    await navigation.PopAsync();
+                else if (navigation.NavigationStack.Contains(page))
+                    navigation.RemovePage(page);
+            }
+        });
+
+    protected override void OnAppearing()
     {
-        using CancellationTokenRegistration registration =
-            cancellationToken.Register(() =>
-                MainThread.BeginInvokeOnMainThread(() =>
-                    _ = CompleteAsync(null)));
-        return await completion.Task;
+        base.OnAppearing();
+#if !ANDROID
+        if (VerificationWebView.Source is null)
+            LoadChallenge();
+#endif
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        completion.TrySetResult(null);
     }
 
     protected override bool OnBackButtonPressed()
     {
-        _ = CompleteAsync(null);
+        if (VerificationWebView.CanGoBack)
+            VerificationWebView.GoBack();
+        else
+            completion.TrySetResult(null);
         return true;
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnBrowserBackClicked(object? sender, EventArgs e) => VerificationWebView.GoBack();
+
+    private void OnRefreshClicked(object? sender, EventArgs e)
     {
-        await CompleteAsync(null);
+        if (GeetestVerificationDocument.IsProviderPage(CurrentPageUrl()))
+        {
+            ShowLoading();
+            VerificationWebView.Reload();
+        }
+        else
+        {
+            LoadChallenge();
+        }
+    }
+
+    private void OnCloseClicked(object? sender, EventArgs e) => completion.TrySetResult(null);
+
+    private void OnWebViewHandlerChanged(object? sender, EventArgs e)
+    {
+#if ANDROID
+        if (VerificationWebView.Handler is WebViewHandler handler)
+        {
+            handler.PlatformView.SetWebViewClient(new VerificationWebViewClient(handler, document.Html));
+            LoadChallenge();
+        }
+#endif
+    }
+
+    private void LoadChallenge()
+    {
+        ShowLoading();
+#if ANDROID
+        if (CurrentPageUrl() == DocumentUrl)
+            VerificationWebView.Reload();
+        else
+            VerificationWebView.Source = new UrlWebViewSource { Url = DocumentUrl };
+#else
+        VerificationWebView.Source = new HtmlWebViewSource { BaseUrl = DocumentUrl, Html = document.Html };
+#endif
+        lastPageUrl = DocumentUrl;
     }
 
     private void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)
     {
-        if (!Uri.TryCreate(e.Url, UriKind.Absolute, out Uri? uri) ||
-            !uri.Scheme.Equals(CallbackScheme, StringComparison.OrdinalIgnoreCase))
+        if (document.TryReadNavigation(e.Url, out var message))
         {
-            return;
-        }
-
-        e.Cancel = true;
-        try
-        {
-            if (!uri.Host.Equals("complete", StringComparison.OrdinalIgnoreCase) ||
-                uri.AbsolutePath is not ("" or "/"))
-            {
-                throw new FormatException();
-            }
-            IReadOnlyDictionary<string, string> query = ParseQuery(uri.Query);
-            if (isVersion4)
-            {
-                if (!query.TryGetValue("payload", out string? payload) ||
-                    string.IsNullOrWhiteSpace(payload) ||
-                    !IsVersion4Proof(payload))
-                {
-                    throw new FormatException(AppLanguage.Text("GeeTest returned an incomplete verification result."));
-                }
-
-                _ = CompleteAsync(new PassportGeetestResult(
-                    string.Empty,
-                    string.Empty,
-                    Payload: payload));
+            e.Cancel = true;
+            if (!IsDocumentUrl(CurrentPageUrl()))
                 return;
-            }
 
-            if (!query.TryGetValue("challenge", out string? challenge) ||
-                !query.TryGetValue("validate", out string? validate) ||
-                !query.TryGetValue("seccode", out string? seccode) ||
-                string.IsNullOrWhiteSpace(challenge) ||
-                string.IsNullOrWhiteSpace(validate) ||
-                string.IsNullOrWhiteSpace(seccode))
+            switch (message.Kind)
             {
-                throw new FormatException(AppLanguage.Text("GeeTest returned an incomplete verification result."));
+                case GeetestVerificationMessageKind.Ready:
+                    HideLoadStatus();
+                    break;
+                case GeetestVerificationMessageKind.Failed:
+                    ShowLoadFailure();
+                    break;
+                case GeetestVerificationMessageKind.Completed when message.Result is { } result:
+                    completion.TrySetResult(result);
+                    break;
             }
-
-            _ = CompleteAsync(new PassportGeetestResult(challenge, validate, seccode));
-        }
-        catch (Exception exception) when (exception is FormatException or ArgumentException)
-        {
-            _ = DisplayAlertAsync(AppLanguage.Text("Verification failed"), AppLanguage.Text("GeeTest returned an incomplete or invalid result."), AppLanguage.Text("OK"));
-            _ = CompleteAsync(null);
-        }
-    }
-
-    private async Task CompleteAsync(PassportGeetestResult? result)
-    {
-        if (Interlocked.Exchange(ref isCompleted, 1) != 0)
-        {
             return;
         }
 
-        try
-        {
-            if (Navigation.ModalStack.Contains(this))
-            {
-                await Navigation.PopModalAsync();
-            }
-        }
-        finally
-        {
-            completion.TrySetResult(result);
-        }
+        e.Cancel = !IsDocumentUrl(e.Url) && !GeetestVerificationDocument.IsProviderPage(e.Url);
+        if (!e.Cancel)
+            lastPageUrl = e.Url;
     }
 
-    private static string CreateHtml(PassportGeetestChallenge challenge)
+    private void OnWebViewNavigated(object? sender, WebNavigatedEventArgs e)
     {
-        if (challenge.IsVersion4)
-        {
-            return CreateVersion4Html(challenge);
-        }
+        if (e.Result == WebNavigationResult.Cancel)
+            return;
 
-        string gt = JsonSerializer.Serialize(challenge.Gt);
-        string initialChallenge = JsonSerializer.Serialize(challenge.Challenge);
-        string apiServer = JsonSerializer.Serialize(
-            challenge.IsOversea ? "api-na.geetest.com" : "api.geetest.com");
-        return $$"""
-            <!doctype html>
-            <html>
-            <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width,initial-scale=1">
-                <style>
-                    html,body,#geetest { height:100%; margin:0; }
-                    body { display:flex; align-items:center; justify-content:center; background:transparent; }
-                </style>
-                <script src="https://static.geetest.com/static/js/gt.0.5.2.js"></script>
-            </head>
-            <body>
-                <div id="geetest"></div>
-                <script>
-                    initGeetest({
-                        protocol: 'https://',
-                        gt: {{gt}},
-                        challenge: {{initialChallenge}},
-                        new_captcha: true,
-                        product: 'bind',
-                        api_server: {{apiServer}}
-                    }, function (captcha) {
-                        captcha.appendTo('#geetest');
-                        captcha.onReady(function () { captcha.verify(); });
-                        captcha.onSuccess(function () {
-                            var result = captcha.getValidate();
-                            if (!result) return;
-                            location.href = 'furinachronicle-geetest://complete' +
-                                '?challenge=' + encodeURIComponent(result.geetest_challenge) +
-                                '&validate=' + encodeURIComponent(result.geetest_validate) +
-                                '&seccode=' + encodeURIComponent(result.geetest_seccode ?? '');
-                        });
-                    });
-                </script>
-            </body>
-            </html>
-            """;
+        lastPageUrl = e.Url;
+        if (e.Result is WebNavigationResult.Failure or WebNavigationResult.Timeout)
+            ShowLoadFailure();
+        else if (GeetestVerificationDocument.IsProviderPage(e.Url))
+            HideLoadStatus();
     }
 
-    private static string CreateVersion4Html(PassportGeetestChallenge challenge)
+    private string? CurrentPageUrl()
     {
-        string captchaId = JsonSerializer.Serialize(challenge.CaptchaId);
-        string riskType = JsonSerializer.Serialize(challenge.RiskType);
-        string sessionId = JsonSerializer.Serialize(challenge.SessionId);
-        return $$"""
-            <!doctype html>
-            <html>
-            <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width,initial-scale=1">
-                <style>
-                    html,body,#geetest { height:100%; margin:0; }
-                    body { display:flex; align-items:center; justify-content:center; background:transparent; }
-                </style>
-                <script src="https://static.geetest.com/v4/gt4.js"></script>
-            </head>
-            <body>
-                <div id="geetest"></div>
-                <script>
-                    initGeetest4({
-                        captchaId: {{captchaId}},
-                        riskType: {{riskType}} || undefined,
-                        userInfo: JSON.stringify({ session_id: {{sessionId}} }),
-                        protocol: 'https://',
-                        https: true,
-                        product: 'bind'
-                    }, function (captcha) {
-                        captcha.appendTo('#geetest');
-                        captcha.onReady(function () { captcha.showCaptcha(); });
-                        captcha.onSuccess(function () {
-                            var result = captcha.getValidate();
-                            if (!result) return;
-                            location.href = 'furinachronicle-geetest://complete?payload=' +
-                                encodeURIComponent(JSON.stringify(result));
-                        });
-                    });
-                </script>
-            </body>
-            </html>
-            """;
+#if ANDROID
+        if (VerificationWebView.Handler?.PlatformView is Android.Webkit.WebView webView)
+            return webView.Url ?? lastPageUrl;
+#endif
+        return lastPageUrl;
     }
 
-    private static bool IsVersion4Proof(string payload)
+    private static bool IsDocumentUrl(string? url) => url is DocumentUrl or BlankUrl;
+
+    private void ShowLoading()
+    {
+        StopLoadingTimer();
+        LoadStatusLabel.Text = AppLanguage.Text("Loading security verification…");
+        LoadingIndicator.IsRunning = true;
+        LoadingIndicator.IsVisible = true;
+        LoadStatus.IsVisible = true;
+        loadTimeout = new CancellationTokenSource();
+        _ = WatchLoadAsync(loadTimeout.Token);
+    }
+
+    private async Task WatchLoadAsync(CancellationToken cancellationToken)
     {
         try
         {
-            using JsonDocument document = JsonDocument.Parse(payload);
-            JsonElement root = document.RootElement;
-            return root.ValueKind == JsonValueKind.Object &&
-                HasText(root, "lot_number") &&
-                HasText(root, "captcha_output") &&
-                HasText(root, "pass_token") &&
-                HasText(root, "gen_time");
+            await Task.Delay(TimeSpan.FromSeconds(25), cancellationToken);
+            if (!cancellationToken.IsCancellationRequested)
+                ShowLoadFailure();
         }
-        catch (JsonException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return false;
         }
     }
 
-    private static bool HasText(JsonElement element, string name) =>
-        element.TryGetProperty(name, out JsonElement value) &&
-        value.ValueKind == JsonValueKind.String &&
-        !string.IsNullOrWhiteSpace(value.GetString());
-
-    private static IReadOnlyDictionary<string, string> ParseQuery(string query)
+    private void ShowLoadFailure()
     {
-        return query.TrimStart('?')
-            .Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part.Split('=', 2))
-            .Where(parts => parts.Length == 2)
-            .ToDictionary(
-                parts => Uri.UnescapeDataString(parts[0]),
-                parts => Uri.UnescapeDataString(parts[1]),
-                StringComparer.OrdinalIgnoreCase);
+        StopLoadingTimer();
+        LoadStatusLabel.Text = AppLanguage.Text("Security verification could not load. Select Refresh to try again.");
+        LoadingIndicator.IsRunning = false;
+        LoadingIndicator.IsVisible = false;
+        LoadStatus.IsVisible = true;
     }
+
+    private void HideLoadStatus()
+    {
+        StopLoadingTimer();
+        LoadingIndicator.IsRunning = false;
+        LoadStatus.IsVisible = false;
+    }
+
+    private void StopLoadingTimer()
+    {
+        loadTimeout?.Cancel();
+        loadTimeout?.Dispose();
+        loadTimeout = null;
+    }
+
+#if ANDROID
+    private sealed class VerificationWebViewClient(WebViewHandler handler, string html) : MauiWebViewClient(handler)
+    {
+        private readonly byte[] documentBytes = Encoding.UTF8.GetBytes(html);
+
+        public override Android.Webkit.WebResourceResponse? ShouldInterceptRequest(
+            Android.Webkit.WebView? view, Android.Webkit.IWebResourceRequest? request)
+        {
+            if (request?.IsForMainFrame == true && request.Url?.ToString() == DocumentUrl)
+                return new Android.Webkit.WebResourceResponse("text/html", "UTF-8", 200, "OK",
+                    new Dictionary<string, string> { ["Cache-Control"] = "no-store" },
+                    new MemoryStream(documentBytes, writable: false));
+
+            return base.ShouldInterceptRequest(view, request);
+        }
+    }
+#endif
 }

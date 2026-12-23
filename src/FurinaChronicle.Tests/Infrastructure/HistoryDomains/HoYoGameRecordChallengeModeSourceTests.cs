@@ -332,6 +332,95 @@ public sealed class HoYoGameRecordChallengeModeSourceTests
         Assert.Equal(expected, result.Status);
     }
 
+    [Theory]
+    [InlineData(ChallengeMode.ImaginariumTheater, "role_combat", SpiralAbyssCollectionStatus.Received)]
+    [InlineData(ChallengeMode.StygianOnslaught, "hard_challenge", SpiralAbyssCollectionStatus.Received)]
+    [InlineData(ChallengeMode.ImaginariumTheater, "role_combat", SpiralAbyssCollectionStatus.VerificationCanceled)]
+    [InlineData(ChallengeMode.StygianOnslaught, "hard_challenge", SpiralAbyssCollectionStatus.VerificationCanceled)]
+    [InlineData(ChallengeMode.StygianOnslaught, "hard_challenge", SpiralAbyssCollectionStatus.VerificationRequired)]
+    public async Task VerificationRetriesOnlyTheOriginalRequestAfterManualCompletion(
+        ChallengeMode mode, string endpoint, SpiralAbyssCollectionStatus expected)
+    {
+        const string host = "https://api-takumi-record.mihoyo.com";
+        string scope = $"{host}/game_record/app/genshin/api/{endpoint}";
+        string query = "?role_id=100000001&server=cn_gf01&need_detail=true";
+        if (mode == ChallengeMode.ImaginariumTheater)
+            query += "&active=1";
+        int requests = 0;
+        int prompts = 0;
+        using var client = new HttpClient(new RecordingHandler(request =>
+        {
+            switch (++requests)
+            {
+                case 1:
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    Assert.Equal(scope + query, request.RequestUri!.AbsoluteUri);
+                    Assert.False(request.Headers.Contains("x-rpc-challenge"));
+                    return Json("""{"retcode":1034}""");
+                case 2:
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    Assert.EndsWith("/createVerification", request.RequestUri!.AbsolutePath);
+                    Assert.Equal(scope, Assert.Single(request.Headers.GetValues("x-rpc-challenge_path")));
+                    return Json("""{"retcode":0,"data":{"gt":"fixture-gt","challenge":"fixture-initial"}}""");
+                case 3:
+                    Assert.Equal(1, prompts);
+                    Assert.Equal(HttpMethod.Post, request.Method);
+                    Assert.EndsWith("/verifyVerification", request.RequestUri!.AbsolutePath);
+                    Assert.Equal(scope, Assert.Single(request.Headers.GetValues("x-rpc-challenge_path")));
+                    return Json("""{"retcode":0,"data":{"challenge":"fixture-proof"}}""");
+                case 4:
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    Assert.Equal(scope + query, request.RequestUri!.AbsoluteUri);
+                    Assert.Equal("fixture-proof", Assert.Single(request.Headers.GetValues("x-rpc-challenge")));
+                    return Json(expected == SpiralAbyssCollectionStatus.VerificationRequired
+                        ? """{"retcode":1034}"""
+                        : mode == ChallengeMode.ImaginariumTheater ? TheaterBody : StygianBody);
+                default:
+                    throw new InvalidOperationException("Unexpected verification request.");
+            }
+        }));
+        using var source = new HoYoGameRecordChallengeModeSource(TimeProvider.System, client);
+
+        ChallengeModeSourceResult result = await source.FetchAsync(mode, Passport(), Role,
+            verificationPrompt: (challenge, _) =>
+            {
+                prompts++;
+                Assert.Equal("fixture-gt", challenge.Gt);
+                Assert.Equal("fixture-initial", challenge.Challenge);
+                return Task.FromResult<PassportGeetestResult?>(
+                    expected == SpiralAbyssCollectionStatus.VerificationCanceled
+                        ? null : new("fixture-answer", "fixture-validation", "fixture-seccode"));
+            });
+
+        Assert.Equal(expected, result.Status);
+        Assert.Equal(1, prompts);
+        Assert.Equal(expected == SpiralAbyssCollectionStatus.VerificationCanceled ? 2 : 4, requests);
+        if (expected == SpiralAbyssCollectionStatus.Received)
+            Assert.Equal(mode, Assert.IsType<ChallengeModeSnapshot>(result.Snapshot).Mode);
+        else
+            Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
+    public async Task AccountRiskDoesNotRequestVerificationForTheChallengeEndpoint()
+    {
+        int requests = 0;
+        using var client = new HttpClient(new RecordingHandler(_ =>
+        {
+            requests++;
+            return Json("""{"retcode":5003}""");
+        }));
+        using var source = new HoYoGameRecordChallengeModeSource(TimeProvider.System, client);
+
+        ChallengeModeSourceResult result = await source.FetchAsync(
+            ChallengeMode.ImaginariumTheater, Passport(), Role,
+            verificationPrompt: (_, _) => throw new InvalidOperationException("Unexpected verification prompt."));
+
+        Assert.Equal(SpiralAbyssCollectionStatus.AccessDenied, result.Status);
+        Assert.Equal(5003, result.ProviderCode);
+        Assert.Equal(1, requests);
+    }
+
     [Fact]
     public async Task TransportFailureIsReportedAsUnavailable()
     {
