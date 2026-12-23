@@ -24,11 +24,11 @@ public sealed class ChronicleTimeDisplayTests
                 fetchedAt: null),
             Utc);
 
-        Assert.Equal("发生于 2025-12-31 16:00:05", display.PrimaryText);
-        Assert.Equal("发生", display.BasisText);
-        Assert.Equal("精确到秒", display.PrecisionText);
-        Assert.Equal("原始偏移 UTC+08:00", display.OriginalOffsetText);
-        Assert.Contains("排序依据：发生时间", display.DetailText);
+        Assert.Equal("Occurred 2025-12-31 16:00:05", display.PrimaryText);
+        Assert.Equal("Event", display.BasisText);
+        Assert.Equal("Second precision", display.PrecisionText);
+        Assert.Equal("Original offset UTC+08:00", display.OriginalOffsetText);
+        Assert.Contains("Sorted by Event time", display.DetailText);
         Assert.False(display.IsUndated);
         Assert.Equal(ChronicleSortBasis.Occurred, display.SortBasis);
     }
@@ -42,10 +42,10 @@ public sealed class ChronicleTimeDisplayTests
             new ChronicleTime(occurred: null, observed, fetchedAt: null),
             Utc);
 
-        Assert.Equal("观察于 2026-01-01 04:00:00", display.PrimaryText);
-        Assert.DoesNotContain("发生于", display.PrimaryText);
-        Assert.Contains("没有可确认的业务发生时间", display.SecondaryText);
-        Assert.Equal("观察", display.BasisText);
+        Assert.Equal("Observed 2026-01-01 04:00:00", display.PrimaryText);
+        Assert.DoesNotContain("Occurred", display.PrimaryText);
+        Assert.Contains("no confirmed event time", display.SecondaryText);
+        Assert.Equal("Observation", display.BasisText);
         Assert.Equal(ChronicleSortBasis.Observed, display.SortBasis);
     }
 
@@ -58,10 +58,10 @@ public sealed class ChronicleTimeDisplayTests
             new ChronicleTime(occurred: null, observedAt: null, fetched),
             Utc);
 
-        Assert.Equal("采集于 2026-01-01 04:00:00", display.PrimaryText);
-        Assert.DoesNotContain("发生于", display.PrimaryText);
-        Assert.DoesNotContain("观察于", display.PrimaryText);
-        Assert.Equal("采集", display.BasisText);
+        Assert.Equal("Collected 2026-01-01 04:00:00", display.PrimaryText);
+        Assert.DoesNotContain("Occurred", display.PrimaryText);
+        Assert.DoesNotContain("Observed", display.PrimaryText);
+        Assert.Equal("Collection", display.BasisText);
         Assert.Equal(ChronicleSortBasis.Fetched, display.SortBasis);
     }
 
@@ -72,10 +72,10 @@ public sealed class ChronicleTimeDisplayTests
             new ChronicleTime(occurred: null, observedAt: null, fetchedAt: null),
             Utc);
 
-        Assert.Equal("未注明时间", display.PrimaryText);
+        Assert.Equal("Time unavailable", display.PrimaryText);
         Assert.True(display.IsUndated);
         Assert.Null(display.SortAtUtc);
-        Assert.Contains("不会使用导入时间或当前时间替代", display.SecondaryText);
+        Assert.Contains("no event, observation, or collection time", display.SecondaryText);
         Assert.Equal(ChronicleSortBasis.Unknown, display.SortBasis);
     }
 
@@ -91,10 +91,10 @@ public sealed class ChronicleTimeDisplayTests
             Utc);
 
         Assert.Equal(
-            "发生于 2025-12-31 至 2026-01-01",
+            "Occurred from 2025-12-31 to 2026-01-01",
             display.PrimaryText);
-        Assert.Equal("精确到日", display.PrecisionText);
-        Assert.Equal("发生", display.BasisText);
+        Assert.Equal("Day precision", display.PrecisionText);
+        Assert.Equal("Event", display.BasisText);
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public sealed class ChronicleTimeDisplayTests
             new ChronicleTime(uncertain, null, null),
             Utc);
 
-        Assert.Contains("之间（不确定范围）", display.PrimaryText);
-        Assert.Contains("不表示精确时刻", display.SecondaryText);
+        Assert.Contains("(approximate)", display.PrimaryText);
+        Assert.Contains("somewhere within this range", display.SecondaryText);
     }
 
     [Fact]
@@ -126,9 +126,9 @@ public sealed class ChronicleTimeDisplayTests
                 observed.AddMinutes(1)),
             Utc);
 
-        Assert.StartsWith("发生于", display.PrimaryText, StringComparison.Ordinal);
-        Assert.Contains("观察于", display.DetailText, StringComparison.Ordinal);
-        Assert.Contains("采集于", display.DetailText, StringComparison.Ordinal);
+        Assert.StartsWith("Occurred", display.PrimaryText, StringComparison.Ordinal);
+        Assert.Contains("Observed", display.DetailText, StringComparison.Ordinal);
+        Assert.Contains("Collected", display.DetailText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -141,8 +141,8 @@ public sealed class ChronicleTimeDisplayTests
             new ChronicleTime(week, null, null),
             Utc);
 
-        Assert.Equal("精确到周", display.PrecisionText);
-        Assert.Contains(" 至 ", display.PrimaryText, StringComparison.Ordinal);
-        Assert.Contains("原始偏移 UTC+08:00", display.DetailText);
+        Assert.Equal("Week precision", display.PrecisionText);
+        Assert.Contains(" to ", display.PrimaryText, StringComparison.Ordinal);
+        Assert.Contains("Original offset UTC+08:00", display.DetailText);
     }
 }

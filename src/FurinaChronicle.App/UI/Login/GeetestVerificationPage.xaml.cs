@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Text.Json;
 using FurinaChronicle.Services.Passport;
 
@@ -20,8 +21,8 @@ public partial class GeetestVerificationPage : ContentPage
         InitializeComponent();
         isVersion4 = challenge.IsVersion4;
         VerificationPromptLabel.Text = challenge.IsOversea
-            ? "请完成 HoYoLAB 安全验证"
-            : "请完成米游社安全验证";
+            ? AppLanguage.Text("Complete HoYoLAB verification")
+            : AppLanguage.Text("Complete Miyoushe verification");
         VerificationWebView.Source = new HtmlWebViewSource
         {
             Html = CreateHtml(challenge)
@@ -72,7 +73,7 @@ public partial class GeetestVerificationPage : ContentPage
                     string.IsNullOrWhiteSpace(payload) ||
                     !IsVersion4Proof(payload))
                 {
-                    throw new FormatException("GeeTest 没有返回完整验证结果。");
+                    throw new FormatException(AppLanguage.Text("GeeTest returned an incomplete verification result."));
                 }
 
                 _ = CompleteAsync(new PassportGeetestResult(
@@ -89,14 +90,14 @@ public partial class GeetestVerificationPage : ContentPage
                 string.IsNullOrWhiteSpace(validate) ||
                 string.IsNullOrWhiteSpace(seccode))
             {
-                throw new FormatException("GeeTest 没有返回完整验证结果。");
+                throw new FormatException(AppLanguage.Text("GeeTest returned an incomplete verification result."));
             }
 
             _ = CompleteAsync(new PassportGeetestResult(challenge, validate, seccode));
         }
         catch (Exception exception) when (exception is FormatException or ArgumentException)
         {
-            _ = DisplayAlertAsync("安全验证失败", "GeeTest 返回的验证结果不完整或无效。", "确定");
+            _ = DisplayAlertAsync(AppLanguage.Text("Verification failed"), AppLanguage.Text("GeeTest returned an incomplete or invalid result."), AppLanguage.Text("OK"));
             _ = CompleteAsync(null);
         }
     }

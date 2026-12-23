@@ -10,6 +10,8 @@ using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.Gacha.Portable;
 using FurinaChronicle.Services.History;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // One Portable import flow: stage the ZIP to private disk, build a session-scoped index, plan
@@ -88,7 +90,7 @@ public sealed class GachaPortableImportCoordinator(
         ArgumentNullException.ThrowIfNull(target);
         if (session.IsApplied)
         {
-            return new(false, "本次 Portable 操作已经提交，不能再用旧会话重新规划。");
+            return new(false, AppLanguage.Text("This Portable import already committed. Open a new session to plan another import."));
         }
 
         if (ValidateTarget(target) is string targetError)
@@ -141,7 +143,7 @@ public sealed class GachaPortableImportCoordinator(
         {
             return new(
                 GachaPortableApplyOutcomeKind.AlreadyCommitted,
-                "此 Portable 操作此前已经提交，未重复写入。");
+                AppLanguage.Text("This Portable import already committed. Records were not written again."));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -163,7 +165,7 @@ public sealed class GachaPortableImportCoordinator(
         {
             return new(
                 GachaPortableApplyOutcomeKind.Conflict,
-                "预览后目标或本地数据状态已变化，未写入任何数据。请重新选择 Portable 文件并预览。" +
+                AppLanguage.Text("The destination or local records changed after the preview. No data was written. Reopen the Portable file and create a new preview. ") +
                 $"\n{GachaPortableText.DescribeFailure(exception)}");
         }
 
@@ -178,8 +180,8 @@ public sealed class GachaPortableImportCoordinator(
         {
             return new(
                 GachaPortableApplyOutcomeKind.Conflict,
-                "预览后本地事实或目标档案发生变化，原预览已失效，未写入任何数据。" +
-                "请重新生成预览后再应用。");
+                AppLanguage.Text("The destination archive or local records changed after the preview. No data was written. ") +
+                AppLanguage.Text("Create a new preview before importing."));
         }
 
         session.Plan = fresh;
@@ -224,8 +226,8 @@ public sealed class GachaPortableImportCoordinator(
             GachaPortableImportTargetMode.CurrentArchive =>
                 target.ArchiveId is Guid archiveId && archiveId != Guid.Empty
                     ? null
-                    : "未指定 Portable 导入目标档案。请重新选择目标。",
-            _ => "不支持的 Portable 导入目标。请重新选择目标。"
+                    : AppLanguage.Text("Choose a destination archive for the Portable import."),
+            _ => AppLanguage.Text("The selected Portable destination is not supported. Choose another destination.")
         };
 
     private static GachaPortableIndexedImportPlanRequest BuildRequest(
@@ -274,28 +276,28 @@ internal static class GachaPortableText
         GachaPortableImportPlan plan = session.Plan;
         var lines = new List<string>
         {
-            $"文件：{session.FileName}",
-            $"格式：Furina Gacha Portable v{session.Package.FormatVersion}（{session.SourceLength} 字节）",
-            $"来源档案：{session.Package.SourceArchive.Name}",
-            $"目标：{DescribeArchivePlan(plan.Archive)}",
-            $"模式：{(plan.Mode == GachaPortableApplyMode.ReplaceExisting ? "全量导入：覆盖同记录" : "仅补充")}",
-            "包指纹：" + ShortFingerprint(session.Package.PackageFingerprint)
+            AppLanguage.Format($"File: {session.FileName}"),
+            AppLanguage.Format($"Format: Furina Gacha Portable v{session.Package.FormatVersion} ({session.SourceLength} bytes)"),
+            AppLanguage.Format($"Source archive: {session.Package.SourceArchive.Name}"),
+            AppLanguage.Format($"Destination: {DescribeArchivePlan(plan.Archive)}"),
+            AppLanguage.Format($"Mode: {AppLanguage.Text(plan.Mode == GachaPortableApplyMode.ReplaceExisting ? "Replace matching records" : "Add only")}"),
+            AppLanguage.Text("Package fingerprint: ") + ShortFingerprint(session.Package.PackageFingerprint)
         };
 
         if (plan.Archive.Candidates.Count > 0 &&
             plan.Archive.Kind == GachaPortableArchivePlanKind.RequiresSelection)
         {
-            lines.Add("候选档案：");
+            lines.Add(AppLanguage.Text("Candidate archives"));
             lines.AddRange(plan.Archive.Candidates.Take(8).Select(candidate =>
-                $"· {candidate.Name}" + (candidate.IsExactMatch ? "（精确同名）" : "（名称相似）")));
+                $"· {candidate.Name}" + (candidate.IsExactMatch ? AppLanguage.Text(" (exact name match)") : AppLanguage.Text(" (similar name)"))));
         }
 
         lines.Add(
-            $"预计：新建账号 {plan.Preview.AccountCreateCount}，复用账号 {plan.Preview.AccountReuseCount}，" +
-            $"新增 {plan.Preview.AddCount}，覆盖 {plan.Preview.ReplaceCount}，" +
-            $"保留 {plan.Preview.SkipCount}，冲突 {plan.Preview.ConflictCount}，" +
-            $"身份别名 {plan.Preview.AliasCount}。");
-        lines.Add("账号映射：");
+            AppLanguage.Format($"Estimated new accounts: {plan.Preview.AccountCreateCount} · Reused accounts: {plan.Preview.AccountReuseCount} · ") +
+            AppLanguage.Format($"New: {plan.Preview.AddCount} · Replaced: {plan.Preview.ReplaceCount} · ") +
+            AppLanguage.Format($"Kept: {plan.Preview.SkipCount} · Conflicts: {plan.Preview.ConflictCount} · ") +
+            AppLanguage.Format($"Identity aliases: {plan.Preview.AliasCount}."));
+        lines.Add(AppLanguage.Text("Account mapping"));
         foreach (GachaPortableAccountImportPlan account in plan.Accounts)
         {
             lines.Add(DescribeAccount(account));
@@ -307,29 +309,29 @@ internal static class GachaPortableText
             .ToArray();
         if (conflicts.Count > 0)
         {
-            lines.Add("冲突预览（最多 12 条）：");
+            lines.Add(AppLanguage.Text("Conflicts (up to 12)"));
             lines.AddRange(conflicts.Select(conflict =>
-                $"· {(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")}记录 " +
-                $"{GachaSystems.SourceId(conflict.ExternalRecordId)}，差异字段为 " +
-                string.Join("、", conflict.DifferentFields)));
+                AppLanguage.Format($"· {AppLanguage.Text(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "Ode" : "Wish")} record ") +
+                AppLanguage.Format($"{GachaSystems.SourceId(conflict.ExternalRecordId)} differs in ") +
+                string.Join(", ", conflict.DifferentFields)));
         }
 
         lines.Add(plan.Mode == GachaPortableApplyMode.ReplaceExisting
-            ? "覆盖说明：只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。"
-            : "覆盖说明：当前为仅补充模式，不会覆盖不同的既有事实；不删除来源缺失的本地记录。");
+            ? AppLanguage.Text("Replace matching records from the source and keep revisions. Keep local records absent from the source.")
+            : AppLanguage.Text("Add only keeps existing records and records absent from the source."));
         bool infrastructureChanges =
             plan.Archive.Kind == GachaPortableArchivePlanKind.CreateNew ||
             plan.Preview.AccountCreateCount > 0 ||
             plan.Preview.AliasCount > 0;
         lines.Add(
             infrastructureChanges
-                ? "撤销说明：本次会创建档案、账号或身份别名，因此整个导入不承诺可撤销。"
-                : "撤销说明：本次仅变更已有账号事实；若撤销材料未被容量淘汰，可按现有保留策略撤销（本页不提供撤销入口）。");
+                ? AppLanguage.Text("Creating archives, accounts, or identity aliases may make this import irreversible.")
+                : AppLanguage.Text("This import updates records in existing accounts. View eligible undo actions in Operation History."));
         lines.Add(
-            "本次导入的是抽卡数据集，不是完整应用备份。" +
-            "来源 provenance 原样保留，本机接收信息另存为 Receipt，不包含凭据或其他领域数据。");
+            AppLanguage.Text("This package contains gacha data only. ") +
+            AppLanguage.Text("Original sources are preserved. A separate local receipt records the import."));
         lines.Add(
-            "提交说明：整个导入作为单一原子事务执行；预览后目标或本地事实变化会拒绝旧预览。");
+            AppLanguage.Text("The import commits as a single transaction. Destination changes invalidate the preview."));
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -337,7 +339,7 @@ internal static class GachaPortableText
     {
         if (plan.Archive.Kind == GachaPortableArchivePlanKind.RequiresSelection)
         {
-            return "同名档案不唯一，需要重新选择导入目标档案。未写入任何数据。";
+            return AppLanguage.Text("Multiple archives have the same name. Choose a destination archive. No data was written.");
         }
 
         var collisions = plan.Accounts
@@ -346,8 +348,8 @@ internal static class GachaPortableText
             .ToArray();
         if (collisions.Length > 0)
         {
-            return $"包内身份 ID 与本机既有身份冲突（UID {string.Join("、", collisions)}）。" +
-                "未写入任何数据。请更换目标或移除冲突身份后重试。";
+            return AppLanguage.Format($"An identity ID in the package conflicts with a local identity (UID {string.Join(", ", collisions)}). ") +
+                AppLanguage.Text("Choose a different destination or resolve the identity conflict. No data was written.");
         }
 
         if (plan.Preview.ConflictCount > 0)
@@ -356,18 +358,18 @@ internal static class GachaPortableText
                 .SelectMany(account => account.Conflicts)
                 .Take(8)
                 .ToArray();
-            return $"发现 {plan.Preview.ConflictCount} 条不同的既有事实，仅补充模式不会覆盖。" +
-                "未写入任何数据。可切换为“全量导入：覆盖同记录”后重新预览。" +
+            return AppLanguage.Format($"Existing records differ in {plan.Preview.ConflictCount} cases. Add only keeps the existing versions. ") +
+                AppLanguage.Text("Switch to Replace matching records and create a new preview. No data was written.") +
                 (conflicts.Count == 0
                     ? ""
                     : Environment.NewLine + string.Join(
                         Environment.NewLine,
                         conflicts.Select(conflict =>
-                            $"· {(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")}记录 {GachaSystems.SourceId(conflict.ExternalRecordId)}：" +
-                            string.Join("、", conflict.DifferentFields))));
+                            AppLanguage.Format($"· {AppLanguage.Text(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "Ode" : "Wish")} record {GachaSystems.SourceId(conflict.ExternalRecordId)}: ") +
+                            string.Join(", ", conflict.DifferentFields))));
         }
 
-        return "Portable 预览不可应用，未写入任何数据。请重新选择目标后生成预览。";
+        return AppLanguage.Text("The Portable preview cannot be applied. Choose the destination again and create a new preview. No data was written.");
     }
 
     public static bool PlansMatch(GachaPortableImportPlan left, GachaPortableImportPlan right)
@@ -399,18 +401,18 @@ internal static class GachaPortableText
             case ChangeExecutionStatus.Applied:
                 return new(
                     GachaPortableApplyOutcomeKind.Applied,
-                    $"已导入 {result.InsertedRecordCount} 条，覆盖校正 {result.UpdatedRecordCount} 条，" +
-                    $"保留 {result.SkippedRecordCount} 条。",
+                    AppLanguage.Format($"Imported: {result.InsertedRecordCount} · Revisions: {result.UpdatedRecordCount} · ") +
+                    AppLanguage.Format($"Kept: {result.SkippedRecordCount}."),
                     result);
             case ChangeExecutionStatus.NoOp:
                 return new(
                     GachaPortableApplyOutcomeKind.NoOp,
-                    "目标已包含相同事实，未写入新内容。",
+                    AppLanguage.Text("The destination already contains the same records."),
                     result);
             case ChangeExecutionStatus.AlreadyCommitted:
                 return new(
                     GachaPortableApplyOutcomeKind.AlreadyCommitted,
-                    "此操作此前已经提交，未重复写入。",
+                    AppLanguage.Text("This import already committed. Records were not written again."),
                     result);
             case ChangeExecutionStatus.Suppressed:
                 IReadOnlyList<TombstoneReintroductionWarning> warnings =
@@ -420,26 +422,26 @@ internal static class GachaPortableText
                         : [result.ReintroductionWarning]);
                 return new(
                     GachaPortableApplyOutcomeKind.RequiresReintroduction,
-                    $"包命中 {warnings.Count} 条本机永久删除标记；必须逐次明确确认才会重新引入，" +
-                    "取消不会改变数据库。",
+                    AppLanguage.Format($"The package contains {warnings.Count} permanently deleted records. Confirm to restore them. ") +
+                    AppLanguage.Text("Cancel to leave the database as it is."),
                     result,
                     warnings);
             case ChangeExecutionStatus.NeedsConfirmation when result.CleanupPlan is not null:
                 return new(
                     GachaPortableApplyOutcomeKind.RequiresCleanup,
-                    $"需要清理 {result.CleanupPlan.Candidates.Count} 份较早撤销材料" +
-                    $"（约 {result.CleanupPlan.ReclaimableBytes} 字节）；不会删除 Revision 或业务事实。",
+                    AppLanguage.Format($"Remove {result.CleanupPlan.Candidates.Count} older undo entries ") +
+                    AppLanguage.Format($"(about {result.CleanupPlan.ReclaimableBytes} bytes). This keeps revisions and game records."),
                     result,
                     CleanupPlan: result.CleanupPlan);
             case ChangeExecutionStatus.Conflict:
                 return new(
                     GachaPortableApplyOutcomeKind.Conflict,
-                    "预览后目标状态已变化，未写入任何数据。请重新选择 Portable 文件并预览。",
+                    AppLanguage.Text("The destination changed after the preview. Reopen the Portable file and create a new preview. No data was written."),
                     result);
             default:
                 return new(
                     GachaPortableApplyOutcomeKind.Failed,
-                    "Portable 导入未完成，未写入任何数据。请重新预览后重试。",
+                    AppLanguage.Text("Portable import did not complete. Create a new preview and try again. No data was written."),
                     result);
         }
     }
@@ -449,35 +451,35 @@ internal static class GachaPortableText
         GachaPortableException portable => portable.Code switch
         {
             GachaPortableErrorCode.UnsupportedVersion =>
-                "文件版本不受支持，未写入任何数据。当前支持 Furina Gacha Portable 1.x 和 2.x 文件。",
+                AppLanguage.Text("Unsupported file version. Furina Gacha Portable 1.x and 2.x are supported. No data was written."),
             GachaPortableErrorCode.UnsupportedAccount =>
-                "Portable 文件包含不支持的账号身份或区服，未写入任何数据。",
+                AppLanguage.Text("The Portable file contains an unsupported account identity or server. No data was written."),
             GachaPortableErrorCode.HashMismatch or
             GachaPortableErrorCode.RecordMismatch or
             GachaPortableErrorCode.RecordCountMismatch or
             GachaPortableErrorCode.LengthMismatch =>
-                "Portable 文件内容校验失败（哈希、长度或记录计数不一致），未写入任何数据。",
+                AppLanguage.Text("Portable file validation failed because the hash, length, or record count does not match. No data was written."),
             GachaPortableErrorCode.ResourceLimitExceeded =>
-                "Portable 文件超出本机允许的大小或记录数量限制，未写入任何数据。",
-            _ => "Portable 文件无效、已损坏或缺少必需内容，未写入任何数据。"
+                AppLanguage.Text("The Portable file exceeds the local size or record count limits. No data was written."),
+            _ => AppLanguage.Text("The Portable file is invalid, damaged, or missing required contents. No data was written.")
         },
         UnauthorizedAccessException or IOException =>
-            "无法读取所选 Portable 文件或本机临时目录，未写入任何数据。请确认文件仍可访问后重试。",
+            AppLanguage.Text("Could not read the Portable file or temporary folder. Check that the file is accessible and try again. No data was written."),
         KeyNotFoundException =>
-            "目标档案或账号已不存在，未写入任何数据。请重新选择目标并预览。",
+            AppLanguage.Text("The destination archive or account no longer exists. Choose the destination again and create a new preview."),
         InvalidOperationException =>
-            "预览后目标或本地事实状态已变化，未写入任何数据。请重新生成预览。",
-        _ => "Portable 操作未完成；未确认任何记录被修改，请重新预览后重试。"
+            AppLanguage.Text("The destination or local records changed. Generate a new preview. No data was written."),
+        _ => AppLanguage.Text("The Portable operation did not complete. Create a new preview and check the records.")
     };
 
     private static string DescribeArchivePlan(GachaPortableArchivePlan archive) =>
         archive.Kind switch
         {
             GachaPortableArchivePlanKind.MapExisting =>
-                $"映射到现有档案“{archive.ProposedName}”",
+                AppLanguage.Format($"Map to existing archive '{archive.ProposedName}'"),
             GachaPortableArchivePlanKind.CreateNew =>
-                $"按来源名称新建档案“{archive.ProposedName}”",
-            _ => "需要选择目标档案（同名档案不唯一）"
+                AppLanguage.Format($"Create archive '{archive.ProposedName}' using the source name"),
+            _ => AppLanguage.Text("Choose the destination archive. Multiple archives have the same name.")
         };
 
     private static string DescribeAccount(GachaPortableAccountImportPlan account)
@@ -486,17 +488,17 @@ internal static class GachaPortableText
             GameServerRegionResolver.Resolve(account.NaturalIdentity.Uid));
         string mapping = account.Identity.Kind switch
         {
-            GachaPortableIdentityPlanKind.Reuse => "复用同身份 ID",
-            GachaPortableIdentityPlanKind.PreserveSource => "保留包内身份 ID",
-            GachaPortableIdentityPlanKind.AliasSourceToTarget => "把来源身份别名到目标身份",
-            _ => "身份 ID 冲突（阻塞）"
+            GachaPortableIdentityPlanKind.Reuse => AppLanguage.Text("Reuse matching identity ID"),
+            GachaPortableIdentityPlanKind.PreserveSource => AppLanguage.Text("Keep the package identity ID"),
+            GachaPortableIdentityPlanKind.AliasSourceToTarget => AppLanguage.Text("Map the source identity to the destination with an alias"),
+            _ => AppLanguage.Text("Identity ID conflict blocks import")
         };
         string target = account.TargetAccountId is null
-            ? "将新建账号副本"
-            : $"匹配目标账号（现有 {(account.TargetRecordCountAtPlan?.ToString() ?? "未知")} 条）";
-        return $"· UID {account.NaturalIdentity.Uid}（{identity}）· {mapping} · {target} · " +
-            $"新增 {account.AddCount} / 覆盖 {account.ReplaceCount} / " +
-            $"保留 {account.SkipCount} / 冲突 {account.ConflictCount}";
+            ? AppLanguage.Text("Create an account copy")
+            : AppLanguage.Format($"Match destination account (existing records: {account.TargetRecordCountAtPlan?.ToString() ?? AppLanguage.Text("Unknown")})");
+        return AppLanguage.Format($"· UID {account.NaturalIdentity.Uid} ({identity}) · {mapping} · {target} · ") +
+            AppLanguage.Format($"New: {account.AddCount} / Replaced: {account.ReplaceCount} / ") +
+            AppLanguage.Format($"Kept: {account.SkipCount} / Conflicts: {account.ConflictCount}");
     }
 
     private static bool AccountsMatch(

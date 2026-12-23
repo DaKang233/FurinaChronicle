@@ -86,9 +86,40 @@ public sealed class AchievementStateTests
         await state.SelectArchiveAsync(original.PlayerArchiveId);
         await state.SelectAccountAsync(original.Id);
         Assert.False(state.HasRecords);
-        Assert.All(state.Rows, row => Assert.Equal("未记录", row.StatusText));
+        Assert.All(state.Rows, row => Assert.Equal("Unrecorded", row.StatusText));
         Assert.Empty(UiafCodec.Read(state.ExportUiaf("1.0.0"), original.Uid, DateTimeOffset.UtcNow));
         Assert.DoesNotContain("| 801 |", state.ExportMarkdown());
+    }
+
+    [Fact]
+    public async Task BilingualSearchAndDisplayKeepSourceNamesForExportAndStableIdsForEditing()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        GameAccount account = await AddArchiveAsync(db, "本地化");
+        var state = new AchievementState(new(db.Archives), new(db.Archives, db.Accounts),
+            new SqliteAchievementStore(db.Database), EmbeddedAchievementCatalog.Instance);
+        await state.EnterAsync();
+        Assert.Equal("Wonders of the World", state.Groups.Single(group => group.Id == 0).Name);
+        foreach (string search in new[] { "survival expert", "生存专家" })
+        {
+            state.Filter(2, search, 0);
+            Assert.Equal([80008, 80009, 80010], state.Rows.Select(row => row.Id));
+        }
+        foreach (string search in new[] { "Mortal Travails", "尘世巡游", "Dandelion", "蒲公英" })
+        {
+            state.Filter(1, search, 0);
+            Assert.Contains(state.Rows, row => row.Id == 80001);
+        }
+        AchievementRow row = state.Rows.Single(item => item.Id == 80001);
+        Assert.Equal("The Wind and The Star Traveler", row.Name);
+        Assert.Equal("Blow seeds off a Dandelion using Anemo.", row.Description);
+        Assert.Equal("Mortal Travails: Series I", row.SeriesName);
+        await state.ApplyAsync(state.PreviewEdit(row, AchievementStatus.Finished, "1", ""));
+
+        string report = state.ExportMarkdown();
+        Assert.Contains("## 尘世巡游·第一辑", report);
+        Assert.Contains("| 80001 | 风与异乡人 | 使用风元素吹散一株蒲公英。 |", report);
+        Assert.Equal(80001, Assert.Single(UiafCodec.Read(state.ExportUiaf("1.0.0"), account.Uid, DateTimeOffset.UtcNow)).Id);
     }
 
     [Fact]
@@ -106,20 +137,20 @@ public sealed class AchievementStateTests
         Assert.Equal(5, summary.Total);
         Assert.Equal(2, summary.Completed);
         Assert.Equal(0.5, state.Groups.Single(group => group.Id == 0).Progress);
-        Assert.Equal("无效状态", state.Rows.Single(row => row.Id == 990).StatusText);
-        Assert.Equal("外部导入", state.Rows.Single(row => row.Id == 990).SourceText);
+        Assert.Equal("Invalid status", state.Rows.Single(row => row.Id == 990).StatusText);
+        Assert.Equal("External import", state.Rows.Single(row => row.Id == 990).SourceText);
         Assert.Empty(state.Rows.Single(row => row.Id == 804).SourceText);
         Assert.Equal("0 / 2", state.Rows.Single(row => row.Id == 803).ProgressText);
         Assert.Equal("— / 4", state.Rows.Single(row => row.Id == 804).ProgressText);
-        Assert.Contains("未记录不代表未完成", state.StatusText);
+        Assert.Contains("Unrecorded achievements have unknown status", state.StatusText);
 
         void Check(int? series, string search, int filter, params int[] expected)
         {
             state.Filter(series, search, filter);
             Assert.Equal(expected, state.Rows.Select(row => row.Id));
         }
-        Assert.Equal(new[] { "全部状态", "已完成（含已领取）", "已完成（领取未标记）", "已领取", "未完成",
-            "未记录", "已记录", "隐藏成就", "每日委托", "手动记录" }, AchievementOptions.FilterLabels);
+        Assert.Equal(new[] { "All statuses", "Completed (including claimed)", "Completed (reward not marked as claimed)", "Claimed", "Incomplete",
+            "Unrecorded", "Recorded", "Hidden achievements", "Daily commissions", "Manual entry" }, AchievementOptions.FilterLabels);
         Check(null, "", 0, 801, 802, 803, 804, 990);
         Check(null, "", 1, 801, 803);
         Check(null, "", 2, 803);
@@ -136,7 +167,8 @@ public sealed class AchievementStateTests
         Check(7, "test", 0);
         Check(7, "同名", 0, 803, 804);
         Check(7, "同名", 5, 804);
-        Check(state.Groups.Single(group => group.Name == "未知系列").Id, "990", 0, 990);
+        Check(state.Groups.Single(group => group.Name == "Unknown series").Id, "990", 0, 990);
+        Assert.Equal("Unknown achievement #990", Assert.Single(state.Rows).Name);
         Assert.Equal(4, state.RecordedCount);
         Assert.Equal(summary, state.Groups.First());
     }
@@ -150,7 +182,7 @@ public sealed class AchievementStateTests
         await state.EnterAsync();
         await state.ApplyAsync(await state.PreviewAsync(Sample));
 
-        Assert.Equal(new[] { "未完成", "已完成", "已领取" }, AchievementOptions.EditLabels);
+        Assert.Equal(new[] { "Incomplete", "Completed", "Claimed" }, AchievementOptions.EditLabels);
         foreach (var row in state.Rows)
         {
             int expected = row.Id switch { 801 => 2, 803 => 1, _ => 0 };
@@ -183,11 +215,11 @@ public sealed class AchievementStateTests
         string report = state.ExportMarkdown();
         Assert.Contains(@"档案\|&lt;测试&gt;\[本机\]&amp;副本", report);
         Assert.Contains(@"## 巡游\|一", report);
-        Assert.Contains(@"| 801 | 星\|光\\月 | &lt;标记&gt; \[下一行\](说明) | 已领取 | 1 / 1 | 5 | 2023-11-15 06:13:20 |", report);
-        Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | 未完成 | 7 / 10 |", report);
-        Assert.Contains("| 803 | 同名 | 第一阶段 | 已完成 | 0 / 2 | 5 | 完成时间未知 |", report);
+        Assert.Contains(@"| 801 | 星\|光\\月 | &lt;标记&gt; \[下一行\](说明) | Claimed | 1 / 1 | 5 | 2023-11-15 06:13:20 |", report);
+        Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | Incomplete | 7 / 10 |", report);
+        Assert.Contains("| 803 | 同名 | 第一阶段 | Completed | 0 / 2 | 5 | Completion time unknown |", report);
         Assert.Contains("| 990 | 未知成就 #990 |", report);
-        Assert.Contains("Yae 2.1.0 · 原神 7.3.0", report);
+        Assert.Contains("Yae 2.1.0 · Genshin Impact 7.3.0", report);
         Assert.DoesNotContain("| 804 |", report);
         Assert.DoesNotContain("<标记>", report);
 
@@ -226,7 +258,7 @@ public sealed class AchievementStateTests
         Assert.Equal(DataOrigin.UserEntered, saved.Record.Origin);
         Assert.Equal(1, state.CompletedCount);
         Assert.Equal(0, state.RewardTakenCount);
-        Assert.Contains("2023-11-15 06:13:20 | 手动记录 |", state.ExportMarkdown());
+        Assert.Contains("2023-11-15 06:13:20 | Manual entry |", state.ExportMarkdown());
         var exported = Assert.Single(UiafCodec.Read(state.ExportUiaf("1.0"), account.Uid, DateTimeOffset.UtcNow));
         Assert.Equal(1700000000L, exported.CompletedAt!.Value.ToUnixTimeSeconds());
         Assert.Equal(0, exported.Current);
@@ -241,7 +273,7 @@ public sealed class AchievementStateTests
         Assert.Null(cleared.Record!.CompletedAt);
         Assert.True(cleared.IsCompleted);
         Assert.Empty(cleared.EditTime);
-        Assert.Equal("完成时间未知", cleared.TimeText);
+        Assert.Equal("Completion time unknown", cleared.TimeText);
         Assert.False(state.PreviewEdit(cleared, cleared.EditStatus, cleared.EditCurrent, cleared.EditTime).CanApply);
         Assert.Null(Assert.Single(UiafCodec.Read(state.ExportUiaf("1.0"), account.Uid, DateTimeOffset.UtcNow)).CompletedAt);
     }
@@ -269,7 +301,7 @@ public sealed class AchievementStateTests
         Assert.Null(edited.Record!.CompletedAt);
         Assert.Null(edited.Record.CollectorVersion);
         Assert.Null(edited.Record.GameVersion);
-        Assert.Equal("手动记录", edited.SourceText);
+        Assert.Equal("Manual entry", edited.SourceText);
         Assert.Equal(0, state.RewardTakenCount);
         Assert.Throws<InvalidDataException>(() => state.PreviewEdit(row, 2, "1", ""));
 
@@ -387,8 +419,8 @@ public sealed class AchievementStateTests
         Assert.Equal(AchievementStatus.RewardTaken, exported[0].Status);
         Assert.Equal(AchievementStatus.Finished, exported[1].Status);
         string report = state.ExportMarkdown();
-        Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | 已完成 | 10 / 10 |", report);
-        Assert.Contains("| 804 | 同名 | 第二阶段 | 未完成 | 3 / 4 |", report);
+        Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | Completed | 10 / 10 |", report);
+        Assert.Contains("| 804 | 同名 | 第二阶段 | Incomplete | 3 / 4 |", report);
         Assert.Contains("| 990 | 未知成就 #990 |", report);
         store.BlockReads = false;
         await state.EnterAsync();

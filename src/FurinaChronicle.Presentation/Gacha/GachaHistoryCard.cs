@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Services.Gacha.Analytics;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 public sealed class GachaHistoryCard : INotifyPropertyChanged
@@ -15,29 +17,34 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
     private int visibleCount = BatchSize;
 
     private readonly GachaGame game;
-    public GachaHistoryCard(GachaHistoryPeriod period, Func<string?, string?> cachedIconPath)
+    private readonly GachaDisplayNames? names;
+    public GachaHistoryCard(GachaHistoryPeriod period, Func<string?, string?> cachedIconPath,
+        GachaDisplayNames? names = null)
     {
+        this.names = names;
         game = GachaGame.GenshinBeyond;
         LoadMoreCommand = new GachaActionCommand(LoadMore);
         Id = $"ugc:{period.PoolGroup}:{period.ScheduleId}";
-        Title = period.PoolName;
-        Version = $"期次 {period.ScheduleId}";
-        ShortPeriod = $"记录 {period.StartTime:yyyy.MM.dd} ～ {period.EndTime:yyyy.MM.dd}";
-        Period = $"本地记录 {period.StartTime:yyyy-MM-dd HH:mm zzz} ～ {period.EndTime:yyyy-MM-dd HH:mm zzz}";
-        Total = $"{period.TotalPulls} 抽";
-        Metadata = $"按原始期次 {period.ScheduleId} 分组";
+        Title = GachaPoolLabels.DisplayName(period.PoolGroup);
+        Version = AppLanguage.Format($"Schedule {period.ScheduleId}");
+        ShortPeriod = AppLanguage.Format($"Records from {period.StartTime:yyyy.MM.dd} to {period.EndTime:yyyy.MM.dd}");
+        Period = AppLanguage.Format($"Local records: {period.StartTime:yyyy-MM-dd HH:mm zzz} – {period.EndTime:yyyy-MM-dd HH:mm zzz}");
+        Total = AppLanguage.Format($"{period.TotalPulls} pulls");
+        Metadata = AppLanguage.Format($"Grouped by the original schedule {period.ScheduleId}");
         Banners = [];
         FeaturedItems = [];
         items = period.Items.Select(item =>
             Item(item.ItemName, item.ItemId, item.IconUrl, item.RankType, item.Count, cachedIconPath)).ToArray();
-        ItemsText = string.Join(Environment.NewLine, period.Items.Select(item => $"{item.ItemName} × {item.Count}"));
+        ItemsText = string.Join(Environment.NewLine, items.Select(item => $"{item.Name} × {item.CountText}"));
     }
 
     public GachaHistoryCard(
         GachaEventPeriod period,
         GachaHistoryPeriod? history,
-        Func<string?, string?> cachedIconPath)
+        Func<string?, string?> cachedIconPath,
+        GachaDisplayNames? names = null)
     {
+        this.names = names;
         LoadMoreCommand = new GachaActionCommand(LoadMore);
         game = period.Game;
         Id = period.Id;
@@ -45,9 +52,9 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
         Title = string.Join(" / ", period.Banners.Select(banner => banner.Name));
         ShortPeriod = $"{period.StartsAt:yyyy.MM.dd} ～ {period.EndsAt:yyyy.MM.dd}";
         Period = $"{period.StartsAt:yyyy-MM-dd HH:mm zzz} ～ {period.EndsAt:yyyy-MM-dd HH:mm zzz}";
-        Total = $"{history?.TotalPulls ?? 0} 抽";
-        Metadata = $"元数据：{period.Source} · {period.SourceRevision}" +
-            (history?.MatchQuality == GachaEventMatchQuality.RegionUnverified ? " · 区服未核实" : string.Empty);
+        Total = AppLanguage.Format($"{history?.TotalPulls ?? 0} pulls");
+        Metadata = AppLanguage.Format($"Metadata: {period.Source} · {period.SourceRevision}") +
+            (history?.MatchQuality == GachaEventMatchQuality.RegionUnverified ? AppLanguage.Text(" · Server unverified") : string.Empty);
         Banners = period.Banners.Select(banner =>
             new GachaHistoryBannerVisual(banner.Name, banner.Id, banner.ImageUrl, banner.BackupImageUrl) { Game = game }).ToArray();
         IReadOnlyList<GachaHistoryItem> obtained = history?.Items ?? [];
@@ -62,13 +69,13 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
                         ? item.ItemId == record.ItemId
                         : !string.IsNullOrWhiteSpace(item.Name) && item.Name == record.ItemName).ToArray();
                 string name = string.IsNullOrWhiteSpace(item.Name)
-                    ? matches.FirstOrDefault()?.ItemName ?? item.ItemId ?? "未知物品"
+                    ? matches.FirstOrDefault()?.ItemName ?? item.ItemId ?? AppLanguage.Text("Unknown item")
                     : item.Name;
                 return Item(name, item.ItemId, item.ImageUrl ?? matches.FirstOrDefault()?.IconUrl,
                     item.RankType, matches.Sum(record => record.Count), cachedIconPath);
             }).ToArray();
-        ItemsText = items.Count == 0 ? "本期暂无抽卡记录。" :
-            string.Join(Environment.NewLine, obtained.Select(item => $"{item.ItemName} × {item.Count}"));
+        ItemsText = items.Count == 0 ? AppLanguage.Text("No recorded pulls for this banner.") :
+            string.Join(Environment.NewLine, items.Select(item => $"{item.Name} × {item.CountText}"));
     }
 
     public string Id { get; }
@@ -83,7 +90,7 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
     public IReadOnlyList<GachaReadOnlyRow> FeaturedItems { get; }
     public IReadOnlyList<GachaReadOnlyRow> VisibleItems => items.Take(visibleCount).ToArray();
     public bool CanLoadMore => visibleCount < items.Count;
-    public string LoadMoreText => $"加载更多物品（{Math.Min(visibleCount, items.Count)} / {items.Count}）";
+    public string LoadMoreText => AppLanguage.Format($"Load more items ({Math.Min(visibleCount, items.Count)} / {items.Count})");
 
     public System.Windows.Input.ICommand LoadMoreCommand { get; }
 
@@ -102,6 +109,7 @@ public sealed class GachaHistoryCard : INotifyPropertyChanged
 
     private GachaReadOnlyRow Item(
         string name, string? id, string? url, int? rank, int count, Func<string?, string?> cachedPath) =>
-        new("", name, rank is int rarity ? $"{rarity} 星" : "", "", "", "", new(id, cachedPath(id), url) { Game = game })
+        new("", names?.Resolve(game, id, name) ?? name, rank is int rarity ? AppLanguage.Format($"{rarity}-star") : "",
+            "", "", "", new(id, cachedPath(id), url) { Game = game })
         { Rarity = rank, CountText = count.ToString(), Subtitle = string.Empty };
 }

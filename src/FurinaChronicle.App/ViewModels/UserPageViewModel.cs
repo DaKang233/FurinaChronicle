@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FurinaChronicle.Core.Passport;
@@ -35,7 +36,7 @@ public partial class UserPageViewModel(
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "尚未登录通行证账号。";
+    public partial string StatusMessage { get; set; } = AppLanguage.Text("No HoYoverse account is signed in.");
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
@@ -91,7 +92,7 @@ public partial class UserPageViewModel(
                 SelectedRole = null;
                 Roles.Clear();
                 await selectionStore.ClearAsync();
-                StatusMessage = "尚未登录通行证账号。";
+                StatusMessage = AppLanguage.Text("No HoYoverse account is signed in.");
                 return;
             }
 
@@ -157,7 +158,7 @@ public partial class UserPageViewModel(
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"角色选择保存失败：{exception.Message}";
+            ErrorMessage = AppLanguage.Format($"Could not save your character selection. {exception.Message}");
         }
         finally
         {
@@ -186,7 +187,7 @@ public partial class UserPageViewModel(
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"账号删除失败：{exception.Message}";
+            ErrorMessage = AppLanguage.Format($"Could not delete the account. {exception.Message}");
         }
         finally
         {
@@ -207,7 +208,7 @@ public partial class UserPageViewModel(
         SelectedAccount = account;
         SelectedRole = null;
         Roles.Clear();
-        StatusMessage = $"正在加载 {account.DisplayName}…";
+        StatusMessage = AppLanguage.Format($"Loading {account.DisplayName}…");
         string? selectionUid = preferredGameUid;
 
         try
@@ -233,8 +234,8 @@ public partial class UserPageViewModel(
             SelectedRole ??= Roles.FirstOrDefault();
             selectionUid = SelectedRole?.Uid;
             StatusMessage = Roles.Count == 0
-                ? "当前通行证账号没有绑定原神角色。"
-                : $"已选择 {account.DisplayName}。";
+                ? AppLanguage.Text("This account has no linked Genshin Impact character.")
+                : AppLanguage.Format($"Selected {account.DisplayName}.");
         }
         catch (Exception exception)
         {
@@ -243,8 +244,8 @@ public partial class UserPageViewModel(
                 return;
             }
 
-            ErrorMessage = $"账号资料加载失败：{exception.Message}";
-            StatusMessage = $"已选择 AID {account.Aid}，资料暂不可用。";
+            ErrorMessage = AppLanguage.Format($"Could not load the account profile. {exception.Message}");
+            StatusMessage = AppLanguage.Format($"Selected AID {account.Aid}. The profile is temporarily unavailable.");
         }
 
         await selectionStore.SaveAsync(new PassportSelection(

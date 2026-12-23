@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Presentation.Diagnostics;
@@ -41,12 +42,12 @@ public sealed partial class CharacterWeaponPage : UserControl
         this.diagnostics = diagnostics ??
             throw new ArgumentNullException(nameof(diagnostics));
         InitializeComponent();
-        KindPicker.ItemsSource = new[] { "角色", "武器" };
+        KindPicker.ItemsSource = new[] { AppLanguage.Text("Characters"), AppLanguage.Text("Weapons") };
         ArchivePicker.SelectionChanged += OnArchiveSelectionChanged;
         AccountPicker.SelectionChanged += OnAccountSelectionChanged;
         KindPicker.SelectionChanged += OnKindSelectionChanged;
         ObservationList.SelectionChanged += OnObservationSelectionChanged;
-        AutomationProperties.SetName(this, "角色与武器");
+        AutomationProperties.SetName(this, AppLanguage.Text("Characters and weapons"));
     }
 
     public async Task EnterAsync(CancellationToken cancellationToken = default)
@@ -106,9 +107,9 @@ public sealed partial class CharacterWeaponPage : UserControl
         {
             SafeReport(new DiagnosticEvent(
                 NotificationCategory.Collection,
-                "采集最新记录",
-                "角色与武器采集失败",
-                "采集未完成，请检查登录和网络后重试。",
+                AppLanguage.Text("Fetch latest records"),
+                AppLanguage.Text("Could not fetch characters and weapons"),
+                AppLanguage.Text("Collection did not complete. Check your sign-in and connection, then try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -150,7 +151,7 @@ public sealed partial class CharacterWeaponPage : UserControl
             ObservationList.ItemsSource = snapshot.Observations;
             ObservationList.SelectedItem = snapshot.SelectedObservation;
             EmptyText.Text = snapshot.SelectedArchiveId is not null && snapshot.SelectedAccountId is null
-                ? "当前档案还没有游戏账号。采集成功后会自动添加所选角色的游戏账号。"
+                ? AppLanguage.Text("This archive has no game account yet. Saving the first records adds an account for the selected role.")
                 : snapshot.EmptyMessage;
             EmptyText.Visibility = string.IsNullOrWhiteSpace(snapshot.Error) &&
                 !string.IsNullOrWhiteSpace(snapshot.EmptyMessage)
@@ -185,9 +186,9 @@ public sealed partial class CharacterWeaponPage : UserControl
                 lastReportedFailure = snapshot.Error;
                 SafeReport(new DiagnosticEvent(
                     NotificationCategory.Collection,
-                    "读取角色与武器观察",
-                    "角色与武器读取失败",
-                    "观察记录可能未完整显示，请稍后刷新。",
+                    AppLanguage.Text("Load character and weapon snapshots"),
+                    AppLanguage.Text("Could not load characters and weapons"),
+                    AppLanguage.Text("The snapshot list may be incomplete. Try refreshing later."),
                     DiagnosticSeverity.Error));
             }
             return;
@@ -210,11 +211,11 @@ public sealed partial class CharacterWeaponPage : UserControl
     private void RenderDetail()
     {
         CharacterWeaponObservationView? view = state.Snapshot.SelectedObservation;
-        DetailTitleText.Text = view?.Title ?? "选择一次观察查看详情";
+        DetailTitleText.Text = view?.Title ?? AppLanguage.Text("Select a snapshot to view its details");
         DetailBodyText.Text = view?.DetailText ?? string.Empty;
         AutomationProperties.SetName(
             DetailBodyText,
-            view is null ? "观察详情" : $"观察详情：{view.Title}");
+            view is null ? AppLanguage.Text("Snapshot details") : AppLanguage.Format($"Snapshot details: {view.Title}"));
         RenderCharacterChoices(view?.Observation);
     }
 

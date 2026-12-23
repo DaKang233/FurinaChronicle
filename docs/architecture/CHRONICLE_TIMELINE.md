@@ -179,4 +179,6 @@ IChronicleQueryService
 
 [投影版本 4](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs) 按 [ADR 0040](../decisions/0040-chronicle-game-milestones.md) 加入三类整期战绩回顾和魔神任务成就。两端共享账号选择、刷新和卡片数据。物品名称使用本地元数据、内置本地化资源和当前账号记录补全。卡片描述与图标不参与身份计算。
 
+目录版本后缀 `item-labels-v2` 使旧的名称缓存失效。重建时保留官方和用户输入的抽卡名称，缺项再由目录补齐。卡片按物品、参战角色和成就 ID 选择[当前界面语言](APP_LOCALIZATION.md)的文本，即使条目已有名称和图标也会查询离线词表。更改语言不会改变条目身份，也不需要重新查询官方接口。
+
 首页跳过过期、已失效或版本不符的缓存，损坏的投影可从事实重建。已有游标绑定原账号范围和原代，过期后显式提示重新加载。抽卡首段可以展示从首条本地记录起算的抽数，不能由此推出准确保底或全途径首次获得。涉及获取序号、连续区间和 AI 引用的证据仍须分别核对，见[从采集到读取](../development/OFFICIAL_API_FIELD_COVERAGE.md#从采集到读取)。

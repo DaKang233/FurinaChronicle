@@ -7,6 +7,7 @@
     x:Class="FurinaChronicle.Windows.Pages.ArchiveTransferPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui4ArchiveTransferPage">
     <ScrollViewer Padding="24">
         <StackPanel Spacing="14">
@@ -15,46 +16,46 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="BackButton" Content="返回档案与账号" Click="OnBack"
+                <Button x:Name="BackButton" Content="{loc:Text Value='Back to archives and accounts'}" Click="OnBack"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="Ui4ArchiveTransferBack" />
                 <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="备份与恢复" FontSize="28" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Text Value='Backup and restore'}" FontSize="28" FontWeight="SemiBold" />
                     <TextBlock
-                        Text="备份完整档案，或按类别交换角色与挑战历史。"
+                        Text="{loc:Text Value='Back up entire archives or exchange character and challenge history by category.'}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
 
-            <Expander x:Name="FormatHelpExpander" Header="了解文件格式" IsExpanded="False"
+            <Expander x:Name="FormatHelpExpander" Header="{loc:Text Value='About file formats'}" IsExpanded="False"
                 AutomationProperties.AutomationId="Ui4ArchiveTransferFormatHelp">
                 <TextBlock TextWrapping="Wrap" FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text=".fca 包含档案、账号、当前记录和修订，可合并或按范围替换恢复。1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。分类 Portable 只覆盖所选类别，Markdown 仅供阅读。备份不包含凭据。" />
+                    Text="{loc:Text Value='A .fca backup includes archives, accounts, current records and revisions. Restore by merging or replacing a selected scope. Version 1.2 includes achievements and all saved diary months and income entries. Older backups leave local achievements and diary entries outside their scope intact. Portable files cover selected categories. Markdown is for reading. Credentials are excluded.'}" />
             </Expander>
 
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="导出档案备份（.fca）" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Text Value='Export archive backup (.fca)'}" FontSize="18" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <RadioButton x:Name="ExportAllRadio" Content="全部档案"
+                        <RadioButton x:Name="ExportAllRadio" Content="{loc:Text Value='All archives'}"
                             GroupName="ArchiveExportScope"
                             Checked="OnExportScopeChanged"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferExportAll" />
-                        <RadioButton x:Name="ExportSelectedRadio" Content="所选档案"
+                        <RadioButton x:Name="ExportSelectedRadio" Content="{loc:Text Value='Selected archives'}"
                             GroupName="ArchiveExportScope"
                             Checked="OnExportScopeChanged"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferExportSelected" />
                     </StackPanel>
-                    <ComboBox x:Name="ExportArchivePicker" Header="所选档案" Width="360"
+                    <ComboBox x:Name="ExportArchivePicker" Header="{loc:Text Value='Selected archives'}" Width="360"
                         DisplayMemberPath="Name" SelectionChanged="OnExportArchiveSelectionChanged"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferArchivePicker" />
                     <TextBlock x:Name="ExportScopeText" FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferExportScope" />
-                    <Button x:Name="ExportButton" Content="导出 .fca" Click="OnExport"
+                    <Button x:Name="ExportButton" Content="{loc:Text Value='Export .fca'}" Click="OnExport"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferExport" />
                 </StackPanel>
             </Border>
@@ -62,21 +63,21 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="分类数据（Portable / Markdown）" FontSize="18" FontWeight="SemiBold" />
-                    <ComboBox x:Name="PortableArchivePicker" Header="档案" DisplayMemberPath="Name"
-                        PlaceholderText="选择档案"
+                    <TextBlock Text="{loc:Text Value='Category data (Portable / Markdown)'}" FontSize="18" FontWeight="SemiBold" />
+                    <ComboBox x:Name="PortableArchivePicker" Header="{loc:Text Value='Archive'}" DisplayMemberPath="Name"
+                        PlaceholderText="{loc:Text Value='Select archive'}"
                         AutomationProperties.AutomationId="DomainPortableArchive" />
-                    <ComboBox x:Name="PortableKindPicker" Header="类别"
+                    <ComboBox x:Name="PortableKindPicker" Header="{loc:Text Value='Category'}"
                         AutomationProperties.AutomationId="DomainPortableKind">
-                        <x:String>角色与武器历史</x:String>
-                        <x:String>挑战历史</x:String>
+                        <ComboBoxItem Content="{loc:Text Value='Character and weapon history'}" />
+                        <ComboBoxItem Content="{loc:Text Value='Challenge history'}" />
                     </ComboBox>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="ExportPortableButton" Content="导出分类 Portable" Click="OnExportPortable"
+                        <Button x:Name="ExportPortableButton" Content="{loc:Text Value='Export portable dataset'}" Click="OnExportPortable"
                             AutomationProperties.AutomationId="DomainPortableExport" />
-                        <Button x:Name="ExportDomainMarkdownButton" Content="导出 Markdown" Click="OnExportDomainMarkdown"
+                        <Button x:Name="ExportDomainMarkdownButton" Content="{loc:Text Value='Export Markdown'}" Click="OnExportDomainMarkdown"
                             AutomationProperties.AutomationId="DomainMarkdownExport" />
-                        <Button x:Name="ImportPortableButton" Content="导入分类 Portable" Click="OnImportPortable"
+                        <Button x:Name="ImportPortableButton" Content="{loc:Text Value='Import portable dataset'}" Click="OnImportPortable"
                             AutomationProperties.AutomationId="DomainPortableImport" />
                     </StackPanel>
                     <TextBlock x:Name="PortableValidationText" TextWrapping="Wrap" Visibility="Collapsed"
@@ -89,36 +90,36 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="从备份恢复" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Text Value='Restore from backup'}" FontSize="18" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="OpenButton" Content="打开 .fca 备份" Click="OnOpen"
+                        <Button x:Name="OpenButton" Content="{loc:Text Value='Open .fca backup'}" Click="OnOpen"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferOpen" />
-                        <Button x:Name="ShowPreviewButton" Content="查看预览与冲突" Click="OnShowPreview"
+                        <Button x:Name="ShowPreviewButton" Content="{loc:Text Value='Review preview and conflicts'}" Click="OnShowPreview"
                             Visibility="Collapsed"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferShowPreview" />
-                        <Button x:Name="ReplanButton" Content="重新生成预览" Click="OnReplan"
+                        <Button x:Name="ReplanButton" Content="{loc:Text Value='Rebuild preview'}" Click="OnReplan"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferReplan" />
-                        <Button x:Name="ResolveMappingsButton" Content="解析映射" Click="OnResolveMappings"
+                        <Button x:Name="ResolveMappingsButton" Content="{loc:Text Value='Resolve mappings'}" Click="OnResolveMappings"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferResolveMappings" />
-                        <Button x:Name="ApplyButton" Content="应用合并" Click="OnApply"
+                        <Button x:Name="ApplyButton" Content="{loc:Text Value='Apply merge'}" Click="OnApply"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferApply" />
-                        <Button x:Name="CancelSessionButton" Content="关闭预览" Click="OnCancelSession"
+                        <Button x:Name="CancelSessionButton" Content="{loc:Text Value='Close preview'}" Click="OnCancelSession"
                             AutomationProperties.AutomationId="Ui4ArchiveTransferCancel" />
                     </StackPanel>
-                    <CheckBox x:Name="ApplySettingsCheck" Content="应用备份中的设置（仅白名单）"
+                    <CheckBox x:Name="ApplySettingsCheck" Content="{loc:Text Value='Apply supported settings from backup'}"
                         Checked="OnApplySettingsChanged" Unchecked="OnApplySettingsChanged"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferApplySettings" />
-                    <ComboBox x:Name="RecoveryModePicker" Header="恢复模式" Width="360"
+                    <ComboBox x:Name="RecoveryModePicker" Header="{loc:Text Value='Restore mode'}" Width="360"
                         SelectionChanged="OnRecoveryModeChanged"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferMode" />
-                    <Expander x:Name="ReplaceScopeExpander" Header="设置 Scoped Replace 范围"
+                    <Expander x:Name="ReplaceScopeExpander" Header="{loc:Text Value='Choose replacement scope'}"
                         IsExpanded="False" Visibility="Collapsed"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceScopeHelp">
                         <Border x:Name="ReplaceScopeEditor" Padding="12" CornerRadius="6"
                             Background="{ThemeResource LayerFillColorDefaultBrush}">
                             <StackPanel Spacing="8">
                                 <TextBlock
-                                    Text="同一档案/账号/领域不能重复覆盖；缺失 Dataset 不会被视为清空；Tombstone 需独立确认。"
+                                    Text="{loc:Text Value='Choose each archive, account and domain only once. Missing datasets leave existing data intact. Deletion markers require separate confirmation.'}"
                                     FontSize="12" TextWrapping="Wrap"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <Grid ColumnSpacing="8">
@@ -126,10 +127,10 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="ReplaceArchivePicker" Header="来源档案"
+                                    <ComboBox x:Name="ReplaceArchivePicker" Header="{loc:Text Value='Source archive'}"
                                         DisplayMemberPath="Name" SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceArchive" />
-                                    <ComboBox x:Name="ReplaceKindPicker" Grid.Column="1" Header="范围类型"
+                                    <ComboBox x:Name="ReplaceKindPicker" Grid.Column="1" Header="{loc:Text Value='Scope type'}"
                                         SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceKind" />
                                 </Grid>
@@ -138,21 +139,21 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox x:Name="ReplaceAccountPicker" Header="来源账号"
+                                    <ComboBox x:Name="ReplaceAccountPicker" Header="{loc:Text Value='Source account'}"
                                         DisplayMemberPath="Label" SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceAccount" />
-                                    <ComboBox x:Name="ReplaceDomainPicker" Grid.Column="1" Header="领域"
+                                    <ComboBox x:Name="ReplaceDomainPicker" Grid.Column="1" Header="{loc:Text Value='Domain'}"
                                         DisplayMemberPath="Label" SelectionChanged="OnReplaceScopeInputChanged"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceDomain" />
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="ReplaceAddScopeButton" Content="加入范围"
+                                    <Button x:Name="ReplaceAddScopeButton" Content="{loc:Text Value='Add to scope'}"
                                         Click="OnAddReplaceScope"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceAdd" />
-                                    <Button x:Name="ReplaceRemoveScopeButton" Content="移除所选范围"
+                                    <Button x:Name="ReplaceRemoveScopeButton" Content="{loc:Text Value='Remove selected scope'}"
                                         Click="OnRemoveReplaceScope"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceRemove" />
-                                    <Button x:Name="ReplaceClearScopesButton" Content="清除范围"
+                                    <Button x:Name="ReplaceClearScopesButton" Content="{loc:Text Value='Clear scope'}"
                                         Click="OnClearReplaceScopes"
                                         AutomationProperties.AutomationId="Ui4ArchiveTransferReplaceClear" />
                                 </StackPanel>
@@ -175,10 +176,10 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="设备本地恢复点（只读）" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Text Value='Local restore points (read-only)'}" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock x:Name="RecoveryPointText" TextWrapping="Wrap"
                         AutomationProperties.AutomationId="Ui4ArchiveTransferRecoveryPoint" />
-                    <TextBlock Text="本页只读：当前服务仅提供恢复点摘要，不提供恢复点应用/主库切换/热回切。"
+                    <TextBlock Text="{loc:Text Value='This page shows local restore point summaries.'}"
                         FontSize="12" TextWrapping="Wrap"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>

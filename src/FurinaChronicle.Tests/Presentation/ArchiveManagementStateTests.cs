@@ -25,7 +25,7 @@ public sealed class ArchiveManagementStateTests
         Assert.Equal(first.Id, state.Snapshot.SelectedArchiveId);
         Assert.Equal("档案 A", state.Snapshot.SelectedArchive!.Name);
         Assert.Single(state.Snapshot.Accounts);
-        Assert.Contains("已载入 1 个档案", state.Snapshot.Status);
+        Assert.Contains("Loaded 1 archives", state.Snapshot.Status);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class ArchiveManagementStateTests
         await state.EnterAsync();
 
         Assert.Equal(first.Id, state.Snapshot.SelectedArchiveId);
-        Assert.Contains("原选择档案已不存在，已回退到第一个可用档案", state.Snapshot.Status);
+        Assert.Contains("Selected the first available archive", state.Snapshot.Status);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class ArchiveManagementStateTests
         await state.EnterAsync();
 
         Assert.Equal(first.Id, state.Snapshot.SelectedAccountId);
-        Assert.Contains("原选择账号已不存在", state.Snapshot.Status);
+        Assert.Contains("The previous account no longer exists", state.Snapshot.Status);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class ArchiveManagementStateTests
         Assert.Empty(state.Snapshot.Archives);
         Assert.Empty(state.Snapshot.Accounts);
         Assert.Null(state.Snapshot.SelectedArchiveId);
-        Assert.Contains("尚未创建档案", state.Snapshot.Status);
+        Assert.Contains("Create an archive before adding a game account", state.Snapshot.Status);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class ArchiveManagementStateTests
 
         Assert.Equal("  精确 名称  ", source.LastCreateName);
         Assert.Equal(source.Archives.Single().Id, state.Snapshot.SelectedArchiveId);
-        Assert.Contains("已创建档案", state.Snapshot.Status);
+        Assert.Contains("Created archive", state.Snapshot.Status);
     }
 
     [Fact]
@@ -117,11 +117,11 @@ public sealed class ArchiveManagementStateTests
         var state = new ArchiveManagementState(source);
         await state.EnterAsync();
 
-        Assert.Contains("确定要永久删除所选档案吗", state.BuildDeleteArchiveWarning());
-        Assert.Contains("2 个账号副本", state.BuildDeleteArchiveWarning());
-        Assert.Contains("此操作不可撤销", state.BuildDeleteArchiveWarning());
-        Assert.Contains("确定要永久删除所选游戏账号吗", state.BuildDeleteAccountWarning());
-        Assert.Contains("其他档案", state.BuildDeleteAccountWarning());
+        Assert.Contains("Permanently delete this archive", state.BuildDeleteArchiveWarning());
+        Assert.Contains("2 account copies", state.BuildDeleteArchiveWarning());
+        Assert.Contains("This action cannot be undone", state.BuildDeleteArchiveWarning());
+        Assert.Contains("Permanently delete this game account", state.BuildDeleteAccountWarning());
+        Assert.Contains("other archives", state.BuildDeleteAccountWarning());
     }
 
     [Fact]
@@ -143,9 +143,9 @@ public sealed class ArchiveManagementStateTests
         UnresolvedGameAccountDiagnostic diagnostic = state.DiagnosticFor(account)!;
         Assert.Equal(UnresolvedGameAccountReason.PlaceholderAccount, diagnostic.Reason);
         Assert.Contains(
-            "身份待确认",
+            "Identity needs review",
             ManagementTexts.IdentityStatus(account, diagnostic));
-        Assert.Contains("占位账号", ManagementTexts.IdentityStatus(account, diagnostic));
+        Assert.Contains("Placeholder account", ManagementTexts.IdentityStatus(account, diagnostic));
         Assert.Equal(1, state.Snapshot.UnresolvedCount);
     }
 
@@ -161,8 +161,8 @@ public sealed class ArchiveManagementStateTests
         await state.DeleteArchiveAsync();
 
         Assert.Equal(first.Id, state.Snapshot.SelectedArchiveId);
-        Assert.Contains("原选择档案已不存在，已回退到第一个可用档案", state.Snapshot.Status);
-        Assert.Contains("已永久删除档案", state.Snapshot.Status);
+        Assert.Contains("Selected the first available archive", state.Snapshot.Status);
+        Assert.Contains("archive and its local data were permanently deleted", state.Snapshot.Status);
     }
 
     [Fact]
@@ -180,12 +180,12 @@ public sealed class ArchiveManagementStateTests
 
         await state.UpdateAccountAsync("100000009", GameServerRegion.ChinaOfficial, "新备注");
         Assert.Equal("新备注", source.LastUpdatedDisplayName);
-        Assert.Contains("已更新账号", state.Snapshot.Status);
+        Assert.Contains("Updated account", state.Snapshot.Status);
 
         Guid accountId = state.Snapshot.SelectedAccountId!.Value;
         await state.DeleteAccountAsync();
         Assert.Empty(state.Snapshot.Accounts);
-        Assert.Contains("原选择账号已不存在，此档案暂无账号", state.Snapshot.Status);
+        Assert.Contains("This archive has no accounts", state.Snapshot.Status);
         Assert.DoesNotContain(source.Accounts.GetValueOrDefault(archive.Id) ?? [],
             account => account.Id == accountId);
     }
@@ -202,7 +202,7 @@ public sealed class ArchiveManagementStateTests
         await state.CreateArchiveAsync("新档案");
 
         Assert.DoesNotContain("secret", state.Snapshot.Error);
-        Assert.Contains("操作未完成", state.Snapshot.Error);
+        Assert.Contains("The operation couldn't complete", state.Snapshot.Error);
     }
 
     private sealed class FakeSource : IArchiveManagementSource

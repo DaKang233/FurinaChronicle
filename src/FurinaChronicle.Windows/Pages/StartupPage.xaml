@@ -6,7 +6,8 @@
 <UserControl
     x:Class="FurinaChronicle.Windows.Pages.StartupPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization">
     <Grid Padding="40">
         <StackPanel MaxWidth="680" VerticalAlignment="Center" Spacing="14">
             <TextBlock Text="FurinaChronicle" FontSize="30" FontWeight="SemiBold" />
@@ -32,11 +33,11 @@
                 AutomationProperties.AutomationId="Ui4StartupDetail" />
             <Button
                 x:Name="RetryButton"
-                Content="重试初始化"
+                Content="{loc:Text Value='Retry initialization'}"
                 Click="OnRetry"
                 Visibility="Collapsed"
                 AutomationProperties.AutomationId="Ui4StartupRetry"
-                AutomationProperties.Name="重试初始化数据库" />
+                AutomationProperties.Name="{loc:Text Value='Retry database initialization'}" />
             <TextBlock
                 x:Name="VersionText"
                 FontSize="12"

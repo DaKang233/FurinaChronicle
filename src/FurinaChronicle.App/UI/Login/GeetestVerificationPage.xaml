@@ -8,10 +8,11 @@
     x:Class="FurinaChronicle.App.GeetestVerificationPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="GeeTest 安全验证">
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    Title="{lang:Translate English='GeeTest verification'}">
     <Grid RowDefinitions="Auto,*">
         <Grid Padding="12" ColumnDefinitions="Auto,*" ColumnSpacing="12">
-            <Button Text="取消" Clicked="OnCancelClicked" />
+            <Button Text="{lang:Translate English='Cancel'}" Clicked="OnCancelClicked" />
             <Label
                 Grid.Column="1"
                 FontAttributes="Bold"

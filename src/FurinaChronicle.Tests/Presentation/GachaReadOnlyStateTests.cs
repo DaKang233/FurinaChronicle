@@ -48,7 +48,7 @@ public sealed class GachaReadOnlyStateTests
         first.Leave();
         await first.EnterAsync();
         Assert.Equal(source.A.Id, first.Snapshot.AccountId);
-        Assert.Contains("回退", first.Snapshot.Status);
+        Assert.Contains("Showing the first available scope", first.Snapshot.Status);
         Assert.Equal(25, source.LastPageSize);
     }
 
@@ -84,14 +84,14 @@ public sealed class GachaReadOnlyStateTests
         Assert.Equal(replacement.Id, state.Snapshot.ArchiveId);
         Assert.Null(state.Snapshot.AccountId);
         Assert.Empty(state.Snapshot.Rows);
-        Assert.Contains("回退", state.Snapshot.Status);
-        Assert.Contains("没有游戏账号", state.Snapshot.Status);
+        Assert.Contains("Showing the first available scope", state.Snapshot.Status);
+        Assert.Contains("has no game accounts", state.Snapshot.Status);
     }
 
     [Theory]
-    [InlineData(0, "尚未创建本地档案")]
-    [InlineData(1, "此档案还没有游戏账号")]
-    [InlineData(2, "尚未记录此账号的抽卡数据")]
+    [InlineData(0, "No local archive exists.")]
+    [InlineData(1, "This archive has no game accounts.")]
+    [InlineData(2, "This account has no saved gacha records.")]
     public async Task EmptyStatesRemainDistinct(int scenario, string message)
     {
         var source = new Source();
@@ -184,7 +184,7 @@ public sealed class GachaReadOnlyStateTests
         source.Page = (_, _, _) => throw new IOException("sensitive source content");
         var state = new GachaReadOnlyState(source, new ImmediateDispatcher());
         await state.EnterAsync();
-        Assert.Contains("失败", state.Snapshot.Status);
+        Assert.Contains("Couldn't load local records", state.Snapshot.Status);
         Assert.DoesNotContain("sensitive", state.Snapshot.Status);
         Assert.False(state.Snapshot.IsBusy);
         source.Page = (_, page, _) => Task.FromResult(Source.MakePage("recovered", page));

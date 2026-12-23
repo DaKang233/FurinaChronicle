@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Presentation.Notifications;
@@ -26,7 +27,7 @@ public sealed partial class ArchiveTransferPage
     {
         PortableValidationText.Text = message;
         PortableValidationText.Visibility = Visibility.Visible;
-        AutomationProperties.SetName(PortableValidationText, $"分类数据提示：{message}");
+        AutomationProperties.SetName(PortableValidationText, AppLanguage.Format($"Category data: {message}"));
     }
 
     private void ClearPortableValidation()
@@ -39,7 +40,7 @@ public sealed partial class ArchiveTransferPage
     {
         if (PortableArchivePicker.SelectedItem is not PlayerArchive archive)
         {
-            ShowPortableValidation("请选择要导出的档案。");
+            ShowPortableValidation(AppLanguage.Text("Select an archive to export."));
             return;
         }
 
@@ -53,10 +54,10 @@ public sealed partial class ArchiveTransferPage
         string taskKey = markdown
             ? NotificationTaskKeys.DomainMarkdownExport
             : NotificationTaskKeys.DomainPortableExport;
-        string title = markdown ? "导出分类 Markdown" : "导出分类 Portable";
+        string title = markdown ? AppLanguage.Text("Export category as Markdown") : AppLanguage.Text("Export portable dataset");
         await RunPortableAsync(taskKey, title, async () =>
         {
-            PublishProgress(taskKey, title, "正在生成分类数据文件…");
+            PublishProgress(taskKey, title, AppLanguage.Text("Creating the category data file…"));
             // Generate the whole file before prompting for a destination.
             string temporary = Path.GetTempFileName();
             try
@@ -80,7 +81,7 @@ public sealed partial class ArchiveTransferPage
 
                 StorageFile? destination = await filePicker.PickSaveFileAsync(
                     $"furina-{slug}-{DateTime.Now:yyyyMMdd-HHmmss}",
-                    markdown ? "Markdown" : "Furina 分类 Portable",
+                    markdown ? "Markdown" : AppLanguage.Text("Furina portable dataset"),
                     markdown ? ".md" : ".json");
                 if (destination is null)
                 {
@@ -93,9 +94,9 @@ public sealed partial class ArchiveTransferPage
                 Action? openFolder = CreateOpenFolderAction(destination.Path);
                 PublishSuccess(
                     taskKey,
-                    title + "完成",
-                    $"已保存到 {DescribeSavedLocation(destination.Path, destination.Name)}。",
-                    openFolder is null ? null : "打开文件夹",
+                    title + AppLanguage.Text(" complete"),
+                    AppLanguage.Format($"Saved to {DescribeSavedLocation(destination.Path, destination.Name)}."),
+                    openFolder is null ? null : AppLanguage.Text("Open folder"),
                     openFolder);
             }
             finally
@@ -110,23 +111,23 @@ public sealed partial class ArchiveTransferPage
         if (portableBusy) return;
         await RunPortableAsync(
             NotificationTaskKeys.DomainPortableImport,
-            "导入分类 Portable",
+            AppLanguage.Text("Import portable dataset"),
             async () =>
             {
                 StorageFile? file = await filePicker.PickOpenFileAsync(".json");
                 if (file is null) return;
                 PublishProgress(
                     NotificationTaskKeys.DomainPortableImport,
-                    "导入分类 Portable",
-                    "正在读取并校验分类 Portable…");
+                    AppLanguage.Text("Import portable dataset"),
+                    AppLanguage.Text("Reading and validating the portable dataset…"));
                 await using Stream source = await file.OpenStreamForReadAsync();
                 ArchiveDomainPortablePackage package = await portable.ReadAsync(source);
                 var targetPicker = new ComboBox
                 {
-                    Header = "导入目标",
+                    Header = AppLanguage.Text("Import target"),
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
-                targetPicker.Items.Add("按来源档案名称匹配或创建");
+                targetPicker.Items.Add(AppLanguage.Text("Match or create by source archive name"));
                 IReadOnlyList<PlayerArchive> targets = state.Snapshot.Archives;
                 foreach (PlayerArchive archive in targets)
                 {
@@ -134,7 +135,7 @@ public sealed partial class ArchiveTransferPage
                 }
 
                 targetPicker.SelectedIndex = 0;
-                if (!await ConfirmPortableAsync("选择导入目标", "继续预览", targetPicker))
+                if (!await ConfirmPortableAsync(AppLanguage.Text("Select import target"), AppLanguage.Text("Continue to preview"), targetPicker))
                 {
                     ClearProgress(NotificationTaskKeys.DomainPortableImport);
                     return;
@@ -143,27 +144,27 @@ public sealed partial class ArchiveTransferPage
                 int targetIndex = targetPicker.SelectedIndex - 1;
                 PlayerArchive? target = targetIndex >= 0 ? targets[targetIndex] : null;
                 ArchiveDomainPortablePlan plan = await portable.PlanAsync(package, target?.Id);
-                string summary = $"来源档案：{package.SourceArchiveName}\n" +
-                    $"目标：{target?.Name ?? package.SourceArchiveName}" +
-                    $"（{(plan.CreateArchive ? "新建" : "现有")}）\n" +
-                    $"账号映射：{plan.Accounts.Count}，新增：{plan.AddCount}，" +
-                    $"跳过：{plan.SkipCount}，冲突：{plan.ConflictCount}";
+                string summary = AppLanguage.Format($"Source archive: {package.SourceArchiveName}\n") +
+                    AppLanguage.Format($"Target: {target?.Name ?? package.SourceArchiveName}") +
+                    AppLanguage.Format($" ({AppLanguage.Text(plan.CreateArchive ? "New" : "Existing")})\n") +
+                    AppLanguage.Format($"Account mappings: {plan.Accounts.Count}. New: {plan.AddCount}. ") +
+                    AppLanguage.Format($"Skipped: {plan.SkipCount}. Conflicts: {plan.ConflictCount}.");
                 if (plan.ConflictCount > 0)
                 {
                     await ShowPortableConflictPreviewAsync(
-                        "导入存在冲突",
+                        AppLanguage.Text("Import has conflicts"),
                         summary + Environment.NewLine +
                         string.Join(Environment.NewLine, plan.Conflicts.Take(5)));
                     ReportWarning(
                         NotificationTaskKeys.DomainPortableImport,
-                        "分类 Portable 导入未提交",
-                        $"导入存在 {plan.ConflictCount} 项冲突，未提交。");
+                        AppLanguage.Text("Portable import was not committed"),
+                        AppLanguage.Format($"The import has {plan.ConflictCount} conflicts and was not committed."));
                     return;
                 }
 
                 if (!await ConfirmPortableAsync(
-                    "确认分类 Portable 导入",
-                    "导入",
+                    AppLanguage.Text("Confirm Portable import"),
+                    AppLanguage.Text("Import"),
                     new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap }))
                 {
                     ClearProgress(NotificationTaskKeys.DomainPortableImport);
@@ -172,14 +173,14 @@ public sealed partial class ArchiveTransferPage
 
                 PublishProgress(
                     NotificationTaskKeys.DomainPortableImport,
-                    "导入分类 Portable",
-                    "正在以原子变更集写入分类 Portable…");
+                    AppLanguage.Text("Import portable dataset"),
+                    AppLanguage.Text("Committing the portable import in a single transaction…"));
                 var request = new ArchiveDomainPortableApplyRequest(
                     OperationId.New(),
                     package,
                     plan,
                     DateTimeOffset.UtcNow,
-                    "分类 Portable 导入");
+                    AppLanguage.Text("Portable import"));
                 ArchiveOperationResult result =
                     await portableApplier.ApplyArchiveDomainPortableAsync(request);
                 if (result.Status == ChangeExecutionStatus.NeedsConfirmation &&
@@ -187,10 +188,10 @@ public sealed partial class ArchiveTransferPage
                 {
                     var details = new TextBlock
                     {
-                        Text = $"需要回收较早的撤销材料以继续。可回收 {cleanup.ReclaimableBytes} 字节。",
+                        Text = AppLanguage.Format($"Clear older undo data to continue. This can reclaim {cleanup.ReclaimableBytes} bytes."),
                         TextWrapping = TextWrapping.Wrap
                     };
-                    if (!await ConfirmPortableAsync("撤销材料空间不足", "清理并重试", details))
+                    if (!await ConfirmPortableAsync(AppLanguage.Text("Not enough space for undo history"), AppLanguage.Text("Clear and retry"), details))
                     {
                         ClearProgress(NotificationTaskKeys.DomainPortableImport);
                         return;
@@ -208,16 +209,16 @@ public sealed partial class ArchiveTransferPage
                     {
                         PublishSuccess(
                             NotificationTaskKeys.DomainPortableImport,
-                            "分类 Portable 导入完成",
-                            $"已导入 {result.AffectedRecordCount} 项；目标：{target?.Name ?? package.SourceArchiveName}。");
+                            AppLanguage.Text("Portable import complete"),
+                            AppLanguage.Format($"Imported {result.AffectedRecordCount} items into {target?.Name ?? package.SourceArchiveName}."));
                     }
                     else
                     {
                         PublishWarning(
                             NotificationTaskKeys.DomainPortableImport,
-                            "分类 Portable 已导入",
-                            $"已导入 {result.AffectedRecordCount} 项，列表更新失败；数据已保存，只需重新加载显示。",
-                            "重新加载",
+                            AppLanguage.Text("Portable dataset imported"),
+                            AppLanguage.Format($"Saved {result.AffectedRecordCount} items. Reload the page to update the list."),
+                            AppLanguage.Text("Reload"),
                             CreateReloadAction());
                     }
                 }
@@ -225,18 +226,18 @@ public sealed partial class ArchiveTransferPage
                 {
                     PublishSuccess(
                         NotificationTaskKeys.DomainPortableImport,
-                        "分类 Portable 导入完成",
-                        "没有新增记录，已有数据保持原样。");
+                        AppLanguage.Text("Portable import complete"),
+                        AppLanguage.Text("No new records were found. Existing records were kept."));
                 }
                 else
                 {
                     ReportFailure(
                         NotificationTaskKeys.DomainPortableImport,
                         "archive.domain.portable.import",
-                        "分类 Portable 导入未提交",
+                        AppLanguage.Text("Portable import was not committed"),
                         result.Status == ChangeExecutionStatus.Conflict
-                            ? "目标状态或预览已变化，请重新导入；未写入任何数据。"
-                            : "导入未提交，请重新预览后重试。");
+                            ? AppLanguage.Text("The target or preview changed. Restart the import. No changes were saved.")
+                            : AppLanguage.Text("The import was not committed. Rebuild the preview and try again."));
                 }
             });
     }
@@ -260,7 +261,7 @@ public sealed partial class ArchiveTransferPage
         var dialog = new ContentDialog
         {
             Title = title,
-            CloseButtonText = "关闭",
+            CloseButtonText = AppLanguage.Text("Close"),
             XamlRoot = XamlRoot,
             Content = new ScrollViewer
             {
@@ -295,8 +296,8 @@ public sealed partial class ArchiveTransferPage
             ReportFailure(
                 taskKey,
                 taskKey,
-                operationTitle + "失败",
-                "分类数据操作未完成；未确认写入的数据请重新载入核对。",
+                operationTitle + AppLanguage.Text(" failed"),
+                AppLanguage.Text("The operation did not complete. Reload the records to verify what was saved."),
                 exception);
         }
         finally
@@ -320,7 +321,7 @@ public sealed partial class ArchiveTransferPage
         {
             Title = title,
             PrimaryButtonText = confirm,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
             Content = content

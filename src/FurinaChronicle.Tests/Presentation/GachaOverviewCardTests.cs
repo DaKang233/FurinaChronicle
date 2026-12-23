@@ -24,18 +24,18 @@ public sealed class GachaOverviewCardTests
         var card = new GachaOverviewCard(stats, false, _ => null);
 
         Assert.Equal(new[] { "限定 B", "常驻角色", "限定 A" }, card.VisibleItems.Select(item => item.Name));
-        Assert.Equal("75 抽", card.VisibleItems[0].Subtitle);
+        Assert.Equal("75 pulls", card.VisibleItems[0].Subtitle);
         card.ToggleTruePullsCommand.Execute(null);
         Assert.Equal(new[] { "限定 B", "限定 A" }, card.VisibleItems.Select(item => item.Name));
-        Assert.Equal("150 抽", card.VisibleItems[0].Subtitle);
+        Assert.Equal("150 pulls", card.VisibleItems[0].Subtitle);
         Assert.Equal(150, card.VisibleItems[0].IntervalPulls);
         Assert.Equal(180, card.VisibleItems[0].IntervalMaximum);
         Assert.Equal(150D / 180, card.VisibleItems[0].IntervalRatio, 8);
         Assert.Null(card.VisibleItems[1].IntervalPulls);
-        Assert.Equal("间隔未知", card.VisibleItems[1].Subtitle);
+        Assert.Equal("Unknown interval", card.VisibleItems[1].Subtitle);
         card.ToggleLayoutCommand.Execute(null);
         Assert.True(card.IsListMode);
-        Assert.Equal("150 抽", card.VisibleItems[0].Subtitle);
+        Assert.Equal("150 pulls", card.VisibleItems[0].Subtitle);
         card.ToggleTruePulls();
         Assert.Equal(3, card.VisibleItems.Count);
     }
@@ -50,9 +50,9 @@ public sealed class GachaOverviewCardTests
             Ode = new(5, 10, 0, null, null, [])
         };
         var card = new GachaOverviewCard(pool, false, _ => null);
-        Assert.Contains("本地 2 抽未出五星 · 70 抽保底", card.Statistics);
-        Assert.Contains("本地 2 抽未出四星及以上 · 10 抽保底", card.Statistics);
-        Assert.DoesNotContain("至多再", card.Statistics);
+        Assert.Contains("No 5-star item in 2 recorded pulls · Pity at 70", card.Statistics);
+        Assert.Contains("No 4-star or higher item in 2 recorded pulls · Pity at 10", card.Statistics);
+        Assert.DoesNotContain("At most", card.Statistics);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class GachaOverviewCardTests
         var card = new GachaOverviewCard(Pool([normal], []) with { PoolGroup = group }, false, _ => null);
         Assert.False(card.CanShowTruePulls);
         card.ToggleTruePulls();
-        Assert.Equal("60 抽", Assert.Single(card.VisibleItems).Subtitle);
+        Assert.Equal("60 pulls", Assert.Single(card.VisibleItems).Subtitle);
     }
 
     [Theory]

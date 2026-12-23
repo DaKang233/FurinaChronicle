@@ -31,8 +31,8 @@ public sealed class Ui1PreviewEnvironmentTests
                 Assert.Equal(25, first.Rows.Count);
                 Assert.Equal(11, last.Rows.Count);
                 Assert.Empty(first.Rows.Select(r => r.ExternalRecordId).Intersect(last.Rows.Select(r => r.ExternalRecordId)));
-                Assert.Contains(first.Rows, r => r.Source == "来源未知");
-                Assert.Contains(first.Rows, r => r.Source == "用户输入");
+                Assert.Contains(first.Rows, r => r.Source == "Unknown source");
+                Assert.Contains(first.Rows, r => r.Source == "User input");
                 Assert.All(first.Rows, r => { Assert.Null(r.Image.CachedPath); Assert.Contains("+08:00", r.Time); });
                 Assert.Equal(7, (await source.GetPageAsync(accounts[1].Id, 1, 25, default)).TotalCount);
                 Assert.Empty((await source.GetPageAsync(accounts[2].Id, 1, 25, default)).Rows);
@@ -70,7 +70,7 @@ public sealed class Ui1PreviewEnvironmentTests
             var state = new GachaReadOnlyState(source, new ImmediateDispatcher());
             await state.EnterAsync();
             GachaReadOnlyRow firstRecord = state.Snapshot.Rows[0];
-            Assert.Contains("本地修订", await source.GetDetailAsync(firstRecord, default));
+            Assert.Contains("Local revisions", await source.GetDetailAsync(firstRecord, default));
             var revisions = await environment.Changes.GetRecordRevisionsAsync(firstRecord.Reference!.Value);
             Assert.Single(revisions);
             Assert.Equal(firstRecord.Reference.Value, revisions[0].Reference);
@@ -88,7 +88,7 @@ public sealed class Ui1PreviewEnvironmentTests
             Assert.Equal("100010", state.Snapshot.Rows[0].ExternalRecordId);
 
             await state.SelectViewAsync(GachaReadOnlyView.Overview);
-            Assert.Contains("68 抽", Assert.Single(state.Snapshot.Rows).Detail);
+            Assert.Contains("68 recorded pulls", Assert.Single(state.Snapshot.Rows).Detail);
             await state.SelectViewAsync(GachaReadOnlyView.History);
             Assert.NotEmpty(state.Snapshot.Rows);
             await state.SelectViewAsync(GachaReadOnlyView.Items);
@@ -98,7 +98,7 @@ public sealed class Ui1PreviewEnvironmentTests
             Assert.Empty(state.Snapshot.Rows);
             await state.ApplyCalendarAsync(new(new DateOnly(2026, 10, 1), false));
             var day = Assert.Single(state.Snapshot.Rows);
-            Assert.Contains("68 抽", day.Detail);
+            Assert.Contains("68 pulls", day.Detail);
             var month = GachaCalendarCell.Build(state.Snapshot.VisibleMonth!.Value, state.Snapshot.Rows).ToArray();
             Assert.Equal(31, month.Length);
             Assert.Equal(3, month[0].Column);
@@ -117,7 +117,7 @@ public sealed class Ui1PreviewEnvironmentTests
 
             await state.SelectArchiveAccountsAsync([]);
             Assert.Empty(state.Snapshot.Rows);
-            Assert.Contains("选择账号", state.Snapshot.Status);
+            Assert.Contains("Select accounts", state.Snapshot.Status);
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

@@ -24,8 +24,8 @@ public sealed class PassportCredentialAndSTokenTests
         Assert.Null(CredentialValidation.ValidateSToken(SyntheticSToken));
         Assert.Null(CredentialValidation.ValidateMid(SyntheticMid));
         Assert.Null(CredentialValidation.ValidateBoundUid(BoundUid));
-        Assert.Contains("不能为空", CredentialValidation.ValidateSToken(" "));
-        Assert.Contains("纯数字", CredentialValidation.ValidateMid("12ab"));
+        Assert.Contains("Enter an SToken", CredentialValidation.ValidateSToken(" "));
+        Assert.Contains("digits only", CredentialValidation.ValidateMid("12ab"));
         Assert.Contains("9", CredentialValidation.ValidateBoundUid("123"));
         string masked = CredentialValidation.MaskMid(SyntheticMid);
         Assert.DoesNotContain(SyntheticMid, masked);
@@ -59,7 +59,7 @@ public sealed class PassportCredentialAndSTokenTests
         PassportCredentialActionResult deleted = await state.DeleteSelectedAsync();
         Assert.True(deleted.Succeeded);
         Assert.Equal(1, store.DeleteCallCount);
-        Assert.Contains("未删除档案", deleted.Message);
+        Assert.Contains("Game records are still available", deleted.Message);
         Assert.False(state.Snapshot.HasCredentials);
 
         await state.ClearAsync();
@@ -96,7 +96,7 @@ public sealed class PassportCredentialAndSTokenTests
 
         GachaSTokenRefreshPlanResult noCredential = await coordinator.PlanAsync(account.Id);
         Assert.False(noCredential.Succeeded);
-        Assert.Contains("没有已保存", noCredential.FailureMessage);
+        Assert.Contains("Save credentials", noCredential.FailureMessage);
         Assert.Equal(0, executor.CallCount);
 
         var mismatchedStore = new FakeCredentialStore();
@@ -107,7 +107,7 @@ public sealed class PassportCredentialAndSTokenTests
             executor);
         GachaSTokenRefreshPlanResult mismatchResult = await mismatch.PlanAsync(account.Id);
         Assert.False(mismatchResult.Succeeded);
-        Assert.Contains("没有绑定", mismatchResult.FailureMessage);
+        Assert.Contains("No local credentials are linked", mismatchResult.FailureMessage);
         Assert.Equal(0, executor.CallCount);
     }
 
@@ -152,7 +152,7 @@ public sealed class PassportCredentialAndSTokenTests
         Assert.Equal(GachaRefreshSource.SToken, executor.LastRequest!.Source);
         Assert.Equal(GachaImportMode.Full, executor.LastRequest.Mode);
         Assert.Equal(account.Id, executor.LastRequest.GameAccount.Id);
-        Assert.Contains("新增 1", outcome.Message);
+        Assert.Contains("inserted 1", outcome.Message);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class PassportCredentialAndSTokenTests
             await coordinator.ExecuteAsync(planned.Plan!);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("失效", outcome.Message);
+        Assert.Contains("expired", outcome.Message);
         Assert.DoesNotContain(SyntheticSToken, outcome.Message);
         Assert.DoesNotContain(SyntheticMid, outcome.Message);
         Assert.Equal(1, store.MarkUnusableCallCount);
@@ -195,7 +195,7 @@ public sealed class PassportCredentialAndSTokenTests
             await coordinator.ExecuteAsync(planned.Plan!);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("网络", outcome.Message);
+        Assert.Contains("connection", outcome.Message);
         Assert.Equal(0, store.MarkUnusableCallCount);
     }
 
@@ -215,7 +215,7 @@ public sealed class PassportCredentialAndSTokenTests
             await coordinator.ExecuteAsync(planned.Plan!);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("未开始网络刷新", outcome.Message);
+        Assert.Contains("refresh did not start", outcome.Message);
         Assert.Equal(0, executor.CallCount);
     }
 
@@ -404,7 +404,7 @@ public sealed class PassportCredentialAndSTokenTests
         Assert.NotNull(outcome.Result);
         Assert.Equal(1, outcome.Result.InsertedCount);
         Assert.Equal(1, executor.CallCount);
-        Assert.Contains("抽卡记录已保存", outcome.Message);
+        Assert.Contains("Gacha records were saved", outcome.Message);
         Assert.DoesNotContain("synthetic status failure", outcome.Message);
         Assert.Equal(0, store.MarkUnusableCallCount);
     }
@@ -489,7 +489,7 @@ public sealed class PassportCredentialAndSTokenTests
         await c.Accounts.AddAsync(unresolved);
         var retry = await coordinator.PlanRoleAsync(role.PassportAccountId, role.Uid, archive.Id, GachaImportMode.Incremental);
         Assert.False(retry.Succeeded);
-        Assert.Contains("未解析", retry.FailureMessage);
+        Assert.Contains("unresolved identity", retry.FailureMessage);
         Assert.Equal(0, executor.CallCount);
     }
 
@@ -511,7 +511,7 @@ public sealed class PassportCredentialAndSTokenTests
             GachaImportMode.Incremental)).Plan!;
         Assert.Empty(await c.Archives.GetAllAsync());
         Assert.True(plan.RequiresConfirmation);
-        Assert.Contains("不能整体撤销", plan.ConfirmationText);
+        Assert.Contains("cannot be undone as a batch", plan.ConfirmationText);
         Assert.NotNull(plan.TargetPreparation!.ArchiveToCreate);
         Assert.NotNull(plan.TargetPreparation.AccountToCreate);
         var outcome = await coordinator.ExecuteAsync(plan);

@@ -8,15 +8,16 @@
     x:Class="FurinaChronicle.App.UI.Gacha.AccountItemsView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <Label FontAttributes="Bold" FontSize="20" Text="账号物品" />
-            <Button Grid.Column="1" Command="{Binding UseItemGridCommand}" Text="图标网格" />
-            <Button Grid.Column="2" Command="{Binding UseItemListCommand}" Text="列表与时间" />
+            <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Account items'}" />
+            <Button Grid.Column="1" Command="{Binding UseItemGridCommand}" Text="{lang:Translate English='Icon grid'}" />
+            <Button Grid.Column="2" Command="{Binding UseItemListCommand}" Text="{lang:Translate English='List and dates'}" />
         </Grid>
 
         <CollectionView
@@ -82,7 +83,7 @@
                                     Clicked="OnToggleTimesClicked"
                                     CommandParameter="{Binding .}"
                                     IsVisible="{Binding CanExpandTimes}"
-                                    Text="展开/折叠四星获取时间" />
+                                    Text="{lang:Translate English='Show or hide four-star dates'}" />
                                 <Label FontSize="11" IsVisible="{Binding IsTimesVisible}" Text="{Binding Times}" />
                             </VerticalStackLayout>
                         </Grid>

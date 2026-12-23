@@ -5,21 +5,23 @@ using System.Collections.ObjectModel;
 using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Records;
 
+using static FurinaChronicle.Presentation.Localization.AppLanguage;
+
 namespace FurinaChronicle.Presentation.History;
 
 public static class AchievementOptions
 {
     private static readonly (string Label, Func<AchievementRow, bool> Matches)[] Filters =
     [
-        ("全部状态", static _ => true),
-        ("已完成（含已领取）", static row => row.IsCompleted),
-        ("已完成（领取未标记）", static row => row.Record?.Status == AchievementStatus.Finished),
+        (Text("All statuses"), static _ => true),
+        (Text("Completed (including claimed)"), static row => row.IsCompleted),
+        (Text("Completed (reward not marked as claimed)"), static row => row.Record?.Status == AchievementStatus.Finished),
         (StatusLabel(AchievementStatus.RewardTaken), static row => row.IsRewardTaken),
         (StatusLabel(AchievementStatus.Unfinished), static row => row.Record?.Status == AchievementStatus.Unfinished),
         (StatusLabel(null), static row => !row.IsRecorded),
-        ("已记录", static row => row.IsRecorded),
-        ("隐藏成就", static row => row.IsHidden == true),
-        ("每日委托", static row => row.IsDailyQuest == true),
+        (Text("Recorded"), static row => row.IsRecorded),
+        (Text("Hidden achievements"), static row => row.IsHidden == true),
+        (Text("Daily commissions"), static row => row.IsDailyQuest == true),
         (DataOriginLabels.ManualAchievement, static row => row.Record?.Origin == DataOrigin.UserEntered),
     ];
 
@@ -34,11 +36,11 @@ public static class AchievementOptions
 
     internal static string StatusLabel(AchievementStatus? status) => status switch
     {
-        AchievementStatus.Invalid => "无效状态",
-        AchievementStatus.Unfinished => "未完成",
-        AchievementStatus.Finished => "已完成",
-        AchievementStatus.RewardTaken => "已领取",
-        _ => "未记录",
+        AchievementStatus.Invalid => Text("Invalid status"),
+        AchievementStatus.Unfinished => Text("Incomplete"),
+        AchievementStatus.Finished => Text("Completed"),
+        AchievementStatus.RewardTaken => Text("Claimed"),
+        _ => Text("Unrecorded"),
     };
 
     internal static Func<AchievementRow, bool> FilterAt(int index) =>

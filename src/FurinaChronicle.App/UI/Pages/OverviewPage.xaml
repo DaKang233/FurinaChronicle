@@ -8,12 +8,13 @@
     x:Class="FurinaChronicle.App.UI.Pages.OverviewPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:OverviewPageViewModel"
     x:Name="OverviewPageRoot"
     SafeAreaEdges="All"
-    Title="概览">
+    Title="{lang:Translate English='Overview'}">
 
     <Shell.TitleView>
         <controls:PassportAvatarButton
@@ -24,26 +25,26 @@
         <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <VerticalStackLayout Spacing="2">
-                    <Label FontAttributes="Bold" FontSize="26" Text="概览" />
+                    <Label FontAttributes="Bold" FontSize="26" Text="{lang:Translate English='Overview'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="本地档案、账号与记录的一次只读汇总；不重建 Chronicle，也不修改任何业务数据。" />
+                        Text="{lang:Translate English='Overview of your local archives, accounts, and records.'}" />
                 </VerticalStackLayout>
                 <Button
                     Grid.Column="1"
                     Command="{Binding ReloadCommand}"
                     IsEnabled="{Binding IsNotBusy}"
                     MinimumHeightRequest="44"
-                    Text="刷新"
+                    Text="{lang:Translate English='Refresh'}"
                     AutomationId="OverviewReload" />
             </Grid>
 
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                 <Border Padding="12">
                     <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="档案" />
+                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Archives'}" />
                         <Label
                             FontAttributes="Bold"
                             FontSize="22"
@@ -53,7 +54,7 @@
                 </Border>
                 <Border Grid.Column="1" Padding="12">
                     <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="账号副本" />
+                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Account copies'}" />
                         <Label
                             FontAttributes="Bold"
                             FontSize="22"
@@ -63,7 +64,7 @@
                 </Border>
                 <Border Grid.Column="2" Padding="12">
                     <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="抽卡记录" />
+                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Gacha records'}" />
                         <Label
                             FontAttributes="Bold"
                             FontSize="22"
@@ -115,23 +116,23 @@
                 StrokeThickness="0"
                 StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" Text="还没有本地档案" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='No local archives yet'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
-                        Text="可以前往“档案”页创建档案，或在抽卡页的“数据操作”中导入 UIGF / Furina 抽卡数据集。" />
+                        Text="{lang:Translate English='Create an archive from Archives or import a UIGF or Furina dataset from Gacha records → Data actions.'}" />
                     <HorizontalStackLayout Spacing="8">
                         <Button Clicked="OnOpenArchiveClicked" MinimumHeightRequest="44"
-                                Text="前往档案页" AutomationId="OverviewEmptyOpenArchive" />
+                                Text="{lang:Translate English='Open archives'}" AutomationId="OverviewEmptyOpenArchive" />
                         <Button Clicked="OnContinueGachaClicked" MinimumHeightRequest="44"
-                                Text="打开数据 · 抽卡" AutomationId="OverviewEmptyOpenGacha" />
+                                Text="{lang:Translate English='Open gacha records'}" AutomationId="OverviewEmptyOpenGacha" />
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="最近活动" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Recent activity'}" />
                     <Label
                         FontSize="12"
                         IsVisible="{Binding HasNoRecentActivities}"
@@ -159,12 +160,12 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="档案与记录" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Archives and records'}" />
                     <Label
                         FontSize="12"
                         IsVisible="{Binding IsEmpty}"
                         Opacity="0.72"
-                        Text="暂无档案。" />
+                        Text="{lang:Translate English='No archives yet.'}" />
                     <VerticalStackLayout
                         BindableLayout.ItemsSource="{Binding Archives}"
                         Spacing="8">
@@ -185,7 +186,7 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="领域覆盖" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Categories'}" />
                     <VerticalStackLayout
                         BindableLayout.ItemsSource="{Binding CoverageNotes}"
                         Spacing="4">
@@ -203,15 +204,15 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="前往" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Open'}" />
                     <Button Clicked="OnContinueGachaClicked" MinimumHeightRequest="44"
-                            Text="继续查看 · 抽卡记录" AutomationId="OverviewOpenGacha" />
+                            Text="{lang:Translate English='Open gacha records'}" AutomationId="OverviewOpenGacha" />
                     <Button Clicked="OnOpenChronicleClicked" MinimumHeightRequest="44"
-                            Text="游戏历程（Chronicle）" AutomationId="OverviewOpenChronicle" />
+                            Text="{lang:Translate English='Chronicle'}" AutomationId="OverviewOpenChronicle" />
                     <Button Clicked="OnOpenDataHubClicked" MinimumHeightRequest="44"
-                            Text="数据（抽卡 / 角色与武器 / 周期挑战 / 札记）" AutomationId="OverviewOpenData" />
+                            Text="{lang:Translate English='Data'}" AutomationId="OverviewOpenData" />
                     <Button Clicked="OnOpenArchiveClicked" MinimumHeightRequest="44"
-                            Text="档案（含操作历史、备份恢复、用户与设置）" AutomationId="OverviewOpenArchive" />
+                            Text="{lang:Translate English='Archives, backups, and settings'}" AutomationId="OverviewOpenArchive" />
                 </VerticalStackLayout>
             </Border>
 
@@ -223,16 +224,16 @@
                 StrokeThickness="0"
                 StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="开发与验收（隔离验证构建）" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Development and isolated validation'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="以下入口只用于 UI-0/UI-1 交互验证，不连接生产库或凭据。" />
+                        Text="{lang:Translate English='UI-0 and UI-1 previews use isolated test data.'}" />
                     <Button Clicked="OnOpenUi0PreviewClicked" MinimumHeightRequest="44"
-                            Text="打开 UI-0 交互验证页" AutomationId="OverviewOpenUi0" />
+                            Text="{lang:Translate English='Open UI-0 interaction preview'}" AutomationId="OverviewOpenUi0" />
                     <Button Clicked="OnOpenUi1PreviewClicked" MinimumHeightRequest="44"
-                            Text="打开 UI-1 抽卡只读预览" AutomationId="OverviewOpenUi1" />
+                            Text="{lang:Translate English='Open UI-1 read-only gacha preview'}" AutomationId="OverviewOpenUi1" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

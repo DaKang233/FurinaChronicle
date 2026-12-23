@@ -48,9 +48,9 @@ public sealed class IsolatedStartupGuardTests
 
             Assert.False(result.Succeeded);
             Assert.Equal(StartupFailureKind.DirectoryNotWritable, result.FailureKind);
-            Assert.Contains("隔离数据目录不可写", result.Status);
+            Assert.Contains("isolated data folder is not writable", result.Status);
             Assert.Contains(Variable, result.Detail);
-            Assert.Contains("指向文件", result.Detail);
+            Assert.Contains("points to a file", result.Detail);
             Assert.True(File.Exists(file));
             Assert.Empty(Directory.EnumerateDirectories(directory));
         }

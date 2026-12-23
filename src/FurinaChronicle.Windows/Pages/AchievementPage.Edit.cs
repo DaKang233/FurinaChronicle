@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Achievements;
 using Microsoft.UI.Xaml;
@@ -14,27 +15,27 @@ public sealed partial class AchievementPage
     private async void OnEdit(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: AchievementRow row }) return;
-        await TransferAsync("正在编辑成就…", "无法保存成就记录", token => EditAsync(row, token), editing: true);
+        await TransferAsync(AppLanguage.Text("Editing achievement…"), AppLanguage.Text("Could not save achievement record"), token => EditAsync(row, token), editing: true);
     }
 
     private async Task<string?> EditAsync(AchievementRow row, CancellationToken token)
     {
         var status = new ComboBox
         {
-            Header = "完成状态",
+            Header = AppLanguage.Text("Completion status"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemsSource = AchievementOptions.EditLabels,
             SelectedIndex = row.EditIndex
         };
         var current = new TextBox
         {
-            Header = row.Definition.Target is int goal ? $"当前进度（目标 {goal}）" : "当前进度",
+            Header = row.Definition.Target is int goal ? AppLanguage.Format($"Current progress (target {goal})") : AppLanguage.Text("Current progress"),
             Text = row.EditCurrent,
             MaxLength = 10
         };
         var time = new TextBox
         {
-            Header = "完成时间（UTC+8，可留空）",
+            Header = AppLanguage.Text("Completion time (UTC+8, optional)"),
             PlaceholderText = "yyyy-MM-dd HH:mm:ss",
             Text = row.EditTime,
             MaxLength = 19
@@ -43,8 +44,8 @@ public sealed partial class AchievementPage
         void UpdateHint()
         {
             time.IsEnabled = AchievementOptions.CanEditTime(status.SelectedIndex);
-            hint.Text = time.IsEnabled ? "留空表示完成时间未知。保存为手动记录，后续导入将默认保留。"
-                : "保存为未完成将清除完成时间。后续导入默认保留手动记录。";
+            hint.Text = time.IsEnabled ? AppLanguage.Text("Leave blank if the completion time is unknown. Later imports keep manual edits by default.")
+                : AppLanguage.Text("Marking this achievement as unfinished clears its completion time. Later imports keep manual edits by default.");
         }
         status.SelectionChanged += (_, _) => UpdateHint();
         UpdateHint();
@@ -53,7 +54,7 @@ public sealed partial class AchievementPage
         fields.Children.Add(new TextBlock { Text = state.EditTarget, TextWrapping = TextWrapping.Wrap });
         fields.Children.Add(new TextBlock
         {
-            Text = $"{row.Name}  ·  ID {row.Id}\n原记录  {row.StatusText}   {row.ProgressText}   {row.TimeText}   {row.SourceText}".TrimEnd(),
+            Text = AppLanguage.Format($"{row.Name} · ID {row.Id}\nPrevious record: {row.StatusText} · {row.ProgressText} {row.TimeText} {row.SourceText}").TrimEnd(),
             TextWrapping = TextWrapping.Wrap
         });
         fields.Children.Add(status);
@@ -65,10 +66,10 @@ public sealed partial class AchievementPage
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
-            Title = "编辑成就记录",
+            Title = AppLanguage.Text("Edit achievement record"),
             Content = fields,
-            PrimaryButtonText = "保存",
-            CloseButtonText = "取消",
+            PrimaryButtonText = AppLanguage.Text("Save"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.None
         };
         AutomationProperties.SetAutomationId(dialog, "AchievementEditor");
@@ -88,7 +89,7 @@ public sealed partial class AchievementPage
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary || plan is null || !plan.CanApply) return null;
         token.ThrowIfCancellationRequested();
-        StatusText.Text = "正在保存成就记录…";
+        StatusText.Text = AppLanguage.Text("Saving achievements…");
         return await state.ApplyAsync(plan);
     }
 }

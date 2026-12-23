@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Notifications;
@@ -84,7 +85,7 @@ public sealed partial class AchievementPage : UserControl
         active = request;
         ClearRecords();
         UpdateActions();
-        StatusText.Text = "正在读取本地成就…";
+        StatusText.Text = AppLanguage.Text("Loading local achievements…");
         try
         {
             await read(request.Token);
@@ -94,7 +95,7 @@ public sealed partial class AchievementPage : UserControl
         catch (Exception)
         {
             if (!request.IsCancellationRequested)
-                ReportProblem("成就读取失败", "暂时无法读取本地记录，请重新载入。");
+                ReportProblem(AppLanguage.Text("Could not load achievements"), AppLanguage.Text("Could not read local records. Try reloading."));
         }
         finally
         {
@@ -159,7 +160,7 @@ public sealed partial class AchievementPage : UserControl
         if (rendering || !ready || GroupList.SelectedItem is not AchievementGroup group || StatusPicker.SelectedIndex < 0)
             return;
         state.Filter(group.Id, SearchBox.Text, StatusPicker.SelectedIndex);
-        ResultCount.Text = $"{state.Rows.Count:N0} 项";
+        ResultCount.Text = AppLanguage.Format($"{state.Rows.Count:N0} results");
         RecordList.ItemsSource = state.Rows;
         NoMatches.Visibility = state.Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }

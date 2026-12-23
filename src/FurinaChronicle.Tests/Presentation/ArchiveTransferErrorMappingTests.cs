@@ -38,7 +38,7 @@ public sealed class ArchiveTransferErrorMappingTests
 
             Assert.False(result.Succeeded);
             Assert.Contains(expectedFragment, result.Message);
-            Assert.Contains("未写入任何数据", result.Message);
+            Assert.Contains("No data was written", result.Message);
             Assert.False(state.Snapshot.HasPackage);
             Assert.NotNull(state.Snapshot.Error);
         }
@@ -53,25 +53,25 @@ public sealed class ArchiveTransferErrorMappingTests
         {
             new ArchivePackageException(
                 ArchivePackageErrorCode.InvalidPackage, "not a package"),
-            "不是有效的完整逻辑档案"
+            "not a valid complete archive backup"
         },
         {
             new ArchivePackageException(
                 ArchivePackageErrorCode.HashMismatch, "hash mismatch"),
-            "哈希"
+            "hash"
         },
         {
             new ArchivePackageException(
                 ArchivePackageErrorCode.UnsupportedVersion, "unsupported version"),
-            "版本"
+            "version"
         },
         {
             new ArchivePackageException(
                 ArchivePackageErrorCode.LengthMismatch, "length mismatch"),
-            "长度"
+            "length"
         },
-        { new InvalidDataException("bad zip"), "不是有效的完整逻辑档案" },
-        { new EndOfStreamException("truncated"), "截断" }
+        { new InvalidDataException("bad zip"), "not a valid complete archive backup" },
+        { new EndOfStreamException("truncated"), "truncated" }
     };
 
     private sealed class ThrowingStageSource(Exception exception) : IArchiveTransferSource

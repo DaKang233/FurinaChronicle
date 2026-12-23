@@ -5,6 +5,7 @@ using FurinaChronicle.App.UI.Pages;
 using FurinaChronicle.App.Ai;
 using FurinaChronicle.App.UI.Controls;
 using FurinaChronicle.App.ViewModels;
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.App;
 
@@ -91,7 +92,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(SettingsPageRoute, typeof(SettingsPage));
         Routing.RegisterRoute(Ui0PreviewRoute, typeof(HomePage));
         Routing.RegisterRoute(Ui1PreviewRoute, typeof(Ui1GachaPage));
-        Items.Add(CreateContent("正在启动", StartupRoute, startupPage));
+        Items.Add(CreateContent(AppLanguage.Text("Starting…"), StartupRoute, startupPage));
     }
 
     public async Task ShowMainPageAsync()
@@ -182,7 +183,7 @@ public partial class AppShell : Shell
             FlyoutBehavior = FlyoutBehavior.Disabled;
             var tabs = new TabBar { Route = "main" };
             tabs.Items.Add(CreateContent(
-                "8B.7 验收",
+                AppLanguage.Text("8B.7 validation"),
                 "phase8b7-validation",
                 phase8BValidationPage));
             Items.Add(tabs);
@@ -191,7 +192,7 @@ public partial class AppShell : Shell
 
         FlyoutBehavior = FlyoutBehavior.Locked;
         Items.Add(CreateFlyoutItem(
-            "8B.7 隔离验收",
+            AppLanguage.Text("8B.7 isolated validation"),
             "phase8b7-validation",
             phase8BValidationPage));
         return;
@@ -202,11 +203,11 @@ public partial class AppShell : Shell
             // History, user/login and settings are reachable from the archive page.
             FlyoutBehavior = FlyoutBehavior.Disabled;
             var tabs = new TabBar { Route = "main" };
-            tabs.Items.Add(CreateContent("概览", OverviewRoute, overviewPage));
-            tabs.Items.Add(CreateContent("游戏历程", "chronicle", chroniclePage));
-            tabs.Items.Add(CreateContent("AI 聊天", "ai", aiPage));
-            tabs.Items.Add(CreateContent("数据", "data", dataHubPage));
-            tabs.Items.Add(CreateContent("档案", "archive", archivePage));
+            tabs.Items.Add(CreateContent(AppLanguage.Text("Overview"), OverviewRoute, overviewPage));
+            tabs.Items.Add(CreateContent(AppLanguage.Text("Chronicle"), "chronicle", chroniclePage));
+            tabs.Items.Add(CreateContent(AppLanguage.Text("AI Chat"), "ai", aiPage));
+            tabs.Items.Add(CreateContent(AppLanguage.Text("Data"), "data", dataHubPage));
+            tabs.Items.Add(CreateContent(AppLanguage.Text("Archives"), "archive", archivePage));
             Items.Add(tabs);
             return;
         }
@@ -214,18 +215,18 @@ public partial class AppShell : Shell
         FlyoutBehavior = FlyoutBehavior.Locked;
         passportFlyoutHeader = new PassportFlyoutHeader(userPageViewModel);
         FlyoutHeader = passportFlyoutHeader;
-        Items.Add(CreateFlyoutItem("主页", "home", homePage));
-        Items.Add(CreateFlyoutItem("游戏历程", "chronicle", chroniclePage));
-        Items.Add(CreateFlyoutItem("AI 聊天", "ai", aiPage));
-        Items.Add(CreateFlyoutItem("抽卡记录", "gacha", gachaPage));
-        Items.Add(CreateFlyoutItem("档案修改历史", "archive-history", archiveHistoryPage));
-        Items.Add(CreateFlyoutItem("档案与账号管理", "archive", archivePage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Home"), "home", homePage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Chronicle"), "chronicle", chroniclePage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("AI Chat"), "ai", aiPage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Gacha records"), "gacha", gachaPage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Archive change history"), "archive-history", archiveHistoryPage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Archives and accounts"), "archive", archivePage));
         Items.Add(CreateFlyoutItem(
-            "备份与恢复",
+            AppLanguage.Text("Backup and restore"),
             "backup-restore",
             archiveTransferPage));
-        Items.Add(CreateFlyoutItem("用户", "user", userPage));
-        Items.Add(CreateFlyoutItem("设置", "settings", settingsPage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Accounts"), "user", userPage));
+        Items.Add(CreateFlyoutItem(AppLanguage.Text("Settings"), "settings", settingsPage));
 #endif
     }
 

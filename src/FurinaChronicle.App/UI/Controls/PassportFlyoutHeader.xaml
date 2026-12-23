@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.App.UI.Controls.PassportFlyoutHeader"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:UserPageViewModel">
     <Grid Padding="18,22,18,12" RowDefinitions="Auto,Auto" RowSpacing="10">
@@ -19,8 +20,8 @@
                 </Grid>
             </Border>
             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                <Label FontAttributes="Bold" LineBreakMode="TailTruncation" Text="{Binding SelectedAccount.DisplayName, FallbackValue=未登录}" />
-                <Label FontSize="11" Text="点击管理通行证账号" />
+                <Label FontAttributes="Bold" LineBreakMode="TailTruncation" Text="{Binding SelectedAccount.DisplayName, FallbackValue={lang:Translate English='Signed out'}}" />
+                <Label FontSize="11" Text="{lang:Translate English='Manage HoYoverse accounts'}" />
             </VerticalStackLayout>
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer Tapped="OnTapped" />
@@ -31,6 +32,6 @@
             Grid.Row="1"
             Clicked="OnSidebarToggleClicked"
             FontSize="12"
-            Text="收起侧边栏" />
+            Text="{lang:Translate English='Collapse sidebar'}" />
     </Grid>
 </ContentView>

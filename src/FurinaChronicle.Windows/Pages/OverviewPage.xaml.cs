@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Presentation.Diagnostics;
@@ -39,8 +40,8 @@ public sealed partial class OverviewPage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.System,
                 "overview-load",
-                "概览读取失败",
-                "概览暂未载入；可重试。",
+                AppLanguage.Text("Could not load the overview"),
+                AppLanguage.Text("The overview could not be loaded. Try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -71,7 +72,7 @@ public sealed partial class OverviewPage : UserControl
         diagnostics.Report(new DiagnosticEvent(
             NotificationCategory.System,
             "overview-load",
-            "概览读取失败",
+            AppLanguage.Text("Could not load the overview"),
             error,
             DiagnosticSeverity.Error));
     }

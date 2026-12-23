@@ -9,6 +9,7 @@
     x:Name="DetailRoot"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaHistoryDisplayItem">
@@ -99,7 +100,7 @@
                 IsVisible="{Binding IsIconMode, Source={x:Reference DetailRoot}}"
                 Spacing="12">
                 <VerticalStackLayout IsVisible="{Binding HasFiveStarItems}" Spacing="6">
-                    <Label FontAttributes="Bold" FontSize="15" Text="五星物品" />
+                    <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Five-star items'}" />
                     <FlexLayout
                         AlignItems="Start"
                         BindableLayout.ItemTemplate="{StaticResource ObtainedItemTemplate}"
@@ -109,7 +110,7 @@
                         Wrap="Wrap" />
                 </VerticalStackLayout>
                 <VerticalStackLayout IsVisible="{Binding HasFourStarItems}" Spacing="6">
-                    <Label FontAttributes="Bold" FontSize="15" Text="四星物品" />
+                    <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Four-star items'}" />
                     <FlexLayout
                         AlignItems="Start"
                         BindableLayout.ItemTemplate="{StaticResource ObtainedItemTemplate}"
@@ -119,7 +120,7 @@
                         Wrap="Wrap" />
                 </VerticalStackLayout>
                 <VerticalStackLayout IsVisible="{Binding HasThreeStarItems}" Spacing="6">
-                    <Label FontAttributes="Bold" FontSize="15" Text="三星物品" />
+                    <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Three-star items'}" />
                     <FlexLayout
                         AlignItems="Start"
                         BindableLayout.ItemTemplate="{StaticResource ObtainedItemTemplate}"

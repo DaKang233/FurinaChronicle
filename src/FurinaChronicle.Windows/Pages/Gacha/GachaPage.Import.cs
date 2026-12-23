@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Presentation.Notifications;
@@ -39,13 +40,13 @@ public sealed partial class GachaPage
         ImportModeButton.Content = importMode.Label;
         AutomationProperties.SetName(
             ImportModeButton,
-            $"导入模式（当前：{importMode.Label}）；点击切换");
+            AppLanguage.Format($"Import mode: {importMode.Label}. Select to change it."));
         AutomationProperties.SetHelpText(ImportModeButton, importMode.Description);
         ImportModeDescription.Text = importMode.IsFull
-            ? $"导入模式：{importMode.Label} · {importMode.Description}"
-            : $"导入模式：{importMode.Label} · {importMode.Description} " +
-                "切换为全量导入时只覆盖来源明确包含的同记录并保留修订；" +
-                "两种模式都不会删除来源缺失的本地记录。";
+            ? AppLanguage.Format($"Import mode: {importMode.Label} · {importMode.Description}")
+            : AppLanguage.Format($"Import mode: {importMode.Label} · {importMode.Description} ") +
+                AppLanguage.Text("Full import updates matching records present in the source and retains revisions. ") +
+                AppLanguage.Text("Both modes keep local records absent from the source.");
     }
 
     private void UpdateCommandAvailability()
@@ -107,7 +108,7 @@ public sealed partial class GachaPage
                 ArchiveId: Guid archiveId
             } snapshot)
         {
-            ShowInlineValidation("请先选择档案并等待当前读取结束，再导入抽卡文件。");
+            ShowInlineValidation(AppLanguage.Text("Select an archive and wait for the current load to finish before importing."));
             return;
         }
 
@@ -129,7 +130,7 @@ public sealed partial class GachaPage
                 mode,
                 cancellation.Token,
                 NotificationTaskKeys.GachaImportUigf,
-                "导入抽卡文件");
+                AppLanguage.Text("Import gacha file"));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -141,8 +142,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaImportUigf,
                 "gacha.import.uigf",
-                "导入失败",
-                "导入未完成；未确认任何记录被修改，请重新载入后再试。",
+                AppLanguage.Text("Import failed"),
+                AppLanguage.Text("The import did not complete. Reload to verify what was saved before retrying."),
                 exception);
         }
         finally
@@ -171,7 +172,7 @@ public sealed partial class GachaPage
         UpdateCommandAvailability();
         try
         {
-            PublishProgress(taskKey, operationTitle, "正在读取并校验导入文件…");
+            PublishProgress(taskKey, operationTitle, AppLanguage.Text("Reading and validating the import file…"));
             GachaImportSourceReadResult read = await importCoordinator.ReadSourceAsync(
                 source, cancellationToken);
             if (!entered)
@@ -184,16 +185,16 @@ public sealed partial class GachaPage
                 ReportFailure(
                     taskKey,
                     taskKey,
-                    "导入失败",
-                    read.FailureMessage ?? "无法读取所选文件，未写入任何数据。");
+                    AppLanguage.Text("Import failed"),
+                    read.FailureMessage ?? AppLanguage.Text("The selected file could not be read. No changes were saved."));
                 return;
             }
 
             if (expectedSourceUid is not null &&
                 !GachaTeyvatHelperImportCoordinator.MatchesDownloadedRole(read.Summary, expectedSourceUid))
             {
-                ReportFailure(taskKey, taskKey, "来源角色不匹配",
-                    "第三方返回的 UIGF 账号与请求的角色不一致；未写入任何数据。");
+                ReportFailure(taskKey, taskKey, AppLanguage.Text("Source role mismatch"),
+                    AppLanguage.Text("The UIGF account in the returned file differs from the requested role. No changes were saved."));
                 return;
             }
             GachaImportPlan? plan = null;
@@ -212,7 +213,7 @@ public sealed partial class GachaPage
                     return;
                 }
 
-                PublishProgress(taskKey, operationTitle, "正在生成导入预览…");
+                PublishProgress(taskKey, operationTitle, AppLanguage.Text("Building an import preview…"));
                 GachaImportPlanResult planned = await importCoordinator.PlanAsync(
                     read.Summary, target, mode, cancellationToken);
                 if (!planned.Succeeded || planned.Plan is null)
@@ -220,8 +221,8 @@ public sealed partial class GachaPage
                     ReportFailure(
                         taskKey,
                         taskKey,
-                        "导入预览失败",
-                        planned.FailureMessage ?? "无法生成导入预览，未写入任何数据。");
+                        AppLanguage.Text("Could not preview import"),
+                        planned.FailureMessage ?? AppLanguage.Text("The import preview could not be created. No changes were saved."));
                     return;
                 }
 
@@ -231,8 +232,8 @@ public sealed partial class GachaPage
                     ReportFailure(
                         taskKey,
                         taskKey,
-                        "导入被阻止",
-                        plan.BlockMessage ?? "导入目标与文件不匹配，未写入任何数据。");
+                        AppLanguage.Text("Import was blocked"),
+                        plan.BlockMessage ?? AppLanguage.Text("The target does not match the file. No changes were saved."));
                     return;
                 }
 
@@ -244,12 +245,12 @@ public sealed partial class GachaPage
                     return;
                 }
 
-                // "更改目标" invalidates the preview: the loop re-plans from the same file
+                // Changing the target invalidates the preview, so the loop re-plans from the same file
                 // summary before any confirmation can be shown again.
                 target = null;
             }
 
-            PublishProgress(taskKey, operationTitle, "正在保存导入结果…");
+            PublishProgress(taskKey, operationTitle, AppLanguage.Text("Saving imported records…"));
             // The atomic commit is not cancelled by page navigation. Closing the window waits
             // for this task instead of interrupting an in-flight transaction.
             GachaImportExecution execution = await importCoordinator.ExecuteAsync(
@@ -259,18 +260,18 @@ public sealed partial class GachaPage
                 ReportFailure(
                     taskKey,
                     taskKey,
-                    "导入失败",
+                    AppLanguage.Text("Import failed"),
                     execution.Message);
                 return;
             }
 
             string message = execution.Result is { } result
-                ? $"已导入 {result.ImportedCount} 条记录。新增 {result.ImportedCount} 条、" +
-                    $"更新 {result.UpdatedCount} 条、" +
-                    $"跳过 {result.DuplicateCount + result.IgnoredCount} 条、" +
-                    $"冲突/无效 {result.InvalidCount} 条。"
+                ? AppLanguage.Format($"Imported {result.ImportedCount} records. Added {result.ImportedCount}, ") +
+                    AppLanguage.Format($"updated {result.UpdatedCount}, ") +
+                    AppLanguage.Format($"skipped {result.DuplicateCount + result.IgnoredCount}, ") +
+                    AppLanguage.Format($"conflicting or invalid: {result.InvalidCount}.")
                 : execution.Message;
-            await PublishCommittedResultAsync(taskKey, "导入完成", message,
+            await PublishCommittedResultAsync(taskKey, AppLanguage.Text("Import complete"), message,
                 automatic ? archiveId : null, automatic ? plan.Target.GameAccountId : null,
                 automatic ? expectedSourceUid : null);
         }
@@ -283,8 +284,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 taskKey,
                 taskKey,
-                "导入失败",
-                "导入未完成；未确认任何记录被修改，请重新载入后再试。",
+                AppLanguage.Text("Import failed"),
+                AppLanguage.Text("The import did not complete. Reload to verify what was saved before retrying."),
                 exception);
         }
         finally
@@ -315,7 +316,7 @@ public sealed partial class GachaPage
         Guid archiveId)
     {
         string archiveLabel = snapshot.Archives.FirstOrDefault(archive => archive.Id == archiveId)?.Label
-            ?? "当前档案";
+            ?? AppLanguage.Text("Current archive");
         GachaScopeOption? account = snapshot.AccountId is Guid accountId
             ? snapshot.Accounts.FirstOrDefault(item => item.Id == accountId)
             : null;
@@ -325,24 +326,24 @@ public sealed partial class GachaPage
             IsEnabled = account is not null,
             IsChecked = account is not null,
             Content = account is null
-                ? "当前所选账号（当前未选择账号）"
-                : $"当前所选账号：{account.Label}"
+                ? AppLanguage.Text("Selected account (none selected)")
+                : AppLanguage.Format($"Selected account: {account.Label}")
         };
         AutomationProperties.SetAutomationId(current, "GachaImportTargetCurrent");
         var all = new RadioButton
         {
             GroupName = "GachaImportTarget",
             IsChecked = account is null,
-            Content = $"当前档案全部账号（{snapshot.Accounts.Count} 个）：{archiveLabel}"
+            Content = AppLanguage.Format($"All accounts in {archiveLabel} ({snapshot.Accounts.Count})")
         };
         AutomationProperties.SetAutomationId(all, "GachaImportTargetArchive");
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "选择导入目标",
-            PrimaryButtonText = "使用此目标并生成预览",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Select import target"),
+            PrimaryButtonText = AppLanguage.Text("Use this target and create preview"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -351,19 +352,19 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "目标在流程开始时固定；确认页会再次展示。当前档案和账号副本的稳定 ID " +
-                            "将随本次导入提交。",
+                        Text = AppLanguage.Text("The confirmation shows your selected target. Stable identifiers for the archive and account copies ") +
+                            AppLanguage.Text("are committed with this import."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     new TextBlock
                     {
-                        Text = "当前所选账号：只导入与该账号 UID／区服一致的记录，文件中的其他 UID 会被忽略。",
+                        Text = AppLanguage.Text("Selected account: Import records matching its UID and server. Other UIDs in the file are ignored."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     current,
                     new TextBlock
                     {
-                        Text = "当前档案全部账号：按 UID 在当前档案内匹配账号副本，缺失时新建副本；不会写入其他档案。",
+                        Text = AppLanguage.Text("All archive accounts: Match copies by UID within this archive and create missing copies. Other archives are unaffected."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     all
@@ -387,10 +388,10 @@ public sealed partial class GachaPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "导入预览与确认",
-            PrimaryButtonText = "开始导入",
-            SecondaryButtonText = allowTargetChange ? "更改目标" : "",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Preview and confirm import"),
+            PrimaryButtonText = AppLanguage.Text("Start import"),
+            SecondaryButtonText = allowTargetChange ? AppLanguage.Text("Change target") : "",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer
             {

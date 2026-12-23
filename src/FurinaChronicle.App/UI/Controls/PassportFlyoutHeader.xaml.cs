@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 
 namespace FurinaChronicle.App.UI.Controls;
@@ -32,7 +33,7 @@ public partial class PassportFlyoutHeader : ContentView
     public void SetSidebarCollapsed(bool isCollapsed)
     {
         SidebarToggleButton.Text = isCollapsed
-            ? "固定侧边栏"
-            : "收起侧边栏";
+            ? AppLanguage.Text("Pin sidebar")
+            : AppLanguage.Text("Collapse sidebar");
     }
 }

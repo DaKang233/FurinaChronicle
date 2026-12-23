@@ -4,6 +4,8 @@
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 /// <summary>Device-local page preferences. Calls are queued from the page dispatcher, never facts.</summary>
@@ -18,7 +20,7 @@ public sealed class GachaSelectionPreferences(IArchiveSelectionStore store)
         await pending.WaitAsync(token).ConfigureAwait(false);
         try { return await store.LoadCurrentArchiveIdAsync(token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { Warning = "无法恢复上次选择；本地数据未改变"; return null; }
+        catch (Exception) { Warning = AppLanguage.Text("Couldn't restore the previous selection."); return null; }
     }
 
     public async Task<Guid?> LoadAccountAsync(Guid archive, CancellationToken token)
@@ -30,7 +32,7 @@ public sealed class GachaSelectionPreferences(IArchiveSelectionStore store)
             return saved?.PlayerArchiveId == archive ? saved.GameAccountId : null;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { Warning = "无法恢复上次选择；本地数据未改变"; return null; }
+        catch (Exception) { Warning = AppLanguage.Text("Couldn't restore the previous selection."); return null; }
     }
 
     public Task RememberAsync(Guid archive, Guid? account)
@@ -59,7 +61,7 @@ public sealed class GachaSelectionPreferences(IArchiveSelectionStore store)
         catch (Exception)
         {
             // Do not leak filesystem exceptions/paths or fail a successful business operation.
-            Warning = "无法保存上次选择；下次启动可能需要重新选择，已有数据未改变";
+            Warning = AppLanguage.Text("Couldn't save the selection. You may need to select it again the next time you open the app.");
         }
     }
 }

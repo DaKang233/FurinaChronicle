@@ -12,6 +12,7 @@ using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Presentation.Management;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.TravelersDiary;
@@ -67,7 +68,8 @@ internal static class PresentationServiceCollectionExtensions
             Path.Combine(
                 FileSystem.Current.AppDataDirectory,
                 "Metadata",
-                "SnapMetadata")));
+                "SnapMetadata"),
+            language: AppLanguage.Culture.Name));
         services.AddSingleton(serviceProvider => new SnapMetadataClient(
             serviceProvider.GetRequiredService<SnapMetadataOptions>()));
         // Avoid retrying a failed catalog download for each member of a saved team.

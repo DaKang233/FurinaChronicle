@@ -6,12 +6,13 @@
 <ContentView
     x:Class="FurinaChronicle.App.UI.Pages.DiaryCalendarView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization">
     <VerticalStackLayout Spacing="6">
         <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="4">
             <Image x:Name="Icon" />
             <Label x:Name="Total" Grid.Column="1" FontAttributes="Bold" FontSize="18" VerticalTextAlignment="Center" />
-            <Picker x:Name="DatePicker" Grid.Column="2" Title="按日期查看" FontSize="13"
+            <Picker x:Name="DatePicker" Grid.Column="2" Title="{lang:Translate English='By date'}" FontSize="13"
                     WidthRequest="105" SelectedIndexChanged="OnDateChanged" />
         </Grid>
         <Label x:Name="Summary" FontSize="13" />
@@ -37,12 +38,12 @@
                 </Style>
             </HorizontalStackLayout.Resources>
             <BoxView x:Name="Unknown" WidthRequest="13" HeightRequest="13" CornerRadius="2" VerticalOptions="Center" />
-            <Label Text="未覆盖" Margin="0,0,8,0" />
+            <Label Text="{lang:Translate English='No data'}" Margin="0,0,8,0" />
             <BoxView x:Name="Zero" WidthRequest="13" HeightRequest="13" CornerRadius="2" VerticalOptions="Center" />
-            <Label Text="零收入" Margin="0,0,8,0" />
-            <Label Text="少" />
+            <Label Text="{lang:Translate English='No income'}" Margin="0,0,8,0" />
+            <Label Text="{lang:Translate English='Low'}" />
             <HorizontalStackLayout x:Name="ColorScale" Spacing="3" VerticalOptions="Center" />
-            <Label Text="多" />
+            <Label Text="{lang:Translate English='High'}" />
         </HorizontalStackLayout>
     </VerticalStackLayout>
 </ContentView>

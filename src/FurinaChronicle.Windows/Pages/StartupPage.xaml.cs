@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -15,11 +16,11 @@ public sealed partial class StartupPage : UserControl
         InitializeComponent();
 #if DEBUG
         StartupIntro.Text = isIsolated
-            ? "正在打开隔离合成数据库；本宿主不会发现生产库或凭据。"
-            : "正在检查 Windows 业务数据库与接管状态。";
+            ? AppLanguage.Text("Opening the isolated test database.")
+            : AppLanguage.Text("Checking the Windows archive database and migration state.");
 #else
         _ = isIsolated;
-        StartupIntro.Text = "正在准备本地数据。";
+        StartupIntro.Text = AppLanguage.Text("Preparing local data.");
         VersionText.Visibility = Visibility.Collapsed;
 #endif
     }
@@ -48,8 +49,8 @@ public sealed partial class StartupPage : UserControl
         AutomationProperties.SetName(
             StatusText,
             snapshot.HasFailed
-                ? $"启动失败：{snapshot.FailureKindLabel}"
-                : snapshot.IsBusy ? "正在初始化" : "启动状态");
+                ? AppLanguage.Format($"Startup failed: {snapshot.FailureKindLabel}")
+                : snapshot.IsBusy ? AppLanguage.Text("Initializing") : AppLanguage.Text("Startup status"));
     }
 
     public void SetVersion(string versionText)

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Presentation.Chronicle;
 
@@ -35,7 +36,7 @@ public partial class ChroniclePage : ContentPage
         AdvancedFilters.IsVisible = !AdvancedFilters.IsVisible;
         if (sender is Button button)
         {
-            button.Text = AdvancedFilters.IsVisible ? "收起筛选" : "筛选";
+            button.Text = AdvancedFilters.IsVisible ? AppLanguage.Text("Hide filters") : AppLanguage.Text("Filters");
         }
     }
 
@@ -53,7 +54,7 @@ public partial class ChroniclePage : ContentPage
         if (sender is CollectionView list && e.CurrentSelection.FirstOrDefault() is ChronicleEntryDisplay entry)
         {
             list.SelectedItem = null;
-            await DisplayAlertAsync(entry.Title, entry.DetailsText, "关闭");
+            await DisplayAlertAsync(entry.Title, entry.DetailsText, AppLanguage.Text("Close"));
         }
     }
 }

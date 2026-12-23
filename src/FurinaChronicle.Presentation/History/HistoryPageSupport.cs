@@ -11,6 +11,8 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Abstractions;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 /// <summary>Selection option shown by a WinUI ComboBox without leaking domain types.</summary>
@@ -51,54 +53,54 @@ public static class HistoryLabels
     public static string Completeness(DataCompleteness completeness, string scope) =>
         completeness switch
         {
-            DataCompleteness.Complete => $"完整（按{scope}）",
-            DataCompleteness.Partial => $"部分（按{scope}）",
-            _ => $"覆盖未知（按{scope}）",
+            DataCompleteness.Complete => AppLanguage.Format($"Complete ({scope})"),
+            DataCompleteness.Partial => AppLanguage.Format($"Partial ({scope})"),
+            _ => AppLanguage.Format($"Coverage unknown ({scope})"),
         };
 
     public static string Kind(InventoryItemKind kind) => kind switch
     {
-        InventoryItemKind.Character => "角色",
-        InventoryItemKind.Weapon => "武器",
-        _ => "未知类别",
+        InventoryItemKind.Character => AppLanguage.Text("Character"),
+        InventoryItemKind.Weapon => AppLanguage.Text("Weapon"),
+        _ => AppLanguage.Text("Unknown category"),
     };
 
     public static string Mode(ChallengeMode mode) => mode switch
     {
-        ChallengeMode.ImaginariumTheater => "幻想真境剧诗",
-        ChallengeMode.StygianOnslaught => "幽境危战",
-        _ => "深境螺旋",
+        ChallengeMode.ImaginariumTheater => AppLanguage.Text("Imaginarium Theater"),
+        ChallengeMode.StygianOnslaught => AppLanguage.Text("Stygian Onslaught"),
+        _ => AppLanguage.Text("Spiral Abyss"),
     };
 
     public static string ServerRegion(GameServerRegion region) => region switch
     {
-        GameServerRegion.ChinaOfficial => "天空岛（官服）",
-        GameServerRegion.ChinaBilibili => "世界树（B服）",
-        GameServerRegion.America => "美服",
-        GameServerRegion.Europe => "欧服",
-        GameServerRegion.Asia => "亚服",
-        GameServerRegion.TaiwanHongKongMacao => "港澳台服",
-        _ => "未知区服",
+        GameServerRegion.ChinaOfficial => AppLanguage.Text("Celestia (Mainland China)"),
+        GameServerRegion.ChinaBilibili => AppLanguage.Text("Irminsul (Bilibili)"),
+        GameServerRegion.America => AppLanguage.Text("America"),
+        GameServerRegion.Europe => AppLanguage.Text("Europe"),
+        GameServerRegion.Asia => AppLanguage.Text("Asia"),
+        GameServerRegion.TaiwanHongKongMacao => AppLanguage.Text("TW, HK, MO"),
+        _ => AppLanguage.Text("Unknown server"),
     };
 
     public static string AccountLabel(GameAccount account) =>
-        $"UID {account.Uid} · 原神 · {ServerRegion(account.ServerRegion)}";
+        AppLanguage.Format($"UID {account.Uid} · Genshin Impact · {ServerRegion(account.ServerRegion)}");
 
     public static string ArchiveChoice(PlayerArchive archive) => archive.Name;
 
     public static string Timestamp(DateTimeOffset? value) => value is { } time
         ? time.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)
-        : "未知";
+        : AppLanguage.Text("Unknown");
 
     public static string ObservedText(RecordProvenance provenance) =>
         provenance.Timestamps.ObservedAt is { } observed
-            ? $"观察于 {Timestamp(observed)}"
-            : "观察时间未知";
+            ? AppLanguage.Format($"Observed {Timestamp(observed)}")
+            : AppLanguage.Text("Observation time unknown");
 
     public static string FetchedText(RecordProvenance provenance) =>
         provenance.Timestamps.FetchedAt is { } fetched
-            ? $"采集于 {Timestamp(fetched)}"
-            : "采集时间未知";
+            ? AppLanguage.Format($"Collected {Timestamp(fetched)}")
+            : AppLanguage.Text("Collection time unknown");
 }
 
 /// <summary>
@@ -194,7 +196,7 @@ public sealed record ChallengeObservationView
 
     public IReadOnlyList<ChallengeDetailSection> DetailSections { get; init; } = [];
 
-    public string CollectionTimeText { get; init; } = "采集时间未知";
+    public string CollectionTimeText { get; init; } = AppLanguage.Text("Collection time unknown");
     public string PeriodText { get; init; } = string.Empty;
     public int? TheaterHeraldry { get; init; }
 
@@ -228,6 +230,7 @@ public sealed record ChallengeDetailSection(
     public int? Award { get; init; }
     public bool IsTarot { get; init; }
     public string? Run { get; init; }
+    public StygianRunKind? StygianRun { get; init; }
     public string? Heading { get; init; }
     public string? TimeText { get; init; }
     public string? BlessingText { get; init; }
@@ -325,9 +328,8 @@ public static class HistoryObservationViewBuilder
         int unknownProgression = observation.Entries.Count(
             entry => entry.Progression is null);
         string missingFields = unknownLevel == 0 && unknownProgression == 0
-            ? "缺失字段：无（该次观察覆盖字段可见）。"
-            : $"缺失字段：{unknownLevel} 条缺少等级、{unknownProgression} 条缺少命座/精炼；" +
-              "界面保持未知，不推断。";
+            ? AppLanguage.Text("All fields covered by this snapshot are available.")
+            : AppLanguage.Format($"Missing fields: {unknownLevel} without levels, {unknownProgression} without constellation or refinement.");
         return new CharacterWeaponObservationView
         {
             ObservationId = observation.ObservationId.Value,
@@ -336,12 +338,12 @@ public static class HistoryObservationViewBuilder
             Evidence = card.Evidence,
             Detail = card.Detail,
             KindLabel = HistoryLabels.Kind(observation.Kind),
-            SourceText = $"来源：{HistoryLabels.Origin(observation.Provenance.Origin)}",
-            OccurredText = "游戏内发生时间：不适用（角色/武器状态观察）",
+            SourceText = AppLanguage.Format($"Source: {HistoryLabels.Origin(observation.Provenance.Origin)}"),
+            OccurredText = AppLanguage.Text("In-game event time is not applicable to character and weapon snapshots."),
             ObservedText = HistoryLabels.ObservedText(observation.Provenance),
             FetchedText = HistoryLabels.FetchedText(observation.Provenance),
-            CompletenessText = $"完整度：{HistoryLabels.Completeness(observation.CollectionCompleteness, "该次观察范围")}",
-            EvidenceLabel = $"证据：{card.Evidence}",
+            CompletenessText = AppLanguage.Format($"Coverage: {HistoryLabels.Completeness(observation.CollectionCompleteness, AppLanguage.Text("this observation"))}"),
+            EvidenceLabel = AppLanguage.Format($"Evidence: {card.Evidence}"),
             AccountLabel = accountLabel,
             MissingFieldsNote = missingFields,
         };
@@ -362,7 +364,7 @@ public static class HistoryObservationViewBuilder
         if (schedule is not null && (schedule.Mode != observation.Mode || schedule.ScheduleId != observation.SeasonId)) schedule = null;
         ChallengeObservationCard card = ChallengeObservationCard.FromObservation(
             observation,
-            schedule?.Name);
+            schedule?.Name, metadata);
         OccurrenceTime? occurred = Occurrence(observation);
         var time = ChronicleTimeDisplay.From(
             new ChronicleTime(
@@ -391,48 +393,47 @@ public static class HistoryObservationViewBuilder
             Detail = card.Detail,
             TheaterHeraldry = observation.TheaterStatistics?.Heraldry,
             CollectionTimeText = observation.Provenance.Timestamps.ObservedAt is { } collected
-                ? "采集 " + collected.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                ? AppLanguage.Text("Collected ") + collected.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
                 : observation.Provenance.Timestamps.FetchedAt is { } fetched
-                    ? "抓取 " + fetched.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                    ? AppLanguage.Text("Fetched ") + fetched.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
                     : observation.Provenance.Timestamps.ImportedAt is { } imported
-                        ? "导入 " + imported.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "采集时间未知",
-            PeriodText = $"{(observation.PeriodStart is { } start ? start.ToString("yyyy-MM-dd HH:mm zzz") : "起始未知")} ～ " +
-                (observation.PeriodEnd is { } end ? end.ToString("yyyy-MM-dd HH:mm zzz") : "结束未知"),
+                        ? AppLanguage.Text("Imported ") + imported.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : AppLanguage.Text("Collection time unknown"),
+            PeriodText = AppLanguage.Format($"{(observation.PeriodStart is { } start ? start.ToString("yyyy-MM-dd HH:mm zzz") : AppLanguage.Text("Unknown start"))} – {(observation.PeriodEnd is { } end ? end.ToString("yyyy-MM-dd HH:mm zzz") : AppLanguage.Text("Unknown end"))}"),
             ModeLabel = HistoryLabels.Mode(observation.Mode),
             SeasonId = observation.SeasonId,
             DetailSections = await ChallengeObservationCard.BuildDetailSectionsAsync(
                 observation, metadata, schedule, cancellationToken),
             OccurredText = occurred is null ||
                 observation.Mode == ChallengeMode.StygianOnslaught
-                    ? "游戏内发生时间：未知（只以观察/采集时间排序）"
+                    ? AppLanguage.Text("In-game event time unknown. Sorted by observation or collection time.")
                     : time.PrimaryText,
             ListTimeText = occurred is null || observation.Mode == ChallengeMode.StygianOnslaught
-                ? time.PrimaryText + " · 发生时间未知" : time.PrimaryText,
+                ? time.PrimaryText + AppLanguage.Text(" · Event time unknown") : time.PrimaryText,
             ObservedText = HistoryLabels.ObservedText(observation.Provenance),
             FetchedText = HistoryLabels.FetchedText(observation.Provenance),
             CompletenessText = ChallengeSeasonCoverage.IsComplete(observation)
-                ? string.Empty : "仅有部分战绩，无法核对整期进度",
-            SourceText = $"来源：{HistoryLabels.Origin(observation.Provenance.Origin)}",
+                ? string.Empty : AppLanguage.Text("Partial results. Progress for the full season is unverified."),
+            SourceText = AppLanguage.Format($"Source: {HistoryLabels.Origin(observation.Provenance.Origin)}"),
             DifficultyText = observation.StygianStatistics is { } stygian
                 ? ChallengeObservationCard.StygianDifficultySummary(stygian)
                 : observation.Mode == ChallengeMode.ImaginariumTheater
-                ? $"难度：{ChallengeObservationCard.TheaterDifficultyName(observation.Difficulty)}"
+                ? AppLanguage.Format($"Difficulty: {ChallengeObservationCard.TheaterDifficultyName(observation.Difficulty)}")
                 : observation.Difficulty is int difficulty
-                ? $"难度：{difficulty}"
-                : "难度：未知",
+                ? AppLanguage.Format($"Difficulty: {difficulty}")
+                : AppLanguage.Text("Difficulty unknown"),
             MedalText = observation.MedalCount is int medals
-                ? $"奖章：{medals}"
-                : "奖章：未知",
+                ? AppLanguage.Format($"Medals: {medals}")
+                : AppLanguage.Text("Medals unknown"),
             StarsText = observation.Mode == ChallengeMode.SpiralAbyss
-                ? $"星数：{stars}"
-                : "星数：不适用",
+                ? AppLanguage.Format($"Stars: {stars}")
+                : AppLanguage.Text("Stars not applicable"),
             SecondsText = observation.Mode == ChallengeMode.StygianOnslaught
                 ? observation.StygianStatistics is { } stygianStats
                     ? ChallengeObservationCard.StygianSecondsSummary(stygianStats)
                     : bestSeconds is int seconds
-                    ? $"秒数成绩：最快 {seconds} 秒（本地单关）"
-                    : "秒数成绩：未知"
-                : "秒数成绩：不适用",
+                    ? AppLanguage.Format($"Fastest local stage: {seconds} s")
+                    : AppLanguage.Text("Clear time unknown")
+                : AppLanguage.Text("Clear time not applicable"),
             AccountLabel = accountLabel,
         };
     }

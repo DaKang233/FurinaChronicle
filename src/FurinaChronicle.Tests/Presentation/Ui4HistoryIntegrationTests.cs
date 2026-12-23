@@ -47,11 +47,11 @@ public sealed class Ui4HistoryIntegrationTests
                 state.Snapshot.Entries,
                 item => item.OperationKind == DataChangeOperationKind.Correction);
             Assert.True(entry.IsUndoEligible);
-            Assert.Equal("可撤销", entry.UndoState);
+            Assert.Equal("Can be undone", entry.UndoState);
 
             await state.SelectOperationAsync(entry.ChangeSetId);
             ArchiveHistoryRevision revision = Assert.Single(state.Snapshot.Revisions);
-            Assert.Equal("抽卡记录", revision.Kind);
+            Assert.Equal("Gacha record", revision.Kind);
             Assert.Contains(original.ItemName ?? original.ItemId ?? "?", revision.Before);
             Assert.Contains("UI-4 撤销测试", revision.After);
 

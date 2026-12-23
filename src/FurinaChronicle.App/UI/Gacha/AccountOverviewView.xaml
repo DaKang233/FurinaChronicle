@@ -9,6 +9,7 @@
     x:Name="OverviewRoot"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:ui="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     SizeChanged="OnOverviewSizeChanged"
@@ -20,9 +21,9 @@
             ColumnDefinitions="*,Auto,Auto"
             ColumnSpacing="8"
             SizeChanged="OnOverviewSizeChanged">
-            <Label FontAttributes="Bold" FontSize="20" Text="账号数据总览" />
-            <Button Grid.Column="1" Command="{Binding UseFiveStarGridCommand}" Text="图标" />
-            <Button Grid.Column="2" Command="{Binding UseFiveStarListCommand}" Text="列表" />
+            <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Account overview'}" />
+            <Button Grid.Column="1" Command="{Binding UseFiveStarGridCommand}" Text="{lang:Translate English='Icons'}" />
+            <Button Grid.Column="2" Command="{Binding UseFiveStarListCommand}" Text="{lang:Translate English='List'}" />
         </Grid>
 
         <CollectionView
@@ -36,7 +37,7 @@
                     Orientation="Vertical" />
             </CollectionView.ItemsLayout>
             <CollectionView.EmptyView>
-                <Label Padding="16" HorizontalTextAlignment="Center" Text="当前账号暂无可统计的抽卡记录。" />
+                <Label Padding="16" HorizontalTextAlignment="Center" Text="{lang:Translate English='This account has no pull records to analyze.'}" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:GachaPoolStatisticsDisplayItem">
@@ -77,7 +78,7 @@
                                 </Grid>
                                 <Label IsVisible="{Binding IsPrayer}" FontSize="12" Text="{Binding Period}" />
                                 <Label IsVisible="{Binding IsPrayer}" FontSize="12" Text="{Binding AverageUp}" TextColor="{AppThemeBinding Light=#666666, Dark=#BBBBBB}" />
-                                <Label FontSize="11" Text="首段从首条记录起算，未计入间隔统计。" />
+                                <Label FontSize="11" Text="{lang:Translate English='The first interval starts with the earliest recorded pull and is excluded from interval statistics.'}" />
                             </VerticalStackLayout>
 
                             <Grid Grid.Row="2">

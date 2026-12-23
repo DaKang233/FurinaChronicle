@@ -69,7 +69,7 @@ public sealed class Ui1PortableHistoryIntegrationTests
                 Assert.Equal(1, session.Plan.Preview.ConflictCount);
                 GachaPortableApplyOutcome refused = await importer.ApplyAsync(session);
                 Assert.Equal(GachaPortableApplyOutcomeKind.Conflict, refused.Kind);
-                Assert.Contains("仅补充模式不会覆盖", refused.Message);
+                Assert.Contains("Add only keeps the existing versions", refused.Message);
             }
 
             Assert.Equal(59, (await environment.Records.GetRecentAsync(accountA.Id, 100)).Count);
@@ -82,7 +82,7 @@ public sealed class Ui1PortableHistoryIntegrationTests
             await using (GachaPortableImportSession session = full.Session!)
             {
                 Assert.True(session.Plan.CanApply);
-                Assert.Contains("全量导入：覆盖同记录", session.ConfirmationText);
+                Assert.Contains("Replace matching records", session.ConfirmationText);
 
                 GachaPortableApplyOutcome suppressed = await importer.ApplyAsync(session);
 
@@ -172,7 +172,7 @@ public sealed class Ui1PortableHistoryIntegrationTests
             Assert.True(prepared.Succeeded, prepared.FailureMessage);
             await using GachaPortableImportSession session = prepared.Session!;
             Assert.Equal(GachaPortableArchivePlanKind.CreateNew, session.Plan.Archive.Kind);
-            Assert.Contains("新建档案", session.ConfirmationText);
+            Assert.Contains("Create archive", session.ConfirmationText);
 
             GachaPortableApplyOutcome applied = await importer.ApplyAsync(session);
 

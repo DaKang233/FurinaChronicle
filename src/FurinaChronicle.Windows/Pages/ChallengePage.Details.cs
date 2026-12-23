@@ -4,6 +4,7 @@
 using System.Globalization;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Windows.Converters;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -151,20 +152,21 @@ public sealed partial class ChallengePage
 
     private void RenderStygian(ChallengeObservationView view)
     {
-        string run = RunPicker.SelectedIndex == 1 ? "联机挑战" : "单人挑战";
-        var summary = view.DetailSections.FirstOrDefault(section => section.Kind == ChallengeSectionKind.StygianSummary && section.Run == run);
-        var stages = view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.StygianStage && section.Run == run).ToArray();
+        StygianRunKind run = RunPicker.SelectedIndex == 1 ? StygianRunKind.CoOp : StygianRunKind.Solo;
+        var summary = view.DetailSections.FirstOrDefault(section => section.Kind == ChallengeSectionKind.StygianSummary && section.StygianRun == run);
+        var stages = view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.StygianStage && section.StygianRun == run).ToArray();
         if (summary is not null)
         {
             var body = Stack(); var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (summary.HeaderArtwork is { } icon) title.Children.Add(Portrait(icon, 38, false));
-            title.Children.Add(Text(run, 17, true)); body.Children.Add(title);
-            var damage = stages.SelectMany(stage => stage.Metrics).Where(metric => metric.Name == "最高总伤害")
+            title.Children.Add(Text(summary.Run ?? AppLanguage.Text(run == StygianRunKind.CoOp ? "Co-op challenge" : "Solo challenge"), 17, true)); body.Children.Add(title);
+            var damage = stages.SelectMany(stage => stage.Metrics).Where(metric => metric.StygianMetricType == 2)
                 .Select(metric => long.TryParse(metric.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) ? (long?)value : null)
                 .OfType<long>().ToArray();
             if (summary.Metrics.Count > 0)
             {
-                var metrics = summary.Metrics.Concat([new ChallengeMetric("最高总伤害（本次记录）", damage.Length > 0 ? damage.Max().ToString("N0") : "未知")]);
+                var metrics = summary.Metrics.Concat([new ChallengeMetric(AppLanguage.Text("Highest total damage (this run)"),
+                    damage.Length > 0 ? damage.Max().ToString("N0") : AppLanguage.Text("Unknown"))]);
                 body.Children.Add(Columns(metrics.Select(metric =>
                 {
                     var tile = Stack(); tile.Children.Add(Text(metric.Name, 11)); tile.Children.Add(Text(metric.Value, 18, true));

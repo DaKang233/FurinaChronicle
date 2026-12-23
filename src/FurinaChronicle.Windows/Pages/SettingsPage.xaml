@@ -7,13 +7,14 @@
     x:Class="FurinaChronicle.Windows.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui4SettingsPage">
     <ScrollViewer Padding="24">
         <StackPanel x:Name="SettingsSections" MaxWidth="1000" HorizontalAlignment="Center" Spacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Text="设置" FontSize="28" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='Settings'}" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="管理窗口行为、原神程序、外观、AI 服务、存储与诊断。"
+                    Text="{loc:Text Value='Manage app language, window behavior, game clients, appearance, AI services, storage and diagnostics.'}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
             </StackPanel>
@@ -31,34 +32,34 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="开机自启动" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Start at Windows sign-in'}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock x:Name="LogonHint"
                             FontSize="12" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="StartAtLogonSwitch" Grid.Column="1" VerticalAlignment="Center"
-                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
-                        AutomationProperties.Name="开机自启动"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="{loc:Text Value='Start at Windows sign-in'}"
                         AutomationProperties.AutomationId="SettingsStartAtLogon" />
                     <StackPanel Grid.Row="1" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="启动时最小化到系统托盘" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Text="手动启动和开机自启动均生效。再次打开程序即可显示主窗口。"
+                        <TextBlock Text="{loc:Text Value='Start minimized to the system tray'}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Applies to manual and automatic starts. Launch the app again to open the main window.'}"
                             FontSize="12" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="StartToTraySwitch" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
-                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
-                        AutomationProperties.Name="启动时最小化到系统托盘"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="{loc:Text Value='Start minimized to the system tray'}"
                         AutomationProperties.AutomationId="SettingsStartToTray" />
                     <StackPanel Grid.Row="2" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="关闭窗口时收起到系统托盘" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Text="单击托盘图标恢复窗口。右键单击可切换页面或退出程序。"
+                        <TextBlock Text="{loc:Text Value='Hide in the system tray when closing the window'}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Click the tray icon to restore the window. Right-click for navigation or to exit.'}"
                             FontSize="12" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="CloseToTraySwitch" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center"
-                        OnContent="开启" OffContent="关闭" Toggled="OnWindowSettingToggled"
-                        AutomationProperties.Name="关闭窗口时收起到系统托盘"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="{loc:Text Value='Hide in the system tray when closing the window'}"
                         AutomationProperties.AutomationId="SettingsCloseToTray" />
                 </Grid>
             </Border>
@@ -71,13 +72,13 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="采集前始终询问通行证和角色" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <TextBlock Text="默认使用「登录账号」中选定的通行证和角色。开启后可以在每次采集时临时改选。"
+                        <TextBlock Text="{loc:Text Value='Always ask which login and game role to use'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{loc:Text Value='By default, collection uses the login and role selected in Accounts. Enable this setting to choose them for each collection.'}"
                             FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="AskPassportSwitch" Grid.Column="1" VerticalAlignment="Center"
-                        OnContent="开启" OffContent="关闭" Toggled="OnAskPassportToggled"
-                        AutomationProperties.Name="采集前始终询问通行证和角色"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnAskPassportToggled"
+                        AutomationProperties.Name="{loc:Text Value='Always ask which login and game role to use'}"
                         AutomationProperties.AutomationId="SettingsAlwaysAskPassport" />
                 </Grid>
             </Border>
@@ -85,8 +86,8 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="原神程序" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="可添加多个国服 YuanShen.exe 或国际服 GenshinImpact.exe。选中的程序将作为对应区服的默认目标，采集前仍需确认。"
+                    <TextBlock Text="{loc:Text Value='Genshin Impact clients'}" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:Text Value='Add mainland YuanShen.exe or international GenshinImpact.exe clients. The selected client is the default for its region. Confirm the client before collecting data.'}"
                         FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -95,11 +96,11 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ComboBox x:Name="GameTargetPicker" HorizontalAlignment="Stretch"
-                            PlaceholderText="尚未添加游戏程序" SelectionChanged="OnGameTargetChanged"
-                            AutomationProperties.Name="目标原神程序" AutomationProperties.AutomationId="SettingsGameTarget" />
-                        <Button Grid.Column="1" x:Name="AddGameButton" Content="添加程序…" Click="OnAddGame"
+                            PlaceholderText="{loc:Text Value='No game client added'}" SelectionChanged="OnGameTargetChanged"
+                            AutomationProperties.Name="{loc:Text Value='Target Genshin client'}" AutomationProperties.AutomationId="SettingsGameTarget" />
+                        <Button Grid.Column="1" x:Name="AddGameButton" Content="{loc:Text Value='Add game client…'}" Click="OnAddGame"
                             AutomationProperties.AutomationId="SettingsGameAdd" />
-                        <Button Grid.Column="2" x:Name="RemoveGameButton" Content="移除路径" Click="OnRemoveGame"
+                        <Button Grid.Column="2" x:Name="RemoveGameButton" Content="{loc:Text Value='Remove path'}" Click="OnRemoveGame"
                             IsEnabled="False" AutomationProperties.AutomationId="SettingsGameRemove" />
                     </Grid>
                     <TextBlock x:Name="GamePathHint" FontSize="12" TextWrapping="Wrap"
@@ -117,11 +118,11 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Spacing="4">
                         <TextBlock Text="AI" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="管理供应商、模型、服务密钥与模型参数。"
+                        <TextBlock Text="{loc:Text Value='Manage providers, models, API keys and model settings.'}"
                             FontSize="12" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button x:Name="AiSettingsButton" Grid.Column="1" Content="AI 设置"
+                    <Button x:Name="AiSettingsButton" Grid.Column="1" Content="{loc:Text Value='AI settings'}"
                         VerticalAlignment="Center" Click="OnOpenAiSettings"
                         AutomationProperties.AutomationId="AiSettingsEntry" />
                 </Grid>
@@ -130,10 +131,10 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="4">
-                    <ToggleSwitch x:Name="DeveloperModeSwitch" Header="开发者模式"
-                        OnContent="开启" OffContent="关闭" Toggled="OnDeveloperModeToggled"
+                    <ToggleSwitch x:Name="DeveloperModeSwitch" Header="{loc:Text Value='Developer mode'}"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnDeveloperModeToggled"
                         AutomationProperties.AutomationId="SettingsDeveloperMode" />
-                    <TextBlock Text="角色详情默认显示所有带等级的天赋。开启后也显示没有等级的天赋，仅影响本机。"
+                    <TextBlock Text="{loc:Text Value='Character details normally show talents with levels. Enable this setting to show unlevelled talents on this device.'}"
                         FontSize="12" TextWrapping="Wrap"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
@@ -142,15 +143,31 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="外观" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Text="{loc:Text Value='Appearance'}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <Grid ColumnSpacing="16" Padding="0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="主题" FontSize="14" />
-                            <TextBlock Text="跟随系统、浅色或深色。"
+                            <TextBlock Text="{loc:Text Value='App language'}" FontSize="14" />
+                            <TextBlock x:Name="LanguageStatus" FontSize="12" TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                AutomationProperties.AutomationId="SettingsLanguageStatus" />
+                        </StackPanel>
+                        <ComboBox x:Name="LanguagePicker" Grid.Column="1" MinWidth="160"
+                            VerticalAlignment="Center" SelectionChanged="OnLanguageSelectionChanged"
+                            AutomationProperties.Name="{loc:Text Value='App language'}"
+                            AutomationProperties.AutomationId="SettingsLanguage" />
+                    </Grid>
+                    <Grid ColumnSpacing="16" Padding="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Text Value='Theme'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Use the system theme, light mode or dark mode.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
@@ -160,7 +177,7 @@
                             Width="160"
                             VerticalAlignment="Center"
                             SelectionChanged="OnThemeSelectionChanged"
-                            AutomationProperties.Name="主题"
+                            AutomationProperties.Name="{loc:Text Value='Theme'}"
                             AutomationProperties.AutomationId="Ui4SettingsTheme" />
                     </Grid>
                 </StackPanel>
@@ -169,15 +186,15 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="数据与存储" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Text="{loc:Text Value='Data and storage'}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <Grid ColumnSpacing="16" Padding="0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="图标缓存" FontSize="14" />
-                            <TextBlock Text="清除可重建的图标；不影响档案、账号与抽卡记录。"
+                            <TextBlock Text="{loc:Text Value='Icon cache'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Remove cached icons that the app can download again.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
@@ -187,22 +204,22 @@
                                 FontSize="12"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 AutomationProperties.AutomationId="Ui4SettingsCacheSize" />
-                            <Button x:Name="ClearIconCacheButton" Content="清除图标缓存"
+                            <Button x:Name="ClearIconCacheButton" Content="{loc:Text Value='Clear icon cache'}"
                                 Click="OnClearIconCache"
                                 AutomationProperties.AutomationId="Ui4SettingsClearIconCache" />
                         </StackPanel>
                     </Grid>
-                    <Expander Header="存储位置" HorizontalAlignment="Stretch"
+                    <Expander Header="{loc:Text Value='Storage locations'}" HorizontalAlignment="Stretch"
                         AutomationProperties.AutomationId="Ui4SettingsStorageDetails">
                         <StackPanel Spacing="8" Padding="0,8,0,0">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="数据目录" FontSize="12"
+                                <TextBlock Text="{loc:Text Value='Data folder'}" FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="DataRootText" TextWrapping="Wrap" FontSize="12"
                                     AutomationProperties.AutomationId="Ui4SettingsDataRoot" />
                             </StackPanel>
                             <StackPanel Spacing="2">
-                                <TextBlock Text="数据库" FontSize="12"
+                                <TextBlock Text="{loc:Text Value='Database'}" FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="DatabasePathText" TextWrapping="Wrap" FontSize="12"
                                     AutomationProperties.AutomationId="Ui4SettingsDatabasePath" />
@@ -210,7 +227,7 @@
                                     AutomationProperties.AutomationId="Ui4SettingsDatabaseSize" />
                             </StackPanel>
                             <StackPanel Spacing="2">
-                                <TextBlock Text="图标缓存目录" FontSize="12"
+                                <TextBlock Text="{loc:Text Value='Icon cache folder'}" FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="CachePathText" TextWrapping="Wrap" FontSize="12"
                                     AutomationProperties.AutomationId="Ui4SettingsCachePath" />
@@ -223,15 +240,15 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="历史" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Text="{loc:Text Value='History'}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <Grid ColumnSpacing="16" Padding="0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="撤销保留次数" FontSize="14" />
-                            <TextBlock Text="0～1000；0 会关闭撤销资格。"
+                            <TextBlock Text="{loc:Text Value='Undo history limit'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Enter 0 to 1000. Zero disables undo.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
@@ -244,9 +261,9 @@
                                     SmallChange="1"
                                     SpinButtonPlacementMode="Compact"
                                     Width="140"
-                                    AutomationProperties.Name="撤销保留次数"
+                                    AutomationProperties.Name="{loc:Text Value='Undo history limit'}"
                                     AutomationProperties.AutomationId="Ui4SettingsUndoLimit" />
-                                <Button x:Name="ApplyUndoLimitButton" Content="应用"
+                                <Button x:Name="ApplyUndoLimitButton" Content="{loc:Text Value='Apply'}"
                                     Click="OnApplyUndoLimit"
                                     AutomationProperties.AutomationId="Ui4SettingsApplyUndoLimit" />
                             </StackPanel>
@@ -262,8 +279,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="历史档案" FontSize="14" />
-                            <TextBlock Text="选择一个档案查看或修改其撤销限额。"
+                            <TextBlock Text="{loc:Text Value='History archive'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Select an archive to view or change its undo limit.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
@@ -274,7 +291,7 @@
                             VerticalAlignment="Center"
                             DisplayMemberPath="Name"
                             SelectionChanged="OnHistoryArchiveSelectionChanged"
-                            AutomationProperties.Name="历史档案"
+                            AutomationProperties.Name="{loc:Text Value='History archive'}"
                             AutomationProperties.AutomationId="Ui4SettingsHistoryArchive" />
                     </Grid>
                 </StackPanel>
@@ -283,22 +300,22 @@
             <Border Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="诊断与关于" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Text="{loc:Text Value='Diagnostics and about'}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <Grid ColumnSpacing="16" Padding="0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="诊断报告" FontSize="14" />
-                            <TextBlock Text="仅保存在本机，可用于排查；不会自动上传。"
+                            <TextBlock Text="{loc:Text Value='Diagnostic report'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Diagnostic reports are saved locally for troubleshooting.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <Button
                             x:Name="ExportDiagnosticsButton"
                             Grid.Column="1"
-                            Content="导出诊断报告"
+                            Content="{loc:Text Value='Export diagnostic report'}"
                             VerticalAlignment="Center"
                             Click="OnExportDiagnostics"
                             AutomationProperties.AutomationId="Ui4SettingsExportDiagnostics" />
@@ -309,16 +326,16 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="许可与第三方声明" FontSize="14" />
-                            <TextBlock Text="查看随应用分发的许可与第三方组件信息。"
+                            <TextBlock Text="{loc:Text Value='License and third-party notices'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='View the license and third-party notices shipped with the app.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
                             VerticalAlignment="Center">
-                            <Button x:Name="LicenseButton" Content="许可" Click="OnLicense"
+                            <Button x:Name="LicenseButton" Content="{loc:Text Value='License'}" Click="OnLicense"
                                 AutomationProperties.AutomationId="Ui4SettingsLicense" />
-                            <Button x:Name="ThirdPartyButton" Content="第三方声明" Click="OnThirdParty"
+                            <Button x:Name="ThirdPartyButton" Content="{loc:Text Value='Third-party notices'}" Click="OnThirdParty"
                                 AutomationProperties.AutomationId="Ui4SettingsThirdParty" />
                         </StackPanel>
                     </Grid>
@@ -328,8 +345,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
-                            <TextBlock Text="关于" FontSize="14" />
-                            <TextBlock Text="当前应用版本。"
+                            <TextBlock Text="{loc:Text Value='About'}" FontSize="14" />
+                            <TextBlock Text="{loc:Text Value='Installed app version.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>

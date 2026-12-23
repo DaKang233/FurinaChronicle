@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Pure path pre-flight for the isolated preview root. It must run before the database object is
@@ -18,8 +20,8 @@ public static class IsolatedStartupGuard
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "隔离数据目录不可用。",
-                $"{directoryVariableName} 为空；请指定一个可写目录。");
+                AppLanguage.Text("The isolated data folder is unavailable."),
+                AppLanguage.Format($"Set {directoryVariableName} to a writable folder."));
         }
 
         if (File.Exists(rootDirectory))
@@ -27,9 +29,9 @@ public static class IsolatedStartupGuard
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "隔离数据目录不可写。",
-                $"{directoryVariableName} 指向文件“{rootDirectory}”，而不是目录；" +
-                "请改为一个可写目录。");
+                AppLanguage.Text("The isolated data folder is not writable."),
+                AppLanguage.Format($"{directoryVariableName} points to a file, '{rootDirectory}'. ") +
+                AppLanguage.Text("Choose a writable folder."));
         }
 
         try
@@ -40,31 +42,31 @@ public static class IsolatedStartupGuard
                 $".ui4-write-probe-{Guid.NewGuid():N}.tmp");
             File.WriteAllText(probePath, "ok");
             File.Delete(probePath);
-            return new(true, StartupFailureKind.None, "隔离数据目录可写。", null);
+            return new(true, StartupFailureKind.None, AppLanguage.Text("The isolated data folder is writable."), null);
         }
         catch (UnauthorizedAccessException)
         {
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "隔离数据目录不可写。",
-                $"无法写入“{rootDirectory}”；请检查 {directoryVariableName} 的访问权限。");
+                AppLanguage.Text("The isolated data folder is not writable."),
+                AppLanguage.Format($"Could not write to '{rootDirectory}'. Check access to {directoryVariableName}."));
         }
         catch (IOException)
         {
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "隔离数据目录不可写或磁盘不可用。",
-                $"无法写入“{rootDirectory}”；请检查 {directoryVariableName} 与磁盘状态。");
+                AppLanguage.Text("Could not access the isolated data folder or its drive."),
+                AppLanguage.Format($"Could not write to '{rootDirectory}'. Check {directoryVariableName} and the drive."));
         }
         catch (Exception)
         {
             return new(
                 false,
                 StartupFailureKind.Unknown,
-                "隔离数据目录检查失败。",
-                $"无法验证“{rootDirectory}”；未创建数据库，请重试。");
+                AppLanguage.Text("The isolated data folder failed validation."),
+                AppLanguage.Format($"Could not verify '{rootDirectory}'. Check the path and try again."));
         }
     }
 }

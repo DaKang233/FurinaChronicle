@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Windows.Interop;
@@ -141,7 +142,7 @@ public sealed partial class MainWindow
         {
             RestoreFromTray();
             notificationCenter.Publish(new(NotificationSeverity.Information, NotificationCategory.System,
-                "暂时无法退出", "请先完成或取消当前操作，再退出程序。"));
+                AppLanguage.Text("Cannot exit right now"), AppLanguage.Text("Finish or cancel the current operation before exiting.")));
             return;
         }
 

@@ -20,13 +20,13 @@ public sealed class ArchiveReplaceScopeValidatorTests
         var scope = new ArchiveReplaceSelection(ArchiveA, ArchiveReplaceScopeKind.Domain,
             AccountA, ArchiveReplaceDomain.Achievements);
         Assert.Null(ArchiveReplaceScopeValidator.Validate(Catalog(), [scope]));
-        Assert.Contains("成就记录", ArchiveReplaceScopeValidator.Describe(Catalog(), scope));
+        Assert.Contains("Achievements", ArchiveReplaceScopeValidator.Describe(Catalog(), scope));
         Assert.Equal(ArchiveDomainPresentation.LegacyAchievements,
             ArchiveReplaceScopeValidator.Validate(Catalog(), [scope], includesAchievements: false));
         var conflict = new ArchiveRestoreConflict(ArchiveRestoreConflictCode.CurrentFactDifference,
             "different", ArchiveA, AccountA, ArchiveRestoreFactKind.Achievement, "84575");
         Assert.Contains("84575", ArchiveDomainPresentation.DescribeConflict(conflict));
-        Assert.Contains("缩小替换范围", ArchiveDomainPresentation.DescribeConflict(
+        Assert.Contains("narrow the replacement scope", ArchiveDomainPresentation.DescribeConflict(
             new(ArchiveRestoreConflictCode.AchievementAccountRemoval, "blocked")));
     }
 
@@ -38,8 +38,8 @@ public sealed class ArchiveReplaceScopeValidatorTests
             AccountA, ArchiveReplaceDomain.TravelersDiary);
         var account = new ArchiveReplaceSelection(ArchiveA, ArchiveReplaceScopeKind.Account, AccountA);
         Assert.Null(ArchiveReplaceScopeValidator.Validate(catalog, [diary], includesDiary: true));
-        Assert.Contains("旅行者札记", ArchiveReplaceScopeValidator.Describe(catalog, diary));
-        Assert.Contains("重叠", ArchiveReplaceScopeValidator.Validate(catalog, [account, diary]));
+        Assert.Contains("Traveler's Diary", ArchiveReplaceScopeValidator.Describe(catalog, diary));
+        Assert.Contains("overlap", ArchiveReplaceScopeValidator.Validate(catalog, [account, diary]));
         Assert.Equal(ArchiveDiaryPresentation.LegacyScope,
             ArchiveReplaceScopeValidator.Validate(catalog, [diary], includesDiary: false));
         Assert.Null(ArchiveReplaceScopeValidator.Validate(catalog, [account], includesDiary: false));
@@ -54,13 +54,13 @@ public sealed class ArchiveReplaceScopeValidatorTests
             "settings/portable.v1.json", "checksums.sha256");
         Assert.False(ArchiveDiaryPresentation.IncludesDiary(legacy));
         Assert.Equal(ArchiveDiaryPresentation.LegacyScope, ArchiveDiaryPresentation.DescribePackage(legacy));
-        Assert.Contains("保留本地颂愿记录及其修订", ArchiveDomainPresentation.DescribePackage(legacy));
-        Assert.Contains("缩小替换范围", ArchiveDomainPresentation.DescribeConflict(
+        Assert.Contains("keep local Ode records and their revisions", ArchiveDomainPresentation.DescribePackage(legacy));
+        Assert.Contains("narrow the replacement scope", ArchiveDomainPresentation.DescribeConflict(
             new(ArchiveRestoreConflictCode.OdeAccountRemoval, "blocked")));
         var conflict = new ArchiveRestoreConflict(ArchiveRestoreConflictCode.CurrentFactDifference,
             "different", ArchiveA, AccountA, ArchiveRestoreFactKind.DiaryMonth, "202601");
         Assert.Contains("2026-01", ArchiveDiaryPresentation.DescribeConflict(conflict));
-        Assert.Contains("缩小替换范围", ArchiveDiaryPresentation.DescribeConflict(
+        Assert.Contains("narrow the replacement scope", ArchiveDiaryPresentation.DescribeConflict(
             new(ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval, "blocked")));
     }
 
@@ -78,10 +78,10 @@ public sealed class ArchiveReplaceScopeValidatorTests
 
         Assert.Null(ArchiveReplaceScopeValidator.Validate(catalog, selections));
         Assert.Contains(
-            "账号",
+            "Account",
             ArchiveReplaceScopeValidator.Describe(catalog, selections[0]));
         Assert.Contains(
-            "挑战观察",
+            "Challenge observations",
             ArchiveReplaceScopeValidator.Describe(catalog, selections[1]));
     }
 
@@ -98,8 +98,8 @@ public sealed class ArchiveReplaceScopeValidatorTests
         string? error = ArchiveReplaceScopeValidator.Validate(catalog, selections);
 
         Assert.NotNull(error);
-        Assert.Contains("重叠", error);
-        Assert.Contains("未写入", error);
+        Assert.Contains("overlap", error);
+        Assert.Contains("No data was written", error);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public sealed class ArchiveReplaceScopeValidatorTests
                 ArchiveReplaceDomain.ItemObservation)
         };
 
-        Assert.Contains("重复", ArchiveReplaceScopeValidator.Validate(catalog, duplicate));
-        Assert.Contains("重叠", ArchiveReplaceScopeValidator.Validate(catalog, overlap));
+        Assert.Contains("duplicates", ArchiveReplaceScopeValidator.Validate(catalog, duplicate));
+        Assert.Contains("overlap", ArchiveReplaceScopeValidator.Validate(catalog, overlap));
     }
 
     [Fact]
@@ -129,16 +129,16 @@ public sealed class ArchiveReplaceScopeValidatorTests
     {
         ArchiveCatalog catalog = Catalog();
         Assert.Contains(
-            "至少",
+            "at least one",
             ArchiveReplaceScopeValidator.Validate(catalog, []));
         Assert.Contains(
-            "不存在",
+            "does not exist",
             ArchiveReplaceScopeValidator.Validate(
                 catalog,
                 [new ArchiveReplaceSelection(
                     Guid.NewGuid(), ArchiveReplaceScopeKind.Archive)]));
         Assert.Contains(
-            "形状无效",
+            "invalid",
             ArchiveReplaceScopeValidator.Validate(
                 catalog,
                 [new ArchiveReplaceSelection(
@@ -146,7 +146,7 @@ public sealed class ArchiveReplaceScopeValidatorTests
                     ArchiveReplaceScopeKind.Archive,
                     AccountA)]));
         Assert.Contains(
-            "不存在",
+            "missing",
             ArchiveReplaceScopeValidator.Validate(
                 catalog,
                 [new ArchiveReplaceSelection(

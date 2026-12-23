@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.App.Persistence;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,6 +25,7 @@ namespace FurinaChronicle.App.ViewModels;
 public partial class GachaPageViewModel(
 	GetGachaRecordPage getGachaRecordPage,
 	GachaAnalysisViewModel analysis,
+	GachaDisplayNames displayNames,
 	ImportUigfGachaRecords importUigfGachaRecords,
 	ExportUigfV42GachaRecords exportUigfV42GachaRecords,
 	ExportGachaTable exportGachaTable,
@@ -59,7 +62,7 @@ public partial class GachaPageViewModel(
 		{
 			Analysis.SetSystem(system);
 			RefreshSummary = string.Empty;
-			StatusMessage = Analysis.IsOde ? "已切换到原神·颂愿。" : "已切换到原神·祈愿。";
+			StatusMessage = Analysis.IsOde ? AppLanguage.Text("Switched to Genshin Impact · Ode.") : AppLanguage.Text("Switched to Genshin Impact · Wish.");
 			await ReloadRecordsCoreAsync();
 		});
 	}
@@ -97,20 +100,20 @@ public partial class GachaPageViewModel(
 
 	[ObservableProperty]
 	public partial string PortableProgressTitle { get; set; } =
-		"正在准备 Portable 导入";
+		AppLanguage.Text("Preparing Portable import");
 
 	[ObservableProperty]
 	public partial string PortableProgressDetail { get; set; } =
-		"正在等待选择文件…";
+		AppLanguage.Text("Waiting for file selection…");
 
 	[ObservableProperty]
-	public partial string RefreshProgressTitle { get; set; } = "正在准备抽卡记录刷新";
+	public partial string RefreshProgressTitle { get; set; } = AppLanguage.Text("Preparing to refresh gacha records");
 
 	[ObservableProperty]
-	public partial string RefreshCurrentPool { get; set; } = "正在准备";
+	public partial string RefreshCurrentPool { get; set; } = AppLanguage.Text("Preparing");
 
 	[ObservableProperty]
-	public partial string RefreshProgressDetail { get; set; } = "正在验证刷新条件…";
+	public partial string RefreshProgressDetail { get; set; } = AppLanguage.Text("Checking refresh requirements…");
 
 	[ObservableProperty]
 	public partial string? SelectedPassportRoleUid { get; set; }
@@ -245,10 +248,10 @@ public partial class GachaPageViewModel(
 			CancellationToken cancellationToken = default)
 	{
 		PlayerArchive selectedArchive = SelectedArchive ??
-			throw new InvalidOperationException("请先选择要导出的档案。");
+			throw new InvalidOperationException(AppLanguage.Text("Select an archive to export."));
 		if (Accounts.Count == 0)
 		{
-			throw new InvalidOperationException("所选档案没有可导出的游戏账号。");
+			throw new InvalidOperationException(AppLanguage.Text("The selected archive has no game accounts to export."));
 		}
 		string directory = Path.Combine(
 			PlatformStoragePaths.CacheDirectory,
@@ -266,8 +269,8 @@ public partial class GachaPageViewModel(
 					Accounts.Select(account => account.Id).ToArray(),
 					cancellationToken);
 			PortableSummary =
-				$"Portable 导出已生成：{result.AccountCount} 个账号、" +
-				$"{result.RecordCount} 条记录；等待选择保存位置。";
+				AppLanguage.Format($"Portable export ready for {result.AccountCount} accounts, ") +
+				AppLanguage.Format($"{result.RecordCount} records. Select where to save it.");
 			return new GachaPortableExportArtifact(path, result);
 		}
 		catch
@@ -287,20 +290,20 @@ public partial class GachaPageViewModel(
 		string target = plan.Archive.Kind switch
 		{
 			GachaPortableArchivePlanKind.MapExisting =>
-				$"映射到“{plan.Archive.ProposedName}”",
+				AppLanguage.Format($"Map to “{plan.Archive.ProposedName}”"),
 			GachaPortableArchivePlanKind.CreateNew =>
-				$"新建“{plan.Archive.ProposedName}”",
-			_ => "需要手动选择目标档案"
+				AppLanguage.Format($"Create “{plan.Archive.ProposedName}”"),
+			_ => AppLanguage.Text("Select a destination archive")
 		};
 		string mode = plan.Mode == GachaPortableApplyMode.ReplaceExisting
-			? "全量覆盖"
-			: "仅补充";
-		return $"Portable 预览（{sourceLength} 字节，{mode}）：{target}；" +
-			$"新建账号 {plan.Preview.AccountCreateCount}，" +
-			$"复用账号 {plan.Preview.AccountReuseCount}，" +
-			$"新增 {plan.Preview.AddCount}，覆盖 {plan.Preview.ReplaceCount}，" +
-			$"保留 {plan.Preview.SkipCount}，" +
-			$"冲突 {plan.Preview.ConflictCount}，别名 {plan.Preview.AliasCount}。";
+			? AppLanguage.Text("Overwrite matches")
+			: AppLanguage.Text("Add only");
+		return AppLanguage.Format($"Portable preview ({sourceLength} bytes, {mode}) for {target}. ") +
+			AppLanguage.Format($"New accounts {plan.Preview.AccountCreateCount}, ") +
+			AppLanguage.Format($"accounts reused {plan.Preview.AccountReuseCount}, ") +
+			AppLanguage.Format($"added {plan.Preview.AddCount}, overwritten {plan.Preview.ReplaceCount}, ") +
+			AppLanguage.Format($"kept {plan.Preview.SkipCount}, ") +
+			AppLanguage.Format($"conflicts {plan.Preview.ConflictCount}, aliases {plan.Preview.AliasCount}.");
 	}
 
 	[ObservableProperty]
@@ -329,7 +332,7 @@ public partial class GachaPageViewModel(
 	public partial int TotalRecordCount { get; set; }
 
 	public string PageSummary =>
-		$"第 {CurrentPage} / {TotalPages} 页，共 {TotalRecordCount} 条";
+		AppLanguage.Format($"Page {CurrentPage} of {TotalPages} · {TotalRecordCount} records");
 
 	public bool CanGoToPreviousPage =>
 		!IsBusy && SelectedAccount is not null && CurrentPage > 1;
@@ -388,19 +391,19 @@ public partial class GachaPageViewModel(
 					SelectedArchive,
 					Accounts,
 					SelectedAccount);
-				StatusMessage = "当前档案尚未选择账号。";
+				StatusMessage = AppLanguage.Text("No account is selected in this archive.");
 				return;
 			}
 
 			if (SelectedArchive is null || account.PlayerArchiveId != SelectedArchive.Id)
 			{
-				throw new InvalidOperationException("所选账号不属于当前档案。");
+				throw new InvalidOperationException(AppLanguage.Text("The selected account does not belong to this archive."));
 			}
 
 			SelectedAccount = account;
 			await archiveSelectionService.SelectAsync(account.Id);
 			await ReloadRecordsCoreAsync();
-			StatusMessage = $"已选择账号 {account.Uid}。";
+			StatusMessage = AppLanguage.Format($"Selected account {account.Uid}.");
 		});
 	}
 
@@ -490,7 +493,7 @@ public partial class GachaPageViewModel(
 		if (createdArchiveForImport && result.ImportedCount == 0)
 		{
 			StatusMessage =
-				"UIGF 文件没有可导入的有效记录；未创建空档案或账号。";
+				AppLanguage.Text("The UIGF file has no records that can be imported.");
 			return;
 		}
 		if (createdArchiveForImport)
@@ -509,7 +512,7 @@ public partial class GachaPageViewModel(
 		}
 
 		StatusMessage =
-			$"已将 UIGF 文件导入档案“{archive.Name}”。";
+			AppLanguage.Format($"Imported the UIGF file into “{archive.Name}”.");
 	}
 
 	public async Task ImportUigfIntoSelectedAccountAsync(
@@ -524,7 +527,7 @@ public partial class GachaPageViewModel(
 				SelectedAccount is null)
 			{
 				throw new InvalidOperationException(
-					"请先选择要导入的档案和账号。");
+					AppLanguage.Text("Select the archive and account to import into."));
 			}
 
 			Guid archiveId = SelectedArchive.Id;
@@ -542,7 +545,7 @@ public partial class GachaPageViewModel(
 				fileName,
 				result);
 			StatusMessage =
-				$"已将 UIGF 文件导入账号 {SelectedAccount.Uid}。";
+				AppLanguage.Format($"Imported the UIGF file into account {SelectedAccount.Uid}.");
 		});
 	}
 
@@ -556,7 +559,7 @@ public partial class GachaPageViewModel(
 			if (SelectedArchive is null)
 			{
 				throw new InvalidOperationException(
-					"请先选择要导出的档案。");
+					AppLanguage.Text("Select an archive to export."));
 			}
 
 			var content = new MemoryStream();
@@ -574,9 +577,9 @@ public partial class GachaPageViewModel(
 					content,
 					result);
 				ExportSummary =
-					$"已生成 UIGF 4.2：{result.AccountCount} 个账号，" +
-					$"{result.RecordCount} 条记录。";
-				StatusMessage = "UIGF 导出文件已生成，请选择保存位置。";
+					AppLanguage.Format($"Generated UIGF 4.2 for {result.AccountCount} accounts, ") +
+					AppLanguage.Format($"{result.RecordCount} records.");
+				StatusMessage = AppLanguage.Text("The UIGF export is ready. Select where to save it.");
 			}
 			catch
 			{
@@ -597,7 +600,7 @@ public partial class GachaPageViewModel(
 			if (SelectedArchive is null)
 			{
 				throw new InvalidOperationException(
-					"请先选择要导出的档案。");
+					AppLanguage.Text("Select an archive to export."));
 			}
 
 			var content = new MemoryStream();
@@ -619,10 +622,10 @@ public partial class GachaPageViewModel(
 					content,
 					result);
 				ExportSummary =
-					$"已生成 {extension.ToUpperInvariant()} 表格：" +
-					$"{result.AccountCount} 个账号，" +
-					$"{result.RecordCount} 条记录。";
-				StatusMessage = "表格导出文件已生成，请选择保存位置。";
+					AppLanguage.Format($"Generated a {extension.ToUpperInvariant()} spreadsheet for ") +
+					AppLanguage.Format($"{result.AccountCount} accounts, ") +
+					AppLanguage.Format($"{result.RecordCount} records.");
+				StatusMessage = AppLanguage.Text("The spreadsheet is ready. Select where to save it.");
 			}
 			catch
 			{
@@ -636,8 +639,8 @@ public partial class GachaPageViewModel(
 	public void NotifyExportSaved(string? filePath)
 	{
 		StatusMessage = string.IsNullOrWhiteSpace(filePath)
-			? "导出文件已保存。"
-			: $"导出文件已保存到 {filePath}。";
+			? AppLanguage.Text("Export saved.")
+			: AppLanguage.Format($"Export saved to {filePath}.");
 	}
 
 	public async Task RefreshGachaAsync(
@@ -665,7 +668,7 @@ public partial class GachaPageViewModel(
 						string.IsNullOrWhiteSpace(passportSelection.GameUid))
 					{
 						throw new InvalidOperationException(
-							"请先在用户页选择米哈游通行证账号和原神角色。");
+							AppLanguage.Text("Select a HoYoverse account and Genshin Impact character in Accounts."));
 					}
 					passportAccountId = passportSelection.PassportAccountId;
 				}
@@ -686,9 +689,10 @@ public partial class GachaPageViewModel(
 						StringComparison.Ordinal))
 				{
 					throw new InvalidOperationException(
-						$"用户页当前角色 UID {passportSelection.GameUid} 与抽卡页账号 UID {targetAccount.Uid} 不一致。");
+						AppLanguage.Format($"The character UID {passportSelection.GameUid} does not match the selected gacha account UID {targetAccount.Uid}."));
 				}
 
+				await displayNames.PrepareAsync(Analysis.ActiveSystem.GetMetadataGame());
 				var progress = new Progress<GachaRefreshProgress>(
 					ApplyRefreshProgress);
 				GachaRefreshResult result = await refreshGachaRecords.ExecuteAsync(
@@ -720,34 +724,34 @@ public partial class GachaPageViewModel(
 					await ReloadRecordsCoreAsync(pageNumber: 1);
 				}
 				RefreshSummary =
-					$"刷新完成：获取 {result.FetchedCount} 条，" +
-					$"新增 {result.InsertedCount} 条，覆盖校正 {result.UpdatedCount} 条，" +
-					$"保留重复 {result.DuplicateCount} 条，" +
-					$"永久删除抑制 {result.SuppressedCount} 条，" +
-					$"请求 {result.PageCount} 页。";
+					AppLanguage.Format($"Refresh complete. Fetched {result.FetchedCount}, ") +
+					AppLanguage.Format($"added {result.InsertedCount}, corrected {result.UpdatedCount}, ") +
+					AppLanguage.Format($"kept {result.DuplicateCount} duplicates, ") +
+					AppLanguage.Format($"skipped {result.SuppressedCount} deleted records. ") +
+					AppLanguage.Format($"Requested {result.PageCount} pages.");
 				StatusMessage = result.InsertedCount == 0 && result.UpdatedCount == 0
-					? "没有发现新的抽卡记录。"
-					: $"已新增 {result.InsertedCount} 条、覆盖校正 {result.UpdatedCount} 条抽卡记录。";
+					? AppLanguage.Text("No new gacha records were found.")
+					: AppLanguage.Format($"Added {result.InsertedCount} gacha records and corrected {result.UpdatedCount}.");
 				if (parentsCreated)
 				{
-					StatusMessage += $" 已自动创建并选择账号 {targetAccount.Uid}。";
+					StatusMessage += AppLanguage.Format($" Created and selected account {targetAccount.Uid}.");
 				}
 				else if (targetPlan.AccountToCreate is not null)
 				{
-					StatusMessage += " 未产生可保存的新记录，因此未创建空档案或账号。";
+					StatusMessage += AppLanguage.Text(" No new records, archives, or accounts were created.");
 				}
 				if (result.SuppressedCount > 0)
 				{
 					StatusMessage +=
-						$" 已明确抑制 {result.SuppressedCount} 条本地永久删除记录，未静默恢复。";
+						AppLanguage.Format($" Skipped {result.SuppressedCount} permanently deleted records.");
 				}
 			});
 		}
 		finally
 		{
 			RefreshProgressDetail = ErrorMessage is null
-				? $"刷新完成，共获取 {RefreshItems.Sum(item => item.Count)} 个物品。"
-				: $"刷新失败：{ErrorMessage}";
+				? AppLanguage.Format($"Refresh complete. Found {RefreshItems.Sum(item => item.Count)} items.")
+				: AppLanguage.Format($"Refresh failed. {ErrorMessage}");
 			IsRefreshRunning = false;
 		}
 	}
@@ -756,16 +760,16 @@ public partial class GachaPageViewModel(
 	{
 		refreshItemsByKey.Clear();
 		RefreshItems.Clear();
-		string system = Analysis.IsOde ? "颂愿" : "祈愿";
+		string system = GachaSystemOption.Options[Analysis.SystemIndex].Label;
 		RefreshProgressTitle = source switch
 		{
-			GachaRefreshSource.SToken => $"正在通过登录账号获取{system}记录",
-			GachaRefreshSource.WindowsWebCache => $"正在通过网页缓存获取{system}记录",
-			GachaRefreshSource.ManualUrl => $"正在通过链接获取{system}记录",
-			_ => $"正在获取{system}记录"
+			GachaRefreshSource.SToken => AppLanguage.Format($"Fetching {system} records using the signed-in account"),
+			GachaRefreshSource.WindowsWebCache => AppLanguage.Format($"Fetching {system} records from the web cache"),
+			GachaRefreshSource.ManualUrl => AppLanguage.Format($"Fetching {system} records from the URL"),
+			_ => AppLanguage.Format($"Fetching {system} records")
 		};
-		RefreshCurrentPool = "正在准备";
-		RefreshProgressDetail = "正在验证账号、档案和刷新来源…";
+		RefreshCurrentPool = AppLanguage.Text("Preparing");
+		RefreshProgressDetail = AppLanguage.Text("Checking the account, archive, and refresh source…");
 		IsRefreshRunning = true;
 	}
 
@@ -773,15 +777,15 @@ public partial class GachaPageViewModel(
 	{
 		if (progress.Stage == GachaRefreshProgressStage.Saving)
 		{
-			RefreshCurrentPool = "正在保存";
-			RefreshProgressDetail = $"已获取 {progress.FetchedCount} 条，正在保存抽卡记录…";
+			RefreshCurrentPool = AppLanguage.Text("Saving");
+			RefreshProgressDetail = AppLanguage.Format($"Fetched {progress.FetchedCount} records. Saving…");
 			return;
 		}
-		RefreshCurrentPool = $"正在获取{FormatGachaPool(progress.GachaType)}";
+		RefreshCurrentPool = AppLanguage.Format($"Fetching {FormatGachaPool(progress.GachaType)}");
 		RefreshProgressDetail = progress.Stage ==
 			GachaRefreshProgressStage.RequestingPage
-				? $"正在请求第 {progress.Page} 页 · 已获取 {progress.FetchedCount} 条"
-				: $"已完成第 {progress.Page} 页 · 已获取 {progress.FetchedCount} 条";
+				? AppLanguage.Format($"Requesting page {progress.Page} · {progress.FetchedCount} records fetched")
+				: AppLanguage.Format($"Finished page {progress.Page} · {progress.FetchedCount} records fetched");
 		foreach (GachaRemoteRecord record in progress.Records)
 		{
 			AddRefreshItem(record);
@@ -791,7 +795,7 @@ public partial class GachaPageViewModel(
 	private void AddRefreshItem(GachaRemoteRecord record)
 	{
 		string itemName = string.IsNullOrWhiteSpace(record.ItemName)
-			? "未知物品"
+			? AppLanguage.Text("Unknown item")
 			: record.ItemName.Trim();
 		string key = !string.IsNullOrWhiteSpace(record.ItemId)
 			? $"id:{record.ItemId.Trim()}"
@@ -807,7 +811,7 @@ public partial class GachaPageViewModel(
 
 		var item = new GachaRefreshItemDisplayItem(
 			key,
-			itemName,
+			displayNames.Resolve(record.System.GetMetadataGame(), record.ItemId, record.ItemName) ?? itemName,
 			record.RankType,
 			count);
 		refreshItemsByKey.Add(key, item);
@@ -851,7 +855,7 @@ public partial class GachaPageViewModel(
 	private static string FormatGachaPool(string gachaType)
 	{
 		var group = GachaPoolGroupResolver.FromType(gachaType);
-		return group == GachaPoolGroup.Unknown ? $"卡池 {gachaType}" : GachaPoolGroupResolver.GetDisplayName(group);
+		return group == GachaPoolGroup.Unknown ? AppLanguage.Format($"Banner {gachaType}") : GachaPoolLabels.DisplayName(group);
 	}
 
 	private async Task<RefreshTargetPlan> PrepareRefreshTargetAsync(
@@ -865,11 +869,11 @@ public partial class GachaPageViewModel(
 		{
 			string uid = passportSelection?.GameUid
 				?? throw new InvalidOperationException(
-					"当前米哈游通行证账号没有选择原神角色。");
+					AppLanguage.Text("The selected HoYoverse account has no selected Genshin Impact character."));
 			GameServerRegion region = GameServerRegionResolver.Resolve(uid);
 			if (region == GameServerRegion.Unknown)
 			{
-				throw new InvalidOperationException($"无法识别角色 UID {uid} 的服务器。");
+				throw new InvalidOperationException(AppLanguage.Format($"Could not identify the server for UID {uid}."));
 			}
 			identity = new GachaRefreshIdentity(uid, region);
 		}
@@ -913,13 +917,13 @@ public partial class GachaPageViewModel(
 		string fileName,
 		GachaImportResult result)
 	{
-		return $"{fileName}：共读取 {result.TotalCount} 条，" +
-			$"导入 {result.ImportedCount} 条，" +
-			$"覆盖校正 {result.UpdatedCount} 条，" +
-			$"重复 {result.DuplicateCount} 条，" +
-			$"无效 {result.InvalidCount} 条，" +
-			$"忽略 {result.IgnoredCount} 条，" +
-			$"新建账号 {result.CreatedAccountCount} 个。";
+		return AppLanguage.Format($"{fileName} · Read {result.TotalCount}, ") +
+			AppLanguage.Format($"imported {result.ImportedCount}, ") +
+			AppLanguage.Format($"corrected {result.UpdatedCount}, ") +
+			AppLanguage.Format($"duplicates {result.DuplicateCount}, ") +
+			AppLanguage.Format($"invalid {result.InvalidCount}, ") +
+			AppLanguage.Format($"skipped {result.IgnoredCount}, ") +
+			AppLanguage.Format($"created {result.CreatedAccountCount} accounts.");
 	}
 
 	private bool CanRun() => !IsBusy;
@@ -1016,8 +1020,8 @@ public partial class GachaPageViewModel(
 		{
 			await ReloadRecordsCoreAsync();
 			StatusMessage =
-				$"已重新加载档案“{SelectedArchive.Name}”，" +
-				$"保留账号 {SelectedAccount.Uid}。";
+				AppLanguage.Format($"Reloaded “{SelectedArchive.Name}”. ") +
+				AppLanguage.Format($"Kept account selection {SelectedAccount.Uid}.");
 			return;
 		}
 
@@ -1032,7 +1036,7 @@ public partial class GachaPageViewModel(
 				Accounts,
 				SelectedAccount);
 			StatusMessage =
-				$"档案“{SelectedArchive.Name}”尚无账号。";
+				AppLanguage.Format($"“{SelectedArchive.Name}” has no accounts yet.");
 			return;
 		}
 
@@ -1043,8 +1047,8 @@ public partial class GachaPageViewModel(
 		{
 			await ReloadRecordsCoreAsync();
 			StatusMessage =
-				$"已加载档案“{SelectedArchive.Name}”，" +
-				$"恢复账号 {SelectedAccount.Uid}。";
+				AppLanguage.Format($"Loaded “{SelectedArchive.Name}”. ") +
+				AppLanguage.Format($"Restored account selection {SelectedAccount.Uid}.");
 		}
 	}
 
@@ -1120,10 +1124,11 @@ public partial class GachaPageViewModel(
 		TotalPages = page.TotalPages;
 		TotalRecordCount = page.TotalCount;
 
+		await displayNames.PrepareAsync(Analysis.ActiveSystem.GetMetadataGame());
 		foreach (var record in page.Records)
 		{
 			GachaRecords.Add(
-				GachaRecordDisplayItem.FromDomain(record));
+				GachaRecordDisplayItem.FromDomain(record, displayNames));
 		}
 	}
 
@@ -1164,7 +1169,7 @@ public partial class GachaPageViewModel(
 		}
 		catch (OperationCanceledException)
 		{
-			ErrorMessage = "操作已取消。";
+			ErrorMessage = AppLanguage.Text("Operation canceled.");
 			if (rethrowError)
 			{
 				throw;

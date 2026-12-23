@@ -38,8 +38,26 @@
 
 增加期次时核对公告横幅、结束时间和套装。按性别分别登记物品 ID，写入 `featured_item_ids`。同步更新记录数、区间数和来源版本。颂愿的 `phase_order` 表示同期的活动编号 1、2，分别对应 20011/20021 和 20012/20022。它与接口的 `schedule_id` 相互独立。仅有总池号 2000 且同期开了两个活动时保留原始期次分组。不能从套装列表推断 `is_up`。更新后运行 `OdeGachaMetadataTests` 并核查横幅缓存。
 
+## 角色、武器和圣遗物双语目录
+
+在仓库根目录运行以下命令，从同一个 Git 提交读取 CHS 与 EN。脚本不切换外部仓库分支，不读取账号记录。
+
+```powershell
+./eng/metadata/Export-DisplayNames.ps1 -SnapMetadata ../Snap.Metadata -Revision 2aec6530c1ea4975df06b0034af1f674aaa6d5c7
+```
+
+输出为 `src/FurinaChronicle.Infrastructure/Metadata/Assets/genshin-display-names.v1.json`。该版本含 124 个角色、256 把武器、4,380 个圣遗物 ID 和 67 个有名称的套装。同一部件的多个 ID 共用文本。仅英文有记录的武器 12505、15504、15505 和无名称的套装 15000 暂不收录。旅行者 10000005、10000007 缺少对应角色文件，不能猜测其技能库。
+
+更新时复核两种语言的差集、重复 ID、空文本和各类数量。新增例外需核对上游依据。更新 `GameTextTests` 中的固定数量及 `THIRD-PARTY-NOTICES.txt` 中的版本链接。物品目录只提供显示名称，不能证明物品已开放、可抽取或已获取。
+
 ## 成就目录和系列图标
 
 在两个来源的干净检出上执行 Export-AchievementCatalog.ps1，分别传入 -SnapMetadata、-GenshinData 和 -OutputPath。输出目标是 src/FurinaChronicle.Infrastructure/Achievements/Assets/achievement-catalog.json。同步 THIRD-PARTY-NOTICES.txt 中的提交链接并检查新增和未匹配 ID。
+
+只更新现有版本的翻译时，可以使用目录中的固定提交和已有隐藏标记。脚本按成就和系列 ID 分别核对中英文，保留简中的排序、图标、目标值和奖励。英文名称可能重复，不能用作分组或合并键。
+
+```powershell
+./eng/metadata/Export-AchievementCatalog.ps1 -SnapMetadata ../Snap.Metadata -RefreshTranslations -OutputPath ./src/FurinaChronicle.Infrastructure/Achievements/Assets/achievement-catalog.json
+```
 
 Sync-AchievementIcons.ps1 默认离线检查目录对应的 PNG 文件。加 -FetchMissing 可按原始图标名从胡桃静态资源服务获取缺失图片，保存到两端共用的 AchievementSeries 目录。Android 资源名统一使用小写。更新目录后应重新运行脚本和 EmbeddedAchievementCatalogTests，检查两端打包结果及图标显示。

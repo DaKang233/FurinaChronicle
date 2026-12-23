@@ -64,8 +64,8 @@ public sealed class HostAdoptionStateTests
         Assert.DoesNotContain(
             Path.GetDirectoryName(fixture.Paths.DatabasePath)!,
             result.Marker.DatabasePathHash);
-        Assert.Contains("同一", state.BuildRollbackText());
-        Assert.Contains("重新", state.CredentialsText);
+        Assert.Contains("same database", state.BuildRollbackText());
+        Assert.Contains("sign in again", state.CredentialsText);
 
         int backups = fixture.BackupCount();
         HostAdoptionState restarted = fixture.CreateState();
@@ -110,7 +110,7 @@ public sealed class HostAdoptionStateTests
         HostAdoptionResult result = await state.AdoptAsync();
 
         Assert.False(result.Succeeded);
-        Assert.Contains("结构不完整", result.Message);
+        Assert.Contains("database is incomplete", result.Message);
         Assert.False(File.Exists(fixture.Paths.MarkerPath));
         Assert.True(fixture.BackupCount() > 0);
         Assert.False(File.Exists(Path.Combine(
@@ -182,7 +182,7 @@ public sealed class HostAdoptionStateTests
         HostAdoptionResult result = await state.AdoptAsync();
 
         Assert.False(result.Succeeded);
-        Assert.Contains("旧 MAUI", result.Message);
+        Assert.Contains("older MAUI", result.Message);
         Assert.False(File.Exists(fixture.Paths.MarkerPath));
         Assert.Equal(0, fixture.BackupCount());
     }

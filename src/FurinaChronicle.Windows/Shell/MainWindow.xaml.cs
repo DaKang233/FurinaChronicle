@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Management;
@@ -169,8 +170,8 @@ public sealed partial class MainWindow : Window
                     NotificationCategory.System,
                     "startup",
                     state.Snapshot.FailureKind == StartupFailureKind.ProductionAdoptionRequired
-                        ? "启动需要处理"
-                        : "启动失败",
+                        ? AppLanguage.Text("Startup needs attention")
+                        : AppLanguage.Text("Startup failed"),
                     $"{state.Snapshot.Status}：{state.Snapshot.Detail}",
                     state.Snapshot.FailureKind == StartupFailureKind.ProductionAdoptionRequired
                         ? DiagnosticSeverity.Warning
@@ -193,7 +194,7 @@ public sealed partial class MainWindow : Window
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.System,
                     "startup",
-                    "数据目录提示",
+                    AppLanguage.Text("Data folder notice"),
                     state.Snapshot.Warning!,
                     DiagnosticSeverity.Warning)
                 {
@@ -210,7 +211,7 @@ public sealed partial class MainWindow : Window
             {
                 if (!AppWindow.IsVisible) RestoreFromTray();
                 notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.System,
-                    "系统托盘暂不可用", "关闭窗口将退出程序。任务栏恢复后可重新使用托盘。"));
+                    AppLanguage.Text("System tray is unavailable"), AppLanguage.Text("Closing the window exits the app. The tray icon will be available again when the taskbar returns.")));
             }
         }
         catch (Exception exception)
@@ -222,8 +223,8 @@ public sealed partial class MainWindow : Window
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.System,
                     "BuildShell",
-                    "页面初始化失败",
-                    "启动后页面初始化失败；可重试启动。",
+                    AppLanguage.Text("Page initialization failed"),
+                    AppLanguage.Text("A page could not initialize. Try starting the app again."),
                     DiagnosticSeverity.Error,
                     exception)
                 {
@@ -250,7 +251,7 @@ public sealed partial class MainWindow : Window
                 false,
                 false,
                 StartupFailureKind.Unknown,
-                "启动后页面初始化失败。",
+                AppLanguage.Text("A page could not initialize after startup."),
                 $"{exception.GetType().Name}: {exception.Message}",
                 true));
         }
@@ -310,7 +311,8 @@ public sealed partial class MainWindow : Window
             composition.Services.GetRequiredService<WindowsTraySettings>(),
             passports,
             composition.Services.GetRequiredService<WindowsGamePaths>(),
-            composition.Services.GetRequiredService<IFilePickerService>())
+            composition.Services.GetRequiredService<IFilePickerService>(),
+            new WindowsAppLanguageSettings(composition.Paths))
         {
             Visibility = Visibility.Collapsed
         };
@@ -405,15 +407,17 @@ public sealed partial class MainWindow : Window
         catch (Exception)
         {
             notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.Passport,
-                "通行证选择", "无法读取已保存的通行证，请到「登录账号」检查。"));
+                AppLanguage.Text("Login selection"), AppLanguage.Text("Could not read the saved login. Check your Accounts settings.")));
         }
     }
 
     private void OnPassportChanged(object? sender, EventArgs args)
     {
         var account = passports?.Account;
-        string title = account is null ? "登录账号" : PassportVisuals.AccountName(account);
-        string hint = account is null ? title : $"登录账号 · {title} | {PassportVisuals.AccountType(account)}";
+        string title = account is null ? AppLanguage.Text("Accounts") : PassportVisuals.AccountName(account);
+        string hint = account is null
+            ? title
+            : AppLanguage.Format($"Accounts · {title} | {PassportVisuals.AccountType(account)}");
         if (passports?.Role is { } role) hint += $"\n{role.Nickname} | {role.Uid} | {role.RegionName}";
         PassportTitle.Text = title;
         PassportPortrait.Children.Clear();
@@ -421,7 +425,7 @@ public sealed partial class MainWindow : Window
         {
             var picture = PassportVisuals.Avatar(account.AvatarUrl, title, PassportPortrait.Width);
             AutomationProperties.SetAutomationId(picture, "Ui4NavigationPassportAvatar");
-            AutomationProperties.SetName(picture, "社群头像");
+            AutomationProperties.SetName(picture, AppLanguage.Text("Community avatar"));
             AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
             PassportPortrait.Children.Add(picture);
         }

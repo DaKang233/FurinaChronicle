@@ -9,6 +9,8 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.HistoryDomains;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 /// <summary>
@@ -22,60 +24,61 @@ public sealed partial record ChallengeObservationCard(
 {
     public static ChallengeObservationCard FromObservation(
         ChallengeObservation observation,
-        string? scheduleName = null)
+        string? scheduleName = null,
+        IDomainMetadataService? metadata = null)
     {
         string observed = observation.Provenance.Timestamps.ObservedAt is { } time
             ? time.ToLocalTime().ToString("g")
-            : "未知";
-        string evidence = $"观察于 {observed}";
+            : AppLanguage.Text("Unknown");
+        string evidence = AppLanguage.Format($"Observed {observed}");
         if (observation.Mode == ChallengeMode.SpiralAbyss)
         {
             int stars = observation.SpiralAbyssStatistics?.TotalStars ?? observation.SpiralAbyssFloors.Sum(floor => floor.Stars);
             string floors = string.Join("\n", observation.SpiralAbyssFloors.Select(floor =>
-                $"第 {floor.Floor} 层 · {floor.Stars} 星  " +
+                AppLanguage.Format($"Floor {floor.Floor} · {floor.Stars} stars ") +
                 string.Join("  ", floor.Chambers.Select(chamber =>
                 {
                     string? time = DescribeExactCompletion(chamber.CompletedAt);
-                    return $"{chamber.Chamber} 间 {chamber.Stars} 星" +
+                    return AppLanguage.Format($"Chamber {chamber.Chamber} · {chamber.Stars} stars") +
                         (time is null ? string.Empty : $" · {time}");
                 }))));
             if (observation.SpiralAbyssStatistics?.SkippedFloor is "9" or "9-3" or "10" or "10-3")
-                floors = $"免打至 {observation.SpiralAbyssStatistics.SkippedFloor}" +
+                floors = AppLanguage.Format($"Skipped to {observation.SpiralAbyssStatistics.SkippedFloor}") +
                     (floors.Length == 0 ? "" : "\n" + floors);
-            return new($"深境螺旋 · 第 {observation.SeasonId} 期 · {stars} 星", evidence, floors);
+            return new(AppLanguage.Format($"Spiral Abyss · Season {observation.SeasonId} · {stars} stars"), evidence, floors);
         }
 
         string mode = ModeName(observation.Mode);
         string schedule = string.IsNullOrWhiteSpace(scheduleName)
-            ? $"第 {observation.SeasonId} 期"
-            : $"{scheduleName} · 第 {observation.SeasonId} 期";
+            ? AppLanguage.Format($"Season {observation.SeasonId}")
+            : AppLanguage.Format($"{scheduleName} · Season {observation.SeasonId}");
         string summary = observation.Mode == ChallengeMode.ImaginariumTheater
-            ? $"难度 {TheaterDifficultyName(observation.Difficulty)} · " +
-              $"奖章 {observation.MedalCount?.ToString() ?? "未知"}"
+            ? AppLanguage.Format($"Difficulty {TheaterDifficultyName(observation.Difficulty)} · ") +
+              AppLanguage.Format($"Medals {observation.MedalCount?.ToString() ?? AppLanguage.Text("Unknown")}")
             : observation.StygianStatistics is { } stygian ? StygianDifficultySummary(stygian) :
-                $"最高难度 {observation.Difficulty?.ToString() ?? "未知"}";
+                AppLanguage.Format($"Highest difficulty {observation.Difficulty?.ToString() ?? AppLanguage.Text("Unknown")}");
         string stages = observation.Mode == ChallengeMode.StygianOnslaught
-            ? string.Join("\n", observation.Stages.Select(stage => "单人 · " + DescribeStage(stage, observation.Mode))
-                .Concat(observation.MultiplayerStages.Select(stage => "联机 · " + DescribeStage(stage, observation.Mode))))
-            : string.Join("\n", StagesForDisplay(observation).Select(stage => DescribeStage(stage, observation.Mode)));
+            ? string.Join("\n", observation.Stages.Select(stage => AppLanguage.Text("Solo · ") + DescribeStage(stage, observation.Mode, metadata))
+                .Concat(observation.MultiplayerStages.Select(stage => AppLanguage.Text("Co-op · ") + DescribeStage(stage, observation.Mode, metadata))))
+            : string.Join("\n", StagesForDisplay(observation).Select(stage => DescribeStage(stage, observation.Mode, metadata)));
         return new($"{mode} · {schedule}", $"{evidence} · {summary}", stages);
     }
 
     public static string DescribeStage(
         ChallengeStageResult stage,
-        ChallengeMode mode)
+        ChallengeMode mode, IDomainMetadataService? metadata = null)
         => string.Join(" · ", new[] { mode == ChallengeMode.ImaginariumTheater ? TheaterStageTitle(stage) : stage.StygianDetails?.StageName ?? stage.StageId }
-            .Concat(DescribeStageFields(stage, mode)));
+            .Concat(DescribeStageFields(stage, mode, metadata: metadata)));
 
     private static IReadOnlyList<string> DescribeStageFields(
-        ChallengeStageResult stage, ChallengeMode mode, bool includeCombatants = true)
+        ChallengeStageResult stage, ChallengeMode mode, bool includeCombatants = true, IDomainMetadataService? metadata = null)
     {
         var parts = new List<string>();
         if (stage.Score is int score)
         {
             parts.Add(mode == ChallengeMode.ImaginariumTheater
-                ? score > 0 ? "已获奖章" : "未获奖章"
-                : $"{score} 秒");
+                ? score > 0 ? AppLanguage.Text("Medal earned") : AppLanguage.Text("Medal not earned")
+                : AppLanguage.Format($"{score} sec"));
         }
         if (mode != ChallengeMode.StygianOnslaught &&
             DescribeExactCompletion(stage.CompletedAt) is { } completion)
@@ -84,30 +87,31 @@ public sealed partial record ChallengeObservationCard(
         }
         if (includeCombatants && stage.Participants.Count > 0)
         {
-            parts.Add("阵容 " + string.Join(
+            parts.Add(AppLanguage.Text("Team ") + string.Join(
                 "、",
-                stage.Participants.Select(participant => DescribeParticipant(participant))));
+                stage.Participants.Select(participant => DescribeParticipant(participant,
+                    GameText.ItemName(metadata?.GetDisplayNames(DisplayNameKind.Character, participant.Id), participant.Name)))));
         }
         if (stage.Buffs.Count > 0 && (includeCombatants || stage.TheaterRound?.BuffDetails is null))
         {
-            parts.Add("增益与祝福");
+            parts.Add(AppLanguage.Text("Buffs and blessings"));
             parts.AddRange(stage.Buffs.Select(HoYoDescriptionText.Plain));
         }
         if (stage.TheaterRound?.SplendourTotalLevel is int totalLevel)
-            parts.Add($"辉彩祝福总等级 {totalLevel}");
+            parts.Add(AppLanguage.Format($"Total Splendorous Blessing level {totalLevel}"));
         if (stage.TheaterRound is { BuffSummary: { } summary } &&
             (stage.Buffs.Count == 0 || (!includeCombatants && stage.TheaterRound.BuffDetails is not null)))
-            parts.Add("祝福总览：" + HoYoDescriptionText.Plain(summary));
+            parts.Add(AppLanguage.Text("Blessings: ") + HoYoDescriptionText.Plain(summary));
         if (includeCombatants && stage.Enemies.Count > 0)
         {
-            parts.Add("敌人 " + string.Join(
+            parts.Add(AppLanguage.Text("Enemies ") + string.Join(
                 "、",
                 stage.Enemies.Select(enemy =>
                     enemy.Name is { } enemyName
                         ? enemy.Level is int enemyLevel
                             ? $"{enemyName}(Lv.{enemyLevel})"
                             : enemyName
-                        : "未知")));
+                        : AppLanguage.Text("Unknown"))));
         }
         return parts;
     }
@@ -126,12 +130,12 @@ public sealed partial record ChallengeObservationCard(
         {
             if (observation.SpiralAbyssStatistics is { } statistics)
             {
-                sections.Add(new ChallengeDetailSection("挑战总览", DescribeAbyssStatistics(statistics), []) { Kind = ChallengeSectionKind.Summary });
+                sections.Add(new ChallengeDetailSection(AppLanguage.Text("Challenge overview"), DescribeAbyssStatistics(statistics), []) { Kind = ChallengeSectionKind.Summary });
                 (string Title, IReadOnlyList<SpiralAbyssRankEntry> Entries)[] rankings =
                 [
-                    ("出战次数", statistics.RevealRank), ("击破次数", statistics.DefeatRank),
-                    ("最强一击", statistics.DamageRank), ("承受伤害", statistics.TakeDamageRank),
-                    ("元素战技释放", statistics.NormalSkillRank), ("元素爆发释放", statistics.EnergySkillRank),
+                    (AppLanguage.Text("Appearances"), statistics.RevealRank), (AppLanguage.Text("Defeats"), statistics.DefeatRank),
+                    (AppLanguage.Text("Strongest single strike"), statistics.DamageRank), (AppLanguage.Text("Damage taken"), statistics.TakeDamageRank),
+                    (AppLanguage.Text("Elemental Skills used"), statistics.NormalSkillRank), (AppLanguage.Text("Elemental Bursts used"), statistics.EnergySkillRank),
                 ];
                 foreach (var ranking in rankings.Where(ranking => ranking.Entries.Count > 0))
                     sections.Add(await BuildAbyssRankSectionAsync(
@@ -140,7 +144,7 @@ public sealed partial record ChallengeObservationCard(
             if (schedule?.Blessing is { } blessing)
             {
                 sections.Add(new ChallengeDetailSection(
-                    HoYoDescriptionText.Plain(blessing.Name ?? "渊月祝福"),
+                    HoYoDescriptionText.Plain(blessing.Name ?? AppLanguage.Text("Blessing of the Abyssal Moon")),
                     blessing.Descriptions.Select(HoYoDescriptionText.Plain).ToArray(), []) { Kind = ChallengeSectionKind.Blessing, RichLines = blessing.Descriptions });
             }
             foreach (SpiralAbyssFloorResult floor in observation.SpiralAbyssFloors)
@@ -171,7 +175,7 @@ public sealed partial record ChallengeObservationCard(
             sections.Add(new ChallengeDetailSection(
                 heading,
                 DescribeStageFields(stage, observation.Mode, includeCombatants: false),
-                groups.Count > 0 ? [new ChallengeCombatDetail("战斗详情", [], groups)] : [])
+                groups.Count > 0 ? [new ChallengeCombatDetail(AppLanguage.Text("Battle details"), [], groups)] : [])
             {
                 Kind = ChallengeSectionKind.TheaterRound, Award = stage.Score,
                 IsTarot = stage.TheaterRound?.IsTarot == true,
@@ -188,12 +192,12 @@ public sealed partial record ChallengeObservationCard(
     {
         var lines = new List<string>();
         if (statistics.SkippedFloor is "9" or "9-3" or "10" or "10-3")
-            lines.Add($"免打至 {statistics.SkippedFloor}" +
-                (statistics.IsJustSkippedFloor == true ? "，尚无实战记录" : ""));
-        if (statistics.TotalBattleTimes is int battles) lines.Add($"战斗次数：{battles}");
-        if (statistics.TotalWinTimes is int wins) lines.Add($"胜利次数：{wins}");
-        if (statistics.MaxFloor is { } floor) lines.Add($"最深进度：{floor}");
-        if (statistics.TotalStars is int stars) lines.Add($"官方总星数：{stars}");
+            lines.Add(AppLanguage.Format($"Skipped to {statistics.SkippedFloor}") +
+                (statistics.IsJustSkippedFloor == true ? AppLanguage.Text(" · No battle records") : ""));
+        if (statistics.TotalBattleTimes is int battles) lines.Add(AppLanguage.Format($"Battles: {battles}"));
+        if (statistics.TotalWinTimes is int wins) lines.Add(AppLanguage.Format($"Victories: {wins}"));
+        if (statistics.MaxFloor is { } floor) lines.Add(AppLanguage.Format($"Deepest chamber: {floor}"));
+        if (statistics.TotalStars is int stars) lines.Add(AppLanguage.Format($"Official stars: {stars}"));
         return lines;
     }
 
@@ -206,16 +210,19 @@ public sealed partial record ChallengeObservationCard(
         var metrics = new List<ChallengeMetric>(ranking.Count);
         foreach (SpiralAbyssRankEntry entry in ranking)
         {
-            if (!names.TryGetValue(entry.AvatarId, out DomainItemMetadata? item))
+            var label = GameText.ItemName(metadata.GetDisplayNames(DisplayNameKind.Character, entry.AvatarId), null);
+            if (!names.TryGetValue(entry.AvatarId, out DomainItemMetadata? item) &&
+                (label is null || entry.IconUrl is null || entry.Rarity is null))
             {
                 item = await metadata.ResolveItemAsync(
                     InventoryItemKind.Character, entry.AvatarId, cancellationToken);
                 names.Add(entry.AvatarId, item);
             }
+            label ??= item?.Name ?? entry.AvatarId;
             portraits.Add(new ChallengePortrait(
-                $"{item?.Name ?? entry.AvatarId} · {entry.Value.ToString(CultureInfo.InvariantCulture)}",
+                $"{label} · {entry.Value.ToString(CultureInfo.InvariantCulture)}",
                 ReadArtworkUri(entry.IconUrl) ?? ReadArtworkUri(item?.IconUrl), entry.Rarity ?? item?.Rarity, true)
-                { IsSidePortrait = true, ShortName = item?.Name ?? entry.AvatarId });
+                { IsSidePortrait = true, ShortName = label });
             metrics.Add(new(title, entry.Value.ToString(CultureInfo.InvariantCulture), portraits[^1]));
         }
         return new ChallengeDetailSection(title, [],
@@ -237,7 +244,9 @@ public sealed partial record ChallengeObservationCard(
             foreach (ChallengeParticipant participant in participants)
             {
                 DomainItemMetadata? item = null;
-                if (participant.Name is null || participant.IconUrl is null)
+                var localName = GameText.ItemName(metadata.GetDisplayNames(DisplayNameKind.Character, participant.Id),
+                    participant.Name);
+                if (localName is null || participant.IconUrl is null)
                 {
                     if (!names.TryGetValue(participant.Id, out item))
                     {
@@ -246,23 +255,23 @@ public sealed partial record ChallengeObservationCard(
                         names.Add(participant.Id, item);
                     }
                 }
-                string name = participant.Name ?? item?.Name ?? participant.Id;
+                string name = localName ?? item?.Name ?? participant.Id;
                 portraits.Add(new ChallengePortrait(
                     DescribeParticipant(participant, name),
                     ReadArtworkUri(participant.IconUrl) ?? ReadArtworkUri(item?.IconUrl), participant.Rarity ?? item?.Rarity, true)
                 {
                     ShortName = name,
                     LevelText = participant.Level?.ToString(CultureInfo.InvariantCulture),
-                    Badge = participant.Origin switch { ChallengeParticipantOrigin.Support => "助演", ChallengeParticipantOrigin.Trial => "试用", _ => null },
+                    Badge = participant.Origin switch { ChallengeParticipantOrigin.Support => AppLanguage.Text("Supporting"), ChallengeParticipantOrigin.Trial => AppLanguage.Text("Trial"), _ => null },
                 });
             }
-            groups.Add(new ChallengePortraitGroup("阵容", portraits));
+            groups.Add(new ChallengePortraitGroup(AppLanguage.Text("Team"), portraits));
         }
         if (enemies.Count > 0)
         {
-            groups.Add(new ChallengePortraitGroup("敌人", enemies.Select(enemy =>
+            groups.Add(new ChallengePortraitGroup(AppLanguage.Text("Enemies"), enemies.Select(enemy =>
                 new ChallengePortrait(
-                    DescribeCombatant(enemy.Name ?? "未知敌人", enemy.Level),
+                    DescribeCombatant(enemy.Name ?? AppLanguage.Text("Unknown enemy"), enemy.Level),
                     ReadArtworkUri(enemy.IconUrl))).ToArray()));
         }
         return groups;
@@ -279,14 +288,14 @@ public sealed partial record ChallengeObservationCard(
     private static string? DescribeExactCompletion(OccurrenceTime time) =>
         time.Kind == OccurrenceTimeKind.Instant && time.Precision == TimePrecision.Second &&
         time.UtcStart is { } start
-            ? "完成于 " + start.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+            ? AppLanguage.Text("Completed ") + start.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
             : null;
 
     public static string ModeName(ChallengeMode mode) => mode switch
     {
-        ChallengeMode.ImaginariumTheater => "幻想真境剧诗",
-        ChallengeMode.StygianOnslaught => "幽境危战",
-        _ => "深境螺旋",
+        ChallengeMode.ImaginariumTheater => AppLanguage.Text("Imaginarium Theater"),
+        ChallengeMode.StygianOnslaught => AppLanguage.Text("Stygian Onslaught"),
+        _ => AppLanguage.Text("Spiral Abyss"),
     };
 }
 
@@ -307,48 +316,50 @@ public sealed record CharacterObservationCard(
         CancellationToken cancellationToken = default)
     {
         string kind = observation.Kind == InventoryItemKind.Character
-            ? "角色"
-            : "武器";
+            ? AppLanguage.Text("Character")
+            : AppLanguage.Text("Weapon");
         string coverage = observation.CollectionCompleteness switch
         {
-            DataCompleteness.Complete => "完整观察",
-            DataCompleteness.Partial => "部分观察",
-            _ => "覆盖未知",
+            DataCompleteness.Complete => AppLanguage.Text("Complete observation"),
+            DataCompleteness.Partial => AppLanguage.Text("Partial observation"),
+            _ => AppLanguage.Text("Unknown coverage"),
         };
         string observed = observation.Provenance.Timestamps.ObservedAt is { } time
             ? time.ToLocalTime().ToString("g")
-            : "未知";
-        string provider = observation.Provenance.Source?.Provider ?? "未知来源";
-        var names = new Dictionary<string, DomainItemMetadata?>(StringComparer.Ordinal);
+            : AppLanguage.Text("Unknown");
+        string provider = observation.Provenance.Source?.Provider ?? AppLanguage.Text("Unknown source");
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var language = GameText.RecordLanguage(observation.Provenance);
+        var category = observation.Kind == InventoryItemKind.Character ? DisplayNameKind.Character : DisplayNameKind.Weapon;
         foreach (InventoryStateEntry entry in observation.Entries.Take(NamedEntryLimit))
         {
-            names[entry.StableItemKey] = await metadata.ResolveItemAsync(
-                observation.Kind, entry.TypeId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var original = CharacterDetailPresentation.First(entry.CharacterDetail?.Name, entry.CharacterDetail?.Roster?.Name);
+            names[entry.StableItemKey] = GameText.ItemName(metadata.GetDisplayNames(category, entry.TypeId), original, language)
+                ?? (await metadata.ResolveItemAsync(observation.Kind, entry.TypeId, cancellationToken))?.Name ?? entry.TypeId;
         }
         string detail = observation.Kind == InventoryItemKind.Character
             ? DescribeCharacters(observation.Entries, names)
             : DescribeWeapons(observation.Entries, names);
         return new(
-            $"{kind} · {observation.Entries.Count} 条",
-            $"{coverage} · 观察于 {observed} · {provider}",
+            observation.Entries.Count == 1 ? AppLanguage.Format($"{kind} · 1 record") :
+                AppLanguage.Format($"{kind} · {observation.Entries.Count} records"),
+            AppLanguage.Format($"{coverage} · Observed {observed} · {provider}"),
             detail);
     }
 
     private static string DescribeCharacters(
         IReadOnlyList<InventoryStateEntry> entries,
-        IReadOnlyDictionary<string, DomainItemMetadata?> names)
+        IReadOnlyDictionary<string, string> names)
     {
         string listed = string.Join(
             "、",
             entries.Take(NamedEntryLimit).Select(entry =>
             {
-                string name = names.TryGetValue(entry.StableItemKey, out var item) &&
-                    item is not null
-                    ? item.Name
-                    : entry.TypeId;
+                string name = names[entry.StableItemKey];
                 string level = entry.Level is int value ? $" Lv.{value}" : string.Empty;
                 string constellation = entry.Progression is > 0
-                    ? $" {entry.Progression} 命"
+                    ? AppLanguage.Format($" C{entry.Progression}")
                     : string.Empty;
                 return $"{name}{level}{constellation}";
             }));
@@ -359,23 +370,20 @@ public sealed record CharacterObservationCard(
             .DefaultIfEmpty(0)
             .Max();
         string suffix = entries.Count > NamedEntryLimit
-            ? $" …共 {entries.Count} 条"
+            ? AppLanguage.Format($" … {entries.Count} records total")
             : string.Empty;
-        return $"已知等级 {knownLevel} 条 · 最高 Lv.{maximum}\n{listed}{suffix}";
+        return AppLanguage.Format($"Levels known for {knownLevel} records · Max Lv.{maximum}\n{listed}{suffix}");
     }
 
     private static string DescribeWeapons(
         IReadOnlyList<InventoryStateEntry> entries,
-        IReadOnlyDictionary<string, DomainItemMetadata?> names)
+        IReadOnlyDictionary<string, string> names)
     {
         string listed = string.Join(
             "、",
             entries.Take(NamedEntryLimit).Select(entry =>
             {
-                string name = names.TryGetValue(entry.StableItemKey, out var item) &&
-                    item is not null
-                    ? item.Name
-                    : entry.TypeId;
+                string name = names[entry.StableItemKey];
                 string quantity = entry.Quantity is int count && count > 1
                     ? $" ×{count}"
                     : string.Empty;
@@ -383,8 +391,8 @@ public sealed record CharacterObservationCard(
             }));
         int total = entries.Sum(entry => entry.Quantity ?? 0);
         string suffix = entries.Count > NamedEntryLimit
-            ? $" …共 {entries.Count} 条"
+            ? AppLanguage.Format($" … {entries.Count} records total")
             : string.Empty;
-        return $"装备武器 {total} 件\n{listed}{suffix}";
+        return AppLanguage.Format($"{total} equipped weapons\n{listed}{suffix}");
     }
 }

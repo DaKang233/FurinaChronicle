@@ -79,7 +79,7 @@ public sealed partial class GachaTeyvatHelperImportCoordinator(
 
         if (GachaManualRefreshCoordinator.ValidateUrl(gachaUrl) is string urlError)
         {
-            return new(null, urlError.Replace("未写入任何数据", "未发起第三方请求"));
+            return new(null, urlError + Localization.AppLanguage.Text(" No third-party request was sent."));
         }
 
         if (archiveId == Guid.Empty)
@@ -169,7 +169,7 @@ public sealed partial class GachaTeyvatHelperImportCoordinator(
             return new(false, "自动计划须使用自动导入入口；未发起请求。", null, null);
         if (GachaManualRefreshCoordinator.ValidateUrl(gachaUrl) is string urlError)
         {
-            return new(false, urlError.Replace("未写入任何数据", "未发起第三方请求"), null, null);
+            return new(false, urlError + Localization.AppLanguage.Text(" No third-party request was sent."), null, null);
         }
 
         try

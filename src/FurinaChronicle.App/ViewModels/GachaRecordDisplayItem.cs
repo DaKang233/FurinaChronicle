@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Core.Gacha.Metadata;
+using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.App.ViewModels;
 
@@ -12,24 +15,22 @@ public sealed record GachaRecordDisplayItem(
     string Pool,
     string ItemType)
 {
-    public static GachaRecordDisplayItem FromDomain(GachaRecord record)
+    public static GachaRecordDisplayItem FromDomain(
+        GachaRecord record, GachaDisplayNames? names = null, GachaItemMetadata? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        string name = string.IsNullOrWhiteSpace(record.ItemName)
-            ? $"物品 {record.ItemId ?? "未知"}"
-            : record.ItemName;
-
         string rank = record.RankType is int rankType
-            ? $"{rankType} 星"
-            : "未知";
+            ? AppLanguage.Format($"{rankType}-star")
+            : AppLanguage.Text("Unknown rarity");
 
         return new GachaRecordDisplayItem(
-            name,
+            GachaDisplayNames.RecordName(record, names, metadata?.Name),
             rank,
             record.Time.ToString("yyyy-MM-dd HH:mm:ss zzz"),
             GetPoolName(record),
-            GetItemTypeName(record.ItemType));
+            GachaDisplayNames.ItemType(record.ItemType) ?? GachaDisplayNames.ItemType(metadata?.ItemType)
+                ?? AppLanguage.Text("Unknown type"));
     }
 
     private static string GetPoolName(GachaRecord record)
@@ -37,22 +38,7 @@ public sealed record GachaRecordDisplayItem(
         var group = GachaPoolGroupResolver.Resolve(record);
         string? code = string.IsNullOrWhiteSpace(record.UigfGachaType) ? record.GachaType : record.UigfGachaType;
         return group == GachaPoolGroup.Unknown && !string.IsNullOrWhiteSpace(code)
-            ? $"未知卡池（{code}）"
-            : GachaPoolGroupResolver.GetDisplayName(group);
-    }
-
-    private static string GetItemTypeName(string? itemType)
-    {
-        if (string.IsNullOrWhiteSpace(itemType))
-        {
-            return "未知";
-        }
-
-        return itemType.Trim().ToLowerInvariant() switch
-        {
-            "avatar" or "character" or "角色" => "角色",
-            "weapon" or "武器" => "武器",
-            _ => itemType.Trim()
-        };
+            ? AppLanguage.Format($"Banner {code}")
+            : GachaPoolLabels.DisplayName(group);
     }
 }

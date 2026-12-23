@@ -7,8 +7,11 @@ using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Chronicle;
+
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.Presentation.History;
 
@@ -31,7 +34,7 @@ public sealed record ChronicleWorkspaceSnapshot
     public string? SelectedEntryId { get; init; }
     public bool IsBusy { get; init; }
     public bool HasMore { get; init; }
-    public string Status { get; init; } = "尚未载入游戏历程。";
+    public string Status { get; init; } = AppLanguage.Text("Timeline has not loaded yet.");
     public string? StaleMessage { get; init; }
     public string? Error { get; init; }
     public string? EmptyMessage { get; init; }
@@ -39,7 +42,7 @@ public sealed record ChronicleWorkspaceSnapshot
 
     public IReadOnlyList<HistoryChoice> AccountChoices =>
     [
-        new HistoryChoice(Guid.Empty, "全部账号（档案）"),
+        new HistoryChoice(Guid.Empty, AppLanguage.Text("All accounts in archive")),
         .. Accounts,
     ];
 
@@ -48,9 +51,9 @@ public sealed record ChronicleWorkspaceSnapshot
             string.Equals(entry.EntryId, SelectedEntryId, StringComparison.Ordinal));
 
     public string ScopeLabel => SelectedArchiveId is null
-        ? "尚未选择档案"
+        ? AppLanguage.Text("No archive selected")
         : Archives.FirstOrDefault(item =>
-            item.Id == SelectedArchiveId)?.Label ?? "所选档案";
+            item.Id == SelectedArchiveId)?.Label ?? AppLanguage.Text("Selected archive");
 }
 
 /// <summary>
@@ -66,6 +69,7 @@ public sealed class ChronicleWorkspaceState
     private readonly GetPlayerArchives archives;
     private readonly GetGameAccounts accounts;
     private readonly IDomainMetadataService metadata;
+    private readonly AchievementCatalog? achievements;
     private readonly ChronicleQueryController controller;
     private Guid? preferredArchiveId;
     private Guid? preferredAccountId;
@@ -78,12 +82,14 @@ public sealed class ChronicleWorkspaceState
         IChronicleQueryService chronicleQueryService,
         GetPlayerArchives archives,
         GetGameAccounts accounts,
-        IDomainMetadataService metadata)
+        IDomainMetadataService metadata,
+        AchievementCatalog? achievements = null)
     {
         ArgumentNullException.ThrowIfNull(chronicleQueryService);
         this.archives = archives ?? throw new ArgumentNullException(nameof(archives));
         this.accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
         this.metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
+        this.achievements = achievements;
         controller = new ChronicleQueryController(chronicleQueryService);
     }
 
@@ -128,7 +134,7 @@ public sealed class ChronicleWorkspaceState
 
     public IReadOnlyList<HistoryOption<ChronicleDomain?>> DomainOptions { get; } =
     [
-        new HistoryOption<ChronicleDomain?>(null, "全部领域"),
+        new HistoryOption<ChronicleDomain?>(null, AppLanguage.Text("All categories")),
         .. ChronicleFilterOptions.Domains.Select(value =>
             new HistoryOption<ChronicleDomain?>(
                 value,
@@ -137,10 +143,10 @@ public sealed class ChronicleWorkspaceState
 
     public IReadOnlyList<HistoryOption<int?>> RankOptions { get; } =
     [
-        new HistoryOption<int?>(null, "全部星级"),
-        new HistoryOption<int?>(5, "五星"),
-        new HistoryOption<int?>(4, "四星"),
-        new HistoryOption<int?>(3, "三星"),
+        new HistoryOption<int?>(null, AppLanguage.Text("All rarities")),
+        new HistoryOption<int?>(5, AppLanguage.Text("5-star")),
+        new HistoryOption<int?>(4, AppLanguage.Text("4-star")),
+        new HistoryOption<int?>(3, AppLanguage.Text("3-star")),
     ];
 
     public Task EnterAsync(CancellationToken cancellationToken = default) =>
@@ -268,7 +274,7 @@ public sealed class ChronicleWorkspaceState
         {
             if (append)
             {
-                Set(Snapshot with { IsBusy = true, Status = "正在载入更早的历程…" });
+                Set(Snapshot with { IsBusy = true, Status = AppLanguage.Text("Loading earlier entries…") });
                 await controller.LoadMoreAsync(token);
             }
             else
@@ -285,7 +291,7 @@ public sealed class ChronicleWorkspaceState
                     Error = null,
                     StaleMessage = null,
                     EmptyMessage = null,
-                    Status = "正在载入游戏历程…",
+                    Status = AppLanguage.Text("Loading timeline…"),
                 });
                 if (!await LoadContextAsync(token)) return;
                 await controller.LoadFirstPageAsync(BuildQuery(Snapshot.SelectedArchiveId!.Value), token);
@@ -339,7 +345,7 @@ public sealed class ChronicleWorkspaceState
         {
             cancellationToken.ThrowIfCancellationRequested();
             Set(Snapshot with { Archives = [], SelectedArchiveId = null, Accounts = [], SelectedAccountId = null });
-            ShowError("读取本地档案失败，请稍后重试。");
+            ShowError(AppLanguage.Text("Couldn't load local archives. Try again later."));
             return false;
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -368,7 +374,7 @@ public sealed class ChronicleWorkspaceState
         catch (Exception)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ShowError("读取游戏账号失败，请稍后重试。");
+            ShowError(AppLanguage.Text("Couldn't load game accounts. Try again later."));
             return false;
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -457,8 +463,8 @@ public sealed class ChronicleWorkspaceState
             GenerationId = state.GenerationId ?? string.Empty,
             Status = state.LoadState switch
             {
-                ChronicleLoadState.LoadingFirstPage => "正在载入游戏历程…",
-                ChronicleLoadState.LoadingMore => "正在载入更早的历程…",
+                ChronicleLoadState.LoadingFirstPage => AppLanguage.Text("Loading timeline…"),
+                ChronicleLoadState.LoadingMore => AppLanguage.Text("Loading earlier entries…"),
                 _ => ChronicleStatusText.DescribeLoadState(
                     state.LoadState,
                     state.LoadedCount),
@@ -481,15 +487,22 @@ public sealed class ChronicleWorkspaceState
     {
         var itemNames = new Dictionary<string, string>(StringComparer.Ordinal);
         var itemIcons = new Dictionary<string, string>(StringComparer.Ordinal);
+        var localizations = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
         var resolved = new Dictionary<(InventoryItemKind, string), DomainItemMetadata?>();
         // Share one deadline across the page, including unavailable or uncached metadata.
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(2));
         foreach (ChronicleEntry entry in entries)
         {
-            if (budget.IsCancellationRequested) break;
-            if (!string.IsNullOrWhiteSpace(entry.ItemName) && !string.IsNullOrWhiteSpace(entry.ItemIconUrl))
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (entry.Challenge is { } challenge)
+            {
+                foreach (string id in challenge.RankedAvatarIds().Distinct(StringComparer.Ordinal))
+                    if (metadata.GetDisplayNames(DisplayNameKind.Character, id) is { } avatars)
+                        localizations[id] = avatars;
                 continue;
+            }
 
             InventoryItemKind kind;
             string typeId;
@@ -508,6 +521,13 @@ public sealed class ChronicleWorkspaceState
                 key = typeId = itemId;
             }
             else continue;
+
+            var category = kind == InventoryItemKind.Character ? DisplayNameKind.Character : DisplayNameKind.Weapon;
+            var names = metadata.GetDisplayNames(category, typeId);
+            if (names is not null) localizations[key] = names;
+            if (budget.IsCancellationRequested ||
+                (names is not null || !string.IsNullOrWhiteSpace(entry.ItemName)) && !string.IsNullOrWhiteSpace(entry.ItemIconUrl))
+                continue;
 
             if (!resolved.TryGetValue((kind, typeId), out DomainItemMetadata? item))
             {
@@ -532,6 +552,8 @@ public sealed class ChronicleWorkspaceState
         {
             ItemNames = itemNames,
             ItemIcons = itemIcons,
+            ItemLocalizations = localizations,
+            Achievements = achievements,
             AccountLabels = Snapshot.Accounts.ToDictionary(item => item.Id, item => item.Label),
             DisplayTimeZone = TimeZoneInfo.Local,
         };
@@ -560,7 +582,7 @@ public sealed class ChronicleWorkspaceState
             StaleMessage = null,
             Error = null,
             EmptyMessage = ChronicleEmptyStateText.Describe(reason),
-            Status = "当前条件下没有可显示的历程记录。",
+            Status = AppLanguage.Text("No timeline entries match the current selection."),
         });
     }
 
@@ -576,7 +598,7 @@ public sealed class ChronicleWorkspaceState
             StaleMessage = null,
             EmptyMessage = null,
             Error = message,
-            Status = "读取游戏历程失败。",
+            Status = AppLanguage.Text("Couldn't load the timeline."),
         });
     }
 

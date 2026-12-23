@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 internal static class GachaPassportRoleChoices
@@ -13,7 +15,7 @@ internal static class GachaPassportRoleChoices
             .SelectMany(item => (item.Roles?.Select(role => role.Uid) ?? (item.RoleUids ?? []).Append(item.BoundRoleUid))
                 .Distinct(StringComparer.Ordinal)
                 .Where(uid => Matches(item, uid))
-                .Select(uid => new GachaSTokenRoleChoice(item.Id, uid, $"{item.Nickname ?? item.Label ?? "通行证"} · UID {uid}")))
+                .Select(uid => new GachaSTokenRoleChoice(item.Id, uid, AppLanguage.Format($"{item.Nickname ?? item.Label ?? AppLanguage.Text("Passport")} · UID {uid}"))))
             .ToArray();
 
     internal static bool Matches(IsolatedCredentialSummary item, string uid)

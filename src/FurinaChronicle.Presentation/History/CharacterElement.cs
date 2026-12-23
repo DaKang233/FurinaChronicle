@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 internal sealed record CharacterElement(
@@ -22,15 +24,20 @@ internal sealed record CharacterElement(
             element.Code.Equals(value, StringComparison.OrdinalIgnoreCase) ||
             element.IconKey.Equals(value, StringComparison.OrdinalIgnoreCase));
 
+    public static string DisplayName(string value) =>
+        FromName(value) is { } element ? AppLanguage.Text(element.Code) : value;
+
     public static string TheaterName(int id) =>
-        Elements.FirstOrDefault(element => element.TheaterId == id)?.Name ?? $"未知元素（{id}）";
+        Elements.FirstOrDefault(element => element.TheaterId == id) is { } element
+            ? AppLanguage.Text(element.Code)
+            : AppLanguage.Format($"Unknown element ({id})");
 
     public static string? PropertyName(int id)
     {
         foreach (var element in Elements)
         {
-            if (id == element.DamagePropertyId) return element.Name + "元素伤害加成";
-            if (id == element.ResistancePropertyId) return element.Name + "元素抗性";
+            if (id == element.DamagePropertyId) return AppLanguage.Format($"{AppLanguage.Text(element.Code)} DMG Bonus");
+            if (id == element.ResistancePropertyId) return AppLanguage.Format($"{AppLanguage.Text(element.Code)} RES");
         }
         return null;
     }

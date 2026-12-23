@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Infrastructure.ThirdParty;
 using FurinaChronicle.Presentation.History;
@@ -18,10 +19,10 @@ public sealed partial class ThirdPartyImportWindow
 
     private static string Label(ThirdPartyDomain domain) => domain switch
     {
-        ThirdPartyDomain.Gacha => "抽卡记录",
-        ThirdPartyDomain.Achievements => "成就记录",
-        ThirdPartyDomain.Challenges => "挑战记录",
-        ThirdPartyDomain.Diary => "旅行者札记",
+        ThirdPartyDomain.Gacha => AppLanguage.Text("Gacha records"),
+        ThirdPartyDomain.Achievements => AppLanguage.Text("Achievements"),
+        ThirdPartyDomain.Challenges => AppLanguage.Text("Challenge records"),
+        ThirdPartyDomain.Diary => AppLanguage.Text("Travelers Diary"),
         _ => throw new ArgumentOutOfRangeException(nameof(domain))
     };
 
@@ -31,20 +32,20 @@ public sealed partial class ThirdPartyImportWindow
         Rows.Children.Clear();
         mappingRows.Clear();
         Instructions.Text = scan is null
-            ? "读取后可按账号选择抽卡记录、成就记录、挑战记录和旅行者札记。"
-            : "只匹配目标档案内相同 UID 的账号。无 UID 的成就档案请手动分配，未分配的记录将跳过。";
+            ? AppLanguage.Text("After reading the source, choose gacha records, achievements, challenges and diary data by account.")
+            : AppLanguage.Text("Accounts are matched by UID within the target archive. Assign achievement profiles without a UID manually. Unassigned records are skipped.");
         if (scan is null) { Preview.IsEnabled = false; return; }
         foreach (var group in scan.Groups)
         {
             var account = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(account, group.Label + " 的目标账号");
+            AutomationProperties.SetName(account, group.Label + AppLanguage.Text(" target account"));
             AutomationProperties.SetAutomationId(account, $"ThirdPartyMapping{mappingRows.Count}");
             var candidates = accounts.Where(a => group.Uid == null || a.Uid == group.Uid).ToArray();
             account.Items.Add(new ComboBoxItem
             {
-                Content = Target is null ? "请先选择目标档案" :
-                    candidates.Length == 0 ? (group.Uid is null ? "请先添加账号" : "请先添加相同 UID 的账号") :
-                    group.Uid is null ? "未分配 · 请选择成就所属账号，或跳过" : "跳过此账号"
+                Content = Target is null ? AppLanguage.Text("Select a target archive first") :
+                    candidates.Length == 0 ? (group.Uid is null ? AppLanguage.Text("Add an account first") : AppLanguage.Text("Add an account with the same UID first")) :
+                    group.Uid is null ? AppLanguage.Text("Unassigned · Choose an account for achievements or skip") : AppLanguage.Text("Skip this account")
             });
             foreach (var copy in candidates)
                 account.Items.Add(new ComboBoxItem { Content = HistoryLabels.AccountLabel(copy), Tag = copy });
@@ -74,9 +75,9 @@ public sealed partial class ThirdPartyImportWindow
                 if (count == 0) continue;
                 string unit = domain switch
                 {
-                    ThirdPartyDomain.Challenges => " 期",
-                    ThirdPartyDomain.Diary => " 个月",
-                    _ => " 条"
+                    ThirdPartyDomain.Challenges => AppLanguage.Text(" seasons"),
+                    ThirdPartyDomain.Diary => AppLanguage.Text(" months"),
+                    _ => AppLanguage.Text(" records")
                 };
                 var option = new CheckBox
                 {
@@ -96,12 +97,12 @@ public sealed partial class ThirdPartyImportWindow
             {
                 card.Children.Add(new TextBlock
                 {
-                    Text = $"旧版胡桃有 {legacyOdes:N0} 条颂愿可能把服区当地时间标为 UTC。默认按服区当地时间解释。若来源时间确为 UTC，请勾选下方选项。",
+                    Text = AppLanguage.Format($"An older version of Snap Hutao may have marked server-local times as UTC for {legacyOdes:N0} Ode records. Import treats them as server-local times by default. Select the option below if the source timestamps are in UTC."),
                     TextWrapping = TextWrapping.Wrap,
                 });
                 preserveUtc = new CheckBox
                 {
-                    Content = "保留这批颂愿的原始 UTC 时间",
+                    Content = AppLanguage.Text("Keep the original UTC timestamps for these Ode records"),
                     IsChecked = previous?.PreserveHutaoOdeUtc?.IsChecked ?? false,
                 };
                 AutomationProperties.SetAutomationId(preserveUtc, $"ThirdPartyPreserveOdeUtc{mappingRows.Count}");
@@ -154,10 +155,10 @@ public sealed partial class ThirdPartyImportWindow
         var selected = Selected();
         Preview.IsEnabled = active is null && selected.Count > 0;
         var assigned = selected.Select(m => m.Group).Distinct().Count();
-        Status.Text = scan is null ? "请选择数据库并读取记录。" :
-            mappingRows.Count == 0 ? "没有可导入的有效记录。请核对来源文件。" :
-            Target is null ? "请选择或新建目标档案。" :
-            $"已选 {assigned} 组，跳过 {mappingRows.Count - assigned} 组。共 {selected.Count} 个批次，确认后按账号和类别分别写入。";
+        Status.Text = scan is null ? AppLanguage.Text("Select a database, then choose Read records.") :
+            mappingRows.Count == 0 ? AppLanguage.Text("No valid records to import. Check the source file.") :
+            Target is null ? AppLanguage.Text("Select or create a target archive.") :
+            AppLanguage.Format($"Selected {assigned} groups and skipped {mappingRows.Count - assigned}. Confirm to import {selected.Count} batches by account and category.");
     }
 
     private static string Destination(ThirdPartyMapping map) =>
@@ -168,25 +169,25 @@ public sealed partial class ThirdPartyImportWindow
     {
         var selected = Selected();
         if (scan is not { } source || Target is not { } archive || selected.Count == 0) return;
-        await RunAsync("正在比对本地记录…", async token =>
+        await RunAsync(AppLanguage.Text("Comparing local records…"), async token =>
         {
             var plans = await Task.Run(() => importer.PreviewAsync(source, selected, token), token);
             token.ThrowIfCancellationRequested();
             var changes = plans.Sum(p => p.Changes);
-            var totals = $"重复 {plans.Sum(p => p.Duplicates):N0} 条，保留冲突 {plans.Sum(p => p.Conflicts):N0} 条";
+            var totals = AppLanguage.Format($"{plans.Sum(p => p.Duplicates):N0} duplicates and {plans.Sum(p => p.Conflicts):N0} conflicts retained");
             var skipped = mappingRows.Count - selected.Select(m => m.Group).Distinct().Count();
-            var details = plans.Select(p => $"{Destination(p.Mapping)}\n待写入 {p.Changes:N0} 条，重复 {p.Duplicates:N0} 条，保留冲突 {p.Conflicts:N0} 条\n{p.Note}");
+            var details = plans.Select(p => AppLanguage.Format($"{Destination(p.Mapping)}\nNew: {p.Changes:N0}. Duplicates: {p.Duplicates:N0}. Conflicts retained: {p.Conflicts:N0}.\n{p.Note}"));
             var summary = $"{ThirdPartyDatabase.Name(source.File.Source)} · {Path.GetFileName(source.File.Path)}\n" +
-                $"目标档案「{archive.Name}」 · 跳过 {skipped} 组\n待写入 {changes:N0} 条，{totals}。\n" +
-                "挑战按期、札记按月计数。每批独立提交，未勾选的记录保持原样。请核对归属，建议先备份档案。";
+                AppLanguage.Format($"Target archive: {archive.Name}. Skipped {skipped} groups.\nNew records: {changes:N0}, with {totals}.\n") +
+                AppLanguage.Text("Challenges are counted by season and diary records by month. Each batch is saved separately. Review the target accounts and consider backing up the archive first.");
             var content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = summary + "\n\n" + string.Join("\n\n", details) };
-            var dialog = Dialog(changes > 0 ? "确认导入记录" : "没有可写入的新记录",
-                new ScrollViewer { MaxHeight = 370, Content = content }, changes > 0 ? "确认导入" : "");
-            if (changes == 0) dialog.CloseButtonText = "关闭";
+            var dialog = Dialog(changes > 0 ? AppLanguage.Text("Confirm import") : AppLanguage.Text("No new records to save"),
+                new ScrollViewer { MaxHeight = 370, Content = content }, changes > 0 ? AppLanguage.Text("Confirm import") : "");
+            if (changes == 0) dialog.CloseButtonText = AppLanguage.Text("Close");
             AutomationProperties.SetAutomationId(dialog, "ThirdPartyConfirm");
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || changes == 0)
             {
-                Status.Text = changes == 0 ? $"未写入，{totals}。" : "已取消导入，未写入记录。";
+                Status.Text = changes == 0 ? AppLanguage.Format($"No records saved. Found {totals}.") : AppLanguage.Text("Import canceled. No records were saved.");
                 return;
             }
 
@@ -203,25 +204,25 @@ public sealed partial class ThirdPartyImportWindow
             int written = 0;
             foreach (var plan in plans)
             {
-                Status.Text = $"正在导入 {Destination(plan.Mapping)}…";
+                Status.Text = AppLanguage.Format($"Importing {Destination(plan.Mapping)}…");
                 var result = await Task.Run(() => plan.ApplyAsync());
                 written += result.Written;
                 if (result.Written > 0) Changed = true;
                 if (result.Error is not null) errors.Add($"{Destination(plan.Mapping)}\n{result.Error}");
                 var block = reports[plan.Mapping.Group];
                 block.Text += (block.Text.Length == 0 ? "" : "\n") +
-                    $"上次导入 · UID {plan.Mapping.Target.Uid} · {Label(plan.Mapping.Domain)}　" +
-                    $"写入 {result.Written:N0}，重复 {plan.Duplicates:N0}，保留冲突 {plan.Conflicts:N0}  {result.Error}";
+                    AppLanguage.Format($"Last import · UID {plan.Mapping.Target.Uid} · {Label(plan.Mapping.Domain)}   ") +
+                    AppLanguage.Format($"Saved: {result.Written:N0}. Duplicates: {plan.Duplicates:N0}. Conflicts retained: {plan.Conflicts:N0}. {result.Error}");
                 block.Visibility = Visibility.Visible;
             }
-            Status.Text = $"已写入 {written:N0} 条，{totals}。";
+            Status.Text = AppLanguage.Format($"Saved {written:N0} records with {totals}.");
             if (errors.Count == 0) return;
-            Status.Text += $" {errors.Count} 个批次失败，请重新预览。";
-            var report = Dialog("部分批次未能写入", new ScrollViewer
+            Status.Text += AppLanguage.Format($" {errors.Count} batches failed. Rebuild the preview and try again.");
+            var report = Dialog(AppLanguage.Text("Some batches could not be saved"), new ScrollViewer
             {
                 MaxHeight = 370, Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = string.Join("\n\n", errors) }
             }, "");
-            report.CloseButtonText = "关闭";
+            report.CloseButtonText = AppLanguage.Text("Close");
             await report.ShowAsync();
         });
     }

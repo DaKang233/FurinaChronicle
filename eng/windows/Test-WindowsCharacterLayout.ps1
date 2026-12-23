@@ -11,10 +11,55 @@ param(
     [Parameter(Mandatory)][string] $Executable,
     [string] $ScreenshotDirectory,
     [ValidateSet('Light', 'Dark', 'FollowSystem')][string] $Theme = 'FollowSystem',
-    [ValidateRange(1000, 2200)][int] $Width = 1600
+    [ValidateRange(1000, 2200)][int] $Width = 1600,
+    [ValidateSet('zh-Hans', 'en')][string] $Language = 'zh-Hans'
 )
 
 $ErrorActionPreference = 'Stop'
+$labels = if ($Language -eq 'en') {
+    @{
+        Heading = 'Furina  Lv. 90'
+        Friendship = 'Friendship 10'
+        CopyOne = 'Copy current character'
+        CopyAll = 'Copy every character in this snapshot'
+        AllStats = 'All attributes'
+        TalentStats = 'Detailed attributes'
+        MaxHp = 'Max HP'
+        Attack = 'ATK'
+        Defense = 'DEF'
+        Mastery = 'Elemental Mastery'
+        Hydro = 'Hydro DMG Bonus'
+        Advanced = @('CRIT Rate', 'CRIT DMG', 'Energy Recharge')
+        Weapon = 'Aquila Favonia'
+        Refinement = 'Lv. 90 · Refinement 1'
+        WeaponStats = @('Base ATK', 'Physical DMG Bonus')
+        Flower = @("Golden Song's Variation", 'Golden Troupe · Flower of Life', '+20')
+        Plume = @("Golden Bird's Shedding", 'Golden Troupe · Plume of Death', '+16')
+        Hp = 'HP'
+    }
+} else {
+    @{
+        Heading = '芙宁娜  Lv. 90'
+        Friendship = '好感度 10'
+        CopyOne = '复制当前角色'
+        CopyAll = '复制此快照全部角色'
+        AllStats = '全部属性'
+        TalentStats = '详细属性'
+        MaxHp = '生命值上限'
+        Attack = '攻击力'
+        Defense = '防御力'
+        Mastery = '元素精通'
+        Hydro = '水元素伤害加成'
+        Advanced = @('暴击率', '暴击伤害', '元素充能效率')
+        Weapon = '风鹰剑'
+        Refinement = 'Lv. 90 · 精炼 1'
+        WeaponStats = @('基础攻击力', '物理伤害加成')
+        Flower = @('黄金乐曲的变奏', '黄金剧团 · 生之花', '+20')
+        Plume = @('黄金飞鸟的落羽', '黄金剧团 · 死之羽', '+16')
+        Hp = '生命值'
+    }
+}
+
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing.Common
 Add-Type @'
 using System;
@@ -73,6 +118,7 @@ function Save-CharacterWindow([string] $Name) {
             $graphics.Dispose()
         }
         $prefix = if ($Theme -eq 'FollowSystem') { "$Width" } else { "$Width-$Theme" }
+        if ($Language -eq 'en') { $prefix += '-en' }
         $bitmap.Save((Join-Path $ScreenshotDirectory "$prefix-$Name.png"), [Drawing.Imaging.ImageFormat]::Png)
     } finally { $bitmap.Dispose() }
 }
@@ -92,14 +138,15 @@ function Assert-CharacterEdge([AutomationElement] $Under, [string] $Edge, [strin
 }
 
 function Assert-CharacterStats([AutomationElement] $Under) {
-    Assert-CharacterEdge $Under Left @('生命值上限', '攻击力', '防御力', '元素精通', '水元素伤害加成')
-    Assert-CharacterEdge $Under Left @('暴击率', '暴击伤害', '元素充能效率')
+    Assert-CharacterEdge $Under Left @($labels.MaxHp, $labels.Attack, $labels.Defense, $labels.Mastery, $labels.Hydro)
+    Assert-CharacterEdge $Under Left $labels.Advanced
     Assert-CharacterEdge $Under Right @('15307', '823', '699')
     Assert-CharacterEdge $Under Left @('+24180', '+450', '+81')
-    Assert-CharacterEdge $Under Right @('39487', '1273', '780', '58')
-    $label = Get-CharacterBounds '生命值上限' $Under
-    $hydro = Get-CharacterBounds '水元素伤害加成' $Under
-    if ($hydro.Height -gt (Get-CharacterBounds '元素精通' $Under).Height + 1) {
+    Assert-CharacterEdge $Under Right @('39487', '1273', '780', '58', '46.6%')
+    Assert-CharacterEdge $Under Right @('75.5%', '219.3%', '142.1%')
+    $label = Get-CharacterBounds $labels.MaxHp $Under
+    $hydro = Get-CharacterBounds $labels.Hydro $Under
+    if ($hydro.Height -gt (Get-CharacterBounds $labels.Mastery $Under).Height + 1) {
         throw "The unsplit Hydro damage label wrapped ($hydro)."
     }
     $base = Get-CharacterBounds '15307' $Under
@@ -121,12 +168,13 @@ $fixtureRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../artifacts/
 if ([IO.Path]::GetDirectoryName($sandbox) -ne $fixtureRoot -or [IO.Path]::GetFileName($sandbox) -notmatch '^[a-f0-9]{32}$') {
     throw 'Unexpected character fixture path.'
 }
-Write-Output "Isolated preview directory $sandbox ($Theme)"
+Write-Output "Isolated preview directory $sandbox ($Theme, $Language)"
 $settings = [IO.Directory]::CreateDirectory((Join-Path $sandbox 'UI4/WinUI/settings'))
+[IO.File]::WriteAllText((Join-Path $settings.FullName 'app-language.txt'), $Language)
 [IO.File]::WriteAllText((Join-Path $settings.FullName 'ui-preferences.json'), (@{ Theme = $Theme } | ConvertTo-Json -Compress))
 if ($ScreenshotDirectory) { $null = [IO.Directory]::CreateDirectory($ScreenshotDirectory) }
 $app = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -WindowStyle Hidden -PassThru `
-    -Environment @{ FURINA_UI1_DIRECTORY = $sandbox }
+    -Environment @{ FURINA_UI1_DIRECTORY = $sandbox; FURINA_UI6_PRODUCTION_DIRECTORY = $null }
 try {
     $hwnd = Wait-CharacterControl 'main window' {
         $app.Refresh()
@@ -135,6 +183,8 @@ try {
     $window = [AutomationElement]::FromHandle($hwnd)
     if ($window.Current.ProcessId -ne $app.Id) { throw 'Unexpected UIA process.' }
     $nav = Get-CharacterControl 'Ui4NavigationCharacters' -Id
+    $null = Get-CharacterControl 'Ui4OverviewArchiveCount' -Id
+    $null = Wait-CharacterControl 'enabled Characters navigation' { $nav.Current.IsEnabled }
     $scale = [CharacterLayoutWindow]::GetDpiForWindow($hwnd) / 96.0
     if (![CharacterLayoutWindow]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, 0, $Width * $scale, 1024 * $scale, 20)) {
         throw 'Failed to resize preview window.'
@@ -145,13 +195,13 @@ try {
     } else {
         $nav.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
     }
-    $null = Get-CharacterControl '复制当前角色'
+    $null = Get-CharacterControl $labels.CopyOne
     Start-Sleep -Milliseconds 750
     $detail = Get-CharacterControl 'CharacterDetailScroll' -Id
     $scroll = $detail.GetCurrentPattern([ScrollPattern]::Pattern)
     Save-CharacterWindow 'header'
     $portrait = Get-CharacterBounds 'CharacterPortrait' -Id
-    foreach ($text in '芙宁娜  Lv. 90', '★★★★★', '✦✦✦✦✦✦', '好感度 10', '复制当前角色', '复制此快照全部角色') {
+    foreach ($text in $labels.Heading, '★★★★★', '✦✦✦✦✦✦', $labels.Friendship, $labels.CopyOne, $labels.CopyAll) {
         $item = Get-CharacterBounds $text
         if ($item.Left -le $portrait.Right -or $item.Top -lt $portrait.Top - 1 -or $item.Bottom -gt $portrait.Bottom + 1) {
             throw "Header '$text' ($item) does not fit beside portrait ($portrait)."
@@ -172,7 +222,7 @@ try {
     }
     Write-Output 'PASS  Talent badges, including Lv. 1 with missing artwork'
 
-    $all = Get-CharacterControl '全部属性'
+    $all = Get-CharacterControl $labels.AllStats
     $show = $all.GetCurrentPattern([ScrollItemPattern]::Pattern)
     $expand = $all.GetCurrentPattern([ExpandCollapsePattern]::Pattern)
     $show.ScrollIntoView()
@@ -195,26 +245,31 @@ try {
     $texts = $detail.FindAll([TreeScope]::Descendants, [AndCondition]::new(
         [PropertyCondition]::new([AutomationElement]::ClassNameProperty, 'TextBlock'),
         [PropertyCondition]::new([AutomationElement]::IsOffscreenProperty, $false)))
-    foreach ($text in '风鹰剑', 'Lv. 90  ·  精炼 1', '✦✦✦✦✦✦', '基础攻击力', '物理伤害加成', '674', '41.3%') {
-        $fields = @($texts | Where-Object { $_.Current.Name -eq $text })
+    foreach ($text in @($labels.Weapon, $labels.Refinement, '✦✦✦✦✦✦', '674', '41.3%') + $labels.WeaponStats) {
+        $fields = @($texts | Where-Object { $_.Current.Name -ceq $text })
         if ($fields.Count -ne 1) { throw "Expected one visible weapon field '$text'." }
         $item = $fields[0].Current.BoundingRectangle
         if ($item.Left -le $weapon.Right -or $item.Top -lt $weapon.Top - 1 -or $item.Bottom -gt $weapon.Bottom + 1) {
             throw "Weapon field '$text' ($item) does not fit beside icon ($weapon)."
         }
     }
-    Assert-CharacterEdge $detail Left @('基础攻击力', '物理伤害加成')
+    Assert-CharacterEdge $detail Left $labels.WeaponStats
     Assert-CharacterEdge $detail Right @('674', '41.3%')
     Write-Output "PASS  Weapon icon column ($weapon) and main/secondary stats"
 
     $flower = Get-CharacterBounds 'CharacterArtifactIcon1' -Id
-    foreach ($text in '黄金乐团的奖赏', '黄金剧团 · 生之花', '+20') {
-        $item = Get-CharacterBounds $text
-        if ($item.Right -gt $flower.Left -or $item.Top -gt $flower.Bottom -or $item.Bottom -lt $flower.Top) {
-            throw "Artifact header '$text' ($item) is not beside icon ($flower)."
+    $plume = Get-CharacterBounds 'CharacterArtifactIcon2' -Id
+    foreach ($artifact in @(@{ Icon = $flower; Header = $labels.Flower }, @{ Icon = $plume; Header = $labels.Plume })) {
+        foreach ($text in $artifact.Header) {
+            $item = Get-CharacterBounds $text
+            $icon = $artifact.Icon
+            if ($item.Right -gt $icon.Left -or $item.Top -gt $icon.Bottom -or $item.Bottom -lt $icon.Top) {
+                throw "Artifact header '$text' ($item) is not beside icon ($icon)."
+            }
         }
     }
     $main = Get-CharacterBounds '4780'
+    if ((Get-CharacterBounds $labels.Hp).Right -ge $main.Left) { throw 'Artifact HP overlaps its value.' }
     $sub = Get-CharacterBounds '10.5%'
     if ($main.Top -le $flower.Bottom -or $sub.Top -le $main.Bottom -or (Get-CharacterBounds '×3').Right -ge $sub.Left) {
         throw 'Artifact title, main stat or substat crossed its row or column.'
@@ -226,10 +281,11 @@ try {
     $scroll.SetScrollPercent(-1, 0)
     Start-Sleep -Milliseconds 500
     (Get-CharacterControl 'CharacterTalent101' -Id).GetCurrentPattern([InvokePattern]::Pattern).Invoke()
-    $attributes = Get-CharacterControl '详细属性' -Popup
+    $attributes = Get-CharacterControl $labels.TalentStats -Popup
     $attributes.GetCurrentPattern([ExpandCollapsePattern]::Pattern).Expand()
     Start-Sleep -Milliseconds 500
     Save-CharacterWindow 'talent'
+    # This synthetic talent has no translated mechanics. Its observed text must survive either UI language.
     Assert-CharacterEdge $attributes Left @('技能伤害', '持续时间', '冷却时间')
     Assert-CharacterEdge $attributes Right @('124.5%', '30秒', '20秒')
     if ((Get-CharacterBounds '技能伤害' $attributes).Right -ge (Get-CharacterBounds '124.5%' $attributes).Left) {

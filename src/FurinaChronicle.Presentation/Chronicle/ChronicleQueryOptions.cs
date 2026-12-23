@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Services.Chronicle;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Chronicle;
 
 /// <summary>
@@ -38,11 +40,11 @@ public static class ChronicleTimeRangeOptions
 
     public static string Name(ChronicleTimeRangePreset preset) => preset switch
     {
-        ChronicleTimeRangePreset.All => "全部时间",
-        ChronicleTimeRangePreset.Last30Days => "最近 30 天",
-        ChronicleTimeRangePreset.Last90Days => "最近 90 天",
-        ChronicleTimeRangePreset.ThisYear => "今年",
-        _ => "全部时间",
+        ChronicleTimeRangePreset.All => AppLanguage.Text("All time"),
+        ChronicleTimeRangePreset.Last30Days => AppLanguage.Text("Last 30 days"),
+        ChronicleTimeRangePreset.Last90Days => AppLanguage.Text("Last 90 days"),
+        ChronicleTimeRangePreset.ThisYear => AppLanguage.Text("This year"),
+        _ => AppLanguage.Text("All time"),
     };
 
     public static ChronicleTimeRange Resolve(

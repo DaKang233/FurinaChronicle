@@ -97,7 +97,7 @@ public sealed class GachaItemPresentationTests
         var moreFour = four with { Name = "低计数四星" };
         var groups = GachaItemGroup.Build([four, Card(0, false, []).Icon with { Rarity = null },
             Card(3, false, []).Icon, moreFour, Card(5, false, []).Icon]);
-        Assert.Equal(new[] { "五星", "四星", "三星", "星级未知" }, groups.Select(group => group.Title));
+        Assert.Equal(new[] { "5-star", "4-star", "3-star", "Unknown rarity" }, groups.Select(group => group.Title));
         Assert.Equal(new[] { "高计数四星", "低计数四星" }, groups[1].Items.Select(row => row.Name));
     }
 
@@ -117,7 +117,7 @@ public sealed class GachaItemPresentationTests
         var selected = Assert.Single(cells, cell => cell.Date == day);
         Assert.Equal(41, selected.Pulls);
         Assert.Equal(4, selected.IntensityLevel);
-        Assert.Equal("五星 2 · 四星 5", selected.HighRanks);
+        Assert.Equal("5-star: 2 · 4-star: 5", selected.HighRanks);
         Assert.All(cells.Where(cell => cell.Date != day), cell =>
         {
             Assert.Equal(0, cell.Pulls);

@@ -42,11 +42,11 @@ public sealed class DiaryCalendarTests
         var leap = calendar.Primogems.Days[59];
         Assert.Equal(new DateOnly(2024, 2, 29), leap.Date);
         Assert.Equal((8, 3, 20L, 2, 1), (leap.Week, leap.Weekday, leap.Amount, leap.Count, leap.IntensityLevel));
-        Assert.Contains("原石", leap.Label);
+        Assert.Contains("Primogems", leap.Label);
         Assert.Equal(1, calendar.Mora.Days[59].IntensityLevel);
         Assert.Equal(5, calendar.Primogems.Days[60].IntensityLevel);
         Assert.Equal(5, calendar.Mora.Days[60].IntensityLevel);
-        Assert.Contains("摩拉", calendar.Mora.Days[60].Label);
+        Assert.Contains("Mora", calendar.Mora.Days[60].Label);
         foreach (var map in new[] { calendar.Primogems, calendar.Mora })
         {
             Assert.False(map.Days[30].IsCovered);
@@ -54,7 +54,7 @@ public sealed class DiaryCalendarTests
             Assert.True(map.Days[61].IsCovered);
             Assert.Equal(0, map.Days[61].IntensityLevel);
             Assert.Equal(-1, map.Days[62].IntensityLevel);
-            Assert.Contains("未覆盖", map.Days[62].Label);
+            Assert.Contains("No diary coverage", map.Days[62].Label);
         }
     }
 

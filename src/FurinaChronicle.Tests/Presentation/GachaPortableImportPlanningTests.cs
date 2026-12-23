@@ -45,10 +45,10 @@ public sealed class GachaPortableImportPlanningTests
         string text = session.ConfirmationText;
         Assert.Contains("Furina Gacha Portable v1.0", text);
         Assert.Contains("01 合成档案", text);
-        Assert.Contains("全量导入：覆盖同记录", text);
-        Assert.Contains("只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。", text);
-        Assert.Contains("不是完整应用备份", text);
-        Assert.Contains("新增 2", text);
+        Assert.Contains("Replace matching records", text);
+        Assert.Contains("Replace matching records from the source and keep revisions. Keep local records absent from the source.", text);
+        Assert.Contains("contains gacha data only", text);
+        Assert.Contains("New: 2", text);
 
         await session.DisposeAsync();
         Assert.True(harness.Package.Disposed);
@@ -85,7 +85,7 @@ public sealed class GachaPortableImportPlanningTests
 
         Assert.False(result.Succeeded);
         Assert.Null(result.Session);
-        Assert.Contains("版本不受支持", result.FailureMessage);
+        Assert.Contains("Unsupported file version", result.FailureMessage);
         Assert.DoesNotContain("unsupported internal message", result.FailureMessage);
         Assert.True(harness.Stager.LastStaged!.Disposed);
         Assert.Empty(harness.Applier.Requests);
@@ -105,7 +105,7 @@ public sealed class GachaPortableImportPlanningTests
             GachaPortableImportTarget.NewArchive,
             GachaImportMode.Incremental)).Session!;
         Assert.Equal(GachaPortableArchivePlanKind.CreateNew, session.Plan.Archive.Kind);
-        Assert.Contains("新建档案", session.ConfirmationText);
+        Assert.Contains("Create archive", session.ConfirmationText);
         Assert.True(harness.Planner.LastRequest!.CreateNewArchive);
 
         // A real replan regenerates the proposed archive/account GUIDs; the confirmed preview
@@ -137,8 +137,8 @@ public sealed class GachaPortableImportPlanningTests
         GachaPortableApplyOutcome outcome = await harness.Coordinator.ApplyAsync(session);
 
         Assert.Equal(GachaPortableApplyOutcomeKind.Conflict, outcome.Kind);
-        Assert.Contains("预览已失效", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("changed after the preview", outcome.Message);
+        Assert.Contains("No data was written", outcome.Message);
         Assert.Empty(harness.Applier.Requests);
         await session.DisposeAsync();
     }
@@ -160,7 +160,7 @@ public sealed class GachaPortableImportPlanningTests
         GachaPortableApplyOutcome outcome = await harness.Coordinator.ApplyAsync(session);
 
         Assert.Equal(GachaPortableApplyOutcomeKind.Conflict, outcome.Kind);
-        Assert.Contains("仅补充模式不会覆盖", outcome.Message);
+        Assert.Contains("Add only keeps the existing versions", outcome.Message);
         Assert.Contains("100001", outcome.Message);
         Assert.Empty(harness.Applier.Requests);
         await session.DisposeAsync();
@@ -183,7 +183,7 @@ public sealed class GachaPortableImportPlanningTests
 
         Assert.True(replanned.Succeeded, replanned.FailureMessage);
         Assert.Equal(GachaPortableImportTargetMode.CurrentArchive, session.Target.Mode);
-        Assert.Contains("新增 3", session.ConfirmationText);
+        Assert.Contains("New: 3", session.ConfirmationText);
         await session.DisposeAsync();
     }
 
@@ -302,7 +302,7 @@ public sealed class GachaPortableImportPlanningTests
         Assert.True(plan.CanExecute);
         Assert.Equal(archive.Id, plan.ArchiveId);
         Assert.Equal(new[] { account.Id }, plan.AccountIds);
-        Assert.Contains("抽卡数据集，不是完整应用备份", plan.ConfirmationText);
+        Assert.Contains("excludes archive settings, credentials", plan.ConfirmationText);
         Assert.Contains("Furina Gacha Portable v2.0", plan.ConfirmationText);
         Assert.Contains("A 账号", plan.ConfirmationText);
         Assert.Contains("UID 100000001", plan.ConfirmationText);
@@ -320,7 +320,7 @@ public sealed class GachaPortableImportPlanningTests
         Assert.False((await planner.PlanAsync(archive.Id, [])).Succeeded);
         Assert.False((await planner.PlanAsync(Guid.NewGuid(), [Guid.NewGuid()])).Succeeded);
         Assert.Contains(
-            "失",
+            "Some selected accounts are unavailable",
             (await planner.PlanAsync(archive.Id, [Guid.NewGuid()])).FailureMessage);
     }
 

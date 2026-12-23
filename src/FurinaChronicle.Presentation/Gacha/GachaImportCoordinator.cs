@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Importing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Plans a UIGF file import without materializing its records for the UI, then commits through
@@ -45,11 +47,11 @@ public sealed class GachaImportCoordinator(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new(null, "无法读取所选文件，未写入任何数据。请确认文件仍可访问后重试。");
+            return new(null, AppLanguage.Text("Could not read the file. Check that the file is accessible and try again. No data was written."));
         }
         catch (Exception)
         {
-            return new(null, "无法读取所选文件，未写入任何数据。");
+            return new(null, AppLanguage.Text("Could not read the file. No data was written."));
         }
 
         GachaReadResult readResult;
@@ -68,11 +70,11 @@ public sealed class GachaImportCoordinator(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new(null, "无法读取所选文件，未写入任何数据。请确认文件仍可访问后重试。");
+            return new(null, AppLanguage.Text("Could not read the file. Check that the file is accessible and try again. No data was written."));
         }
         catch (Exception)
         {
-            return new(null, "UIGF 文件校验失败，未写入任何数据。请确认文件版本与内容后重试。");
+            return new(null, AppLanguage.Text("UIGF validation failed. Check the file version and contents. No data was written."));
         }
 
         return new(BuildSummary(source, version, readResult), null);
@@ -104,13 +106,13 @@ public sealed class GachaImportCoordinator(
         }
         catch (Exception)
         {
-            return FailedPlan("无法读取本地档案列表，未写入任何数据。请稍后重试。");
+            return FailedPlan(AppLanguage.Text("Could not load local archives. Try again."));
         }
 
         PlayerArchive? archive = archives.FirstOrDefault(item => item.Id == target.ArchiveId);
         if (archive is null)
         {
-            return FailedPlan("目标档案已不存在，未写入任何数据。请重新选择档案。");
+            return FailedPlan(AppLanguage.Text("The destination archive no longer exists. Choose a different archive. No data was written."));
         }
 
         IReadOnlyList<GameAccount> accounts;
@@ -124,7 +126,7 @@ public sealed class GachaImportCoordinator(
         }
         catch (Exception)
         {
-            return FailedPlan("无法读取目标档案的账号副本，未写入任何数据。请稍后重试。");
+            return FailedPlan(AppLanguage.Text("Could not load account copies in the destination archive. Try again."));
         }
 
         if (target.ExpectedNewRole is { } expected &&
@@ -132,7 +134,7 @@ public sealed class GachaImportCoordinator(
              source.Accounts is not [var single] ||
              !GenshinGameRoleIdentity.TryCreate(single.Uid, single.Region, out var actual) ||
              actual != expected || accounts.Any(account => account.Uid == expected.Uid)))
-            return FailedPlan("来源或目标角色已变化，请重新发起导入。");
+            return FailedPlan(AppLanguage.Text("The source or destination character changed. Start the import again."));
 
         return target.Scope == GachaImportTargetScope.CurrentAccount
             ? PlanCurrentAccount(source, target, mode, archive, accounts)
@@ -147,7 +149,7 @@ public sealed class GachaImportCoordinator(
         if (!plan.CanExecute)
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                plan.BlockMessage ?? "导入预览不可执行，未写入任何数据。");
+                plan.BlockMessage ?? AppLanguage.Text("The import preview cannot be applied. No data was written."));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -162,7 +164,7 @@ public sealed class GachaImportCoordinator(
         if (!revalidated.Succeeded || revalidated.Plan is null)
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                "目标校验失败，原预览已失效，未写入任何数据。请重新选择目标并生成预览。" +
+                AppLanguage.Text("Destination validation failed. Choose the destination again and create a new preview. No data was written.") +
                 (revalidated.FailureMessage is null ? "" : $"\n{revalidated.FailureMessage}"));
         }
 
@@ -173,13 +175,13 @@ public sealed class GachaImportCoordinator(
             !string.Equals(current.Target.Uid, plan.Target.Uid, StringComparison.Ordinal))
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                "目标范围已变化，原预览已失效，未写入任何数据。请重新选择目标并生成预览。");
+                AppLanguage.Text("The destination scope changed. Choose the destination again and create a new preview. No data was written."));
         }
 
         if (!current.CanExecute)
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                current.BlockMessage ?? "目标校验未通过，未写入任何数据。");
+                current.BlockMessage ?? AppLanguage.Text("Destination validation failed. No data was written."));
         }
 
         try
@@ -204,27 +206,27 @@ public sealed class GachaImportCoordinator(
         catch (KeyNotFoundException)
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                "目标账号或档案已不存在，未写入任何数据。请重新选择目标并生成预览。");
+                AppLanguage.Text("The destination account or archive no longer exists. Choose the destination again and create a new preview."));
         }
         catch (InvalidOperationException)
         {
             return new(GachaImportExecutionStatus.Rejected, null,
-                "目标账号或档案已变化，未写入任何数据。请重新选择目标并生成预览。");
+                AppLanguage.Text("The destination account or archive changed. Choose the destination again and create a new preview."));
         }
         catch (IOException exception) when (exception.Message.Contains("history cleanup", StringComparison.OrdinalIgnoreCase))
         {
             return new(GachaImportExecutionStatus.Failed, null,
-                "导入需要历史清理确认，当前入口不提供该确认，未写入任何数据。");
+                AppLanguage.Text("Import requires approval to remove older undo history. This entry point does not offer that approval. No data was written."));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return new(GachaImportExecutionStatus.Failed, null,
-                "无法读取所选文件或目标数据库，未写入任何数据。请重试。");
+                AppLanguage.Text("Could not read the selected file or destination database. No data was written. Try again."));
         }
         catch (Exception)
         {
             return new(GachaImportExecutionStatus.Failed, null,
-                "导入未完成，未确认任何记录被修改；请重新载入后核对并重试。");
+                AppLanguage.Text("Import did not complete. Reload the records before trying again."));
         }
     }
 
@@ -237,18 +239,18 @@ public sealed class GachaImportCoordinator(
     {
         if (target.GameAccountId is not Guid accountId || accountId == Guid.Empty)
         {
-            return FailedPlan("未指定导入目标账号，未写入任何数据。请重新选择目标。");
+            return FailedPlan(AppLanguage.Text("Choose the destination account before importing."));
         }
 
         GameAccount? account = accounts.FirstOrDefault(item => item.Id == accountId);
         if (account is null)
         {
-            return FailedPlan("目标账号已不存在，未写入任何数据。请重新选择档案和账号。");
+            return FailedPlan(AppLanguage.Text("The destination account no longer exists. Select an archive and account again."));
         }
 
         if (account.PlayerArchiveId != archive.Id)
         {
-            return FailedPlan("目标账号不属于当前档案，未写入任何数据。请重新选择档案和账号。");
+            return FailedPlan(AppLanguage.Text("The destination account belongs to another archive. Select an archive and account that match."));
         }
 
         GachaImportSourceAccountSummary? match = source.Accounts.FirstOrDefault(
@@ -258,30 +260,30 @@ public sealed class GachaImportCoordinator(
         if (match is null)
         {
             string fileUids = source.Accounts.Count == 0
-                ? "文件中没有任何账号记录"
-                : $"文件包含 UID {string.Join("、", source.Accounts.Select(item => item.Uid))}";
-            block = $"文件中没有目标账号 UID {account.Uid} 的记录（{fileUids}），未写入任何数据。" +
-                "请选择包含该账号的 UIGF 文件，或改用“当前档案全部账号”。";
+                ? AppLanguage.Text("the file has no account records")
+                : AppLanguage.Format($"the file contains UID {string.Join(", ", source.Accounts.Select(item => item.Uid))}");
+            block = AppLanguage.Format($"The file has no records for destination UID {account.Uid} ({fileUids}). No data was written. ") +
+                AppLanguage.Text("Choose a UIGF file for this account or import to all accounts in this archive.");
         }
         else if (match.ErrorCount > 0)
         {
-            block = $"文件中账号 UID {account.Uid} 的记录存在 {match.ErrorCount} 处解析问题；" +
-                "服务会拒绝该账号的导入，未写入任何数据。";
+            block = AppLanguage.Format($"The file has {match.ErrorCount} parse errors for account UID {account.Uid}. ") +
+                AppLanguage.Text("Import for this account was blocked. No data was written.");
         }
         else if (match.ParsedRecordCount == 0)
         {
-            block = $"文件中账号 UID {account.Uid} 没有可导入的记录，未写入任何数据。";
+            block = AppLanguage.Format($"The file has no importable records for UID {account.Uid}. No data was written.");
         }
         else if (match.Region == GameServerRegion.Unknown)
         {
-            block = $"无法从文件中的 UID {account.Uid} 推断区服，服务会拒绝该账号的导入，未写入任何数据。";
+            block = AppLanguage.Format($"Could not infer a server for UID {account.Uid}. Import for this account was blocked. No data was written.");
         }
         else if (!MatchesTargetIdentity(account, match))
         {
-            block = $"文件中的 UID 与目标账号身份不一致：文件为 UID {match.Uid}" +
-                $"（{GachaImportText.RegionLabel(match.Region)}），" +
-                $"目标账号为 UID {account.Uid}（{GachaImportText.RegionLabel(account.ServerRegion)}）。" +
-                "未写入任何数据。";
+            block = AppLanguage.Format($"The file's UID does not match the destination identity. File UID {match.Uid}") +
+                AppLanguage.Format($" ({GachaImportText.RegionLabel(match.Region)}), ") +
+                AppLanguage.Format($"destination UID {account.Uid} ({GachaImportText.RegionLabel(account.ServerRegion)}). ") +
+                AppLanguage.Text("No data was written.");
         }
 
         var previews = source.Accounts.Select(item =>
@@ -331,8 +333,8 @@ public sealed class GachaImportCoordinator(
         if (source.ParsedRecordCount == 0)
         {
             string message = source.ErrorCount > 0
-                ? $"文件中的记录均无法解析（{source.ErrorCount} 处解析问题），未写入任何数据。"
-                : "文件没有可导入的记录，未写入任何数据。";
+                ? AppLanguage.Format($"No records could be parsed. Parse errors: {source.ErrorCount}. No data was written.")
+                : AppLanguage.Text("The file has no importable records. No data was written.");
             return FailedPlan(message);
         }
 
@@ -369,8 +371,8 @@ public sealed class GachaImportCoordinator(
         if (importable == 0)
         {
             return FailedPlan(source.ErrorCount > 0
-                ? $"文件中的记录无法导入（{source.ErrorCount} 处解析问题或区服无法判断），未写入任何数据。"
-                : "文件没有可导入的记录，未写入任何数据。");
+                ? AppLanguage.Format($"No records could be imported. Parse errors or unknown servers: {source.ErrorCount}. No data was written.")
+                : AppLanguage.Text("The file has no importable records. No data was written."));
         }
 
         var plan = new GachaImportPlan
@@ -422,7 +424,7 @@ public sealed class GachaImportCoordinator(
         catch (JsonException)
         {
             throw new GachaImportSourceException(
-                "所选文件不是有效的 JSON，未写入任何数据。请选择 UIGF 抽卡 JSON 文件。");
+                AppLanguage.Text("The file is invalid JSON. Select a UIGF JSON file. No data was written."));
         }
 
         using (document)
@@ -431,33 +433,33 @@ public sealed class GachaImportCoordinator(
             if (root.ValueKind != JsonValueKind.Object)
             {
                 throw new GachaImportSourceException(
-                    "所选 JSON 的根节点不是对象，无法识别为 UIGF 文件。未写入任何数据。");
+                    AppLanguage.Text("The JSON root is not an object. Select a UIGF file. No data was written."));
             }
 
             if (!root.TryGetProperty("info", out JsonElement info) ||
                 info.ValueKind != JsonValueKind.Object)
             {
                 throw new GachaImportSourceException(
-                    "所选 JSON 缺少 UIGF 的 info 对象，未写入任何数据。");
+                    AppLanguage.Text("The JSON file is missing the required UIGF info object. No data was written."));
             }
 
             string? version = ReadVersion(info, "uigf_version") ?? ReadVersion(info, "version");
             if (version is null && info.TryGetProperty("srgf_version", out _))
             {
                 throw new GachaImportSourceException(
-                    "这是 SRGF（星穹铁道）文件，不是原神 UIGF 抽卡文件。未写入任何数据。");
+                    AppLanguage.Text("This SRGF file is for Honkai: Star Rail. Select a Genshin Impact UIGF file. No data was written."));
             }
 
             if (version is null)
             {
                 throw new GachaImportSourceException(
-                    "无法识别 UIGF 版本。请选择 UIGF v2.2、v2.3、v2.4、v3.0、v4.0、v4.1 或 v4.2 的抽卡 JSON 文件。未写入任何数据。");
+                    AppLanguage.Text("Unknown UIGF version. Select UIGF v2.2, v2.3, v2.4, v3.0, v4.0, v4.1, or v4.2. No data was written."));
             }
 
             if (!SupportedVersions.Contains(version))
             {
                 throw new GachaImportSourceException(
-                    $"不支持的 UIGF 版本：{version}。支持 v2.2、v2.3、v2.4、v3.0、v4.0、v4.1、v4.2。未写入任何数据。");
+                    AppLanguage.Format($"Unsupported UIGF version {version}. Supported versions are v2.2, v2.3, v2.4, v3.0, v4.0, v4.1, and v4.2. No data was written."));
             }
 
             return version;
@@ -532,13 +534,13 @@ internal static class GachaImportText
 {
     public static string RegionLabel(GameServerRegion region) => region switch
     {
-        GameServerRegion.ChinaOfficial => "官服",
-        GameServerRegion.ChinaBilibili => "B 服",
-        GameServerRegion.America => "美服",
-        GameServerRegion.Europe => "欧服",
-        GameServerRegion.Asia => "亚服",
-        GameServerRegion.TaiwanHongKongMacao => "港澳台服",
-        _ => "区服未知"
+        GameServerRegion.ChinaOfficial => AppLanguage.Text("Official mainland China server"),
+        GameServerRegion.ChinaBilibili => AppLanguage.Text("Bilibili server"),
+        GameServerRegion.America => AppLanguage.Text("America"),
+        GameServerRegion.Europe => AppLanguage.Text("Europe"),
+        GameServerRegion.Asia => AppLanguage.Text("Asia"),
+        GameServerRegion.TaiwanHongKongMacao => AppLanguage.Text("TW, HK, MO"),
+        _ => AppLanguage.Text("Unknown server")
     };
 
     public static string FormatLabel(string version)
@@ -547,9 +549,9 @@ internal static class GachaImportText
         return normalized switch
         {
             "v4.2" => "UIGF 4.2",
-            "v4.0" or "v4.1" => $"UIGF {normalized.TrimStart('v')}（兼容读取）",
+            "v4.0" or "v4.1" => AppLanguage.Format($"UIGF {normalized.TrimStart('v')} (backward-compatible import)"),
             "v2.2" or "v2.3" or "v2.4" or "v3.0" =>
-                $"UIGF {normalized.TrimStart('v')}（兼容读取）",
+                AppLanguage.Format($"UIGF {normalized.TrimStart('v')} (backward-compatible import)"),
             _ => $"UIGF {normalized}"
         };
     }
@@ -558,46 +560,46 @@ internal static class GachaImportText
     {
         var lines = new List<string>
         {
-            $"文件：{plan.Source.FileName}",
-            $"识别格式：{plan.Source.FormatLabel}（源数据版本 {plan.Source.FormatVersion}）",
-            $"目标：{plan.Target.ScopeLabel} · {plan.Target.ArchiveName}"
+            AppLanguage.Format($"File: {plan.Source.FileName}"),
+            AppLanguage.Format($"Format: {plan.Source.FormatLabel} (source version {plan.Source.FormatVersion})"),
+            AppLanguage.Format($"Destination: {plan.Target.ScopeLabel} · {plan.Target.ArchiveName}")
         };
 
         if (plan.Target.AccountIdentity is string identity)
         {
-            lines.Add($"账号：{identity}");
+            lines.Add(AppLanguage.Format($"Account: {identity}"));
         }
 
-        lines.Add($"模式：{plan.ModeOption.Label}");
-        lines.Add($"模式说明：{plan.ModeOption.Description}");
-        lines.Add($"源记录共 {plan.Source.TotalRecordCount} 条；其中可提交 {plan.ImportableRecordCount} 条。");
+        lines.Add(AppLanguage.Format($"Mode: {plan.ModeOption.Label}"));
+        lines.Add(AppLanguage.Format($"Mode details: {plan.ModeOption.Description}"));
+        lines.Add(AppLanguage.Format($"Source records: {plan.Source.TotalRecordCount}. Ready to import: {plan.ImportableRecordCount}."));
 
         if (plan.IgnoredRecordCount > 0)
         {
-            lines.Add($"其他 UID 的 {plan.IgnoredRecordCount} 条记录将被忽略（只导入当前所选账号）。");
+            lines.Add(AppLanguage.Format($"Skipping {plan.IgnoredRecordCount} records for other UIDs because only the selected account is in scope."));
         }
 
         if (plan.SkippedRecordCount > 0)
         {
-            lines.Add($"源文件中 {plan.SkippedRecordCount} 条记录因解析问题或区服无法判断，导入时将被跳过。");
+            lines.Add(AppLanguage.Format($"Skipping {plan.SkippedRecordCount} source records because of parse errors or unknown servers."));
         }
 
         if (plan.Source.ErrorCount > 0)
         {
-            lines.Add($"源文件共有 {plan.Source.ErrorCount} 处解析问题；实际无效数量以提交结果为准。");
+            lines.Add(AppLanguage.Format($"Parse errors in the file: {plan.Source.ErrorCount}. The final import reports the number of invalid records."));
         }
 
-        lines.Add("来源账号：");
+        lines.Add(AppLanguage.Text("Source accounts"));
         foreach (GachaImportSourceAccountPreview account in plan.Accounts)
         {
             lines.Add(DescribeSourceAccount(account));
         }
 
         lines.Add(plan.Mode == GachaImportMode.Full
-            ? "覆盖说明：只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。"
-            : "覆盖说明：本次为仅补充模式，不覆盖已有同记录；不删除来源缺失的本地记录。");
-        lines.Add("提交说明：新增、重复与覆盖数量以服务提交结果为准；预览不解析物品元数据。");
-        lines.Add("撤销说明：本次导入通过现有原子变更集提交并保留修订；本页不提供撤销入口，撤销沿用现有操作历史规则。");
+            ? AppLanguage.Text("Replace matching records from the source and keep their revisions. Keep local records absent from the source.")
+            : AppLanguage.Text("Add only keeps existing records and records absent from the source."));
+        lines.Add(AppLanguage.Text("The import result reports new, duplicate, and replaced records. Item metadata is resolved at import."));
+        lines.Add(AppLanguage.Text("Import uses an atomic change set and keeps revisions. View eligible undo actions in Operation History."));
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -605,60 +607,60 @@ internal static class GachaImportText
     {
         string target = plan.Target.AccountIdentity is string identity
             ? $"{plan.Target.ArchiveName} · {identity}"
-            : $"{plan.Target.ArchiveName}（档案内全部账号）";
-        return "已保存的事实：" + Environment.NewLine +
-            $"文件：{plan.Source.FileName} · {plan.Source.FormatLabel}" + Environment.NewLine +
-            $"目标：{plan.Target.ScopeLabel} · {target}" + Environment.NewLine +
-            $"模式：{plan.ModeOption.Label}" + Environment.NewLine +
-            $"总数 {result.TotalCount} 条 · 新增 {result.ImportedCount} · " +
-            $"重复 {result.DuplicateCount} · 无效 {result.InvalidCount} · " +
-            $"忽略 {result.IgnoredCount} · 新建账号 {result.CreatedAccountCount} · " +
-            $"覆盖修订 {result.UpdatedCount}";
+            : AppLanguage.Format($"{plan.Target.ArchiveName} (all accounts)");
+        return AppLanguage.Text("Import result") + Environment.NewLine +
+            AppLanguage.Format($"File: {plan.Source.FileName} · {plan.Source.FormatLabel}") + Environment.NewLine +
+            AppLanguage.Format($"Destination: {plan.Target.ScopeLabel} · {target}") + Environment.NewLine +
+            AppLanguage.Format($"Mode: {plan.ModeOption.Label}") + Environment.NewLine +
+            AppLanguage.Format($"Total: {result.TotalCount} · New: {result.ImportedCount} · ") +
+            AppLanguage.Format($"Duplicate: {result.DuplicateCount} · Invalid: {result.InvalidCount} · ") +
+            AppLanguage.Format($"Skipped: {result.IgnoredCount} · New accounts: {result.CreatedAccountCount} · ") +
+            AppLanguage.Format($"Revisions: {result.UpdatedCount}");
     }
 
     public static string DescribeReaderFailure(string message, string version)
     {
         if (message.Contains("not valid UIGF JSON", StringComparison.Ordinal))
         {
-            return $"文件 {FormatLabel(version)} 的 JSON 结构无效，无法读取，未写入任何数据。";
+            return AppLanguage.Format($"The JSON structure is invalid for {FormatLabel(version)}. No data was written.");
         }
 
         if (message.Contains("Unsupported UIGF version", StringComparison.Ordinal) ||
             message.Contains("Only UIGF", StringComparison.Ordinal))
         {
-            return $"不支持的 UIGF 版本：{version}。支持 v2.2、v2.3、v2.4、v3.0、v4.0、v4.1、v4.2。未写入任何数据。";
+            return AppLanguage.Format($"Unsupported UIGF version {version}. Supported versions are v2.2, v2.3, v2.4, v3.0, v4.0, v4.1, and v4.2. No data was written.");
         }
 
         if (message.Contains("missing info", StringComparison.Ordinal) ||
             message.Contains("export_timestamp", StringComparison.Ordinal) ||
             message.Contains("exporter details", StringComparison.Ordinal))
         {
-            return "UIGF 文件缺少必需的 info 字段（例如 export_timestamp、export_app），无法读取，未写入任何数据。";
+            return AppLanguage.Text("The UIGF file is missing required info fields, such as export_timestamp or export_app. No data was written.");
         }
 
         if (message.Contains("SRGF", StringComparison.Ordinal))
         {
-            return "这是 SRGF（星穹铁道）文件，不是原神 UIGF 抽卡文件。未写入任何数据。";
+            return AppLanguage.Text("This SRGF file is for Honkai: Star Rail. Select a Genshin Impact UIGF file. No data was written.");
         }
 
         if (message.Contains("list", StringComparison.OrdinalIgnoreCase))
         {
-            return "UIGF 文件缺少必需的记录列表或账号结构，无法读取，未写入任何数据。";
+            return AppLanguage.Text("The UIGF file is missing a required record list or account structure. No data was written.");
         }
 
-        return "UIGF 文件校验失败，未写入任何数据。请确认文件版本与内容后重试。";
+        return AppLanguage.Text("UIGF validation failed. Check the file version and contents. No data was written.");
     }
 
     public static string DescribeImportFailure(string message)
     {
         if (message.Contains("irreversibly deleted", StringComparison.OrdinalIgnoreCase))
         {
-            return "文件包含已在本机不可逆删除的记录；需要显式重新引入确认，当前入口不提供该确认，未写入任何数据。";
+            return AppLanguage.Text("The file includes records you permanently deleted. Restoring them requires separate confirmation. No data was written.");
         }
 
         if (message.Contains("conflicts with existing", StringComparison.OrdinalIgnoreCase))
         {
-            return "文件记录与本地事实冲突，未写入任何数据。请重新载入后重试。";
+            return AppLanguage.Text("Records in the file conflict with local records. Reload the records and try again. No data was written.");
         }
 
         const string marker = "Cannot import UID ";
@@ -671,16 +673,16 @@ internal static class GachaImportText
                 ? message[uidStart..uidEnd].Trim()
                 : message[uidStart..].Split('.')[0].Trim();
             string reason = message.Contains("same resolved natural identity", StringComparison.Ordinal)
-                ? "文件中的 UID 与目标账号身份不一致"
+                ? AppLanguage.Text("the UID does not match the destination identity")
                 : message.Contains("metadata that cannot be completed", StringComparison.Ordinal)
-                    ? "记录缺少可补全的物品名称、类型或星级"
+                    ? AppLanguage.Text("the item name, type, or rarity is missing and could not be looked up")
                     : message.Contains("server region cannot be inferred", StringComparison.Ordinal)
-                        ? "无法从 UID 推断区服"
-                        : "记录无效或账号身份不匹配";
-            return $"账号 {uid} 的记录无法导入：{reason}。未写入任何数据。";
+                        ? AppLanguage.Text("the UID does not identify a server")
+                        : AppLanguage.Text("the record is invalid or the account identity does not match");
+            return AppLanguage.Format($"Could not import records for UID {uid} because {reason}. No data was written.");
         }
 
-        return "文件格式或内容校验失败，未写入任何数据。请确认文件版本与内容后重试。";
+        return AppLanguage.Text("File validation failed. Check the file version and contents. No data was written.");
     }
 
     private static string DescribeSourceAccount(GachaImportSourceAccountPreview account)
@@ -689,36 +691,36 @@ internal static class GachaImportText
         string status;
         if (account.Ignored)
         {
-            status = $"将忽略 {account.ParsedRecordCount} 条（不属于当前所选账号）";
+            status = AppLanguage.Format($"Skipping {account.ParsedRecordCount} records for accounts outside the selection");
         }
         else if (account.Skipped)
         {
             status = account.ErrorCount > 0
-                ? $"将跳过 {account.ParsedRecordCount} 条可解析记录（该账号另有 {account.ErrorCount} 处解析问题，服务会整账号跳过）"
-                : $"将跳过 {account.ParsedRecordCount} 条记录（无法从 UID 推断区服）";
+                ? AppLanguage.Format($"Skipping {account.ParsedRecordCount} records because this account has {account.ErrorCount} parse errors")
+                : AppLanguage.Format($"Skipping {account.ParsedRecordCount} records because the server is unknown");
         }
         else
         {
-            status = $"可提交 {account.ParsedRecordCount} 条";
+            status = AppLanguage.Format($"Ready to import: {account.ParsedRecordCount}");
             if (account.MatchesTarget)
             {
-                status += "（与目标账号身份一致）";
+                status += AppLanguage.Text(" (matches the destination identity)");
             }
             else if (account.WillCreateAccount)
             {
-                status += "（档案中没有该账号副本，导入时将新建）";
+                status += AppLanguage.Text(" (the import will create an account copy)");
             }
             else if (account.ExistingAccount && account.ExistingAccountLabel is string label)
             {
-                status += $"（匹配档案内副本：{label}）";
+                status += AppLanguage.Format($" (matches existing copy {label})");
             }
         }
 
         if (account.ErrorCount > 0 && !account.Ignored && !account.Skipped)
         {
-            status += $"；另有 {account.ErrorCount} 处解析问题";
+            status += AppLanguage.Format($" · Parse errors: {account.ErrorCount}");
         }
 
-        return $"· UID {account.Uid}（{region}）：{status}";
+        return AppLanguage.Format($"· UID {account.Uid} ({region}): {status}");
     }
 }

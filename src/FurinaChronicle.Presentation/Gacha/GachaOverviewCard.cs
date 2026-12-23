@@ -5,6 +5,8 @@ using System.ComponentModel;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Analytics;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Pure presentation state. The analytics service owns ordering, pity intervals and UP classification.
@@ -22,48 +24,55 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
     public GachaOverviewCard(
         GachaPoolStatistics statistics,
         bool archiveMode,
-        Func<string?, string?> cachedIconPath)
+        Func<string?, string?> cachedIconPath,
+        GachaDisplayNames? names = null)
     {
         ToggleTruePullsCommand = new GachaActionCommand(ToggleTruePulls);
         ToggleLayoutCommand = new GachaActionCommand(ToggleLayout);
         LoadMoreCommand = new GachaActionCommand(LoadMore);
-        Title = statistics.PoolName;
+        Title = GachaPoolLabels.DisplayName(statistics.PoolGroup);
         IsArchiveMode = archiveMode;
         CanShowTruePulls = !archiveMode && statistics.PoolGroup == GachaPoolGroup.CharacterEvent;
         batchSize = archiveMode ? ArchiveBatchSize : AccountBatchSize;
         visibleCount = batchSize;
+        GachaReadOnlyRow Row(
+            string name, string? id, string? url, string pulls, string? count,
+            int rank = 5, GachaGame game = GachaGame.GenshinImpact) =>
+            new("", names?.Resolve(game, id, name) ?? name, AppLanguage.Format($"{rank}-star"), "", "", "",
+                new(id, cachedIconPath(id), url) { Game = game })
+            { Rarity = rank, Subtitle = pulls, CountText = count };
+
         if (statistics.Ode is { } ode)
         {
-            highLabel = ode.TopRank == 4 ? "四星" : "五星";
+            highLabel = ode.TopRank == 4 ? AppLanguage.Text("4-star") : AppLanguage.Text("5-star");
             Statistics = OdeStatisticsText(statistics, ode, archiveMode);
             normalHistory = archiveMode
                 ? statistics.ItemCounts.Where(item => item.RankType == ode.TopRank).Select(item =>
-                    Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString(), cachedIconPath, ode.TopRank, GachaGame.GenshinBeyond)).ToArray()
+                    Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString(), ode.TopRank, GachaGame.GenshinBeyond)).ToArray()
                 : ode.History.Select(item => Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.Interval), null,
-                    cachedIconPath, ode.TopRank, GachaGame.GenshinBeyond) with
+                    ode.TopRank, GachaGame.GenshinBeyond) with
                     { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Interval, IntervalMaximum = OdePoolStatistics.TopLimit }).ToArray();
             limitedHistory = [];
             return;
         }
-        Statistics = $"总抽数 {statistics.TotalPulls}\n" +
-            $"五星平均 {Average(statistics.AverageFiveStarPulls)} · 限定五星平均 {Average(statistics.AverageUpFiveStarPulls)}\n" +
-            $"五星间隔 {statistics.MinimumFiveStarPulls?.ToString() ?? "未知"} ～ {statistics.MaximumFiveStarPulls?.ToString() ?? "未知"}\n" +
-            $"五星 {statistics.FiveStarCount}（{statistics.FiveStarPercentage:0.0}%） · " +
-            $"四星 {statistics.FourStarCount}（{statistics.FourStarPercentage:0.0}%） · " +
-            $"三星 {statistics.ThreeStarCount}（{statistics.ThreeStarPercentage:0.0}%）\n" +
+        Statistics = AppLanguage.Format($"Total pulls: {statistics.TotalPulls}\n") +
+            AppLanguage.Format($"Average 5-star interval: {Average(statistics.AverageFiveStarPulls)} · Featured 5-star: {Average(statistics.AverageUpFiveStarPulls)}\n") +
+            AppLanguage.Format($"5-star interval range: {statistics.MinimumFiveStarPulls?.ToString() ?? AppLanguage.Text("Unknown")} – {statistics.MaximumFiveStarPulls?.ToString() ?? AppLanguage.Text("Unknown")}\n") +
+            AppLanguage.Format($"5-star: {statistics.FiveStarCount} ({statistics.FiveStarPercentage:0.0}%) · ") +
+            AppLanguage.Format($"4-star: {statistics.FourStarCount} ({statistics.FourStarPercentage:0.0}%) · ") +
+            AppLanguage.Format($"3-star: {statistics.ThreeStarCount} ({statistics.ThreeStarPercentage:0.0}%)\n") +
             (archiveMode ? string.Empty :
-                $"距上个五星 {statistics.PullsSinceLastFiveStar?.ToString() ?? "未知"} 抽 · " +
-                $"四星 {statistics.PullsSinceLastFourStar?.ToString() ?? "未知"} 抽\n") +
+                AppLanguage.Format($"Pulls since 5-star: {statistics.PullsSinceLastFiveStar?.ToString() ?? AppLanguage.Text("Unknown")} · Since 4-star: {statistics.PullsSinceLastFourStar?.ToString() ?? AppLanguage.Text("Unknown")}\n")) +
             $"{Date(statistics.StartTime)} ～ {Date(statistics.EndTime)}";
         int ordinaryScale = statistics.PoolGroup == GachaPoolGroup.WeaponEvent ? 80 : 90;
         normalHistory = archiveMode
             ? statistics.ItemCounts.Where(item => item.RankType == 5).Select(item =>
-                Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString(), cachedIconPath)).ToArray()
+                Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString())).ToArray()
             : statistics.FiveStarHistory.Select(item =>
-                Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.Pulls), null, cachedIconPath)
+                Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.Pulls), null)
                     with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Pulls, IntervalMaximum = ordinaryScale }).ToArray();
         limitedHistory = !CanShowTruePulls ? [] : statistics.LimitedFiveStarHistory.Select(item =>
-            Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.PullsSincePreviousLimitedFiveStar), null, cachedIconPath)
+            Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.PullsSincePreviousLimitedFiveStar), null)
                 with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.PullsSincePreviousLimitedFiveStar, IntervalMaximum = 180 }).ToArray();
     }
 
@@ -74,14 +83,14 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
     public bool CanChangeLayout => !IsArchiveMode;
     public bool IsListMode => listMode;
     public bool IsGridMode => !listMode;
-    public string LayoutToggleText => highLabel + (listMode ? "图标" : "列表");
-    public string TruePullsToggleText => truePulls ? "显示普通抽数" : "显示真实抽数";
+    public string LayoutToggleText => listMode ? AppLanguage.Format($"{highLabel} icons") : AppLanguage.Format($"{highLabel} list");
+    public string TruePullsToggleText => truePulls ? AppLanguage.Text("Show recorded pulls") : AppLanguage.Text("Show adjusted pulls");
     public IReadOnlyList<GachaReadOnlyRow> VisibleItems => History.Take(visibleCount).ToArray();
     public bool CanLoadMore => visibleCount < History.Count;
-    public string LoadMoreText => $"加载更多（{Math.Min(visibleCount, History.Count)} / {History.Count}）";
-    public string HistoryLabel => IsArchiveMode ? highLabel + "物品数量" : truePulls ? "限定五星历史" : highLabel + "历史";
-    private readonly string highLabel = "五星";
-    public string IntervalNote => IsArchiveMode ? "" : "首段从首条记录起算，未计入间隔统计。";
+    public string LoadMoreText => AppLanguage.Format($"Load more ({Math.Min(visibleCount, History.Count)} / {History.Count})");
+    public string HistoryLabel => IsArchiveMode ? AppLanguage.Format($"{highLabel} item counts") : truePulls ? AppLanguage.Text("Featured 5-star history") : AppLanguage.Format($"{highLabel} history");
+    private readonly string highLabel = AppLanguage.Text("5-star");
+    public string IntervalNote => IsArchiveMode ? "" : AppLanguage.Text("The first interval starts with the first saved record and is excluded from interval statistics.");
 
     private IReadOnlyList<GachaReadOnlyRow> History => truePulls ? limitedHistory : normalHistory;
 
@@ -122,38 +131,32 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 
-    private static GachaReadOnlyRow Row(
-        string name, string? id, string? url, string pulls, string? count, Func<string?, string?> cachedPath,
-        int rank = 5, GachaGame game = GachaGame.GenshinImpact) =>
-        new("", name, $"{rank} 星", "", "", "", new(id, cachedPath(id), url) { Game = game })
-        { Rarity = rank, Subtitle = pulls, CountText = count };
-
     private static string Detail(DateTimeOffset time, bool fromStart) =>
-        time.ToString("yyyy-MM-dd HH:mm:ss zzz") + (fromStart ? " · 从首条记录起算" : "");
+        time.ToString("yyyy-MM-dd HH:mm:ss zzz") + (fromStart ? AppLanguage.Text(" · From the first saved record") : "");
 
     public static string OdeStatisticsText(GachaPoolStatistics pool, OdePoolStatistics ode, bool archiveMode)
     {
-        string high = ode.TopRank == 4 ? "四星" : "五星";
-        string low = ode.TopRank == 4 ? "三星及以上" : "四星及以上";
+        string high = ode.TopRank == 4 ? AppLanguage.Text("4-star") : AppLanguage.Text("5-star");
+        string low = ode.TopRank == 4 ? AppLanguage.Text("3-star or higher") : AppLanguage.Text("4-star or higher");
         string Count(string label, int count) => $"{label} {count}（{100D * count / pool.TotalPulls:0.0}%）";
         string Progress(string label, int? since, int limit, int hits) => since is int n
-            ? $"{label}已垫 {n} 抽 · 至多再 {limit - n} 抽\n"
-            : hits == 0 ? $"本地 {pool.TotalPulls} 抽未出{label} · {limit} 抽保底\n"
-            : $"{label}每 {limit} 抽保底 · 进度未知\n";
+            ? AppLanguage.Format($"{label}: {n} pulls toward pity · At most {limit - n} to go\n")
+            : hits == 0 ? AppLanguage.Format($"No {label} item in {pool.TotalPulls} recorded pulls · Pity at {limit}\n")
+            : AppLanguage.Format($"{label} pity at {limit} pulls · Progress unknown\n");
         string distribution = string.Join("\n", ode.TopRank == 4
-            ? new[] { Count("四星", pool.FourStarCount), Count("三星", pool.ThreeStarCount), Count("二星", ode.TwoStarCount) }
-            : new[] { Count("五星", pool.FiveStarCount), Count("四星", pool.FourStarCount), Count("三星", pool.ThreeStarCount) });
+            ? new[] { Count(AppLanguage.Text("4-star"), pool.FourStarCount), Count(AppLanguage.Text("3-star"), pool.ThreeStarCount), Count(AppLanguage.Text("2-star"), ode.TwoStarCount) }
+            : new[] { Count(AppLanguage.Text("5-star"), pool.FiveStarCount), Count(AppLanguage.Text("4-star"), pool.FourStarCount), Count(AppLanguage.Text("3-star"), pool.ThreeStarCount) });
         string intervals = ode.Average is double average
-            ? $" · {high}平均 {Average(average)}\n{high}间隔 {ode.Minimum} ～ {ode.Maximum}"
-            : $" · 暂无可统计的{high}间隔";
+            ? AppLanguage.Format($" · {high} average: {Average(average)}\n{high} range: {ode.Minimum} – {ode.Maximum}")
+            : AppLanguage.Format($" · No {high} intervals to analyze");
         int secondaryHits = ode.TopRank == 4 ? pool.ThreeStarCount : pool.FourStarCount;
-        return $"总抽数 {pool.TotalPulls}{intervals}\n{distribution}\n" +
+        return AppLanguage.Format($"Total pulls: {pool.TotalPulls}{intervals}\n{distribution}\n") +
             (archiveMode ? "" : Progress(high, ode.SinceTop, OdePoolStatistics.TopLimit, ode.History.Count) +
                 Progress(low, ode.SinceSecondary, ode.SecondaryLimit, ode.History.Count + secondaryHits)) +
             $"{Date(pool.StartTime)} ～ {Date(pool.EndTime)}";
     }
 
-    private static string Pulls(int? count) => count is int known ? $"{known} 抽" : "间隔未知";
-    private static string Average(double? value) => value?.ToString("0.0") ?? "未知";
-    private static string Date(DateTimeOffset? value) => value?.ToString("yyyy-MM-dd") ?? "未知";
+    private static string Pulls(int? count) => count is int known ? AppLanguage.Format($"{known} pulls") : AppLanguage.Text("Unknown interval");
+    private static string Average(double? value) => value?.ToString("0.0") ?? AppLanguage.Text("Unknown");
+    private static string Date(DateTimeOffset? value) => value?.ToString("yyyy-MM-dd") ?? AppLanguage.Text("Unknown");
 }

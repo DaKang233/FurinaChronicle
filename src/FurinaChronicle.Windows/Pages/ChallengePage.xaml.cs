@@ -233,7 +233,7 @@ public sealed partial class ChallengePage : UserControl
             selectedFloor = (FloorTabs.SelectedItem as ChallengeDetailSection)?.Number;
             if (changed || RunPicker.SelectedIndex < 0)
                 RunPicker.SelectedIndex = view?.DetailSections.FirstOrDefault(section =>
-                    section.Kind == ChallengeSectionKind.StygianStage)?.Run == "联机挑战" ? 1 : 0;
+                    section.Kind == ChallengeSectionKind.StygianStage)?.StygianRun == StygianRunKind.CoOp ? 1 : 0;
         }
         finally { rendering = wasRendering; }
         RenderSelectedDetails();

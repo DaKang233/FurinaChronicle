@@ -35,13 +35,13 @@ public sealed class ArchiveHistoryStateTests
         Assert.Equal(ArchiveId, state.Snapshot.SelectedArchiveId);
         Assert.Equal(2, state.Snapshot.Entries.Count);
         ArchiveHistoryEntry latest = state.Snapshot.LatestUndoCandidate!;
-        Assert.Equal("人工纠正", latest.Operation);
-        Assert.Equal("可撤销", latest.UndoState);
+        Assert.Equal("Manual correction", latest.Operation);
+        Assert.Equal("Can be undone", latest.UndoState);
         Assert.False(latest.IsCrossArchive);
         ArchiveHistoryEntry old = state.Snapshot.Entries[1];
-        Assert.Equal("当前事实已变化", old.UndoState);
+        Assert.Equal("Matching records have changed", old.UndoState);
         Assert.True(old.IsCrossArchive);
-        Assert.Contains("跨 2 个档案", old.Scope);
+        Assert.Contains("Across 2 archives", old.Scope);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ArchiveHistoryStateTests
         ArchiveHistoryActionResult result = await state.UndoLatestAsync();
 
         Assert.True(result.Succeeded);
-        Assert.Contains("影响 1 条记录", result.Message);
+        Assert.Contains("Affected records: 1", result.Message);
         Assert.Equal(1, source.UndoCallCount);
         Assert.Equal(2, source.HistoryCallCount);
     }
@@ -82,7 +82,7 @@ public sealed class ArchiveHistoryStateTests
         Assert.False(result.Succeeded);
         Assert.Equal(0, source.UndoCallCount);
         Assert.True(state.Snapshot.Entries[0].IsIrreversible);
-        Assert.Equal("永久删除，不可撤销", state.Snapshot.Entries[0].UndoState);
+        Assert.Equal("Permanently deleted", state.Snapshot.Entries[0].UndoState);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class ArchiveHistoryStateTests
         Assert.False(result.Succeeded);
         Assert.DoesNotContain("SQLite", result.Message);
         Assert.DoesNotContain("C:\\", result.Message);
-        Assert.Contains("安全失败", result.Message);
+        Assert.Contains("affected records have changed", result.Message);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class ArchiveHistoryStateTests
         Assert.False(tooHigh.Succeeded);
         Assert.False(negative.Succeeded);
         Assert.Equal(0, source.SetLimitCallCount);
-        Assert.Contains("0～1000", state.Snapshot.Error);
+        Assert.Contains("between 0 and 1,000", state.Snapshot.Error);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class ArchiveHistoryStateTests
 
         Assert.True(result.Succeeded);
         Assert.Equal(1, source.SetLimitCallCount);
-        Assert.Contains("清理了 1 份", result.Message);
+        Assert.Contains("removed 1 older undo entries", result.Message);
         Assert.Equal(1, state.Snapshot.UndoLimit);
     }
 
@@ -164,7 +164,7 @@ public sealed class ArchiveHistoryStateTests
         await state.SelectOperationAsync(changeSetId);
 
         ArchiveHistoryRevision revision = Assert.Single(state.Snapshot.Revisions);
-        Assert.Equal("抽卡记录", revision.Kind);
+        Assert.Equal("Gacha record", revision.Kind);
         Assert.Contains("旧名称", revision.Before);
         Assert.Contains("新名称", revision.After);
         Assert.False(revision.IsDomainSummary);
@@ -190,9 +190,9 @@ public sealed class ArchiveHistoryStateTests
 
         ArchiveHistoryRevision revision = Assert.Single(state.Snapshot.Revisions);
         Assert.True(revision.IsDomainSummary);
-        Assert.Contains("领域修订", revision.Kind);
-        Assert.Contains("快照原文", revision.Before);
-        Assert.Contains("不伪造", revision.Note);
+        Assert.Contains("Domain revision", revision.Kind);
+        Assert.Contains("Raw snapshot", revision.Before);
+        Assert.Contains("available snapshot summary", revision.Note);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class ArchiveHistoryStateTests
         await state.EnterAsync();
 
         Assert.Equal(fallbackId, state.Snapshot.SelectedArchiveId);
-        Assert.Contains("已回退", state.Snapshot.Status);
+        Assert.Contains("Selected the first available archive", state.Snapshot.Status);
     }
 
     private static PlayerArchive Archive(Guid id, string name) =>

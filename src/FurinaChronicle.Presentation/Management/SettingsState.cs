@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.History;
 
+using static FurinaChronicle.Presentation.Localization.AppLanguage;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public enum SettingsTheme
@@ -81,7 +83,7 @@ public sealed record SettingsSnapshot
     public string PhaseLabel { get; init; } = string.Empty;
     public string Commit { get; init; } = string.Empty;
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入设置";
+    public string Status { get; init; } = Text("Settings not loaded");
     public string? Error { get; init; }
 
     public PlayerArchive? SelectedArchive =>
@@ -89,9 +91,9 @@ public sealed record SettingsSnapshot
 
     public string ThemeLabel => Theme switch
     {
-        SettingsTheme.Light => "浅色",
-        SettingsTheme.Dark => "深色",
-        _ => "跟随系统"
+        SettingsTheme.Light => Text("Light"),
+        SettingsTheme.Dark => Text("Dark"),
+        _ => Text("System default")
     };
 
     public string DatabaseSizeText => FormatSize(DatabaseSizeBytes);
@@ -100,7 +102,7 @@ public sealed record SettingsSnapshot
 
     private static string FormatSize(long? bytes) => bytes switch
     {
-        null => "未知",
+        null => Text("Unknown"),
         < 1024 => $"{bytes} B",
         < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
         _ => $"{bytes / (1024.0 * 1024.0):F1} MB"
@@ -127,7 +129,7 @@ public sealed class SettingsState(
     public string ThirdPartyNoticesText => application.ThirdPartyNoticesText;
 
     public Task EnterAsync(CancellationToken cancellationToken = default) =>
-        ReloadAsync("设置已载入。", cancellationToken);
+        ReloadAsync(Text("Settings loaded."), cancellationToken);
 
     public async Task<SettingsActionResult> SetThemeAsync(
         SettingsTheme theme,
@@ -135,7 +137,7 @@ public sealed class SettingsState(
     {
         if (!Enum.IsDefined(theme))
         {
-            return new(false, "不支持的外观选项。");
+            return new(false, Text("Unsupported appearance setting."));
         }
 
         try
@@ -144,7 +146,7 @@ public sealed class SettingsState(
             Set(Snapshot with
             {
                 Theme = theme,
-                Status = $"外观已切换为“{new SettingsSnapshot { Theme = theme }.ThemeLabel}”。",
+                Status = Format($"Appearance changed to {new SettingsSnapshot { Theme = theme }.ThemeLabel}."),
                 Error = null
             });
             return new(true, Snapshot.Status);
@@ -173,12 +175,12 @@ public sealed class SettingsState(
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            return new(false, "请先选择档案。");
+            return new(false, Text("Select an archive first."));
         }
 
         if (limit is < 0 or > 1000)
         {
-            string message = "撤销保留次数必须为 0～1000 的整数。";
+            string message = Text("Enter a whole number from 0 to 1,000 for the undo limit.");
             Set(Snapshot with { Error = message });
             return new(false, message);
         }
@@ -193,9 +195,8 @@ public sealed class SettingsState(
             {
                 UndoLimit = result.CurrentLimit,
                 Status = result.EvictedChangeSetIds.Count == 0
-                    ? $"撤销保留次数已设为 {result.CurrentLimit}。"
-                    : $"撤销保留次数已设为 {result.CurrentLimit}，" +
-                        $"并清理了 {result.EvictedChangeSetIds.Count} 份较早撤销材料。",
+                    ? Format($"Undo limit set to {result.CurrentLimit}.")
+                    : Format($"Undo limit set to {result.CurrentLimit}. Removed {result.EvictedChangeSetIds.Count} older undo entries."),
                 Error = null
             });
             return new(true, Snapshot.Status);
@@ -221,7 +222,7 @@ public sealed class SettingsState(
             RefreshStorage();
             Set(Snapshot with
             {
-                Status = "已清除图标缓存；本地抽卡事实、档案和元数据未改变。",
+                Status = Text("Cleared the icon cache."),
                 Error = null
             });
             return new(true, Snapshot.Status);
@@ -248,7 +249,7 @@ public sealed class SettingsState(
                 Snapshot.PhaseLabel,
                 Snapshot.Commit,
                 cancellationToken);
-            string message = $"已导出本地诊断文本：{fileName}（不含抽卡数据内容、凭据或完整用户路径）。";
+            string message = Format($"Diagnostics exported to {fileName}. Gacha records, credentials, and full user paths are excluded.");
             Set(Snapshot with { Status = message, Error = null });
             return new(true, message);
         }
@@ -266,7 +267,7 @@ public sealed class SettingsState(
 
     private async Task ReloadAsync(string? operationStatus, CancellationToken cancellationToken)
     {
-        Set(Snapshot with { IsBusy = true, Status = "正在读取设置…", Error = null });
+        Set(Snapshot with { IsBusy = true, Status = Text("Loading settings…"), Error = null });
         try
         {
             SettingsTheme theme = await appearance.LoadThemeAsync(cancellationToken);
@@ -296,7 +297,7 @@ public sealed class SettingsState(
                 PhaseLabel = application.PhaseLabel,
                 Commit = application.Commit,
                 Status = operationStatus ??
-                    "外观、数据与存储、历史和应用信息均来自隔离宿主本地状态。"
+                    Text("Settings loaded.")
             });
         }
         catch (OperationCanceledException)
@@ -308,7 +309,7 @@ public sealed class SettingsState(
             Set(Snapshot with
             {
                 IsBusy = false,
-                Status = "设置读取失败；本地数据未改变。",
+                Status = Text("Couldn't load settings."),
                 Error = ManagementTexts.DescribeOperationFailure(exception)
             });
         }

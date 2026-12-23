@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Globalization;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Metadata;
@@ -34,8 +35,9 @@ public sealed partial class CharacterWeaponPage
 
         string? selectedId = (CharacterList.SelectedItem as CharacterChoice)?.Entry.TypeId;
         displayedCharacterObservation = observation;
+        var language = observation is null ? null : GameText.RecordLanguage(observation.Provenance);
         var choices = observation is null ? [] : CharacterDetailPresentation.Characters(observation)
-            .Select(entry => new CharacterChoice(entry, $"{CharacterDetailPresentation.Name(entry)}  {CharacterDetailPresentation.Level(entry.Level)}"))
+            .Select(entry => new CharacterChoice(entry, $"{CharacterDetailPresentation.DisplayName(entry, characterMetadata, language)}  {CharacterDetailPresentation.Level(entry.Level)}"))
             .ToArray();
         CharacterList.ItemsSource = choices;
         CharacterList.SelectedItem = choices.FirstOrDefault(choice => choice.Entry.TypeId == selectedId) ??
@@ -51,7 +53,7 @@ public sealed partial class CharacterWeaponPage
     {
         CancelCharacterMetadata();
         RenderCharacterProfile();
-        if (CharacterList.SelectedItem is not CharacterChoice choice)
+        if (CharacterList.SelectedItem is not CharacterChoice choice || displayedCharacterObservation is not { } observation)
             return;
         using var request = new CancellationTokenSource();
         metadataRequest = request;
@@ -65,7 +67,8 @@ public sealed partial class CharacterWeaponPage
             }
             else
             {
-                var enriched = await CharacterDetailPresentation.WithMetadataAsync(choice.Entry, characterMetadata, request.Token);
+                var enriched = await CharacterDetailPresentation.WithMetadataAsync(choice.Entry, characterMetadata,
+                    request.Token, GameText.RecordLanguage(observation.Provenance));
                 if (ReferenceEquals(metadataRequest, request) && !request.IsCancellationRequested)
                     RenderCharacterProfile(enriched);
             }
@@ -90,41 +93,44 @@ public sealed partial class CharacterWeaponPage
             return;
 
         var entry = choice.Entry;
-        var detail = enriched ?? entry.CharacterDetail;
+        var detail = enriched ?? CharacterDetailPresentation.DisplayDetail(entry, characterMetadata,
+            GameText.RecordLanguage(observation.Provenance));
         CharacterDetailScroll.ChangeView(null, 0, null, true);
         CharacterDetailStack.Children.Add(BuildCharacterHeader(observation, entry, detail, avatar));
         if (detail is null) return;
 
         var constellations = new ChallengeWrapPanel();
         foreach (var item in (detail.Constellations ?? []).OrderBy(item => item.Position))
-            constellations.Children.Add(SkillButton(item.Name ?? $"命座 {item.Position}", item.Icon,
+            constellations.Children.Add(SkillButton(item.Name ?? AppLanguage.Format($"Constellation {item.Position}"), item.Icon,
                 item.Unlocked, CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement),
                 position: item.Position));
         if (constellations.Children.Count > 0)
-            CharacterDetailStack.Children.Add(CharacterCard("命座", constellations));
+            CharacterDetailStack.Children.Add(CharacterCard(AppLanguage.Text("Constellations"), constellations));
 
         var talents = new ChallengeWrapPanel();
         foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
-            talents.Children.Add(SkillButton(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
+            talents.Children.Add(SkillButton(item.Name ?? AppLanguage.Format($"Talent {item.Id}"), item.Icon, item.Unlocked,
                 CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), talent: item));
         if (talents.Children.Count > 0)
-            CharacterDetailStack.Children.Add(CharacterCard("天赋", talents));
+            CharacterDetailStack.Children.Add(CharacterCard(AppLanguage.Text("Talents"), talents));
 
-        CharacterDetailStack.Children.Add(BuildAttributeCard(detail, observation.CharacterMetadata));
+        var properties = CharacterDetailPresentation.DisplayProperties(observation);
+        CharacterDetailStack.Children.Add(BuildAttributeCard(detail, properties));
         if (detail.Weapon is { } weapon)
-            CharacterDetailStack.Children.Add(BuildWeaponCard(weapon, observation.CharacterMetadata));
+            CharacterDetailStack.Children.Add(BuildWeaponCard(weapon, properties));
         if (detail.Artifacts is { Count: > 0 } artifacts)
         {
             var cards = artifacts.OrderBy(item => item.Slot)
-                .Select(item => ArtifactCard(item, observation.CharacterMetadata));
-            CharacterDetailStack.Children.Add(CharacterCard("圣遗物", DetailColumns(cards, 520, 8)));
+                .Select(item => ArtifactCard(item, properties));
+            CharacterDetailStack.Children.Add(CharacterCard(AppLanguage.Text("Artifacts"), DetailColumns(cards, 520, 8)));
         }
     }
 
     private FrameworkElement BuildCharacterHeader(ItemStateObservation observation, InventoryStateEntry entry,
         CharacterDetail? detail, DomainItemMetadata? avatar)
     {
-        var name = CharacterDetailPresentation.First(detail?.Name, detail?.Roster?.Name, avatar?.Name) ?? entry.TypeId;
+        var name = CharacterDetailPresentation.First(detail?.Name, detail?.Roster?.Name, avatar?.Name)
+            ?? CharacterDetailPresentation.DisplayName(entry, characterMetadata, GameText.RecordLanguage(observation.Provenance));
         var icon = CharacterDetailPresentation.First(detail?.Icon, detail?.Roster?.Icon, avatar?.IconUrl);
         var rarity = detail?.Rarity ?? detail?.Roster?.Rarity ?? avatar?.Rarity;
         var info = new StackPanel { Spacing = 8 };
@@ -153,34 +159,35 @@ public sealed partial class CharacterWeaponPage
             UriSource = new("ms-appx:///Assets/Character/ui_icon_fetter.png"),
             Width = 18, Height = 18, ShowAsMonochrome = true,
         });
-        friendship.Children.Add(CharacterText(detail?.Friendship is int value ? $"好感度 {value}" : "好感度未知"));
+        friendship.Children.Add(CharacterText(detail?.Friendship is int value ? AppLanguage.Format($"Friendship {value}") : AppLanguage.Text("Friendship unknown")));
         progression.Children.Add(friendship);
         info.Children.Add(progression);
 
         var actions = new ChallengeWrapPanel { Spacing = 6 };
-        actions.Children.Add(ClipboardAction("复制当前角色", () => CharacterDetailPresentation.Export(observation, entry)));
-        actions.Children.Add(ClipboardAction("复制此快照全部角色", () => CharacterDetailPresentation.Export(observation)));
+        actions.Children.Add(ClipboardAction(AppLanguage.Text("Copy current character"), () => CharacterDetailPresentation.Export(observation, entry)));
+        actions.Children.Add(ClipboardAction(AppLanguage.Text("Copy every character in this snapshot"), () => CharacterDetailPresentation.Export(observation)));
         info.Children.Add(actions);
         if (detail is null)
             info.Children.Add(CharacterText(entry.Progression is int count
-                ? $"命座 {count} · 此快照仅保存角色概况" : "此快照仅保存角色概况"));
+                ? AppLanguage.Format($"Constellation {count} · This snapshot contains a character summary") : AppLanguage.Text("This snapshot contains a character summary")));
 
-        return ItemSummary(icon, rarity, "CharacterPortrait", name + "头像", info);
+        return ItemSummary(icon, rarity, "CharacterPortrait", name + AppLanguage.Text(" portrait"), info);
     }
 
     private FrameworkElement BuildWeaponCard(CharacterWeaponDetail weapon, CharacterResponseMetadata? metadata)
     {
-        string name = weapon.Name ?? $"武器 {weapon.Id}";
+        string name = weapon.Name ?? AppLanguage.Format($"Weapon {weapon.Id}");
         var info = new StackPanel { Spacing = 5 };
         info.Children.Add(DetailPair(CharacterText(name, 18, true),
             GoldText(CharacterDetailPresentation.Rarity(weapon.Rarity), 14)));
         var progression = new ChallengeWrapPanel { Spacing = 12 };
-        progression.Children.Add(CharacterText($"{CharacterDetailPresentation.Level(weapon.Level)}  ·  精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
+        progression.Children.Add(CharacterText(AppLanguage.Format(
+            $"{CharacterDetailPresentation.Level(weapon.Level)} · Refinement {weapon.Refinement?.ToString() ?? AppLanguage.Text("Unknown")}")));
         progression.Children.Add(CharacterText(CharacterDetailPresentation.Ascension(weapon.Ascension)));
         info.Children.Add(progression);
         var stats = CharacterDetailPresentation.WeaponStats(weapon, metadata);
         if (stats.Count > 0) info.Children.Add(StatTable(stats));
-        return CharacterCard("武器", ItemSummary(weapon.Icon, weapon.Rarity, "CharacterWeaponIcon", name + "图标", info));
+        return CharacterCard(AppLanguage.Text("Weapons"), ItemSummary(weapon.Icon, weapon.Rarity, "CharacterWeaponIcon", name + AppLanguage.Text(" icon"), info));
     }
 
     private static FrameworkElement ItemSummary(string? icon, int? rarity, string id, string label, FrameworkElement info) =>
@@ -198,8 +205,8 @@ public sealed partial class CharacterWeaponPage
             sections.Children.Add(CharacterText(name, 14, true));
             sections.Children.Add(StatTable(stats.Select(stat => CharacterDetailPresentation.Project(stat, metadata))));
         }
-        body.Children.Add(DetailExpander("全部属性", sections));
-        return CharacterCard("角色属性", body);
+        body.Children.Add(DetailExpander(AppLanguage.Text("All attributes"), sections));
+        return CharacterCard(AppLanguage.Text("Character attributes"), body);
     }
 
     private Grid StatTable(IEnumerable<CharacterStatView> stats)
@@ -243,7 +250,7 @@ public sealed partial class CharacterWeaponPage
     private Border ArtifactCard(CharacterArtifact artifact, CharacterResponseMetadata? metadata)
     {
         var body = new StackPanel { Spacing = 6 };
-        string name = artifact.Name ?? $"圣遗物 {artifact.Id}";
+        string name = artifact.Name ?? AppLanguage.Format($"Artifact {artifact.Id}");
         var heading = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var title = CharacterText(name, 16, true);
         heading.Children.Add(artifact.Level is int level ? DetailPair(title, GoldText($"+{level}", 14)) : title);
@@ -285,7 +292,7 @@ public sealed partial class CharacterWeaponPage
         // The game supplies white glyphs on transparent backgrounds, including in the light theme.
         var picture = new Grid { Width = 48, Height = 48, CornerRadius = new(5),
             Background = CharacterColor(0x4B, 0x50, 0x5E) };
-        var fallback = CharacterText(talent is null ? badge ?? "详" : "天赋", 13, true);
+        var fallback = CharacterText(talent is null ? badge ?? AppLanguage.Text("Info") : AppLanguage.Text("Talents"), 13, true);
         fallback.HorizontalAlignment = HorizontalAlignment.Center;
         fallback.Foreground = new SolidColorBrush(Microsoft.UI.Colors.White);
         if (talent?.Level is not null) fallback.Margin = new(0, 0, 0, 12);
@@ -318,18 +325,18 @@ public sealed partial class CharacterWeaponPage
         var button = new Button { Content = picture, Padding = new(2) };
         if (talent is not null) AutomationProperties.SetAutomationId(button, $"CharacterTalent{talent.Id}");
         string label = talent?.Level is null ? name : $"{name} · {badge}";
-        AutomationProperties.SetName(button, unlocked == false ? label + "（未解锁）" : label);
+        AutomationProperties.SetName(button, unlocked == false ? label + AppLanguage.Text(" (locked)") : label);
         ToolTipService.SetToolTip(button, label);
         var mechanics = new StackPanel { Spacing = 6, MaxWidth = 380 };
         mechanics.Children.Add(CharacterText(name + (badge is null ? "" : " · " + badge), 16, true));
-        mechanics.Children.Add(CharacterRichText(description ?? "暂无机制说明"));
+        mechanics.Children.Add(CharacterRichText(description ?? AppLanguage.Text("No description available")));
         if (talent?.Attributes is { Count: > 0 } attributes)
         {
             mechanics.Width = 360;
             var stats = new StackPanel { Spacing = 4 };
             foreach (var stat in attributes)
                 stats.Children.Add(DetailPair(CharacterRichText(stat.Name ?? "—"), CharacterRichText(stat.Value ?? "—"), wrapValue: true));
-            mechanics.Children.Add(DetailExpander("详细属性", stats));
+            mechanics.Children.Add(DetailExpander(AppLanguage.Text("Detailed attributes"), stats));
         }
         button.Flyout = new Flyout { Content = new ScrollViewer
         {
@@ -350,11 +357,11 @@ public sealed partial class CharacterWeaponPage
                 var package = new DataPackage();
                 package.SetText(content());
                 Clipboard.SetContent(package);
-                button.Content = "已复制";
+                button.Content = AppLanguage.Text("Copied");
             }
             catch (Exception)
             {
-                button.Content = "复制失败，请重试";
+                button.Content = AppLanguage.Text("Could not copy. Try again.");
             }
         };
         return button;

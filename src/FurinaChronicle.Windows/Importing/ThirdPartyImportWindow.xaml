@@ -7,7 +7,8 @@
     x:Class="FurinaChronicle.Windows.Importing.ThirdPartyImportWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="第三方导入 · FurinaChronicle">
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
+    Title="{loc:Text Value='Third-party import · FurinaChronicle'}">
     <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Loaded="OnLoaded"
         AutomationProperties.AutomationId="ThirdPartyWindow">
         <Grid.Resources>
@@ -34,16 +35,16 @@
                 <FontIcon Glyph="&#xE8B5;" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="24" />
             </Border>
             <StackPanel Grid.Column="1" Spacing="4">
-                <TextBlock Text="第三方导入" FontSize="25" FontWeight="SemiBold" />
-                <TextBlock Text="仅在本机读取数据库副本。确认前不会写入记录，原数据库保持不变。" Style="{StaticResource Hint}" />
+                <TextBlock Text="{loc:Text Value='Third-party import'}" FontSize="25" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='The app reads a local copy. It writes imported records to your archive after confirmation and preserves the source database.'}" Style="{StaticResource Hint}" />
             </StackPanel>
         </Grid>
         <ScrollViewer Grid.Row="1" x:Name="Body" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12" Padding="26,8,26,18">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="1   选择来源" Style="{StaticResource Section}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Content="重新检测" Click="OnDetect" AutomationProperties.AutomationId="ThirdPartyDetect" />
+                    <TextBlock Text="{loc:Text Value='1   Choose source'}" Style="{StaticResource Section}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="{loc:Text Value='Detect again'}" Click="OnDetect" AutomationProperties.AutomationId="ThirdPartyDetect" />
                 </Grid>
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
@@ -51,12 +52,12 @@
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <ComboBox x:Name="Source" HorizontalAlignment="Stretch" SelectionChanged="OnSourceChanged"
-                        AutomationProperties.Name="来源程序" AutomationProperties.AutomationId="ThirdPartySource" />
-                    <ComboBox x:Name="Files" Grid.Column="1" PlaceholderText="未找到数据库，请手动浏览"
+                        AutomationProperties.Name="{loc:Text Value='Source app'}" AutomationProperties.AutomationId="ThirdPartySource" />
+                    <ComboBox x:Name="Files" Grid.Column="1" PlaceholderText="{loc:Text Value='No database found. Browse to select a file.'}"
                         HorizontalAlignment="Stretch" SelectionChanged="OnFileChanged"
-                        AutomationProperties.Name="候选数据库" AutomationProperties.AutomationId="ThirdPartyFiles" />
-                    <Button Grid.Column="2" Content="浏览…" Click="OnBrowse" AutomationProperties.AutomationId="ThirdPartyBrowse" />
-                    <Button x:Name="Read" Grid.Column="3" Content="读取记录" Click="OnRead" IsEnabled="False"
+                        AutomationProperties.Name="{loc:Text Value='Candidate database'}" AutomationProperties.AutomationId="ThirdPartyFiles" />
+                    <Button Grid.Column="2" Content="{loc:Text Value='Browse…'}" Click="OnBrowse" AutomationProperties.AutomationId="ThirdPartyBrowse" />
+                    <Button x:Name="Read" Grid.Column="3" Content="{loc:Text Value='Read records'}" Click="OnRead" IsEnabled="False"
                         AutomationProperties.AutomationId="ThirdPartyRead" />
                 </Grid>
                 <TextBlock x:Name="SourceHint" Style="{StaticResource Hint}" />
@@ -65,14 +66,14 @@
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="2   分配到档案" Style="{StaticResource Section}" VerticalAlignment="Center" />
-                    <ComboBox x:Name="Archives" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="选择目标档案"
-                        SelectionChanged="OnArchiveChanged" AutomationProperties.Name="目标档案" AutomationProperties.AutomationId="ThirdPartyArchives" />
-                    <Button Grid.Column="2" Content="新建档案" Click="OnAddArchive" AutomationProperties.AutomationId="ThirdPartyNewArchive" />
-                    <Button Grid.Column="3" Content="添加账号" x:Name="AddAccount" IsEnabled="False" Click="OnAddAccount"
+                    <TextBlock Text="{loc:Text Value='2   Assign to archives'}" Style="{StaticResource Section}" VerticalAlignment="Center" />
+                    <ComboBox x:Name="Archives" Grid.Column="1" HorizontalAlignment="Stretch" PlaceholderText="{loc:Text Value='Select target archive'}"
+                        SelectionChanged="OnArchiveChanged" AutomationProperties.Name="{loc:Text Value='Target archive'}" AutomationProperties.AutomationId="ThirdPartyArchives" />
+                    <Button Grid.Column="2" Content="{loc:Text Value='New archive'}" Click="OnAddArchive" AutomationProperties.AutomationId="ThirdPartyNewArchive" />
+                    <Button Grid.Column="3" Content="{loc:Text Value='Add account'}" x:Name="AddAccount" IsEnabled="False" Click="OnAddAccount"
                         AutomationProperties.AutomationId="ThirdPartyAddAccount" />
                 </Grid>
-                <TextBlock x:Name="Instructions" Style="{StaticResource Hint}" Text="读取后可按账号选择抽卡记录、成就记录、挑战记录和旅行者札记。" />
+                <TextBlock x:Name="Instructions" Style="{StaticResource Hint}" Text="{loc:Text Value='After reading the source, choose gacha records, achievements, challenges and diary data by account.'}" />
                 <InfoBar x:Name="Notice" IsClosable="False" Severity="Informational" AutomationProperties.AutomationId="ThirdPartyNotice" />
                 <StackPanel x:Name="Rows" Spacing="8" />
             </StackPanel>
@@ -86,8 +87,8 @@
                 </Grid.ColumnDefinitions>
                 <ProgressRing x:Name="Spinner" Width="22" Height="22" Visibility="Collapsed" />
                 <TextBlock x:Name="Status" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.AutomationId="ThirdPartyStatus" />
-                <Button Grid.Column="2" x:Name="CloseButton" Content="关闭" Click="OnClose" AutomationProperties.AutomationId="ThirdPartyClose" />
-                <Button Grid.Column="3" x:Name="Preview" Content="预览导入" Style="{StaticResource AccentButtonStyle}"
+                <Button Grid.Column="2" x:Name="CloseButton" Content="{loc:Text Value='Close'}" Click="OnClose" AutomationProperties.AutomationId="ThirdPartyClose" />
+                <Button Grid.Column="3" x:Name="Preview" Content="{loc:Text Value='Preview import'}" Style="{StaticResource AccentButtonStyle}"
                     IsEnabled="False" Click="OnPreview" AutomationProperties.AutomationId="ThirdPartyPreview" />
             </Grid>
         </Border>

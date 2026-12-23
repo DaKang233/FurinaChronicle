@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Text;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Achievements;
@@ -33,11 +34,11 @@ public sealed partial class AchievementPage
     {
         DataPackageView clipboard = Clipboard.GetContent();
         if (!clipboard.Contains(StandardDataFormats.Text))
-            throw new InvalidDataException("剪贴板中没有 UIAF 文本。");
+            throw new InvalidDataException(AppLanguage.Text("The clipboard contains no UIAF text."));
         string text = await clipboard.GetTextAsync();
         token.ThrowIfCancellationRequested();
         if (Encoding.UTF8.GetByteCount(text) > UiafCodec.MaxBytes)
-            throw new InvalidDataException("剪贴板文本超过 4 MiB，请检查数据来源。");
+            throw new InvalidDataException(AppLanguage.Text("The clipboard text exceeds 4 MiB. Check the source."));
         return await state.PreviewAsync(Encoding.UTF8.GetBytes(text), token);
     }
 
@@ -52,15 +53,15 @@ public sealed partial class AchievementPage
         while ((count = await input.ReadAsync(chunk, token)) > 0)
         {
             if (buffer.Length + count > UiafCodec.MaxBytes)
-                throw new InvalidDataException("所选文件超过 4 MiB，请检查数据来源。");
+                throw new InvalidDataException(AppLanguage.Text("The selected file exceeds 4 MiB. Check the source."));
             buffer.Write(chunk, 0, count);
         }
         return await state.PreviewAsync(buffer.ToArray(), token);
     }
 
     private Task ImportAsync(Func<CancellationToken, Task<AchievementPlan?>> prepare, bool collecting = false) =>
-        TransferAsync(collecting ? "正在通过 Yae 采集成就…" : "正在核对 UIAF 记录…",
-            collecting ? "成就采集失败" : "成就导入失败", async token =>
+        TransferAsync(collecting ? AppLanguage.Text("Collecting achievements with Yae…") : AppLanguage.Text("Checking UIAF records…"),
+            collecting ? AppLanguage.Text("Could not collect achievements") : AppLanguage.Text("Could not import achievements"), async token =>
         {
             if (collecting)
             {
@@ -77,16 +78,16 @@ public sealed partial class AchievementPage
             }
             token.ThrowIfCancellationRequested();
             if (plan is null) return null;
-            StatusText.Text = "请核对目标档案、游戏账号和变更数量。";
+            StatusText.Text = AppLanguage.Text("Check the target archive, game account and number of changes.");
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = ActualTheme,
-                Title = "成就导入预览",
+                Title = AppLanguage.Text("Achievement import preview"),
                 Content = new TextBlock { Text = plan.Confirmation, TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = plan.CanApply ? "确认导入" : "",
-                SecondaryButtonText = plan.ManualConflicts.Count > 0 ? "改用导入值…" : "",
-                CloseButtonText = plan.CanApply ? "取消" : "关闭",
+                PrimaryButtonText = plan.CanApply ? AppLanguage.Text("Confirm import") : "",
+                SecondaryButtonText = plan.ManualConflicts.Count > 0 ? AppLanguage.Text("Use imported values…") : "",
+                CloseButtonText = plan.CanApply ? AppLanguage.Text("Cancel") : AppLanguage.Text("Close"),
                 DefaultButton = ContentDialogButton.Close
             };
             AutomationProperties.SetAutomationId(dialog, "AchievementPreview");
@@ -99,18 +100,18 @@ public sealed partial class AchievementPage
                 {
                     XamlRoot = XamlRoot,
                     RequestedTheme = ActualTheme,
-                    Title = $"替换 {ids.Count} 项手动记录？",
+                    Title = AppLanguage.Format($"Replace {ids.Count} manual records?"),
                     Content = new ScrollViewer
                     {
                         MaxHeight = 310,
                         Content = new TextBlock
                         {
-                            Text = plan.Confirmation + "\n\n涉及的全部手动记录\n" + string.Join("、", ids),
+                            Text = plan.Confirmation + AppLanguage.Text("\n\nAffected manual records\n") + string.Join(AppLanguage.Text(", "), ids),
                             TextWrapping = TextWrapping.Wrap
                         }
                     },
-                    PrimaryButtonText = "替换并导入",
-                    CloseButtonText = "取消",
+                    PrimaryButtonText = AppLanguage.Text("Replace and import"),
+                    CloseButtonText = AppLanguage.Text("Cancel"),
                     DefaultButton = ContentDialogButton.Close
                 };
                 choice = await confirm.ShowAsync();
@@ -119,7 +120,7 @@ public sealed partial class AchievementPage
             token.ThrowIfCancellationRequested();
 
             // The confirmation is the last cancellation point. Keep the host locked through commit.
-            StatusText.Text = "正在保存成就记录…";
+            StatusText.Text = AppLanguage.Text("Saving achievements…");
             return await state.ApplyAsync(plan);
         });
 
@@ -127,7 +128,7 @@ public sealed partial class AchievementPage
     private async void OnExportMarkdown(object sender, RoutedEventArgs e) => await ExportAsync(json: false);
 
     private Task ExportAsync(bool json) =>
-        TransferAsync("正在导出当前账号的全部成就记录…", "成就导出失败", async token =>
+        TransferAsync(AppLanguage.Text("Exporting every achievement record for this account…"), AppLanguage.Text("Could not export achievements"), async token =>
         {
             if (!state.HasRecords) return null;
             byte[] data = json ? state.ExportUiaf(version.DisplayVersion) : Encoding.UTF8.GetBytes(state.ExportMarkdown());
@@ -137,7 +138,7 @@ public sealed partial class AchievementPage
             if (file is null) return null;
             token.ThrowIfCancellationRequested();
             await FileIO.WriteBytesAsync(file, data);
-            return $"已将 {state.RecordedCount:N0} 项成就记录导出为 {(json ? "UIAF" : "Markdown")}。";
+            return AppLanguage.Format($"Exported {state.RecordedCount:N0} achievement records as {(json ? "UIAF" : "Markdown")}.");
         }, exporting: true);
 
     private async Task TransferAsync(string pending, string failure, Func<CancellationToken, Task<string?>> operation,
@@ -158,7 +159,7 @@ public sealed partial class AchievementPage
             {
                 ReportProblem(failure, error is InvalidDataException or InvalidOperationException or TimeoutException
                     ? error.Message
-                    : exporting ? "请检查保存位置和可用空间后重试。" : "请检查数据来源和所选账号后重试。");
+                    : exporting ? AppLanguage.Text("Check the save location and available storage, then try again.") : AppLanguage.Text("Check the source and selected account, then try again."));
                 return;
             }
 
@@ -168,7 +169,7 @@ public sealed partial class AchievementPage
             try
             {
                 notifications.Publish(new(NotificationSeverity.Success, NotificationCategory.Archive,
-                    exporting ? "成就导出完成" : editing ? "成就记录已保存" : "成就导入完成", result));
+                    exporting ? AppLanguage.Text("Achievements exported") : editing ? AppLanguage.Text("Achievements saved") : AppLanguage.Text("Achievements imported"), result));
             }
             catch (Exception) { StatusText.Text = result; }
             if (exporting) return;
@@ -176,7 +177,7 @@ public sealed partial class AchievementPage
             catch (Exception)
             {
                 ClearRecords();
-                ReportProblem("页面刷新失败", "成就记录已保存，请重新载入页面。");
+                ReportProblem(AppLanguage.Text("Could not refresh the page"), AppLanguage.Text("Achievements were saved. Reload the page to see them."));
             }
         }
         finally

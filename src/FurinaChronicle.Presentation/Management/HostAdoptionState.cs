@@ -4,6 +4,8 @@
 using System.Security.Cryptography;
 using System.Text;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public sealed record HostDatabaseInfo(
@@ -94,7 +96,7 @@ public sealed record HostAdoptionSnapshot
     public bool DatabaseValid { get; init; }
     public bool IsAdopted { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "正在只读探测现有数据…";
+    public string Status { get; init; } = AppLanguage.Text("Checking for existing data…");
     public string? Error { get; init; }
     public bool RequiresAction => !IsAdopted;
     public bool CanInitialize => !Database.Exists;
@@ -123,7 +125,7 @@ public sealed class HostAdoptionState(
             Paths = paths,
             IsBusy = true,
             Error = null,
-            Status = "正在只读探测生产数据路径与接管标记…"
+            Status = AppLanguage.Text("Checking the data folder and its adoption status…")
         });
         try
         {
@@ -162,12 +164,12 @@ public sealed class HostAdoptionState(
                 DatabaseValid = valid,
                 IsAdopted = adopted,
                 Status = legacy
-                    ? "检测到旧 MAUI 宿主可能正在运行；请先完全关闭旧宿主。"
+                    ? AppLanguage.Text("An older MAUI app may still be running. Close it before continuing.")
                     : adopted
-                        ? "已接管现有生产数据：WinUI 将直接使用同一个 furinachronicle.db3。"
+                        ? AppLanguage.Text("WinUI already uses the existing furinachronicle.db3 database.")
                         : database.Exists
-                            ? "发现现有生产数据库；需确认接管（只读校验 + 强制备份 + 脱敏标记）。"
-                            : "未发现现有生产数据库；可初始化新生产库（不播种合成数据）。"
+                            ? AppLanguage.Text("Found an existing database. To use it in WinUI, confirm the read-only check, backup, and adoption marker.")
+                            : AppLanguage.Text("No existing database was found. You can create an empty database.")
             });
         }
         catch (OperationCanceledException)
@@ -180,7 +182,7 @@ public sealed class HostAdoptionState(
             {
                 IsBusy = false,
                 Error = LogSanitizer.Sanitize(exception.Message),
-                Status = "生产数据探测失败；未读取数据库内容，未写入任何数据。"
+                Status = AppLanguage.Text("Could not check for existing data. The database was left untouched.")
             });
         }
     }
@@ -191,12 +193,12 @@ public sealed class HostAdoptionState(
     {
         if (Snapshot.LegacyHostRunning)
         {
-            return Fail("检测到旧 MAUI 宿主可能正在运行；请先完全关闭旧宿主，未写入任何数据。");
+            return Fail(AppLanguage.Text("An older MAUI app may still be running. Close it before continuing."));
         }
 
         if (Snapshot.IsAdopted && !force)
         {
-            return new(true, "现有生产数据已完成接管，未重复备份或写入标记。")
+            return new(true, AppLanguage.Text("WinUI already uses the existing data and retains the original adoption backup."))
             {
                 Marker = Snapshot.Marker
             };
@@ -204,14 +206,14 @@ public sealed class HostAdoptionState(
 
         if (!Snapshot.Database.Exists)
         {
-            return Fail("未发现现有数据库；请使用“初始化新生产库”。");
+            return Fail(AppLanguage.Text("No existing database was found. Choose to initialize a new database."));
         }
 
         Set(Snapshot with
         {
             IsBusy = true,
             Error = null,
-            Status = "正在只读校验现有生产数据库…"
+            Status = AppLanguage.Text("Validating the existing database in read-only mode…")
         });
         try
         {
@@ -220,8 +222,8 @@ public sealed class HostAdoptionState(
                 cancellationToken);
             if (!validation.IsValid)
             {
-                return Fail("现有数据库只读校验失败（application_id/Schema/quick_check）；" +
-                    "未接管、未备份、原库未改变。");
+                return Fail(AppLanguage.Text("The existing database failed read-only validation (application_id, schema, or quick_check). ") +
+                    AppLanguage.Text("Setup kept the original database."));
             }
 
             await port.EnsureDirectoryAsync(paths.BackupsDirectory, cancellationToken);
@@ -229,17 +231,17 @@ public sealed class HostAdoptionState(
                 $"{timeProvider.GetUtcNow():yyyyMMdd-HHmmss-fff}-" +
                 $"{Guid.NewGuid().ToString("N")[..8]}-pre-adoption.db3";
             string backupPath = Path.Combine(paths.BackupsDirectory, backupName);
-            Set(Snapshot with { Status = "正在写入接管前强制备份…" });
+            Set(Snapshot with { Status = AppLanguage.Text("Creating the required backup before adoption…") });
             await port.BackupAsync(paths.DatabasePath, backupPath, cancellationToken);
             HostDatabaseValidation backup = await port.ValidateDatabaseAsync(
                 backupPath,
                 cancellationToken);
             if (!backup.IsValid)
             {
-                return Fail("接管前备份校验失败；未接管、未写标记，原库未改变。");
+                return Fail(AppLanguage.Text("The pre-adoption backup did not pass validation. Setup kept the original database."));
             }
 
-            Set(Snapshot with { Status = "正在用完整应用 Schema 校验临时副本…" });
+            Set(Snapshot with { Status = AppLanguage.Text("Validating a temporary copy against the full application schema…") });
             string validationDirectory = Path.GetDirectoryName(paths.MarkerPath) ??
                 paths.DataRoot;
             string validationCopyPath = Path.Combine(
@@ -260,16 +262,16 @@ public sealed class HostAdoptionState(
             catch (Exception)
             {
                 return Fail(
-                    "数据库结构不完整或无法由当前版本打开；未接管、未修改原库。");
+                    AppLanguage.Text("The database is incomplete or this version cannot open it. Setup kept the original database."));
             }
 
             if (!fullValidation.IsValid)
             {
                 return Fail(
-                    "数据库结构不完整或无法由当前版本打开；未接管、未修改原库。");
+                    AppLanguage.Text("The database is incomplete or this version cannot open it. Setup kept the original database."));
             }
 
-            Set(Snapshot with { Status = "正在写入脱敏接管标记…" });
+            Set(Snapshot with { Status = AppLanguage.Text("Writing the adoption marker…") });
             HostAdoptionMarker marker = new(
                 "ui6-host-adoption-v1",
                 "Adopted",
@@ -295,11 +297,11 @@ public sealed class HostAdoptionState(
                 Marker = marker,
                 DatabaseValid = true,
                 IsAdopted = true,
-                Status = "接管完成：WinUI 将直接使用现有数据库；备份与标记已写入。"
+                Status = AppLanguage.Text("Adoption completed. WinUI will use your existing database. The backup and adoption marker are ready.")
             });
             return new(
                 true,
-                "已接管现有生产数据库（同一文件，未复制/未移动）；强制备份与脱敏标记已写入。")
+                AppLanguage.Text("Adoption completed. WinUI will use your existing database. The backup and adoption marker are ready."))
             {
                 Marker = marker
             };
@@ -311,8 +313,8 @@ public sealed class HostAdoptionState(
         catch (Exception exception)
         {
             return Fail(
-                "接管失败；未写标记、原库未改变。" +
-                $"原因：{LogSanitizer.Sanitize(exception.Message)}");
+                AppLanguage.Text("Adoption failed. The original database is still available. ") +
+                AppLanguage.Format($"Reason: {LogSanitizer.Sanitize(exception.Message)}"));
         }
     }
 
@@ -322,19 +324,19 @@ public sealed class HostAdoptionState(
     {
         if (Snapshot.LegacyHostRunning)
         {
-            return Fail("检测到旧 MAUI 宿主可能正在运行；请先完全关闭旧宿主，未写入任何数据。");
+            return Fail(AppLanguage.Text("An older MAUI app may still be running. Close it before continuing."));
         }
 
         if (Snapshot.Database.Exists && !force)
         {
-            return Fail("数据库已存在；请使用“接管现有数据”。");
+            return Fail(AppLanguage.Text("A database already exists. Choose to adopt existing data."));
         }
 
         Set(Snapshot with
         {
             IsBusy = true,
             Error = null,
-            Status = "正在按 MAUI Schema 初始化新的生产数据库（不播种合成数据）…"
+            Status = AppLanguage.Text("Initializing a new empty database with the MAUI schema…")
         });
         try
         {
@@ -347,7 +349,7 @@ public sealed class HostAdoptionState(
                 cancellationToken);
             if (!validation.IsValid)
             {
-                return Fail("新生产库初始化校验失败；未写标记。");
+                return Fail(AppLanguage.Text("The new database failed validation. The adoption marker was not written."));
             }
 
             HostAdoptionMarker marker = new(
@@ -379,11 +381,11 @@ public sealed class HostAdoptionState(
                 Marker = marker,
                 DatabaseValid = true,
                 IsAdopted = true,
-                Status = "新生产库已初始化（无合成种子）；WinUI 将直接使用该数据库。"
+                Status = AppLanguage.Text("WinUI will use the new empty database.")
             });
             return new(
                 true,
-                "已初始化新的生产数据库（不播种合成数据），脱敏标记已写入。")
+                AppLanguage.Text("The empty database and its adoption marker are ready."))
             {
                 Marker = marker
             };
@@ -395,24 +397,24 @@ public sealed class HostAdoptionState(
         catch (Exception exception)
         {
             return Fail(
-                "新生产库初始化失败；未写标记。" +
-                $"原因：{LogSanitizer.Sanitize(exception.Message)}");
+                AppLanguage.Text("Could not initialize the new database. The adoption marker was not written. ") +
+                AppLanguage.Format($"Reason: {LogSanitizer.Sanitize(exception.Message)}"));
         }
     }
 
     public string BuildRollbackText()
     {
         string backup = Snapshot.Marker?.BackupFileName ??
-            "接管时写入的 Backups 强制备份";
-        return "关闭 WinUI 后，可以用 MAUI 宿主打开同一数据库，保留接管后写入的数据。" +
-            "如果需要恢复接管前的状态，请关闭两个宿主，并使用 Backups 中的接管前备份。" +
-            "备份仅包含接管前的数据。" + Environment.NewLine +
-            $"备份文件：{backup}；凭据不会迁移，请重新登录/粘贴 SToken。";
+            AppLanguage.Text("the required pre-adoption backup in Backups");
+        return AppLanguage.Text("Close WinUI before opening the same database in MAUI. MAUI will see data recorded after adoption. ") +
+            AppLanguage.Text("To restore the database to its earlier state, close both apps and use the pre-adoption backup in Backups. ") +
+            AppLanguage.Text("The backup contains only data from before adoption.") + Environment.NewLine +
+            AppLanguage.Format($"Backup: {backup}. Sign in again or paste your SToken to restore access.");
     }
 
     public string CredentialsText =>
-        "旧 SecureStorage 凭据不复制、不解密；需在 WinUI 重新登录或手动粘贴 SToken。" +
-        "不迁移旧凭据文件。";
+        AppLanguage.Text("To use stored credentials in WinUI, sign in again or paste your SToken.") +
+        AppLanguage.Text("");
 
     private HostAdoptionResult Fail(string message)
     {

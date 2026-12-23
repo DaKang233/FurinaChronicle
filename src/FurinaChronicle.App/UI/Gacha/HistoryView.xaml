@@ -9,6 +9,7 @@
     x:Name="HistoryRoot"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
@@ -81,7 +82,7 @@
 
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <Label FontAttributes="Bold" FontSize="20" Text="抽卡历史" />
+            <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Gacha history'}" />
             <ScrollView
                 Grid.Column="1"
                 HorizontalScrollBarVisibility="Default"
@@ -93,12 +94,12 @@
                     <Button
                         Command="{Binding PreloadGachaBannerImagesCommand}"
                         IsEnabled="{Binding CanManageBannerCache}"
-                        Text="预下载全部卡池图片" />
+                        Text="{lang:Translate English='Download all banner images'}" />
                     <Button
                         Command="{Binding ClearGachaBannerImagesCommand}"
                         IsEnabled="{Binding CanManageBannerCache}"
-                        Text="清除卡池图片缓存" />
-                    <Label Text="图标模式" VerticalTextAlignment="Center" />
+                        Text="{lang:Translate English='Clear banner image cache'}" />
+                    <Label Text="{lang:Translate English='Icon view'}" VerticalTextAlignment="Center" />
                     <CheckBox IsChecked="{Binding IsHistoryIconMode}" />
                 </HorizontalStackLayout>
             </ScrollView>
@@ -118,7 +119,7 @@
             <Border Grid.Column="0" Padding="8">
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
                     <VerticalStackLayout Padding="8,6" Spacing="3">
-                        <Label FontAttributes="Bold" FontSize="15" Text="历史卡池" />
+                        <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Banner history'}" />
                         <Label
                             FontSize="11"
                             Text="{Binding HistoryHint}"
@@ -131,7 +132,7 @@
                         SelectedItem="{Binding SelectedHistoryItem, Mode=TwoWay}"
                         SelectionMode="Single">
                         <CollectionView.EmptyView>
-                            <Label Padding="12" Text="当前版本没有可显示的限定卡池。" />
+                            <Label Padding="12" Text="{lang:Translate English='No limited banners are available for this version.'}" />
                         </CollectionView.EmptyView>
                     </CollectionView>
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
@@ -139,7 +140,7 @@
                             Command="{Binding ShowNewerHistoryVersionCommand}"
                             HorizontalOptions="Start"
                             IsEnabled="{Binding HasNewerHistoryVersion}"
-                            Text="较新版本" />
+                            Text="{lang:Translate English='Newer versions'}" />
                         <Label
                             Grid.Column="1"
                             FontSize="11"
@@ -150,7 +151,7 @@
                             Command="{Binding ShowOlderHistoryVersionCommand}"
                             HorizontalOptions="End"
                             IsEnabled="{Binding HasOlderHistoryVersion}"
-                            Text="较早版本" />
+                            Text="{lang:Translate English='Earlier versions'}" />
                     </Grid>
                 </Grid>
             </Border>
@@ -167,7 +168,7 @@
         <Grid x:Name="MobileLayout" Grid.Row="2">
             <Grid x:Name="MobileListLayout" RowDefinitions="Auto,*,Auto" RowSpacing="8">
                 <VerticalStackLayout Padding="4,2" Spacing="3">
-                    <Label FontAttributes="Bold" FontSize="15" Text="历史卡池" />
+                    <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Banner history'}" />
                     <Label
                         FontSize="11"
                         Text="{Binding MobileHistoryHint}"
@@ -179,7 +180,7 @@
                     ItemsSource="{Binding HistoryItems}"
                     SelectionMode="None">
                     <CollectionView.EmptyView>
-                        <Label Padding="12" Text="当前版本没有可显示的限定卡池。" />
+                        <Label Padding="12" Text="{lang:Translate English='No limited banners are available for this version.'}" />
                     </CollectionView.EmptyView>
                 </CollectionView>
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
@@ -187,7 +188,7 @@
                         Command="{Binding ShowNewerHistoryVersionCommand}"
                         HorizontalOptions="Start"
                         IsEnabled="{Binding HasNewerHistoryVersion}"
-                        Text="较新版本" />
+                        Text="{lang:Translate English='Newer versions'}" />
                     <Label
                         Grid.Column="1"
                         FontSize="11"
@@ -198,7 +199,7 @@
                         Command="{Binding ShowOlderHistoryVersionCommand}"
                         HorizontalOptions="End"
                         IsEnabled="{Binding HasOlderHistoryVersion}"
-                        Text="较早版本" />
+                        Text="{lang:Translate English='Earlier versions'}" />
                 </Grid>
             </Grid>
 
@@ -206,7 +207,7 @@
                 <Button
                     Clicked="OnMobileBackClicked"
                     HorizontalOptions="Start"
-                    Text="← 返回历史卡池" />
+                    Text="{lang:Translate English='← Back to banner history'}" />
                 <Border Grid.Row="1">
                     <gacha:HistoryPoolDetailView
                         BindingContext="{Binding SelectedHistoryItem}"

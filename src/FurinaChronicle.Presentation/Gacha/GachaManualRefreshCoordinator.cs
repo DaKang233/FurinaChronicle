@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // The two network steps needed by a manual-URL refresh. The URL itself is passed through and is
@@ -47,8 +49,8 @@ public sealed class GachaManualRefreshCoordinator(
     IGachaImportPlanningSource planningSource,
     IGachaManualRefreshGateway gateway)
 {
-    public const string UrlInputHelp =
-        "链接仅在本次请求中使用；不显示、不保存、不写入日志或异常消息。";
+    public static string UrlInputHelp =>
+        AppLanguage.Text("The link is only used for this request. It stays out of the interface, storage, logs, and error messages.");
 
     public async Task<GachaManualRefreshPlanResult> PlanAsync(
         string manualUrl,
@@ -69,7 +71,7 @@ public sealed class GachaManualRefreshCoordinator(
 
         if (archiveId == Guid.Empty || gameAccountId == Guid.Empty)
         {
-            return new(null, "请先选择要刷新的档案和账号。");
+            return new(null, AppLanguage.Text("Select an archive and account to refresh."));
         }
 
         IReadOnlyList<PlayerArchive> archives;
@@ -80,7 +82,7 @@ public sealed class GachaManualRefreshCoordinator(
             PlayerArchive? archive = archives.FirstOrDefault(item => item.Id == archiveId);
             if (archive is null)
             {
-                return new(null, "目标档案已不存在，请重新选择。");
+                return new(null, AppLanguage.Text("The target archive no longer exists. Select one again."));
             }
 
             accounts = await planningSource.GetAccountsAsync(archiveId, cancellationToken)
@@ -88,23 +90,23 @@ public sealed class GachaManualRefreshCoordinator(
             GameAccount? account = accounts.FirstOrDefault(item => item.Id == gameAccountId);
             if (account is null)
             {
-                return new(null, "目标账号已不存在，请重新选择档案和账号。");
+                return new(null, AppLanguage.Text("The target account no longer exists. Select an archive and account again."));
             }
 
             string modeLabel = mode == GachaImportMode.Full
-                ? "全量导入：覆盖同记录"
-                : "仅补充";
+                ? AppLanguage.Text("Full import (overwrite matching records)")
+                : AppLanguage.Text("Add only");
             string text =
-                $"目标：{archive.Name} · {AccountLabel(account)}" + Environment.NewLine +
-                $"模式：{modeLabel}" + Environment.NewLine +
+                AppLanguage.Format($"Target: {archive.Name} · {AccountLabel(account)}") + Environment.NewLine +
+                AppLanguage.Format($"Mode: {modeLabel}") + Environment.NewLine +
                 (mode == GachaImportMode.Full
-                    ? "覆盖说明：只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。"
-                    : "覆盖说明：仅补充模式不会覆盖不同的既有事实；不删除来源缺失的本地记录。") +
+                    ? AppLanguage.Text("Only matching records from the source are updated. Revisions and local records absent from the source are kept.")
+                    : AppLanguage.Text("Add-only mode retains existing records, including records absent from the source.")) +
                 Environment.NewLine +
-                "请求范围：角色、武器、集录、新手与常驻 5 类卡池；以现有原子变更集提交。" +
+                AppLanguage.Text("Scope: character, weapon, chronicled, beginner, and standard banners. Changes commit together.") +
                 Environment.NewLine +
-                "安全说明：" + UrlInputHelp + Environment.NewLine +
-                "其他说明：命中本机不可逆删除的记录会被抑制，不会静默恢复；成功后重查当前范围。";
+                AppLanguage.Text("Security: ") + UrlInputHelp + Environment.NewLine +
+                AppLanguage.Text("Previously deleted records are skipped. The current view reloads after a successful refresh.");
             return new(
                 new GachaManualRefreshPlan(archive.Id, archive.Name, account, mode, text),
                 null);
@@ -115,7 +117,7 @@ public sealed class GachaManualRefreshCoordinator(
         }
         catch (Exception)
         {
-            return new(null, "无法读取本地档案与账号范围，未发起刷新。请稍后重试。");
+            return new(null, AppLanguage.Text("Couldn't read the archive and account. Try refreshing again later."));
         }
     }
 
@@ -149,7 +151,7 @@ public sealed class GachaManualRefreshCoordinator(
                 return new(
                     false,
                     null,
-                    "目标账号或档案已在预览后变化，未写入任何数据。请重新选择目标并重试。");
+                    AppLanguage.Text("The target account or archive changed after preview. Select the target again and retry. No records were saved."));
             }
 
             GachaRefreshIdentity identity = await gateway.DiscoverIdentityAsync(
@@ -160,8 +162,8 @@ public sealed class GachaManualRefreshCoordinator(
                 return new(
                     false,
                     null,
-                    $"链接返回的 UID {identity.Uid} 与目标账号 UID {account.Uid} 不一致，" +
-                    "未写入任何数据。请确认链接属于该账号。");
+                    AppLanguage.Format($"The link returned UID {identity.Uid}, but the selected account has UID {account.Uid}. ") +
+                    AppLanguage.Text("No records were saved. Verify that the link belongs to this account."));
             }
 
             GachaRefreshResult result = await gateway.RefreshAsync(
@@ -170,9 +172,7 @@ public sealed class GachaManualRefreshCoordinator(
                 manualUrl,
                 cancellationToken, progress, system).ConfigureAwait(false);
             string message =
-                $"刷新完成：获取 {result.FetchedCount} 条，新增 {result.InsertedCount} 条，" +
-                $"覆盖校正 {result.UpdatedCount} 条，保留重复 {result.DuplicateCount} 条，" +
-                $"永久删除抑制 {result.SuppressedCount} 条，请求 {result.PageCount} 页。";
+                AppLanguage.Format($"Refresh completed: fetched {result.FetchedCount}, added {result.InsertedCount}, corrected {result.UpdatedCount}, kept {result.DuplicateCount} duplicates, skipped {result.SuppressedCount} previously deleted records, and requested {result.PageCount} pages.");
             return new(true, result, message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -189,7 +189,7 @@ public sealed class GachaManualRefreshCoordinator(
     {
         if (string.IsNullOrWhiteSpace(manualUrl))
         {
-            return "请输入完整的抽卡链接。未写入任何数据。";
+            return AppLanguage.Text("Enter the complete gacha link. No records were saved.");
         }
 
         try
@@ -202,12 +202,12 @@ public sealed class GachaManualRefreshCoordinator(
             return exception.Message switch
             {
                 var message when message.Contains("HTTPS", StringComparison.Ordinal) =>
-                    "抽卡链接必须是以 https:// 开头的完整地址。未写入任何数据。",
+                    AppLanguage.Text("A complete gacha link must begin with https://. No records were saved."),
                 var message when message.Contains("host", StringComparison.Ordinal) =>
-                    "抽卡链接的域名不受支持。请使用米哈游或 HoYoverse 的抽卡记录链接。未写入任何数据。",
+                    AppLanguage.Text("Unsupported host. Use a gacha history link from miHoYo or HoYoverse. No records were saved."),
                 var message when message.Contains("authkey", StringComparison.Ordinal) =>
-                    "抽卡链接缺少 authkey 参数，无法用于刷新。未写入任何数据。",
-                _ => "抽卡链接格式无效，未写入任何数据。"
+                    AppLanguage.Text("The gacha link is missing its authkey parameter. No records were saved."),
+                _ => AppLanguage.Text("Invalid gacha link. No records were saved.")
             };
         }
     }
@@ -215,12 +215,12 @@ public sealed class GachaManualRefreshCoordinator(
     private static string DescribeFailure(Exception exception) => exception switch
     {
         HttpRequestException =>
-            "无法访问米哈游抽卡接口；可能是网络不可用或链接已过期，未写入任何数据。",
+            AppLanguage.Text("Couldn't reach the gacha API. Check the connection and whether the link expired. No records were saved."),
         TaskCanceledException =>
-            "抽卡接口请求超时，未写入任何数据。请检查网络后重试。",
+            AppLanguage.Text("The gacha API request timed out. Check the connection and try again."),
         InvalidDataException =>
-            "抽卡接口返回的数据无法识别，未写入任何数据。请确认链接来自原神抽卡记录。",
-        _ => "手动链接刷新未完成；未确认任何记录被修改，请重试。"
+            AppLanguage.Text("The response format is unrecognized. Use a Genshin Impact gacha history link."),
+        _ => AppLanguage.Text("The link refresh did not complete. Try again.")
     };
 
     private static string AccountLabel(GameAccount account) =>

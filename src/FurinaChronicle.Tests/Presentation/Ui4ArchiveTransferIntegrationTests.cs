@@ -53,9 +53,9 @@ public sealed class Ui4ArchiveTransferIntegrationTests
                 exportPath, Generator());
             Assert.True(export.Succeeded, export.Message);
             Assert.True(File.Exists(exportPath));
-            Assert.Contains("3 个档案", export.Message);
-            Assert.Contains("72 条当前事实", export.Message);
-            Assert.Contains("1 份月报、74 笔收入", export.Message);
+            Assert.Contains("3 archives", export.Message);
+            Assert.Contains("72 current records", export.Message);
+            Assert.Contains("1 monthly summaries and 74 income entries", export.Message);
 
             string targetDirectory = Path.Combine(root, "target");
             await using var targetEnvironment = new Ui1PreviewEnvironment(targetDirectory, "WinUI");
@@ -75,10 +75,10 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Assert.NotNull(targetState.Snapshot.Plan);
             Assert.True(targetState.Snapshot.IncludesDiary);
             Assert.True(targetState.Snapshot.IncludesAchievements);
-            Assert.Contains("成就记录共 0 条", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Achievement records: 0", targetState.Snapshot.PackageSummary);
             Assert.Contains("Archive v1.3", targetState.Snapshot.PackageSummary);
-            Assert.Contains("1 份月报、74 笔收入", targetState.Snapshot.PackageSummary);
-            Assert.Contains("旅行者札记（月报）：新增 1", targetState.Snapshot.PlanSummary);
+            Assert.Contains("1 monthly summaries and 74 income entries", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Traveler's Diary monthly summaries: 1 new", targetState.Snapshot.PlanSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);
             Assert.All(
                 targetState.Snapshot.Plan!.Archives,
@@ -101,7 +101,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             ArchiveTransferActionResult reexport = await targetState.ExportAsync(
                 reexportPath, Generator());
             Assert.True(reexport.Succeeded, reexport.Message);
-            Assert.Contains("1 份月报、74 笔收入", reexport.Message);
+            Assert.Contains("1 monthly summaries and 74 income entries", reexport.Message);
             await using var stream = new FileStream(
                 reexportPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             ArchivePackageSummary summary =
@@ -140,7 +140,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             ArchiveTransferActionResult export = await state.ExportAsync(path, Generator());
 
             Assert.True(export.Succeeded, export.Message);
-            Assert.Contains("1 个档案", export.Message);
+            Assert.Contains("1 archives", export.Message);
             string temporary = Path.Combine(root, "temporary");
             if (Directory.Exists(temporary))
             {
@@ -199,7 +199,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
 
             ArchiveTransferApplyOutcome apply = await targetState.ApplyAsync();
             Assert.False(apply.Succeeded);
-            Assert.Contains("预览已过期", apply.Message);
+            Assert.Contains("destination or schema has changed", apply.Message);
             Assert.Equal(
                 archiveCountBefore + 1,
                 (await targetEnvironment.Archives.GetAllAsync(default)).Count);
@@ -232,7 +232,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
 
             Assert.False(result.Succeeded);
             Assert.NotNull(state.Snapshot.Error);
-            Assert.Contains("有效", result.Message);
+            Assert.Contains("archive backup", result.Message);
             Assert.Equal(
                 archiveCount,
                 (await environment.Archives.GetAllAsync(default)).Count);
@@ -303,7 +303,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
 
             ArchiveTransferApplyOutcome apply = await targetState.ApplyAsync();
             Assert.False(apply.Succeeded);
-            Assert.Contains("数据库保持提交前状态", targetState.Snapshot.Status);
+            Assert.Contains("previous database is still available", targetState.Snapshot.Status);
             GachaRecord after = Assert.Single(
                 await targetEnvironment.Records.GetByExternalRecordIdsAsync(
                     account.Id,
@@ -385,9 +385,9 @@ public sealed class Ui4ArchiveTransferIntegrationTests
                         ArchiveReplaceScopeKind.Account,
                         sourceAccount.AccountReference));
             Assert.True(targetState.Snapshot.Plan is not null);
-            Assert.Contains("0 份月报、0 笔收入", targetState.Snapshot.PackageSummary);
+            Assert.Contains("0 monthly summaries and 0 income entries", targetState.Snapshot.PackageSummary);
             Assert.Contains("2026-10", targetState.Snapshot.PlanSummary);
-            Assert.Contains("账号 100000001 的旅行者札记（2026-10）", targetState.BuildApplyConfirmationText());
+            Assert.Contains("Traveler's Diary for account 100000001", targetState.BuildApplyConfirmationText());
             Assert.Single(await targetDiary.ReadAsync(targetAccount.Id));
 
             ArchiveTransferActionResult overlap =
@@ -396,8 +396,8 @@ public sealed class Ui4ArchiveTransferIntegrationTests
                         sourceArchive.ArchiveReference,
                         ArchiveReplaceScopeKind.Archive));
             Assert.False(overlap.Succeeded);
-            Assert.Contains("重叠", overlap.Message);
-            Assert.Contains("未写入", overlap.Message);
+            Assert.Contains("overlap", overlap.Message);
+            Assert.Contains("No data was written", overlap.Message);
 
             ArchiveTransferActionResult mergeMode =
                 await targetState.SetModeAsync(ArchiveRestoreMode.Merge);
@@ -603,7 +603,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
 
             ArchiveTransferApplyOutcome outcome = await targetState.ApplyAsync();
             Assert.False(outcome.Succeeded);
-            Assert.Contains("预览已过期", outcome.Message);
+            Assert.Contains("destination or schema has changed", outcome.Message);
             Assert.Equal(before + 1,
                 (await targetEnvironment.Archives.GetAllAsync(default)).Count);
         }

@@ -16,6 +16,22 @@ public sealed class GachaAcquisitionChronicleContributorTests
         Guid.Parse("11111111-1111-4111-8111-111111111111");
 
     [Fact]
+    public void OfficialLabelSurvivesCatalogEnrichmentWithoutChangingIdentity()
+    {
+        var source = Record("1", "char-five", 5, 1, 0) with
+        {
+            ItemName = "Official name", Provenance = new(DataOrigin.OfficialApi),
+        };
+        var catalog = new TestCatalog([new("char-five", InventoryItemKind.Character, 5, "目录名称")]);
+        var contributor = new GachaAcquisitionChronicleContributor();
+        var entry = Assert.Single(contributor.Project(AccountId, [source], [], catalog, new()));
+        var withoutName = Assert.Single(contributor.Project(AccountId, [source with { ItemName = null }], [], catalog, new()));
+        Assert.Equal("Official name", entry.ItemName);
+        Assert.Equal("目录名称", withoutName.ItemName);
+        Assert.Equal(entry.EntryId, withoutName.EntryId);
+    }
+
+    [Fact]
     public void FiveStar_IsOneCandidateAcrossMainAndCharacterProfiles()
     {
         GachaRecord record = Record("1", "char-five", 5, 1, 0);

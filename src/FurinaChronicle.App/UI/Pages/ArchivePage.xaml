@@ -7,10 +7,11 @@
     x:Class="FurinaChronicle.App.UI.Pages.ArchivePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:ArchivePageViewModel"
-    Title="档案与账号管理">
+    Title="{lang:Translate English='Archives and accounts'}">
 
     <Shell.TitleView>
         <controls:PassportAvatarButton
@@ -21,82 +22,82 @@
         <VerticalStackLayout Padding="16" Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <VerticalStackLayout Spacing="2">
-                    <Label FontAttributes="Bold" FontSize="24" Text="档案与账号管理" />
+                    <Label FontAttributes="Bold" FontSize="24" Text="{lang:Translate English='Archives and accounts'}" />
                     <Label
                         FontSize="12"
                         Opacity="0.7"
-                        Text="管理本地玩家档案及其游戏账号。各业务页面保留自己的查看选择。" />
+                        Text="{lang:Translate English='Manage local player archives and game accounts. Each page keeps its own selection.'}" />
                 </VerticalStackLayout>
                 <Button
                     Grid.Column="1"
                     Command="{Binding ReloadCommand}"
                     IsEnabled="{Binding IsNotBusy}"
-                    Text="重新加载" />
+                    Text="{lang:Translate English='Reload'}" />
             </Grid>
 
             <Border Padding="14">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <VerticalStackLayout Spacing="2">
-                        <Label FontAttributes="Bold" FontSize="18" Text="备份与恢复" />
+                        <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Backup and restore'}" />
                         <Label
                             FontSize="12"
                             Opacity="0.7"
-                            Text="导出完整逻辑 Archive，或在完整 Preview 后执行 Merge / Scoped Replace。" />
+                            Text="{lang:Translate English='Export a full archive or preview a merge or scoped replacement before applying it.'}" />
                     </VerticalStackLayout>
                     <Button
                         Grid.Column="1"
                         Clicked="OnOpenBackupRestoreClicked"
                         IsEnabled="{Binding IsNotBusy}"
-                        Text="打开" />
+                        Text="{lang:Translate English='Open'}" />
                 </Grid>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="更多入口" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='More options'}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontAttributes="Bold" Text="操作历史 / 修改历史" />
+                            <Label FontAttributes="Bold" Text="{lang:Translate English='Operation and change history'}" />
                             <Label
                                 FontSize="12"
                                 Opacity="0.7"
-                                Text="查看当前档案的操作记录与事实修订，管理可撤销项；与设置页共用撤销保留次数。" />
+                                Text="{lang:Translate English='Review operations and revisions in this archive and manage undo. The undo limit is also available in Settings.'}" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
                             Clicked="OnOpenArchiveHistoryClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            Text="打开"
+                            Text="{lang:Translate English='Open'}"
                             AutomationId="OpenArchiveHistory" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontAttributes="Bold" Text="用户与登录" />
+                            <Label FontAttributes="Bold" Text="{lang:Translate English='Accounts and sign-in'}" />
                             <Label
                                 FontSize="12"
                                 Opacity="0.7"
-                                Text="米哈游通行证登录、角色选择与退出凭据（退出登录不删除本地档案）。" />
+                                Text="{lang:Translate English='Sign in, select a character, or sign out of a HoYoverse account. Signing out preserves your local archives.'}" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
                             Clicked="OnOpenUserPageClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            Text="打开"
+                            Text="{lang:Translate English='Open'}"
                             AutomationId="OpenUserPage" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontAttributes="Bold" Text="设置" />
+                            <Label FontAttributes="Bold" Text="{lang:Translate English='Settings'}" />
                             <Label
                                 FontSize="12"
                                 Opacity="0.7"
-                                Text="外观、数据与存储、撤销保留次数、应用信息与本地诊断。" />
+                                Text="{lang:Translate English='Appearance, storage, undo settings, app information, and local diagnostics.'}" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
                             Clicked="OnOpenSettingsClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            Text="打开"
+                            Text="{lang:Translate English='Open'}"
                             AutomationId="OpenSettings" />
                     </Grid>
                 </VerticalStackLayout>
@@ -104,9 +105,9 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="档案" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Archives'}" />
                     <Picker
-                        Title="选择档案"
+                        Title="{lang:Translate English='Select an archive'}"
                         IsEnabled="{Binding IsNotBusy}"
                         ItemsSource="{Binding Archives}"
                         ItemDisplayBinding="{Binding Name}"
@@ -117,15 +118,15 @@
                             <Button
                                 Clicked="OnCreateArchiveClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="创建档案" />
+                                Text="{lang:Translate English='Create archive'}" />
                             <Button
                                 Clicked="OnRenameArchiveClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="重命名档案" />
+                                Text="{lang:Translate English='Rename archive'}" />
                             <Button
                                 Clicked="OnDeleteArchiveClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="删除档案" />
+                                Text="{lang:Translate English='Delete archive'}" />
                         </HorizontalStackLayout>
                     </ScrollView>
                 </VerticalStackLayout>
@@ -133,9 +134,9 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="游戏账号" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Game account'}" />
                     <Picker
-                        Title="选择当前档案中的游戏账号"
+                        Title="{lang:Translate English='Select a game account in this archive'}"
                         IsEnabled="{Binding IsNotBusy}"
                         ItemsSource="{Binding Accounts}"
                         ItemDisplayBinding="{Binding DisplayName}"
@@ -146,16 +147,16 @@
                             <Button
                                 Clicked="OnEditAccountClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="编辑所选账号" />
+                                Text="{lang:Translate English='Edit selected account'}" />
                             <Button
                                 Clicked="OnDeleteAccountClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="删除所选账号" />
+                                Text="{lang:Translate English='Delete selected account'}" />
                         </HorizontalStackLayout>
                     </ScrollView>
 
                     <BoxView HeightRequest="1" Opacity="0.25" />
-                    <Label FontAttributes="Bold" Text="添加游戏账号" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Add game account'}" />
                     <Grid
                         ColumnDefinitions="2*,*,2*"
                         ColumnSpacing="8"
@@ -165,25 +166,25 @@
                             Grid.ColumnSpan="2"
                             Keyboard="Numeric"
                             MaxLength="12"
-                            Placeholder="游戏账号 UID"
+                            Placeholder="{lang:Translate English='Game account UID'}"
                             Text="{Binding NewAccountUid}" />
                         <Picker
                             Grid.Column="2"
-                            Title="服务器"
+                            Title="{lang:Translate English='Server'}"
                             ItemsSource="{Binding ServerRegions}"
                             SelectedItem="{Binding SelectedServerRegion}" />
                         <Entry
                             Grid.Row="1"
                             Grid.ColumnSpan="2"
                             MaxLength="50"
-                            Placeholder="账号备注（可选）"
+                            Placeholder="{lang:Translate English='Account note (optional)'}"
                             Text="{Binding NewAccountDisplayName}" />
                         <Button
                             Grid.Row="1"
                             Grid.Column="2"
                             Clicked="OnCreateAccountClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            Text="添加账号" />
+                            Text="{lang:Translate English='Add account'}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

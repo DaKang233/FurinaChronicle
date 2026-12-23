@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.History;
@@ -66,14 +67,14 @@ public partial class ChallengeHistoryPage : ContentPage
 
         ModePicker.ItemsSource = new[]
         {
-            "深境螺旋",
-            "幻想真境剧诗",
-            "幽境危战",
+            AppLanguage.Text("Spiral Abyss"),
+            AppLanguage.Text("Imaginarium Theater"),
+            AppLanguage.Text("Stygian Onslaught"),
         };
         ModePicker.SelectedIndex = 0;
         ArchivePicker.ItemDisplayBinding = new Binding(nameof(PlayerArchive.Name));
         AccountPicker.ItemDisplayBinding = new Binding(nameof(GameAccount.Uid));
-        PeriodPicker.ItemsSource = new[] { "当前期", "前一期" };
+        PeriodPicker.ItemsSource = new[] { AppLanguage.Text("Current season"), AppLanguage.Text("Previous season") };
         PeriodPicker.SelectedIndex = 0;
         UpdatePaging();
     }
@@ -128,7 +129,7 @@ public partial class ChallengeHistoryPage : ContentPage
         {
             if (AccountPicker.SelectedItem is not GameAccount { RoleIdentity: not null } target)
             {
-                StatusLabel.Text = "请选择已确认角色身份的账号。";
+                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
                 return;
             }
 
@@ -137,7 +138,7 @@ public partial class ChallengeHistoryPage : ContentPage
                 await passports.GetByIdAsync(selection.PassportAccountId, ct);
             if (passport is null)
             {
-                StatusLabel.Text = "请先在用户页登录并选择该角色所属的米游社或 HoYoLAB 账号。";
+                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
                 return;
             }
 
@@ -150,7 +151,7 @@ public partial class ChallengeHistoryPage : ContentPage
 
             var period = PeriodPicker.SelectedIndex == 1
                 ? SpiralAbyssPeriod.Previous : SpiralAbyssPeriod.Current;
-            StatusLabel.Text = "正在请求战绩并验证临时数据库写入…";
+            StatusLabel.Text = AppLanguage.Text("Checking challenge results in a test database…");
             SpiralAbyssValidationResult result = await validation.ExecuteAsync(target, passport, period, ct, PresentVerificationAsync);
             if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
             {
@@ -160,14 +161,14 @@ public partial class ChallengeHistoryPage : ContentPage
 
             string repeat = result.Repeated switch
             {
-                { Commit.Status: ChangeExecutionStatus.NoOp } => "后续刷新无变化",
+                { Commit.Status: ChangeExecutionStatus.NoOp } => AppLanguage.Text("No changes in subsequent refresh"),
                 { Status: SpiralAbyssCollectionStatus.VerificationRequired } =>
-                    "后续刷新仍要求验证，首次采集已完成",
-                { } repeated => $"后续刷新 · {DescribeFailure(repeated)}",
-                null => "已完成首次采集",
+                    AppLanguage.Text("Initial collection completed. Subsequent refresh requires verification."),
+                { } repeated => AppLanguage.Format($"Subsequent refresh · {DescribeFailure(repeated)}"),
+                null => AppLanguage.Text("Initial collection completed"),
             };
             var summaries = result.ReopenedObservations.Select(observation =>
-                $"第 {observation.SeasonId} 期 · {observation.SpiralAbyssFloors.Sum(floor => floor.Stars)} 星");
+                AppLanguage.Format($"Season {observation.SeasonId} · {observation.SpiralAbyssFloors.Sum(floor => floor.Stars)} stars"));
             StatusLabel.Text = $"隔离采集已写入 · {repeat} · 重开读回 {result.ReopenedObservations.Count} 条\n" +
                 string.Join("、", summaries);
         });
@@ -191,7 +192,7 @@ public partial class ChallengeHistoryPage : ContentPage
         ChallengeMode mode,
         CancellationToken ct)
     {
-        StatusLabel.Text = "正在请求挑战数据并验证临时数据库写入…";
+        StatusLabel.Text = AppLanguage.Text("Checking challenge data in a test database…");
         ChallengeModeValidationResult result =
             await modeValidation.ExecuteAsync(target, passport, mode, ct);
         if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
@@ -202,14 +203,14 @@ public partial class ChallengeHistoryPage : ContentPage
 
         string repeat = result.Repeated switch
         {
-            { Commit.Status: ChangeExecutionStatus.NoOp } => "后续刷新无变化",
-            { } repeated => $"后续刷新 · {DescribeModeFailure(repeated)}",
-            null => "已完成首次采集",
+            { Commit.Status: ChangeExecutionStatus.NoOp } => AppLanguage.Text("No changes in subsequent refresh"),
+            { } repeated => AppLanguage.Format($"Subsequent refresh · {DescribeModeFailure(repeated)}"),
+            null => AppLanguage.Text("Initial collection completed"),
         };
         string summaries = string.Join(
             "、",
             result.ReopenedObservations.Select(observation =>
-                $"{ChallengeObservationCard.ModeName(observation.Mode)} 第 {observation.SeasonId} 期 · {observation.Stages.Count} 条"));
+                AppLanguage.Format($"{ChallengeObservationCard.ModeName(observation.Mode)} · Season {observation.SeasonId} · {observation.Stages.Count} results")));
         StatusLabel.Text =
             $"隔离采集已写入 · {repeat} · 重开读回 " +
             $"{result.ReopenedObservations.Count} 条\n{summaries}";
@@ -219,22 +220,22 @@ public partial class ChallengeHistoryPage : ContentPage
     {
         string message = result.Status switch
         {
-            SpiralAbyssCollectionStatus.AccessDenied => "挑战数据访问受限",
-            SpiralAbyssCollectionStatus.AuthenticationRequired => "通行证登录状态无效",
-            SpiralAbyssCollectionStatus.RoleNotBound => "所选通行证未绑定此角色",
-            SpiralAbyssCollectionStatus.UnsupportedRealm => "所选通行证与角色的区服不匹配",
-            SpiralAbyssCollectionStatus.NotUnlocked => "该挑战尚未解锁",
-            SpiralAbyssCollectionStatus.Empty => "该模式暂无挑战数据",
-            SpiralAbyssCollectionStatus.IncompleteSeason => "本期或上期战绩明细不足，本次未保存，请稍后重新采集",
-            SpiralAbyssCollectionStatus.InvalidResponse => "无法校验官方战绩，本次未保存，请检查应用更新",
-            SpiralAbyssCollectionStatus.RateLimited => "请求过于频繁",
-            SpiralAbyssCollectionStatus.Unavailable => "挑战服务暂不可用",
+            SpiralAbyssCollectionStatus.AccessDenied => AppLanguage.Text("Access to challenge data is restricted"),
+            SpiralAbyssCollectionStatus.AuthenticationRequired => AppLanguage.Text("The account session is invalid"),
+            SpiralAbyssCollectionStatus.RoleNotBound => AppLanguage.Text("This character is not linked to the selected account"),
+            SpiralAbyssCollectionStatus.UnsupportedRealm => AppLanguage.Text("The selected account and character are on different servers"),
+            SpiralAbyssCollectionStatus.NotUnlocked => AppLanguage.Text("This challenge is locked"),
+            SpiralAbyssCollectionStatus.Empty => AppLanguage.Text("No results for this mode"),
+            SpiralAbyssCollectionStatus.IncompleteSeason => AppLanguage.Text("Current or previous season details are incomplete. Try collecting them again later."),
+            SpiralAbyssCollectionStatus.InvalidResponse => AppLanguage.Text("The official results could not be verified. Check for an app update."),
+            SpiralAbyssCollectionStatus.RateLimited => AppLanguage.Text("Too many requests"),
+            SpiralAbyssCollectionStatus.Unavailable => AppLanguage.Text("The challenge service is temporarily unavailable"),
             SpiralAbyssCollectionStatus.Received =>
-                $"数据库提交结果 {result.Commit?.Status}",
-            _ => $"采集失败 · {result.Status}",
+                AppLanguage.Format($"Save result {result.Commit?.Status}"),
+            _ => AppLanguage.Format($"Collection failed · {result.Status}"),
         };
         string detail = result.ProviderCode is int code
-            ? $"（业务码 {code}）"
+            ? AppLanguage.Format($" (code {code})")
             : result.HttpStatus is int http ? $"（HTTP {http}）" : string.Empty;
         return message + detail;
     }
@@ -245,7 +246,7 @@ public partial class ChallengeHistoryPage : ContentPage
         {
             cancellationToken.ThrowIfCancellationRequested();
             presentingVerification = true;
-            StatusLabel.Text = "请完成米游社安全验证。";
+            StatusLabel.Text = AppLanguage.Text("Complete the Miyoushe verification.");
             try
             {
                 var page = new GeetestVerificationPage(challenge);
@@ -253,7 +254,7 @@ public partial class ChallengeHistoryPage : ContentPage
                 var answer = await page.WaitForResultAsync(cancellationToken);
                 if (answer is not null)
                 {
-                    StatusLabel.Text = "正在提交验证结果并刷新战绩…";
+                    StatusLabel.Text = AppLanguage.Text("Submitting verification and refreshing results…");
                 }
                 return answer;
             }
@@ -358,7 +359,7 @@ public partial class ChallengeHistoryPage : ContentPage
             if (AccountPicker.SelectedItem is not GameAccount
                 { RoleIdentity: not null } target)
             {
-                StatusLabel.Text = "请选择已确认角色身份的账号。";
+                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
                 return;
             }
             PassportSelection? selection = await passportSelection.LoadAsync(ct);
@@ -366,12 +367,12 @@ public partial class ChallengeHistoryPage : ContentPage
                 await passports.GetByIdAsync(selection.PassportAccountId, ct);
             if (passport is null)
             {
-                StatusLabel.Text = "请先在用户页登录并选择该角色所属的米游社或 HoYoLAB 账号。";
+                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
                 return;
             }
 
             ChallengeMode mode = SelectedMode();
-            StatusLabel.Text = "正在检查本期和上期记录…";
+            StatusLabel.Text = AppLanguage.Text("Checking current and previous seasons…");
             if (mode == ChallengeMode.SpiralAbyss)
             {
                 SpiralAbyssCollectionResult result =
@@ -386,7 +387,7 @@ public partial class ChallengeHistoryPage : ContentPage
                     return;
                 }
                 StatusLabel.Text =
-                    $"刷新完成 · 提交结果 {result.Commit.Status}";
+                    AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status}");
             }
             else
             {
@@ -401,7 +402,7 @@ public partial class ChallengeHistoryPage : ContentPage
                     return;
                 }
                 StatusLabel.Text =
-                    $"刷新完成 · 提交结果 {result.Commit.Status}";
+                    AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status}");
             }
             await LoadHistoryAsync(0, ct);
         });
@@ -439,7 +440,7 @@ public partial class ChallengeHistoryPage : ContentPage
         }
         catch (Exception)
         {
-            if (!request.IsCancellationRequested) StatusLabel.Text = "无法显示这份战绩，已保存的数据未改变。";
+            if (!request.IsCancellationRequested) StatusLabel.Text = AppLanguage.Text("Could not display these results. Your saved data is still available.");
         }
         finally
         {
@@ -452,8 +453,8 @@ public partial class ChallengeHistoryPage : ContentPage
     {
         string time = observation.Provenance.Timestamps.ObservedAt is { } observed
             ? observed.ToLocalTime().ToString("g")
-            : "未知时间";
-        return $"{ChallengeObservationCard.ModeName(observation.Mode)} · 第 {observation.SeasonId} 期 · {time}";
+            : AppLanguage.Text("Unknown time");
+        return AppLanguage.Format($"{ChallengeObservationCard.ModeName(observation.Mode)} · Season {observation.SeasonId} · {time}");
     }
     private async Task RunAsync(Func<CancellationToken, Task> action)
     {
@@ -474,7 +475,7 @@ public partial class ChallengeHistoryPage : ContentPage
         }
         catch (Exception)
         {
-            StatusLabel.Text = "读取或验证失败，请检查登录状态与网络后重试。";
+            StatusLabel.Text = AppLanguage.Text("Could not read or verify results. Check your sign-in and connection, then try again.");
         }
         finally
         {
@@ -488,42 +489,42 @@ public partial class ChallengeHistoryPage : ContentPage
     {
         PreviousButton.IsEnabled = offset > 0;
         NextButton.IsEnabled = offset + PageSize < total;
-        PageLabel.Text = total == 0 ? "0 条观察" :
-            $"{offset + 1}–{Math.Min(offset + PageSize, total)} / {total} 条";
+        PageLabel.Text = total == 0 ? AppLanguage.Text("No observations") :
+            AppLanguage.Format($"{offset + 1}–{Math.Min(offset + PageSize, total)} of {total}");
     }
 
     private static string DescribeFailure(SpiralAbyssCollectionResult result)
     {
         string message = result.Status switch
         {
-            SpiralAbyssCollectionStatus.AccessDenied => "战绩访问受限",
-            SpiralAbyssCollectionStatus.VerificationRequired => "战绩服务要求安全验证",
-            SpiralAbyssCollectionStatus.VerificationCanceled => "已取消米游社安全验证",
-            SpiralAbyssCollectionStatus.VerificationFailed => "米游社安全验证未通过，请重试",
-            SpiralAbyssCollectionStatus.AuthenticationRequired => "通行证登录状态无效",
-            SpiralAbyssCollectionStatus.RoleNotBound => "所选通行证未绑定此角色",
-            SpiralAbyssCollectionStatus.UnsupportedRealm => "所选通行证与角色的区服不匹配",
-            SpiralAbyssCollectionStatus.NotUnlocked => "本期深境螺旋未解锁",
-            SpiralAbyssCollectionStatus.Empty => "该期暂无挑战结果",
-            SpiralAbyssCollectionStatus.IncompleteSeason => "本期或上期战绩明细不足，本次未保存，请稍后重新采集",
-            SpiralAbyssCollectionStatus.InvalidResponse => "无法校验官方战绩，本次未保存，请检查应用更新",
-            SpiralAbyssCollectionStatus.RateLimited => "请求过于频繁",
-            SpiralAbyssCollectionStatus.Unavailable => "战绩服务暂不可用",
-            SpiralAbyssCollectionStatus.Received => $"数据库提交结果 {result.Commit?.Status}",
-            _ => $"采集失败 · {result.Status}",
+            SpiralAbyssCollectionStatus.AccessDenied => AppLanguage.Text("Access to results is restricted"),
+            SpiralAbyssCollectionStatus.VerificationRequired => AppLanguage.Text("The results service requires verification"),
+            SpiralAbyssCollectionStatus.VerificationCanceled => AppLanguage.Text("Miyoushe verification canceled"),
+            SpiralAbyssCollectionStatus.VerificationFailed => AppLanguage.Text("Miyoushe verification failed. Try again."),
+            SpiralAbyssCollectionStatus.AuthenticationRequired => AppLanguage.Text("The account session is invalid"),
+            SpiralAbyssCollectionStatus.RoleNotBound => AppLanguage.Text("This character is not linked to the selected account"),
+            SpiralAbyssCollectionStatus.UnsupportedRealm => AppLanguage.Text("The selected account and character are on different servers"),
+            SpiralAbyssCollectionStatus.NotUnlocked => AppLanguage.Text("This Spiral Abyss season is locked"),
+            SpiralAbyssCollectionStatus.Empty => AppLanguage.Text("No challenge results for this season"),
+            SpiralAbyssCollectionStatus.IncompleteSeason => AppLanguage.Text("Current or previous season details are incomplete. Try collecting them again later."),
+            SpiralAbyssCollectionStatus.InvalidResponse => AppLanguage.Text("The official results could not be verified. Check for an app update."),
+            SpiralAbyssCollectionStatus.RateLimited => AppLanguage.Text("Too many requests"),
+            SpiralAbyssCollectionStatus.Unavailable => AppLanguage.Text("The results service is temporarily unavailable"),
+            SpiralAbyssCollectionStatus.Received => AppLanguage.Format($"Save result {result.Commit?.Status}"),
+            _ => AppLanguage.Format($"Collection failed · {result.Status}"),
         };
         string? stage = result.VerificationStage switch
         {
-            GameRecordVerificationStage.Registration => "申请挑战",
-            GameRecordVerificationStage.Submission => "提交验证",
-            GameRecordVerificationStage.Retry => "验证后刷新",
+            GameRecordVerificationStage.Registration => AppLanguage.Text("Request verification challenge"),
+            GameRecordVerificationStage.Submission => AppLanguage.Text("Submit verification"),
+            GameRecordVerificationStage.Retry => AppLanguage.Text("Refresh after verification"),
             _ => null,
         };
-        string detail = result.ProviderCode is int code ? $"（业务码 {code}）" :
+        string detail = result.ProviderCode is int code ? AppLanguage.Format($" (code {code})") :
             result.HttpStatus is int http ? $"（HTTP {http}）" : string.Empty;
         if (result.ProviderCode == 10306 && result.VerificationSessionCookieSent is bool sent)
         {
-            detail += sent ? " · 已携带验证会话" : " · 服务端未下发可用的验证会话 Cookie";
+            detail += sent ? AppLanguage.Text(" · Verification session sent") : AppLanguage.Text(" · The server did not provide a usable verification session cookie");
         }
         return stage is null ? message + detail : $"{stage} · {message}{detail}";
     }

@@ -101,7 +101,7 @@ public sealed class ChronicleQueryControllerTests
 
         Assert.Equal(ChronicleLoadOutcome.Failed, outcome);
         Assert.Equal(ChronicleLoadState.Error, controller.State.LoadState);
-        Assert.Contains("读取游戏历程失败", controller.State.ErrorMessage);
+        Assert.Contains("Could not load the timeline", controller.State.ErrorMessage);
         Assert.Equal("socket closed", controller.State.DiagnosticMessage);
     }
 

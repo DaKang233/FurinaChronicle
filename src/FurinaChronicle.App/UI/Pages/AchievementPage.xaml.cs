@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Text;
 using FurinaChronicle.App.Diagnostics;
 using FurinaChronicle.App.Exporting;
@@ -11,7 +12,7 @@ namespace FurinaChronicle.App.UI.Pages;
 
 public partial class AchievementPage : ContentPage
 {
-    private const string TooLarge = "UIAF 文件或剪贴板文本超过 4 MiB，请检查数据来源。";
+    private static string TooLarge => AppLanguage.Text("The UIAF file or clipboard text exceeds 4 MiB. Check the data source.");
     private readonly AchievementState state;
     private readonly ApplicationVersionInfo version;
     private bool busy;
@@ -60,7 +61,7 @@ public partial class AchievementPage : ContentPage
     }
 
     private Task ReadAsync(Func<Task> read) =>
-        RunAsync("正在读取本地成就…", "无法读取成就记录，请重新加载。", async () =>
+        RunAsync(AppLanguage.Text("Reading saved achievements…"), AppLanguage.Text("Could not read achievements. Reload the page and try again."), async () =>
         {
             // Do not display another account's records during a switch or after a failed read.
             HideRecords();
@@ -104,54 +105,54 @@ public partial class AchievementPage : ContentPage
         GroupIcon.Source = string.IsNullOrWhiteSpace(group.Icon) ? "nav_achievement.png" : group.Icon.ToLowerInvariant() + ".png";
         GroupProgress.Progress = group.Progress;
         Summary.Text = group.Id is null ? state.Summary : group.Label;
-        ResultCount.Text = $"{state.Rows.Count:N0} 项";
+        ResultCount.Text = AppLanguage.Format($"{state.Rows.Count:N0} items");
         EmptyMessage.IsVisible = state.Rows.Count == 0;
-        EmptyMessage.Text = state.HasRecords ? "没有符合筛选条件的成就。" : "尚无成就记录，可从文件或剪贴板导入 UIAF。";
+        EmptyMessage.Text = state.HasRecords ? AppLanguage.Text("No achievements match the filters.") : AppLanguage.Text("No achievement records yet. Import UIAF from a file or the clipboard.");
         Records.ItemsSource = state.Rows;
     }
 
     private async void OnImportClicked(object? sender, EventArgs e)
     {
         if (!state.HasAccount) return;
-        await RunAsync("准备导入 UIAF…", "导入未完成，请检查文件或剪贴板内容。", ImportAsync);
+        await RunAsync(AppLanguage.Text("Preparing UIAF import…"), AppLanguage.Text("Import did not complete. Check the file or clipboard content."), ImportAsync);
     }
 
     private async Task<string?> ImportAsync()
     {
-        const string file = "选择 JSON 文件";
-        const string clipboard = "从剪贴板读取";
-        string? source = await DisplayActionSheetAsync("导入 UIAF", "取消", null, file, clipboard);
+        string file = AppLanguage.Text("Select a JSON file");
+        string clipboard = AppLanguage.Text("Paste from clipboard");
+        string? source = await DisplayActionSheetAsync(AppLanguage.Text("Import UIAF"), AppLanguage.Text("Cancel"), null, file, clipboard);
         byte[]? utf8 = source switch
         {
-            file => await ReadFileAsync(),
-            clipboard => await ReadClipboardAsync(),
+            var selection when selection == file => await ReadFileAsync(),
+            var selection when selection == clipboard => await ReadClipboardAsync(),
             _ => null
         };
         if (utf8 is null || !active) return null;
-        StatusLabel.Text = "正在核对成就记录…";
+        StatusLabel.Text = AppLanguage.Text("Checking achievement records…");
         AchievementPlan plan;
         try { plan = await state.PreviewAsync(utf8); }
         catch (InvalidOperationException error) { return error.Message; }
         if (!active) return null;
         if (plan.ManualConflicts.Count > 0)
         {
-            const string keep = "保留手动记录";
-            const string replace = "采用导入值替换手动记录";
+            string keep = AppLanguage.Text("Keep manual records");
+            string replace = AppLanguage.Text("Replace manual records with imported values");
             string? choice = await DisplayActionSheetAsync(
-                $"有 {plan.ManualConflicts.Count} 项与手动记录不同", "取消", null, keep, replace);
-            if (!active || choice is not (keep or replace)) return "已取消导入。";
+                AppLanguage.Format($"{plan.ManualConflicts.Count} records differ from manual entries"), AppLanguage.Text("Cancel"), null, keep, replace);
+            if (!active || (choice != keep && choice != replace)) return AppLanguage.Text("Import canceled.");
             if (choice == replace) plan = plan.ReplaceManualConflicts();
         }
         if (!plan.CanApply)
         {
-            await DisplayAlertAsync("UIAF 导入预览", plan.Confirmation, "确定");
+            await DisplayAlertAsync(AppLanguage.Text("UIAF import preview"), plan.Confirmation, AppLanguage.Text("OK"));
             return null;
         }
 
-        if (!await DisplayAlertAsync("确认导入成就", plan.Confirmation, "导入", "取消") || !active)
-            return "已取消导入。";
+        if (!await DisplayAlertAsync(AppLanguage.Text("Confirm achievement import"), plan.Confirmation, AppLanguage.Text("Import"), AppLanguage.Text("Cancel")) || !active)
+            return AppLanguage.Text("Import canceled.");
 
-        StatusLabel.Text = "正在保存成就记录…";
+        StatusLabel.Text = AppLanguage.Text("Saving achievement records…");
         try { return await state.ApplyAsync(plan); }
         catch (InvalidOperationException error) { return error.Message; }
     }
@@ -160,7 +161,7 @@ public partial class AchievementPage : ContentPage
     {
         FileResult? file = await FilePicker.Default.PickAsync(new PickOptions
         {
-            PickerTitle = "选择 UIAF JSON 文件",
+            PickerTitle = AppLanguage.Text("Select a UIAF JSON file"),
             FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
             {
                 [DevicePlatform.WinUI] = [".json"],
@@ -185,7 +186,7 @@ public partial class AchievementPage : ContentPage
     private static async Task<byte[]> ReadClipboardAsync()
     {
         string? text = await Clipboard.Default.GetTextAsync();
-        if (string.IsNullOrWhiteSpace(text)) throw new InvalidDataException("剪贴板中没有 UIAF 文本。");
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidDataException(AppLanguage.Text("The clipboard does not contain UIAF text."));
         if (Encoding.UTF8.GetByteCount(text) > UiafCodec.MaxBytes) throw new InvalidDataException(TooLarge);
         return Encoding.UTF8.GetBytes(text);
     }
@@ -193,31 +194,31 @@ public partial class AchievementPage : ContentPage
     private async void OnExportClicked(object? sender, EventArgs e)
     {
         if (!state.HasRecords) return;
-        await RunAsync("准备导出全部成就记录…", "导出未完成，请检查保存位置。", async () =>
+        await RunAsync(AppLanguage.Text("Preparing to export all achievement records…"), AppLanguage.Text("Export did not complete. Check the save location."), async () =>
         {
-            const string uiaf = "UIAF（JSON）";
+            string uiaf = AppLanguage.Text("UIAF (JSON)");
             const string markdown = "Markdown";
-            string? format = await DisplayActionSheetAsync("导出当前账号全部记录（忽略筛选）", "取消", null, uiaf, markdown);
-            if (format is not (uiaf or markdown) || !active) return null;
+            string? format = await DisplayActionSheetAsync(AppLanguage.Text("Export all account records, including filtered items"), AppLanguage.Text("Cancel"), null, uiaf, markdown);
+            if (!active || (format != uiaf && format != markdown)) return null;
             bool json = format == uiaf;
             byte[] data = json ? state.ExportUiaf(version.DisplayVersion) : Encoding.UTF8.GetBytes(state.ExportMarkdown());
             using var stream = new MemoryStream(data, writable: false);
             ExportSaveResult result = await PlatformExportFileSaver.Default.SaveAsync(
                 json ? "furina-achievements-uiaf.json" : "furina-achievements.md", stream);
-            return result.IsSuccessful ? $"已将全部成就记录导出为 {format}。"
-                : result.IsCanceled ? "已取消导出。" : "保存失败，请检查保存位置。";
+            return result.IsSuccessful ? AppLanguage.Format($"All achievement records exported as {format}.")
+                : result.IsCanceled ? AppLanguage.Text("Export canceled.") : AppLanguage.Text("Could not save the export. Check the save location.");
         });
     }
 
     private async void OnStandardClicked(object? sender, EventArgs e)
     {
-        const string url = "https://uigf.org/zh/standards/uiaf.html";
+        const string url = "https://uigf.org/en/standards/uiaf.html";
         try
         {
             if (await Launcher.Default.OpenAsync(new Uri(url))) return;
         }
         catch (Exception) { }
-        await DisplayAlertAsync("请在浏览器中打开 UIAF 标准", url, "确定");
+        await DisplayAlertAsync(AppLanguage.Text("Open the UIAF specification in a browser"), url, AppLanguage.Text("OK"));
     }
 
     private async Task RunAsync(string pending, string failure, Func<Task<string?>> action, bool reading = false)
@@ -236,7 +237,7 @@ public partial class AchievementPage : ContentPage
             {
                 // A failed repaint must not invite the user to repeat a successful commit.
                 HideRecords();
-                StatusLabel.Text = $"{message} 页面刷新失败，请重新加载。".TrimStart();
+                StatusLabel.Text = AppLanguage.Format($"{message} Could not refresh the page. Reload to try again.").TrimStart();
                 RetryButton.IsVisible = true;
             }
         }
@@ -244,7 +245,7 @@ public partial class AchievementPage : ContentPage
         {
             StatusLabel.Text = error switch
             {
-                OperationCanceledException => "已取消操作。",
+                OperationCanceledException => AppLanguage.Text("Operation canceled."),
                 InvalidDataException when !reading => error.Message,
                 _ => failure
             };

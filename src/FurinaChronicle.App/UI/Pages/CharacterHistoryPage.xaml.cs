@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
@@ -62,7 +63,7 @@ public partial class CharacterHistoryPage : ContentPage
 
         ArchivePicker.ItemDisplayBinding = new Binding(nameof(PlayerArchive.Name));
         AccountPicker.ItemDisplayBinding = new Binding(nameof(GameAccount.Uid));
-        KindPicker.ItemsSource = new[] { "全部观察", "角色", "武器" };
+        KindPicker.ItemsSource = new[] { AppLanguage.Text("All observations"), AppLanguage.Text("Character"), AppLanguage.Text("Weapon") };
         KindPicker.SelectedIndex = 0;
         UpdatePaging();
     }
@@ -120,7 +121,7 @@ public partial class CharacterHistoryPage : ContentPage
             if (AccountPicker.SelectedItem is not GameAccount
                 { RoleIdentity: not null } target)
             {
-                StatusLabel.Text = "请选择已确认角色身份的账号。";
+                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
                 return;
             }
             PassportSelection? selection = await passportSelection.LoadAsync(ct);
@@ -128,11 +129,11 @@ public partial class CharacterHistoryPage : ContentPage
                 await passports.GetByIdAsync(selection.PassportAccountId, ct);
             if (passport is null)
             {
-                StatusLabel.Text = "请先在用户页登录并选择该角色所属的米游社或 HoYoLAB 账号。";
+                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
                 return;
             }
 
-            StatusLabel.Text = "正在刷新角色与武器到当前档案…";
+            StatusLabel.Text = AppLanguage.Text("Updating characters and weapons in this archive…");
             CharacterWeaponCollectionResult result = await business.ExecuteAsync(
                 target.PlayerArchiveId, target.Id, passport, ct);
             if (result.Commit?.Status is not (
@@ -142,7 +143,7 @@ public partial class CharacterHistoryPage : ContentPage
                 return;
             }
             StatusLabel.Text =
-                $"刷新完成 · 提交结果 {result.Commit.Status} · " +
+                AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status} · ") +
                 DescribeSnapshot(result.Snapshot);
             await LoadHistoryAsync(0, ct);
         });
@@ -151,7 +152,7 @@ public partial class CharacterHistoryPage : ContentPage
         {
             if (AccountPicker.SelectedItem is not GameAccount account)
             {
-                StatusLabel.Text = "请选择账号副本。";
+                StatusLabel.Text = AppLanguage.Text("Select an account copy.");
                 return;
             }
 
@@ -170,7 +171,7 @@ public partial class CharacterHistoryPage : ContentPage
                 if (observations.Length < 2)
                 {
                     summaries.Add(
-                        $"{KindName(current)}：不足两次观察，无法比较");
+                        AppLanguage.Format($"{KindName(current)} · At least two observations are needed to compare"));
                     continue;
                 }
 
@@ -179,7 +180,7 @@ public partial class CharacterHistoryPage : ContentPage
                         observations[^2], observations[^1]);
                 if (changes.Count == 0)
                 {
-                    summaries.Add($"{KindName(current)}：最近两次观察无变化");
+                    summaries.Add(AppLanguage.Format($"{KindName(current)} · No change between the latest observations"));
                     continue;
                 }
 
@@ -199,7 +200,7 @@ public partial class CharacterHistoryPage : ContentPage
             if (AccountPicker.SelectedItem is not GameAccount
                 { RoleIdentity: not null } target)
             {
-                StatusLabel.Text = "请选择已确认角色身份的账号。";
+                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
                 return;
             }
 
@@ -210,11 +211,11 @@ public partial class CharacterHistoryPage : ContentPage
             if (passport is null)
             {
                 StatusLabel.Text =
-                    "请先在用户页登录并选择该角色所属的米游社或 HoYoLAB 账号。";
+                    AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
                 return;
             }
 
-            StatusLabel.Text = "正在请求角色与武器数据并验证临时数据库写入…";
+            StatusLabel.Text = AppLanguage.Text("Checking character and weapon data in a test database…");
             CharacterWeaponValidationResult result =
                 await validation.ExecuteAsync(target, passport, ct);
             if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
@@ -226,9 +227,9 @@ public partial class CharacterHistoryPage : ContentPage
             string repeat = result.Repeated switch
             {
                 { Commit.Status: ChangeExecutionStatus.NoOp } =>
-                    "后续刷新无变化",
-                { } repeated => $"后续刷新 · {DescribeFailure(repeated)}",
-                null => "已完成首次采集",
+                    AppLanguage.Text("No changes in subsequent refresh"),
+                { } repeated => AppLanguage.Format($"Subsequent refresh · {DescribeFailure(repeated)}"),
+                null => AppLanguage.Text("Initial collection completed"),
             };
             int characterObservations = result.ReopenedObservations.Count(
                 observation => observation.Kind == InventoryItemKind.Character);
@@ -305,12 +306,12 @@ public partial class CharacterHistoryPage : ContentPage
         ItemStateObservation observation)
     {
         string kind = observation.Kind == InventoryItemKind.Character
-            ? "角色"
-            : "武器";
+            ? AppLanguage.Text("Character")
+            : AppLanguage.Text("Weapon");
         string time = observation.Provenance.Timestamps.ObservedAt is { } observed
             ? observed.ToLocalTime().ToString("g")
-            : "未知时间";
-        return $"{kind} · {observation.Entries.Count} 条 · {time}";
+            : AppLanguage.Text("Unknown time");
+        return AppLanguage.Format($"{kind} · {observation.Entries.Count} records · {time}");
     }
     private async Task LoadAccountsAsync(CancellationToken ct)
     {
@@ -406,7 +407,7 @@ public partial class CharacterHistoryPage : ContentPage
         }
         catch (Exception)
         {
-            StatusLabel.Text = "读取或采集失败，请检查登录状态与网络后重试。";
+            StatusLabel.Text = AppLanguage.Text("Could not read or collect records. Check your sign-in and connection, then try again.");
         }
         finally
         {
@@ -420,8 +421,8 @@ public partial class CharacterHistoryPage : ContentPage
     {
         PreviousButton.IsEnabled = offset > 0;
         NextButton.IsEnabled = offset + PageSize < total;
-        PageLabel.Text = total == 0 ? "0 条观察" :
-            $"{offset + 1}–{Math.Min(offset + PageSize, total)} / {total} 条";
+        PageLabel.Text = total == 0 ? AppLanguage.Text("No observations") :
+            AppLanguage.Format($"{offset + 1}–{Math.Min(offset + PageSize, total)} of {total}");
     }
 
     private static string DescribeSnapshot(CharacterWeaponSnapshot? snapshot)
@@ -430,61 +431,61 @@ public partial class CharacterHistoryPage : ContentPage
         {
             return string.Empty;
         }
-        return $"角色 {snapshot.Characters.Count} 条 · 武器 {snapshot.Weapons.Count} 条";
+        return AppLanguage.Format($"Characters {snapshot.Characters.Count} · Weapons {snapshot.Weapons.Count}");
     }
 
     private static string DescribeFailure(CharacterWeaponCollectionResult result)
     {
         string message = result.Status switch
         {
-            CharacterWeaponCollectionStatus.AccessDenied => "角色数据访问受限",
+            CharacterWeaponCollectionStatus.AccessDenied => AppLanguage.Text("Access to character data is restricted"),
             CharacterWeaponCollectionStatus.VerificationRequired =>
-                "角色服务要求安全验证",
+                AppLanguage.Text("The character service requires verification"),
             CharacterWeaponCollectionStatus.AuthenticationRequired =>
-                "通行证登录状态无效",
+                AppLanguage.Text("The account session is invalid"),
             CharacterWeaponCollectionStatus.RoleNotBound =>
-                "所选通行证未绑定此角色",
+                AppLanguage.Text("This character is not linked to the selected account"),
             CharacterWeaponCollectionStatus.UnsupportedRealm =>
-                "所选通行证与角色的区服不匹配",
-            CharacterWeaponCollectionStatus.Empty => "该账号暂无角色数据",
-            CharacterWeaponCollectionStatus.RateLimited => "请求过于频繁",
-            CharacterWeaponCollectionStatus.Unavailable => "角色服务暂不可用",
+                AppLanguage.Text("The selected account and character are on different servers"),
+            CharacterWeaponCollectionStatus.Empty => AppLanguage.Text("This account has no character data"),
+            CharacterWeaponCollectionStatus.RateLimited => AppLanguage.Text("Too many requests"),
+            CharacterWeaponCollectionStatus.Unavailable => AppLanguage.Text("The character service is temporarily unavailable"),
             CharacterWeaponCollectionStatus.Received =>
-                $"数据库提交结果 {result.Commit?.Status}",
-            _ => $"采集失败 · {result.Status}",
+                AppLanguage.Format($"Save result {result.Commit?.Status}"),
+            _ => AppLanguage.Format($"Collection failed · {result.Status}"),
         };
         string detail = result.ProviderCode is int code
-            ? $"（业务码 {code}）"
+            ? AppLanguage.Format($" (code {code})")
             : result.HttpStatus is int http ? $"（HTTP {http}）" : string.Empty;
         return message + detail;
     }
 
     private static string KindName(InventoryItemKind kind) =>
-        kind == InventoryItemKind.Character ? "角色" : "武器";
+        kind == InventoryItemKind.Character ? AppLanguage.Text("Character") : AppLanguage.Text("Weapon");
 
     private static string DescribeChange(InventoryStateChange change)
     {
         string kind = change.ChangeKind switch
         {
-            InventoryStateChangeKind.Added => "新增",
-            InventoryStateChangeKind.Removed => "移除",
-            _ => "变化",
+            InventoryStateChangeKind.Added => AppLanguage.Text("Added"),
+            InventoryStateChangeKind.Removed => AppLanguage.Text("Removed"),
+            _ => AppLanguage.Text("Changed"),
         };
         string before = change.Before is { } earlier
             ? DescribeEntry(earlier)
-            : "无";
+            : AppLanguage.Text("None");
         string after = change.After is { } later
             ? DescribeEntry(later)
-            : "无";
+            : AppLanguage.Text("None");
         return $"{kind} {change.StableItemKey} {before}→{after}";
     }
 
     private static string DescribeEntry(InventoryStateEntry entry)
     {
-        string level = entry.Level is int value ? $"Lv.{value}" : "等级未知";
+        string level = entry.Level is int value ? $"Lv.{value}" : AppLanguage.Text("Unknown level");
         string progression = entry.Kind == InventoryItemKind.Character
             ? entry.Progression is int constellation
-                ? $" {constellation} 命"
+                ? AppLanguage.Format($" C{constellation}")
                 : string.Empty
             : entry.Progression is int refinement
                 ? $" R{refinement}"

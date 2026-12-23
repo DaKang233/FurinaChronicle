@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Page-local archive/account management state. Selection is kept only as stable IDs inside this
@@ -53,7 +55,7 @@ public sealed record ArchiveManagementSnapshot
     public Guid? SelectedArchiveId { get; init; }
     public Guid? SelectedAccountId { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入";
+    public string Status { get; init; } = AppLanguage.Text("Ready to load");
     public string? Error { get; init; }
 
     public PlayerArchive? SelectedArchive =>
@@ -103,7 +105,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             PlayerArchive created = await source.CreateArchiveAsync(name, cancellationToken);
             preferredArchiveId = created.Id;
             preferredAccountId = null;
-            await LoadAsync($"已创建档案“{created.Name}”。", cancellationToken);
+            await LoadAsync(AppLanguage.Format($"Created archive '{created.Name}'."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -119,14 +121,14 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            Fail("请先选择要重命名的档案。");
+            Fail(AppLanguage.Text("Choose the archive to rename."));
             return;
         }
 
         try
         {
             PlayerArchive renamed = await source.RenameArchiveAsync(archiveId, name, cancellationToken);
-            await LoadAsync($"已重命名档案为“{renamed.Name}”。", cancellationToken);
+            await LoadAsync(AppLanguage.Format($"Renamed the archive to '{renamed.Name}'."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -142,7 +144,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            Fail("请先选择要删除的档案。");
+            Fail(AppLanguage.Text("Choose the archive to delete."));
             return;
         }
 
@@ -151,7 +153,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             await source.DeleteArchiveAsync(archiveId, cancellationToken);
             // Keep the deleted ID as the preferred one so reload reports the fallback explicitly.
             preferredArchiveId = archiveId;
-            await LoadAsync("已永久删除档案及其本地数据。", cancellationToken);
+            await LoadAsync(AppLanguage.Text("The archive and its local data were permanently deleted."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -171,7 +173,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            Fail("请先选择要添加账号的档案。");
+            Fail(AppLanguage.Text("Choose an archive for the new account."));
             return;
         }
 
@@ -184,7 +186,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
                 displayName,
                 cancellationToken);
             preferredAccountId = created.Id;
-            await LoadAsync($"已添加账号 UID {created.Uid}。", cancellationToken);
+            await LoadAsync(AppLanguage.Format($"Added account UID {created.Uid}."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -204,7 +206,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
     {
         if (Snapshot.SelectedAccountId is not Guid accountId)
         {
-            Fail("请先选择要编辑的游戏账号。");
+            Fail(AppLanguage.Text("Choose the game account to edit."));
             return;
         }
 
@@ -216,7 +218,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
                 serverRegion,
                 displayName,
                 cancellationToken);
-            await LoadAsync($"已更新账号 UID {updated.Uid}。", cancellationToken);
+            await LoadAsync(AppLanguage.Format($"Updated account UID {updated.Uid}."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -232,7 +234,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
     {
         if (Snapshot.SelectedAccountId is not Guid accountId)
         {
-            Fail("请先选择要删除的游戏账号。");
+            Fail(AppLanguage.Text("Choose the game account to delete."));
             return;
         }
 
@@ -240,7 +242,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
         {
             await source.DeleteAccountAsync(accountId, cancellationToken);
             preferredAccountId = accountId;
-            await LoadAsync("已永久删除游戏账号及其本地数据。", cancellationToken);
+            await LoadAsync(AppLanguage.Text("The game account and its local data were permanently deleted."), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -265,7 +267,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
 
     private async Task LoadAsync(string? operationStatus, CancellationToken cancellationToken)
     {
-        Set(Snapshot with { IsBusy = true, Status = "正在读取本地档案…", Error = null });
+        Set(Snapshot with { IsBusy = true, Status = AppLanguage.Text("Loading local archives…"), Error = null });
         try
         {
             IReadOnlyList<PlayerArchive> archives = await source.GetArchivesAsync(cancellationToken);
@@ -277,8 +279,8 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             if (preferredArchiveId is not null && archiveId != preferredArchiveId)
             {
                 notes.Add(archives.Count == 0
-                    ? "原选择档案已不存在，请创建档案。"
-                    : "原选择档案已不存在，已回退到第一个可用档案。");
+                    ? AppLanguage.Text("The previous archive no longer exists. Create an archive to continue.")
+                    : AppLanguage.Text("The previous archive no longer exists. Selected the first available archive."));
             }
 
             IReadOnlyList<GameAccount> accounts = archiveId is Guid selectedArchive
@@ -291,8 +293,8 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             if (preferredAccountId is not null && accountId != preferredAccountId)
             {
                 notes.Add(accounts.Count == 0
-                    ? "原选择账号已不存在，此档案暂无账号。"
-                    : "原选择账号已不存在，已回退到该档案的第一个账号。");
+                    ? AppLanguage.Text("The previous account no longer exists. This archive has no accounts.")
+                    : AppLanguage.Text("The previous account no longer exists. Selected the first account in this archive."));
             }
 
             IReadOnlyList<UnresolvedGameAccountDiagnostic> unresolved =
@@ -301,8 +303,8 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             preferredAccountId = accountId;
             string status = operationStatus ??
                 (archives.Count == 0
-                    ? "尚未创建档案。请先创建档案，再添加游戏账号。"
-                    : $"已载入 {archives.Count} 个档案；当前范围 {accounts.Count} 个账号。");
+                    ? AppLanguage.Text("Create an archive before adding a game account.")
+                    : AppLanguage.Format($"Loaded {archives.Count} archives and {accounts.Count} accounts in the current selection."));
             if (notes.Count > 0)
             {
                 status = string.Join(Environment.NewLine, notes) + Environment.NewLine + status;
@@ -327,7 +329,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
             Set(Snapshot with
             {
                 IsBusy = false,
-                Status = "档案与账号读取失败；本地数据未改变。",
+                Status = AppLanguage.Text("Could not load archives and accounts."),
                 Error = ManagementTexts.DescribeOperationFailure(exception)
             });
         }

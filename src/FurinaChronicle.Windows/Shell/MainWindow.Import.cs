@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Windows.Importing;
 using Microsoft.UI.Xaml;
@@ -32,7 +33,7 @@ public sealed partial class MainWindow
         {
             RestoreFromTray();
             notificationCenter.Publish(new(NotificationSeverity.Information, NotificationCategory.Archive,
-                "第三方导入", "请先完成或取消当前操作。"));
+                AppLanguage.Text("Third-party import"), AppLanguage.Text("Finish or cancel the current operation first.")));
             return;
         }
         try
@@ -48,7 +49,7 @@ public sealed partial class MainWindow
             Navigation.IsEnabled = true;
             RestoreFromTray();
             notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.Archive,
-                "无法打开第三方导入", "请关闭其他对话框后重试。"));
+                AppLanguage.Text("Could not open third-party import"), AppLanguage.Text("Close other dialogs and try again.")));
         }
     }
 
@@ -68,7 +69,7 @@ public sealed partial class MainWindow
         catch (Exception)
         {
             notificationCenter.Publish(new(NotificationSeverity.Warning, NotificationCategory.Archive,
-                "记录已写入", "请重新进入页面查看最新数据。"));
+                AppLanguage.Text("Records saved"), AppLanguage.Text("Reopen the page to see the latest data.")));
         }
     }
 }

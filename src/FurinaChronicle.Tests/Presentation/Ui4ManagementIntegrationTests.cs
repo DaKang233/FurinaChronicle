@@ -30,7 +30,7 @@ public sealed class Ui4ManagementIntegrationTests
             Assert.Equal(71, state.Snapshot.TotalGachaRecords);
             Assert.Equal(3, state.Snapshot.Archives.Count);
             Assert.Equal(5, state.Snapshot.RecentActivities.Count);
-            Assert.Contains(state.Snapshot.CoverageNotes, note => note.Contains("已交付"));
+            Assert.Contains(state.Snapshot.CoverageNotes, note => note.Contains("Chronicle, Characters & Weapons, and Challenges"));
             Assert.Contains(
                 state.Snapshot.Archives,
                 archive => archive.Name == "01 合成档案" && archive.RecordCount == 68);
@@ -65,7 +65,7 @@ public sealed class Ui4ManagementIntegrationTests
 
             Assert.Equal(4, state.Snapshot.ArchiveCount);
             Assert.Equal("UI-4 测试档案", state.Snapshot.SelectedArchive!.Name);
-            Assert.Contains("已创建档案", state.Snapshot.Status);
+            Assert.Contains("Created archive", state.Snapshot.Status);
             Guid archiveId = state.Snapshot.SelectedArchiveId!.Value;
 
             await state.CreateArchiveAsync("UI-4 测试档案");
@@ -81,7 +81,7 @@ public sealed class Ui4ManagementIntegrationTests
             Assert.Equal("100000009", account.Uid);
             Assert.Equal("UI4 账号", account.DisplayName);
             Assert.Contains(
-                "身份已确认",
+                "Identity confirmed",
                 ManagementTexts.IdentityStatus(account, state.DiagnosticFor(account)));
 
             await state.UpdateAccountAsync("100000009", GameServerRegion.ChinaOfficial, "UI4 改名账号");
@@ -103,7 +103,7 @@ public sealed class Ui4ManagementIntegrationTests
             UnresolvedGameAccountDiagnostic diagnostic = state.DiagnosticFor(placeholder)!;
             Assert.Equal(UnresolvedGameAccountReason.PlaceholderAccount, diagnostic.Reason);
             Assert.Contains(
-                "身份待确认",
+                "Identity needs review",
                 ManagementTexts.IdentityStatus(placeholder, diagnostic));
 
             await state.SelectAccountAsync(account.Id);
@@ -115,7 +115,7 @@ public sealed class Ui4ManagementIntegrationTests
             await state.SelectArchiveAsync(archiveId);
             await state.DeleteArchiveAsync();
             Assert.Equal(3, state.Snapshot.ArchiveCount);
-            Assert.Contains("已永久删除档案", state.Snapshot.Status);
+            Assert.Contains("archive and its local data were permanently deleted", state.Snapshot.Status);
             Assert.DoesNotContain(
                 state.Snapshot.Archives,
                 candidate => candidate.Id == archiveId);
@@ -141,13 +141,13 @@ public sealed class Ui4ManagementIntegrationTests
 
             await state.SelectArchiveAsync(copyArchive.Id);
             Assert.Equal(copyArchive.Id, state.Snapshot.SelectedArchiveId);
-            Assert.Contains("确定要永久删除所选档案吗", state.BuildDeleteArchiveWarning());
-            Assert.Contains("此操作不可撤销", state.BuildDeleteArchiveWarning());
+            Assert.Contains("Permanently delete this archive", state.BuildDeleteArchiveWarning());
+            Assert.Contains("This action cannot be undone", state.BuildDeleteArchiveWarning());
 
             await state.DeleteArchiveAsync();
 
             Assert.NotEqual(copyArchive.Id, state.Snapshot.SelectedArchiveId);
-            Assert.Contains("原选择档案已不存在，已回退到第一个可用档案", state.Snapshot.Status);
+            Assert.Contains("Selected the first available archive", state.Snapshot.Status);
             Assert.Equal(2, state.Snapshot.ArchiveCount);
         }
         finally

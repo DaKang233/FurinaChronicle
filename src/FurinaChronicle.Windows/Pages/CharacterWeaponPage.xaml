@@ -7,6 +7,7 @@
     x:Class="FurinaChronicle.Windows.Pages.CharacterWeaponPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui5CharacterWeaponPage">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -55,16 +56,16 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="6">
-            <TextBlock Text="角色与武器" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="{loc:Text Value='Characters and weapons'}" FontSize="28" FontWeight="SemiBold" />
             <TextBlock
-                Text="查看角色与武器的历史观察，默认显示最新一次。"
+                Text="{loc:Text Value='Browse character and weapon snapshots. The latest snapshot opens by default.'}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
             <Button
                 x:Name="CollectButton"
-                Content="采集最新记录"
+                Content="{loc:Text Value='Fetch latest records'}"
                 Click="OnCollect"
-                AutomationProperties.Name="采集角色与武器最新记录"
+                AutomationProperties.Name="{loc:Text Value='Fetch the latest characters and weapons'}"
                 AutomationProperties.AutomationId="CharacterWeaponPageCollect" />
         </StackPanel>
 
@@ -77,25 +78,25 @@
                 </Grid.ColumnDefinitions>
                 <ComboBox
                     x:Name="ArchivePicker"
-                    Header="档案"
+                    Header="{loc:Text Value='Archive'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="档案"
+                    AutomationProperties.Name="{loc:Text Value='Archive'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponArchivePicker" />
                 <ComboBox
                     x:Name="AccountPicker"
                     Grid.Column="1"
-                    Header="账号"
+                    Header="{loc:Text Value='Account'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="账号"
+                    AutomationProperties.Name="{loc:Text Value='Account'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponAccountPicker" />
                 <ComboBox
                     x:Name="KindPicker"
                     Grid.Column="2"
-                    Header="类别"
+                    Header="{loc:Text Value='Category'}"
                     MinWidth="110"
-                    AutomationProperties.Name="类别"
+                    AutomationProperties.Name="{loc:Text Value='Category'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponKindPicker" />
             </Grid>
             <Grid ColumnSpacing="10">
@@ -108,23 +109,23 @@
                 </Grid.ColumnDefinitions>
                 <Button
                     x:Name="ReloadButton"
-                    Content="刷新"
+                    Content="{loc:Text Value='Refresh'}"
                     Click="OnReload"
-                    AutomationProperties.Name="刷新角色与武器观察"
+                    AutomationProperties.Name="{loc:Text Value='Refresh character and weapon snapshots'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponReload" />
                 <Button
                     x:Name="PreviousButton"
                     Grid.Column="1"
-                    Content="上一页"
+                    Content="{loc:Text Value='Previous page'}"
                     Click="OnPrevious"
-                    AutomationProperties.Name="上一页观察"
+                    AutomationProperties.Name="{loc:Text Value='Previous snapshot page'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponPrevious" />
                 <Button
                     x:Name="NextButton"
                     Grid.Column="2"
-                    Content="下一页"
+                    Content="{loc:Text Value='Next page'}"
                     Click="OnNext"
-                    AutomationProperties.Name="下一页观察"
+                    AutomationProperties.Name="{loc:Text Value='Next snapshot page'}"
                     AutomationProperties.AutomationId="Ui5CharacterWeaponNext" />
                 <ProgressRing
                     x:Name="LoadingRing"
@@ -162,7 +163,7 @@
             <ListView
                 x:Name="ObservationList"
                 SelectionMode="Single"
-                AutomationProperties.Name="角色与武器观察"
+                AutomationProperties.Name="{loc:Text Value='Character and weapon snapshots'}"
                 AutomationProperties.AutomationId="Ui5CharacterWeaponObservationList">
                 <ListView.ItemTemplate>
                     <DataTemplate>
@@ -179,7 +180,7 @@
 
             <ListView x:Name="CharacterList" Grid.Column="1" SelectionMode="Single"
                       SelectionChanged="OnCharacterChanged" DisplayMemberPath="Label"
-                      AutomationProperties.Name="当前快照角色" />
+                      AutomationProperties.Name="{loc:Text Value='Characters in this snapshot'}" />
             <Grid Grid.Column="2" RowSpacing="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

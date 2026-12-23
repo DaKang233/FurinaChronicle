@@ -1,12 +1,14 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
@@ -57,13 +59,10 @@ public sealed record GachaRecordAnalysisDisplayItem(
     public static GachaRecordAnalysisDisplayItem FromDomain(
         GachaRecord record,
         IReadOnlyDictionary<Guid, GameAccount> accounts,
-        GachaItemMetadata? metadata = null)
+        GachaItemMetadata? metadata = null,
+        GachaDisplayNames? names = null)
     {
-        GachaRecordDisplayItem item = GachaRecordDisplayItem.FromDomain(metadata is null ? record : record with
-        {
-            ItemName = string.IsNullOrWhiteSpace(record.ItemName) ? metadata.Name : record.ItemName,
-            ItemType = metadata.ItemType
-        });
+        GachaRecordDisplayItem item = GachaRecordDisplayItem.FromDomain(record, names, metadata);
         string account = accounts.TryGetValue(record.GameAccountId, out GameAccount? value)
             ? ManagementTexts.AccountLabel(value)
             : record.GameAccountId.ToString("D");
@@ -75,7 +74,7 @@ public sealed record GachaRecordAnalysisDisplayItem(
             item.Name,
             item.Rank,
             item.Time,
-            record.ScheduleId is { } schedule ? $"{item.Pool} · 期次 {schedule}" : item.Pool,
+            record.ScheduleId is { } schedule ? AppLanguage.Format($"{item.Pool} · Season {schedule}") : item.Pool,
             item.ItemType);
     }
 }
@@ -97,35 +96,35 @@ public sealed record GachaOperationHistoryDisplayItem(
             item,
             item.OperationKind switch
             {
-                DataChangeOperationKind.Import => "导入",
-                DataChangeOperationKind.Refresh => "刷新",
-                DataChangeOperationKind.Correction => "人工纠正",
-                DataChangeOperationKind.Delete => "普通删除",
-                DataChangeOperationKind.Undo => "撤销",
-                DataChangeOperationKind.IrreversibleDelete => "永久删除",
+                DataChangeOperationKind.Import => AppLanguage.Text("Import"),
+                DataChangeOperationKind.Refresh => AppLanguage.Text("Refresh"),
+                DataChangeOperationKind.Correction => AppLanguage.Text("Manual correction"),
+                DataChangeOperationKind.Delete => AppLanguage.Text("Delete"),
+                DataChangeOperationKind.Undo => AppLanguage.Text("Undo"),
+                DataChangeOperationKind.IrreversibleDelete => AppLanguage.Text("Delete permanently"),
                 _ => item.OperationKind.ToString()
             },
             item.CommittedAt.ToString("yyyy-MM-dd HH:mm:ss zzz"),
             item.Summary,
-            $"{item.AffectedRecordCount} 条",
+            AppLanguage.Format($"{item.AffectedRecordCount} records"),
             item.IsUndoEligible
-                ? "可撤销"
+                ? AppLanguage.Text("Undo available")
                 : GetUndoReason(item.IneligibilityReason),
             item.ArchiveIds.Count <= 1
-                ? "当前档案"
-                : $"跨 {item.ArchiveIds.Count} 个档案");
+                ? AppLanguage.Text("Current archive")
+                : AppLanguage.Format($"Across {item.ArchiveIds.Count} archives"));
 
     private static string GetUndoReason(UndoIneligibilityReason reason) =>
         reason switch
         {
-            UndoIneligibilityReason.Disabled => "撤销已关闭",
-            UndoIneligibilityReason.CapacityEvicted => "撤销材料已清理",
-            UndoIneligibilityReason.AlreadyUndone => "已撤销",
-            UndoIneligibilityReason.Conflict => "当前状态已变化",
-            UndoIneligibilityReason.IrreversibleDeletion => "永久操作",
-            UndoIneligibilityReason.MissingMaterial => "撤销材料缺失",
-            UndoIneligibilityReason.InverseOperation => "撤销操作不可再撤销",
-            _ => "不可撤销"
+            UndoIneligibilityReason.Disabled => AppLanguage.Text("Undo disabled"),
+            UndoIneligibilityReason.CapacityEvicted => AppLanguage.Text("Undo history cleared"),
+            UndoIneligibilityReason.AlreadyUndone => AppLanguage.Text("Undone"),
+            UndoIneligibilityReason.Conflict => AppLanguage.Text("Record state changed"),
+            UndoIneligibilityReason.IrreversibleDeletion => AppLanguage.Text("Permanent operation"),
+            UndoIneligibilityReason.MissingMaterial => AppLanguage.Text("Undo data missing"),
+            UndoIneligibilityReason.InverseOperation => AppLanguage.Text("Undo cannot be undone"),
+            _ => AppLanguage.Text("Cannot undo")
         };
 }
 
@@ -144,9 +143,9 @@ public sealed record GachaRevisionDisplayItem(
             item.Reference.ExternalRecordId,
             item.ChangeKind switch
             {
-                EntityChangeKind.Insert => "新增",
-                EntityChangeKind.Update => "修改",
-                EntityChangeKind.Delete => "删除",
+                EntityChangeKind.Insert => AppLanguage.Text("Added"),
+                EntityChangeKind.Update => AppLanguage.Text("Updated"),
+                EntityChangeKind.Delete => AppLanguage.Text("Delete"),
                 _ => item.ChangeKind.ToString()
             },
             Format(item.Before, item.BeforeVersion),
@@ -157,12 +156,12 @@ public sealed record GachaRevisionDisplayItem(
     {
         if (record is null)
         {
-            return "无";
+            return AppLanguage.Text("None");
         }
-        return $"v{version?.Value}: {record.ItemName ?? record.ItemId ?? "未知物品"}" +
-            $" / {record.RankType?.ToString() ?? "?"} 星" +
+        return AppLanguage.Format($"v{version?.Value}: {record.ItemName ?? record.ItemId ?? AppLanguage.Text("Unknown item")}") +
+            AppLanguage.Format($" / {record.RankType?.ToString() ?? "?"} stars") +
             $" / {record.Time:yyyy-MM-dd HH:mm:ss zzz}" +
-            $" / 来源 {record.Provenance.Origin}";
+            AppLanguage.Format($" / Source {record.Provenance.Origin}");
     }
 }
 
@@ -237,7 +236,7 @@ public sealed partial class GachaPoolStatisticsDisplayItem(
     public bool CanShowTruePulls { get; } = canShowTruePulls;
 
     public string TruePullsToggleText =>
-        IsShowingTruePulls ? "显示普通抽数" : "显示真实抽数";
+        IsShowingTruePulls ? AppLanguage.Text("Show normal pull counts") : AppLanguage.Text("Show actual pull counts");
 
     public ObservableCollection<GachaPoolItemCountDisplayItem>
         VisibleArchiveFiveStarItems { get; } =
@@ -251,8 +250,8 @@ public sealed partial class GachaPoolStatisticsDisplayItem(
         !IsLoadingArchiveFiveStars;
 
     public string LoadMoreArchiveFiveStarsText =>
-        $"加载更多{(topRank == 4 ? "四" : "五")}星物品（已显示 " +
-        $"{VisibleArchiveFiveStarItems.Count} / {archiveFiveStarItemCount}）";
+        AppLanguage.Format($"Load more {topRank}-star items (") +
+        AppLanguage.Format($"{VisibleArchiveFiveStarItems.Count} / {archiveFiveStarItemCount})");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatisticsToggleText))]
@@ -275,7 +274,7 @@ public sealed partial class GachaPoolStatisticsDisplayItem(
     public partial string? ArchiveFiveStarLoadError { get; set; }
 
     public string StatisticsToggleText =>
-        IsStatisticsExpanded ? "收起统计" : "展开统计";
+        IsStatisticsExpanded ? AppLanguage.Text("Hide statistics") : AppLanguage.Text("Show statistics");
 
     [RelayCommand]
     private void ToggleStatistics() =>
@@ -402,7 +401,7 @@ public sealed partial class GachaItemStatisticsDisplayItem(
 
     public int? RankType => source.RankType;
 
-    public string Rank => source.RankType is int rank ? $"{rank} 星" : "未知";
+    public string Rank => source.RankType is int rank ? AppLanguage.Format($"{rank} stars") : AppLanguage.Text("Unknown");
 
     public string Count => $"× {source.Count}";
 

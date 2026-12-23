@@ -31,18 +31,19 @@ public sealed class TheaterObservationViewTests
             theaterStatistics: snapshot.TheaterStatistics);
         var service = new Metadata();
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, service, "合成账号");
-        Assert.Equal(Enumerable.Range(1, 10).Select(index => $"第 {index} 幕").Append("圣牌挑战 1"),
-            view.DetailSections.Select(section => section.Title).Where(title => title.StartsWith("第 ", StringComparison.Ordinal) || title.StartsWith("圣牌挑战", StringComparison.Ordinal)));
-        var summary = Assert.Single(view.DetailSections, section => section.Title == "演出总览");
-        Assert.Contains("演出总时长：90761 秒（25:12:41）", summary.Lines);
-        Assert.Contains("准入元素：火、水、草、雷、冰、未知元素（6）、风、岩", view.DetailSections[0].Lines);
-        var backup = Assert.Single(view.DetailSections, section => section.Title == "候补角色");
+        Assert.Equal(Enumerable.Range(1, 10).Select(index => $"Act {index}").Append("Arcana Challenge 1"),
+            view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.TheaterRound)
+                .Select(section => section.Title));
+        var summary = Assert.Single(view.DetailSections, section => section.Title == "Performance overview");
+        Assert.Contains("Total performance time: 90761 sec (25:12:41)", summary.Lines);
+        Assert.Contains("Eligible elements: Pyro, Hydro, Dendro, Electro, Cryo, Unknown element (6), Anemo, Geo", view.DetailSections[0].Lines);
+        var backup = Assert.Single(view.DetailSections, section => section.Title == "Alternate cast");
         var people = backup.Battles[0].Groups[0].Portraits;
-        Assert.Contains(people, person => person.Label.Contains("试用", StringComparison.Ordinal));
-        Assert.Contains(people, person => person.Label.Contains("助演", StringComparison.Ordinal));
-        var initial = Assert.Single(view.DetailSections, section => section.Title == "初始角色（期次配置）");
-        Assert.DoesNotContain("自有", initial.Battles[0].Groups[0].Portraits[0].Label);
-        Assert.Equal(showStats, view.DetailSections.Any(section => section.Title == "最强一击"));
+        Assert.Contains(people, person => person.Label.Contains("Trial", StringComparison.Ordinal));
+        Assert.Contains(people, person => person.Label.Contains("Supporting", StringComparison.Ordinal));
+        var initial = Assert.Single(view.DetailSections, section => section.Title == "Opening cast (season setup)");
+        Assert.DoesNotContain("Owned", initial.Battles[0].Groups[0].Portraits[0].Label);
+        Assert.Equal(showStats, view.DetailSections.Any(section => section.Title == "Strongest single strike"));
         Assert.All(view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.Metric).SelectMany(section => section.Metrics), metric => Assert.False(metric.Portrait!.UseRarityBackground));
         Assert.All(observation.Stages, stage => Assert.Equal(TimePrecision.Second, stage.CompletedAt.Precision));
     }

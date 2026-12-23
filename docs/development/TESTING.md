@@ -216,6 +216,26 @@ $exe = './artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe'
 
 另用合成数据核对 UIGF 4.2、抽卡分类 ZIP 2.0 和全备份 1.3 在两系统同号时的导入、重开、重复导入和再次导出。确认首段展示含第一抽，间隔统计逐账号逐池排除首段。实机文件交换与单机测试分开记录，见[当前证据](../project/DEVELOPMENT_STATUS.md#验证记录)。
 
+## 应用语言
+
+~~~powershell
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~AppLanguageTests"
+./eng/windows/Test-WindowsAppLanguage.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
+~~~
+
+检查英语词条均有简体中文，格式参数保持一致。测试单独加载英语资源缺失的程序集组合，确认简体中文兜底。Windows 脚本使用隔离档案检查首次启动、语言设置重开和未知语言回退。安装向导还要分别验证跟随系统、显式选择、取消以及升级时的初始选择。
+
+### 游戏元数据
+
+~~~powershell
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~GameTextTests|FullyQualifiedName~CharacterLabelsTests|FullyQualifiedName~GachaDisplayNamesTests|FullyQualifiedName~SnapMetadataClientTests|FullyQualifiedName~Achievement|FullyQualifiedName~Chronicle"
+$exe = './src/FurinaChronicle.Windows/bin/Release/net10.0-windows10.0.19041.0/win-x64/FurinaChronicle.Windows.exe'
+./eng/windows/Test-WindowsCharacterLayout.ps1 -Executable $exe -Language en
+./eng/windows/Test-WindowsCharacterLayout.ps1 -Executable $exe -Language zh-Hans
+~~~
+
+两个脚本运行使用独立的合成观察，核对角色、武器、圣遗物、套装、部位和属性名称，检查等级、数值对齐和无匹配天赋的原文。公开图片可以加载，离线名称查找无需账号或联网。自动化测试还覆盖来源同语言、英文缺项、同一缓存目录切换语言后离线重开、同 ID 的不同名称、技能倍率冲突、成就多语搜索、挑战敌人和祝福原文，以及原始记录和角色剪贴板输出不变。
+
 ## 源码生成
 
 按 [ADR 0039](../decisions/0039-compile-time-source-generation.md) 验证编译诊断、增量修复和生成结果。检查生成的实现时可以使用以下命令。

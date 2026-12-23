@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Safe, non-secret summary of a locally stored credential. SToken/MID never leave the store
@@ -32,10 +34,10 @@ public sealed record IsolatedCredentialSummary(
 
     public string RoleLabel => Roles switch
     {
-        { Count: 0 } => "没有绑定角色",
+        { Count: 0 } => AppLanguage.Text("No linked characters"),
         not null => string.Join("、", Roles.Select(role => role.Uid).Distinct(StringComparer.Ordinal)),
         _ when RoleUids is { Count: > 0 } => string.Join("、", RoleUids),
-        _ => string.IsNullOrEmpty(BoundRoleUid) ? "尚未读取角色" : BoundRoleUid
+        _ => string.IsNullOrEmpty(BoundRoleUid) ? AppLanguage.Text("Characters have not been loaded") : BoundRoleUid
     };
 }
 
@@ -76,15 +78,15 @@ public static class CredentialValidation
     public static string? ValidateSToken(string? value)
     {
         string token = value?.Trim() ?? string.Empty;
-        if (token.Length == 0) return "SToken 不能为空。";
+        if (token.Length == 0) return AppLanguage.Text("Enter an SToken.");
         if (token.Length > MaximumSTokenLength)
         {
-            return $"SToken 长度不能超过 {MaximumSTokenLength} 个字符。";
+            return AppLanguage.Format($"The SToken can contain at most {MaximumSTokenLength} characters.");
         }
 
         if (token.Any(char.IsWhiteSpace) || token.Any(char.IsControl))
         {
-            return "SToken 不能包含空白或控制字符。";
+            return AppLanguage.Text("The SToken cannot contain spaces or control characters.");
         }
 
         return null;
@@ -93,10 +95,10 @@ public static class CredentialValidation
     public static string? ValidateMid(string? value)
     {
         string mid = value?.Trim() ?? string.Empty;
-        if (mid.Length == 0) return "MID 不能为空。";
+        if (mid.Length == 0) return AppLanguage.Text("Enter a MID.");
         if (mid.Length > MaximumMidLength || !mid.All(char.IsAsciiDigit))
         {
-            return "MID 必须是纯数字。";
+            return AppLanguage.Text("The MID must contain digits only.");
         }
 
         return null;
@@ -108,7 +110,7 @@ public static class CredentialValidation
         if (uid.Length is < MinimumUidLength or > MaximumUidLength ||
             !uid.All(char.IsAsciiDigit))
         {
-            return $"绑定角色 UID 必须是 {MinimumUidLength}～{MaximumUidLength} 位数字。";
+            return AppLanguage.Format($"The linked character UID must contain {MinimumUidLength} to {MaximumUidLength} digits.");
         }
 
         return null;
@@ -137,7 +139,7 @@ public sealed record PassportCredentialSnapshot
     public IReadOnlyList<IsolatedCredentialSummary> Credentials { get; init; } = [];
     public Guid? SelectedCredentialId { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入本机隔离宿主凭据。";
+    public string Status { get; init; } = AppLanguage.Text("Local credentials for this isolated installation have not loaded.");
     public string? Error { get; init; }
     public string? LoadWarning { get; init; }
 
@@ -158,7 +160,7 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
     public PassportCredentialSnapshot Snapshot { get; private set; } = new();
 
     public Task EnterAsync(CancellationToken cancellationToken = default) =>
-        ReloadAsync("已载入本机隔离宿主凭据。", cancellationToken);
+        ReloadAsync(AppLanguage.Text("Loaded local credentials for this isolated installation."), cancellationToken);
 
     public Task SelectAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
@@ -186,7 +188,7 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
 
         if (label is { Length: > 50 })
         {
-            const string labelError = "凭据标签不能超过 50 个字符。";
+            string labelError = AppLanguage.Text("The credential label can contain at most 50 characters.");
             Set(Snapshot with { Error = labelError });
             return new(false, labelError);
         }
@@ -200,8 +202,8 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
                 label,
                 cancellationToken);
             preferredId = id;
-            await ReloadAsync("凭据已保存到本机隔离宿主；不会显示或记录 SToken/MID。", cancellationToken);
-            return new(true, "凭据已保存到本机隔离宿主；档案与账号事实未改变。");
+            await ReloadAsync(AppLanguage.Text("Saved credentials for this isolated installation. Your SToken and MID are kept private."), cancellationToken);
+            return new(true, AppLanguage.Text("Saved credentials for this isolated installation."));
         }
         catch (OperationCanceledException)
         {
@@ -220,15 +222,15 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
     {
         if (Snapshot.SelectedCredentialId is not Guid id)
         {
-            return new(false, "请先选择一条凭据。");
+            return new(false, AppLanguage.Text("Select a credential entry first."));
         }
 
         try
         {
             await store.DeleteAsync(id, cancellationToken);
             preferredId = null;
-            await ReloadAsync("已删除本机隔离宿主凭据；档案与账号事实未改变。", cancellationToken);
-            return new(true, "已删除本机隔离宿主凭据；未删除档案或游戏账号事实。");
+            await ReloadAsync(AppLanguage.Text("Removed the credentials for this isolated installation. Game records are still available."), cancellationToken);
+            return new(true, AppLanguage.Text("Removed the credentials for this isolated installation. Game records are still available."));
         }
         catch (OperationCanceledException)
         {
@@ -249,8 +251,8 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
         {
             await store.ClearAsync(cancellationToken);
             preferredId = null;
-            await ReloadAsync("已清除全部本机隔离宿主凭据；档案与账号事实未改变。", cancellationToken);
-            return new(true, "已清除全部本机隔离宿主凭据；未删除档案或游戏账号事实。");
+            await ReloadAsync(AppLanguage.Text("Cleared all credentials for this isolated installation. Game records are still available."), cancellationToken);
+            return new(true, AppLanguage.Text("Cleared all credentials for this isolated installation. Game records are still available."));
         }
         catch (OperationCanceledException)
         {
@@ -281,7 +283,7 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
         string? operationStatus,
         CancellationToken cancellationToken)
     {
-        Set(Snapshot with { IsBusy = true, Error = null, Status = "正在读取本机隔离宿主凭据…" });
+        Set(Snapshot with { IsBusy = true, Error = null, Status = AppLanguage.Text("Loading local credentials for this isolated installation…") });
         try
         {
             IReadOnlyList<IsolatedCredentialSummary> credentials =
@@ -298,8 +300,8 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
                 LoadWarning = store.LoadWarning,
                 Status = operationStatus ??
                     (credentials.Count == 0
-                        ? "本机隔离宿主暂无登录凭据；添加后仅用于此处与抽卡页刷新。"
-                        : $"共 {credentials.Count} 条本机隔离宿主凭据；仅隔离宿主，生产凭据迁移待 UI-6 评审。")
+                        ? AppLanguage.Text("No credentials for this isolated installation. Add credentials here to refresh gacha records.")
+                        : AppLanguage.Format($"Credentials in this isolated installation: {credentials.Count}."))
             });
         }
         catch (OperationCanceledException)
@@ -311,7 +313,7 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
             Set(Snapshot with
             {
                 IsBusy = false,
-                Status = "凭据读取失败；档案与账号事实未改变。",
+                Status = AppLanguage.Text("Could not load credentials. Game records are still available."),
                 LoadWarning = store.LoadWarning,
                 Error = Describe(exception)
             });
@@ -321,10 +323,10 @@ public sealed class PassportCredentialState(IIsolatedCredentialStore store)
     private static string Describe(Exception exception) => exception switch
     {
         FormatException or InvalidDataException =>
-            "本机凭据文件损坏或格式无效；已按空列表退化，未删除档案。",
+            AppLanguage.Text("The local credentials file is damaged or invalid. The credential list is empty. Your archives are still available."),
         UnauthorizedAccessException or IOException =>
-            "无法读取或写入本机隔离宿主凭据文件；未删除档案。",
-        _ => "凭据操作未完成；档案与账号事实未改变。"
+            AppLanguage.Text("Could not read or write the local credentials file. Your archives are still available."),
+        _ => AppLanguage.Text("Could not complete the credential operation. Game records are still available.")
     };
 
     private void Set(PassportCredentialSnapshot snapshot) => Snapshot = snapshot;

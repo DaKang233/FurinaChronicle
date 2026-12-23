@@ -14,14 +14,14 @@ namespace FurinaChronicle.Tests.Presentation;
 public sealed class DataOriginLabelsTests
 {
     [Theory]
-    [InlineData(DataOrigin.Unknown, "未知来源", "来源未知")]
-    [InlineData(DataOrigin.OfficialApi, "官方 API", "官方接口")]
-    [InlineData(DataOrigin.StandardImport, "标准导入", "标准导入")]
-    [InlineData(DataOrigin.FurinaImport, "Furina 导入", "Furina 导入")]
-    [InlineData(DataOrigin.LocalObservation, "本地观察", "本地观察")]
-    [InlineData(DataOrigin.LocalCollector, "本地采集", "本地采集")]
-    [InlineData(DataOrigin.UserEntered, "用户录入", "用户输入")]
-    [InlineData(DataOrigin.Derived, "派生结果", "派生结果")]
+    [InlineData(DataOrigin.Unknown, "Unknown source", "Unknown source")]
+    [InlineData(DataOrigin.OfficialApi, "Official API", "Official API")]
+    [InlineData(DataOrigin.StandardImport, "Standard import", "Standard import")]
+    [InlineData(DataOrigin.FurinaImport, "Furina import", "Furina import")]
+    [InlineData(DataOrigin.LocalObservation, "Local observation", "Local observation")]
+    [InlineData(DataOrigin.LocalCollector, "Local collection", "Local collection")]
+    [InlineData(DataOrigin.UserEntered, "Manual entry", "User input")]
+    [InlineData(DataOrigin.Derived, "Derived result", "Derived result")]
     public async Task HistoryAndChronicleShareLabelsWhileGachaKeepsItsWording(
         DataOrigin origin, string history, string gacha)
     {

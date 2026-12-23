@@ -30,7 +30,7 @@ public sealed class ChallengeHistoryStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Archives);
-        Assert.Contains("还没有本地档案", state.Snapshot.EmptyMessage);
+        Assert.Contains("Create a local archive", state.Snapshot.EmptyMessage);
         Assert.False(state.Snapshot.IsBusy);
     }
 
@@ -46,7 +46,7 @@ public sealed class ChallengeHistoryStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Accounts);
-        Assert.Contains("还没有游戏账号", state.Snapshot.EmptyMessage);
+        Assert.Contains("Add a game account", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class ChallengeHistoryStateTests
         Assert.Equal(new[] { "season-1", "season-0" }, state.Snapshot.Seasons);
         Assert.Equal("season-1", state.Snapshot.SelectedSeasonId);
         Assert.Single(state.Snapshot.Observations);
-        Assert.StartsWith("发生于", state.Snapshot.Observations[0].OccurredText);
+        Assert.StartsWith("Occurred", state.Snapshot.Observations[0].OccurredText);
 
         await state.SetSeasonAsync("season-0");
 
@@ -84,13 +84,13 @@ public sealed class ChallengeHistoryStateTests
         Assert.Equal(ChallengeMode.ImaginariumTheater, state.Snapshot.Mode);
         Assert.Equal(new[] { "31" }, state.Snapshot.Seasons);
         Assert.Single(state.Snapshot.Observations);
-        Assert.Contains("幻想真境剧诗", state.Snapshot.Observations[0].Title);
+        Assert.Contains("Imaginarium Theater", state.Snapshot.Observations[0].Title);
 
         await state.SetModeAsync(ChallengeMode.StygianOnslaught);
 
         Assert.Empty(state.Snapshot.Seasons);
         Assert.Empty(state.Snapshot.Observations);
-        Assert.Contains("幽境危战", state.Snapshot.EmptyMessage);
+        Assert.Contains("Stygian Onslaught", state.Snapshot.EmptyMessage);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Gacha.Portable;
@@ -38,6 +39,11 @@ public partial class GachaPage : ContentPage
         UserPageViewModel userPageViewModel)
     {
         InitializeComponent();
+        SystemPicker.ItemsSource = new[]
+        {
+            AppLanguage.Text("Genshin Impact · Wish"),
+            AppLanguage.Text("Genshin Impact · Ode"),
+        };
         BindingContext = viewModel;
         viewModel.Analysis.PropertyChanged += OnAnalysisPropertyChanged;
         LoadScopePage(viewModel.Analysis.IsArchiveMode);
@@ -215,10 +221,10 @@ public partial class GachaPage : ContentPage
     private async Task RefreshFromWebCacheAsync()
     {
         string? path = await DisplayPromptAsync(
-            "网页缓存刷新",
-            "请输入原神安装目录或 YuanShen.exe 路径。此功能仅 Windows 可用。",
-            "刷新",
-            "取消",
+            AppLanguage.Text("Refresh from web cache"),
+            AppLanguage.Text("On Windows, enter the Genshin Impact installation folder or the path to its executable."),
+            AppLanguage.Text("Refresh"),
+            AppLanguage.Text("Cancel"),
             placeholder: @"C:\Games\Genshin Impact game");
         if (!string.IsNullOrWhiteSpace(path))
         {
@@ -232,12 +238,12 @@ public partial class GachaPage : ContentPage
     private async Task RefreshFromLinkAsync()
     {
         string? url = await DisplayPromptAsync(
-            "输入抽卡记录 URL",
+            AppLanguage.Text("Enter a gacha history URL"),
             ViewModel.Analysis.IsOde
-                ? "请输入颂愿记录页面或 getBeyondGachaLog 链接。"
-                : "请输入祈愿记录页面或 getGachaLog 链接。",
-            "刷新",
-            "取消",
+                ? AppLanguage.Text("Enter an Ode history page URL or a getBeyondGachaLog URL.")
+                : AppLanguage.Text("Enter a Wish history page URL or a getGachaLog URL."),
+            AppLanguage.Text("Refresh"),
+            AppLanguage.Text("Cancel"),
             placeholder: "https://...");
         if (!string.IsNullOrWhiteSpace(url))
         {
@@ -311,8 +317,8 @@ public partial class GachaPage : ContentPage
         Shell? shell = Shell.Current;
         FlyoutBehavior? previousBehavior = shell?.FlyoutBehavior;
         BeginPortableImportUi(
-            "正在选择 Portable 文件",
-            "请在系统文件选择器中选择要导入的 Furina Gacha Portable ZIP。");
+            AppLanguage.Text("Selecting a Portable file"),
+            AppLanguage.Text("Select the Furina Gacha Portable ZIP file to import."));
         if (shell is not null)
         {
             shell.FlyoutBehavior = FlyoutBehavior.Disabled;
@@ -322,7 +328,7 @@ public partial class GachaPage : ContentPage
             FileResult? file = await FilePicker.Default.PickAsync(
                 new PickOptions
                 {
-                    PickerTitle = "选择 Furina Gacha Portable ZIP"
+                    PickerTitle = AppLanguage.Text("Select a Furina Gacha Portable ZIP")
                 });
             if (file is null)
             {
@@ -330,21 +336,21 @@ public partial class GachaPage : ContentPage
             }
 
             SetPortableProgress(
-                "正在选择导入目标",
-                "文件已选择。请确认档案匹配方式；本页其他操作会保持暂停。");
+                AppLanguage.Text("Selecting an import destination"),
+                AppLanguage.Text("Choose how to match the selected file to an archive."));
 
-            const string automatic = "按档案名称自动匹配";
-            const string selected = "导入到当前所选档案";
-            const string create = "按来源名称新建档案";
+            string automatic = AppLanguage.Text("Match by archive name");
+            string selected = AppLanguage.Text("Import to the selected archive");
+            string create = AppLanguage.Text("Create an archive with the source name");
             string[] choices = ViewModel.SelectedArchive is null
                 ? [automatic, create]
                 : [automatic, selected, create];
             string? targetMode = await DisplayActionSheetAsync(
-                "选择 Portable 导入目标",
-                "取消",
+                AppLanguage.Text("Select an import destination"),
+                AppLanguage.Text("Cancel"),
                 destruction: null,
                 choices);
-            if (targetMode is null or "取消")
+            if (targetMode is null || targetMode == AppLanguage.Text("Cancel"))
             {
                 return;
             }
@@ -353,8 +359,8 @@ public partial class GachaPage : ContentPage
                 : null;
             bool createNew = targetMode == create;
             SetPortableProgress(
-                "正在读取并验证 Portable 数据",
-                "正在建立私有磁盘索引、校验数据并生成导入预览。大型档案可能需要一些时间。");
+                AppLanguage.Text("Reading and verifying Portable data"),
+                AppLanguage.Text("Validating and indexing data for preview. Large archives may take a while."));
             await using Stream source = await file.OpenReadAsync();
             await using GachaPortableImportSession session =
                 await ViewModel.PreparePortableImportAsync(
@@ -366,31 +372,31 @@ public partial class GachaPage : ContentPage
                 GachaPortableArchivePlanKind.RequiresSelection)
             {
                 string candidateSummary = session.Plan.Archive.Candidates.Count == 0
-                    ? "没有精确或相似名称候选。"
+                    ? AppLanguage.Text("No exact or similar archive names were found.")
                     : string.Join(
                         "\n",
                         session.Plan.Archive.Candidates.Take(8).Select(
                             candidate =>
                                 $"• {candidate.Name}" +
-                                (candidate.IsExactMatch ? "（精确同名）" : "（名称相似）")));
+                                (candidate.IsExactMatch ? AppLanguage.Text(" (exact match)") : AppLanguage.Text(" (similar name)"))));
                 string[] mappingChoices = ViewModel.SelectedArchive is null
                     ? [create]
                     : [selected, create];
                 SetPortableProgress(
-                    "需要确认档案映射",
-                    "检测到档案名称需要人工确认。选择后会重新计算导入预览。");
+                    AppLanguage.Text("Confirm archive mapping"),
+                    AppLanguage.Text("Select the archive to refresh the import preview."));
                 string? mapping = await DisplayActionSheetAsync(
-                    $"来源档案：{session.Package.SourceArchive.Name}\n{candidateSummary}",
-                    "取消",
+                    AppLanguage.Format($"Source archive: {session.Package.SourceArchive.Name}\n{candidateSummary}"),
+                    AppLanguage.Text("Cancel"),
                     destruction: null,
                     mappingChoices);
-                if (mapping is null or "取消")
+                if (mapping is null || mapping == AppLanguage.Text("Cancel"))
                 {
                     return;
                 }
                 SetPortableProgress(
-                    "正在重新计算导入预览",
-                    "正在按新的档案映射重新检查账号、冲突和已有记录。");
+                    AppLanguage.Text("Regenerating import preview"),
+                    AppLanguage.Text("Checking accounts, conflicts, and records in the newly selected archive."));
                 await ViewModel.ReplanPortableImportAsync(
                     session,
                     mapping == selected ? ViewModel.SelectedArchive?.Id : null,
@@ -405,17 +411,17 @@ public partial class GachaPage : ContentPage
                         .SelectMany(account => account.Conflicts)
                         .Take(12)
                         .Select(conflict =>
-                            $"{(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? "颂愿" : "祈愿")} " +
+                            $"{(GachaSystems.IsOdeId(conflict.ExternalRecordId) ? AppLanguage.Text("Ode") : AppLanguage.Text("Wish"))} " +
                             $"{GachaSystems.SourceId(conflict.ExternalRecordId)} · " +
                             string.Join("、", conflict.DifferentFields)));
                 await DisplayAlertAsync(
-                    "Portable 无法应用",
+                    AppLanguage.Text("Could not apply Portable import"),
                     session.Plan.Preview.ConflictCount > 0
                         ? session.Plan.Mode == GachaPortableApplyMode.AddOnly
-                            ? $"发现 {session.Plan.Preview.ConflictCount} 条不同的非空事实；仅补充模式不会覆盖。\n{conflicts}"
-                            : $"发现 {session.Plan.Preview.ConflictCount} 条无法安全覆盖的冲突。\n{conflicts}"
-                        : "档案或共享身份映射仍存在冲突，请更换目标后重新预览。",
-                    "确定");
+                            ? AppLanguage.Format($"{session.Plan.Preview.ConflictCount} conflicting records cannot be overwritten in add-only mode.\n{conflicts}")
+                            : AppLanguage.Format($"{session.Plan.Preview.ConflictCount} conflicts cannot be safely overwritten.\n{conflicts}")
+                        : AppLanguage.Text("The archive or shared identity mapping still conflicts. Select a different destination and preview again."),
+                    AppLanguage.Text("OK"));
                 return;
             }
 
@@ -425,20 +431,20 @@ public partial class GachaPage : ContentPage
                 session.Plan.Preview.AccountCreateCount > 0 ||
                 session.Plan.Preview.AliasCount > 0;
             string undoNotice = infrastructureChanges
-                ? "本次会创建档案、账号或身份别名，因此整个导入不承诺可撤销。"
-                : "本次仅变更已有账号事实，可按当前撤销保留策略撤销。";
+                ? AppLanguage.Text("This import creates archives, accounts, or identity aliases and may not be fully reversible.")
+                : AppLanguage.Text("This import updates records in existing accounts. The current undo limit applies.");
             string overwriteNotice = session.Plan.Mode ==
                 GachaPortableApplyMode.ReplaceExisting
-                    ? "全量导入模式会覆盖预览中列出的相同记录，但不会删除来源中缺失的本地记录。"
-                    : "当前为仅补充模式，不会覆盖不同的既有事实。";
+                    ? AppLanguage.Text("Overwrite mode replaces matching records in the preview and keeps local records outside the import.")
+                    : AppLanguage.Text("Add-only mode keeps existing records with differing values.");
             SetPortableProgress(
-                "等待确认 Portable 导入",
-                "请核对系统确认框中的新增、覆盖、保留和撤销说明。");
+                AppLanguage.Text("Waiting for import confirmation"),
+                AppLanguage.Text("Review new, overwritten, and retained records, along with undo details."));
             bool confirmed = await DisplayAlertAsync(
-                "确认 Portable 导入",
-                $"{ViewModel.PortableSummary}\n{overwriteNotice}\n{undoNotice}\n来源事实 provenance 会原样保留，本机接收信息另存为 Receipt。",
-                "应用",
-                "取消");
+                AppLanguage.Text("Confirm Portable import"),
+                AppLanguage.Format($"{ViewModel.PortableSummary}\n{overwriteNotice}\n{undoNotice}\nSource information is retained. The app records the local import separately."),
+                AppLanguage.Text("About"),
+                AppLanguage.Text("Cancel"));
             if (!confirmed)
             {
                 return;
@@ -447,9 +453,9 @@ public partial class GachaPage : ContentPage
             IReadOnlyList<TombstoneReintroductionConfirmation>? reintroductions = null;
             Guid? cleanupConfirmation = null;
             SetPortableProgress(
-                "正在应用 Portable 数据",
-                $"正在以单一事务写入 {session.Plan.Preview.AddCount} 条新增记录、" +
-                $"{session.Plan.Preview.ReplaceCount} 条覆盖记录；完成前不会提交部分结果。");
+                AppLanguage.Text("Applying Portable data"),
+                AppLanguage.Format($"Writing {session.Plan.Preview.AddCount} new records and ") +
+                AppLanguage.Format($"{session.Plan.Preview.ReplaceCount} replacements as one transaction."));
             GachaPortableApplyResult result =
                 await ViewModel.ApplyPortableImportAsync(session);
             if (result.Status == ChangeExecutionStatus.Suppressed)
@@ -460,13 +466,13 @@ public partial class GachaPage : ContentPage
                         ? []
                         : [result.ReintroductionWarning]);
                 SetPortableProgress(
-                    "检测到永久删除标记",
-                    "必须由你明确确认是否重新引入；取消不会改变数据库。");
+                    AppLanguage.Text("Previously deleted records found"),
+                    AppLanguage.Text("Confirm if you want to restore the deleted records."));
                 bool restoreConfirmed = await DisplayAlertAsync(
-                    "将重新引入永久删除的记录",
-                    $"此包命中 {warnings.Count} 条当前档案的本地永久删除标记。只有本次明确确认才会重新引入；以后自动刷新仍不会获得通用恢复授权。是否继续？",
-                    "明确重新引入",
-                    "取消");
+                    AppLanguage.Text("Restore permanently deleted records"),
+                    AppLanguage.Format($"This file includes {warnings.Count} records that were permanently deleted from this archive. Restore them for this import only?"),
+                    AppLanguage.Text("Restore records"),
+                    AppLanguage.Text("Cancel"));
                 if (!restoreConfirmed)
                 {
                     return;
@@ -477,8 +483,8 @@ public partial class GachaPage : ContentPage
                         warning.TombstoneVersion,
                         warning.Reference)).ToArray();
                 SetPortableProgress(
-                    "正在重新引入已确认记录",
-                    "正在按精确 Tombstone 版本重新验证并原子提交。");
+                    AppLanguage.Text("Restoring confirmed records"),
+                    AppLanguage.Text("Verifying deletion markers and restoring the records in one transaction."));
                 result = await ViewModel.ApplyPortableImportAsync(
                     session,
                     reintroductions);
@@ -488,21 +494,21 @@ public partial class GachaPage : ContentPage
             {
                 HistoryCleanupPlan plan = result.CleanupPlan;
                 SetPortableProgress(
-                    "存储空间需要人工确认",
-                    "可清理较早撤销材料，但不会删除 Revision 或业务事实。");
+                    AppLanguage.Text("Confirm storage cleanup"),
+                    AppLanguage.Text("Remove older undo entries while keeping saved records and revisions."));
                 bool cleanupConfirmed = await DisplayAlertAsync(
-                    "需要清理较早撤销材料",
-                    $"继续需要清理 {plan.Candidates.Count} 份较早撤销材料（约 {plan.ReclaimableBytes} 字节）；不会删除 Revision。",
-                    "清理并继续",
-                    "取消");
+                    AppLanguage.Text("Remove older undo entries"),
+                    AppLanguage.Format($"Continuing requires removing {plan.Candidates.Count} older undo entries (about {plan.ReclaimableBytes} bytes). Revisions are kept."),
+                    AppLanguage.Text("Clean up and continue"),
+                    AppLanguage.Text("Cancel"));
                 if (!cleanupConfirmed)
                 {
                     return;
                 }
                 cleanupConfirmation = plan.ConfirmationId;
                 SetPortableProgress(
-                    "正在清理并继续导入",
-                    "正在同一事务中重新验证空间、清理已确认的撤销材料并应用 Portable 数据。");
+                    AppLanguage.Text("Cleaning up and continuing the import"),
+                    AppLanguage.Text("Checking capacity, removing confirmed undo entries, and importing Portable data in one transaction."));
                 result = await ViewModel.ApplyPortableImportAsync(
                     session,
                     reintroductions,
@@ -512,16 +518,16 @@ public partial class GachaPage : ContentPage
             string resultMessage = result.Status switch
             {
                 ChangeExecutionStatus.Applied =>
-                    $"已导入 {result.InsertedRecordCount} 条，覆盖校正 {result.UpdatedRecordCount} 条，保留 {result.SkippedRecordCount} 条。",
+                    AppLanguage.Format($"Imported {result.InsertedRecordCount}, updated {result.UpdatedRecordCount}, kept {result.SkippedRecordCount}."),
                 ChangeExecutionStatus.NoOp =>
-                    "目标已经包含相同事实，未写入新内容。",
+                    AppLanguage.Text("These records are already present."),
                 ChangeExecutionStatus.AlreadyCommitted =>
-                    "此操作此前已经提交，未重复写入。",
+                    AppLanguage.Text("This operation has already been applied."),
                 ChangeExecutionStatus.Conflict =>
-                    result.ConflictReason ?? "预览后目标状态已变化，请重新选择文件并预览。",
+                    result.ConflictReason ?? AppLanguage.Text("The destination changed after preview. Select the file and preview again."),
                 _ => result.ConflictReason ?? result.Status.ToString()
             };
-            await DisplayAlertAsync("Portable 导入结果", resultMessage, "确定");
+            await DisplayAlertAsync(AppLanguage.Text("Portable import results"), resultMessage, AppLanguage.Text("OK"));
             if (result.Status is ChangeExecutionStatus.Applied or
                 ChangeExecutionStatus.AlreadyCommitted)
             {
@@ -531,11 +537,11 @@ public partial class GachaPage : ContentPage
         }
         catch (OperationCanceledException)
         {
-            ViewModel.PortableSummary = "Portable 操作已取消，未开始新的提交。";
+            ViewModel.PortableSummary = AppLanguage.Text("Portable operation canceled.");
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Portable 导入失败", exception.Message, "确定");
+            await DisplayAlertAsync(AppLanguage.Text("Portable import failed"), exception.Message, AppLanguage.Text("OK"));
         }
         finally
         {
@@ -598,24 +604,24 @@ public partial class GachaPage : ContentPage
                     source);
             if (saved.IsCanceled)
             {
-                ViewModel.PortableSummary = "已取消选择保存位置；未报告导出成功。";
+                ViewModel.PortableSummary = AppLanguage.Text("Export canceled.");
                 return;
             }
             if (!saved.IsSuccessful)
             {
-                throw saved.Exception ?? new IOException("无法保存 Portable 文件。");
+                throw saved.Exception ?? new IOException(AppLanguage.Text("Could not save the Portable file."));
             }
             ViewModel.PortableSummary =
-                $"Portable 已保存：{artifact.Result.AccountCount} 个账号、" +
-                $"{artifact.Result.RecordCount} 条记录；位置 {saved.FilePath ?? "由系统文档提供器管理"}。";
+                AppLanguage.Format($"Portable export saved for {artifact.Result.AccountCount} accounts, ") +
+                AppLanguage.Format($"{artifact.Result.RecordCount} records. Location: {saved.FilePath ?? AppLanguage.Text("Managed by the system file provider")}.");
             await DisplayAlertAsync(
-                "Portable 导出完成",
+                AppLanguage.Text("Portable export complete"),
                 ViewModel.PortableSummary,
-                "确定");
+                AppLanguage.Text("OK"));
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Portable 导出失败", exception.Message, "确定");
+            await DisplayAlertAsync(AppLanguage.Text("Portable export failed"), exception.Message, AppLanguage.Text("OK"));
         }
         finally
         {
@@ -629,11 +635,11 @@ public partial class GachaPage : ContentPage
 
     private async Task ImportFromTeyvatHelperAsync()
     {
-        const string automaticOption = "使用当前通行证角色自动导入（国服）";
-        const string manualOption = "手动输入 UID 和抽卡链接";
+        string automaticOption = AppLanguage.Text("Automatically import for the selected character (Mainland China)");
+        string manualOption = AppLanguage.Text("Enter UID and gacha history URL");
         string? option = await DisplayActionSheetAsync(
-            "从提瓦特小助手导入",
-            "取消",
+            AppLanguage.Text("Import from Teyvat Helper"),
+            AppLanguage.Text("Cancel"),
             destruction: null,
             automaticOption,
             manualOption);
@@ -643,20 +649,20 @@ public partial class GachaPage : ContentPage
             if (!ViewModel.CanAutomaticallyImportFromTeyvatHelper)
             {
                 await DisplayAlertAsync(
-                    "无法自动导入",
-                    "自动导入要求已登录米哈游通行证、选择国服原神角色，并且账号同时具有 SToken 和 MID。你仍可使用手动方式输入 UID 和抽卡链接。",
-                    "确定");
+                    AppLanguage.Text("Could not import automatically"),
+                    AppLanguage.Text("Automatic import requires a selected Mainland China character and an account signed in with SToken and MID. You can also enter the UID and history URL manually."),
+                    AppLanguage.Text("OK"));
                 return;
             }
 
             bool confirmed = await DisplayAlertAsync(
-                "隐私提示",
-                $"将为角色 {ViewModel.SelectedPassportRoleUid} 立即生成新的临时抽卡链接，并把 UID 和该链接发送给第三方网站 lelaer.com。是否继续？",
-                "继续",
-                "取消");
+                AppLanguage.Text("Privacy notice"),
+                AppLanguage.Format($"A new temporary gacha history URL will be created for character {ViewModel.SelectedPassportRoleUid} and sent with the UID to the third-party website lelaer.com. Continue?"),
+                AppLanguage.Text("Continue"),
+                AppLanguage.Text("Cancel"));
             if (confirmed)
             {
-                if (await ConfirmFullImportAsync("提瓦特小助手数据"))
+                if (await ConfirmFullImportAsync(AppLanguage.Text("Teyvat Helper data")))
                 {
                     await ViewModel.ImportFromTeyvatHelperAutomaticallyAsync();
                 }
@@ -671,11 +677,11 @@ public partial class GachaPage : ContentPage
         }
 
         string? uid = await DisplayPromptAsync(
-            title: "手动从提瓦特小助手导入",
-            message: "请输入要导入的原神 UID。",
-            accept: "下一步",
-            cancel: "取消",
-            placeholder: "原神 UID",
+            title: AppLanguage.Text("Import manually from Teyvat Helper"),
+            message: AppLanguage.Text("Enter the Genshin Impact UID to import."),
+            accept: AppLanguage.Text("Next"),
+            cancel: AppLanguage.Text("Cancel"),
+            placeholder: AppLanguage.Text("Genshin Impact UID"),
             maxLength: 10,
             keyboard: Keyboard.Numeric,
             initialValue: ViewModel.SelectedPassportRoleUid ?? string.Empty);
@@ -685,10 +691,10 @@ public partial class GachaPage : ContentPage
         }
 
         string? gachaUrl = await DisplayPromptAsync(
-            title: "手动从提瓦特小助手导入",
-            message: "请输入包含 authkey 的有效抽卡记录链接。",
-            accept: "下一步",
-            cancel: "取消",
+            title: AppLanguage.Text("Import manually from Teyvat Helper"),
+            message: AppLanguage.Text("Enter a valid gacha history URL with an authkey."),
+            accept: AppLanguage.Text("Next"),
+            cancel: AppLanguage.Text("Cancel"),
             placeholder: "https://...");
         if (string.IsNullOrWhiteSpace(gachaUrl))
         {
@@ -696,13 +702,13 @@ public partial class GachaPage : ContentPage
         }
 
         bool manualConfirmed = await DisplayAlertAsync(
-            "隐私提示",
-            "将把输入的 UID 和抽卡链接发送给第三方网站 lelaer.com。是否继续？",
-            "导入",
-            "取消");
+            AppLanguage.Text("Privacy notice"),
+            AppLanguage.Text("Your UID and history URL will be sent to the third-party website lelaer.com. Continue?"),
+            AppLanguage.Text("Import"),
+            AppLanguage.Text("Cancel"));
         if (manualConfirmed)
         {
-            if (await ConfirmFullImportAsync("提瓦特小助手数据"))
+            if (await ConfirmFullImportAsync(AppLanguage.Text("Teyvat Helper data")))
             {
                 await ViewModel.ImportFromTeyvatHelperManuallyAsync(
                     uid,
@@ -721,9 +727,9 @@ public partial class GachaPage : ContentPage
         catch (Exception exception)
         {
             await DisplayAlertAsync(
-                "无法打开文件",
+                AppLanguage.Text("Could not open the file"),
                 exception.Message,
-                "确定");
+                AppLanguage.Text("OK"));
         }
     }
 
@@ -733,9 +739,9 @@ public partial class GachaPage : ContentPage
             ViewModel.SelectedAccount is null)
         {
             await DisplayAlertAsync(
-                "无法导入",
-                "请先选择档案和游戏账号。",
-                "确定");
+                AppLanguage.Text("Could not import"),
+                AppLanguage.Text("Select an archive and a game account first."),
+                AppLanguage.Text("OK"));
             return;
         }
 
@@ -747,9 +753,9 @@ public partial class GachaPage : ContentPage
         catch (Exception exception)
         {
             await DisplayAlertAsync(
-                "无法打开文件",
+                AppLanguage.Text("Could not open the file"),
                 exception.Message,
-                "确定");
+                AppLanguage.Text("OK"));
         }
     }
 
@@ -767,7 +773,7 @@ public partial class GachaPage : ContentPage
         FileResult? file = await FilePicker.Default.PickAsync(
             new PickOptions
             {
-                PickerTitle = "选择 UIGF JSON 文件",
+                PickerTitle = AppLanguage.Text("Select a UIGF JSON file"),
                 FileTypes = jsonFileTypes
             });
 
@@ -776,7 +782,7 @@ public partial class GachaPage : ContentPage
             return;
         }
 
-        if (!await ConfirmFullImportAsync("UIGF 文件"))
+        if (!await ConfirmFullImportAsync(AppLanguage.Text("UIGF file")))
         {
             return;
         }
@@ -804,10 +810,10 @@ public partial class GachaPage : ContentPage
         }
 
         return await DisplayAlertAsync(
-            "确认全量导入",
-            $"全量导入模式会使用{sourceName}覆盖相同账号、相同记录 ID 的已有事实，并保留 Revision；不会删除来源中缺失的本地记录。是否继续？",
-            "覆盖并导入",
-            "取消");
+            AppLanguage.Text("Confirm overwrite import"),
+            AppLanguage.Format($"Overwrite matching account and record IDs with {sourceName}? Revisions and local records outside the import are kept."),
+            AppLanguage.Text("Overwrite and import"),
+            AppLanguage.Text("Cancel"));
     }
 
     private async Task ExportArchiveUigfAsync()
@@ -820,9 +826,9 @@ public partial class GachaPage : ContentPage
         if (ViewModel.SelectedAccount is null)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "请先选择账号。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("Select an account first."),
+                AppLanguage.Text("OK"));
             return;
         }
 
@@ -839,9 +845,9 @@ public partial class GachaPage : ContentPage
         if (ViewModel.SelectedAccount is null)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "请先选择账号。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("Select an account first."),
+                AppLanguage.Text("OK"));
             return;
         }
 
@@ -891,9 +897,9 @@ public partial class GachaPage : ContentPage
         catch (Exception exception)
         {
             await DisplayAlertAsync(
-                "导出失败",
+                AppLanguage.Text("Export failed"),
                 exception.Message,
-                "确定");
+                AppLanguage.Text("OK"));
         }
     }
 
@@ -940,9 +946,9 @@ public partial class GachaPage : ContentPage
         catch (Exception exception)
         {
             await DisplayAlertAsync(
-                "导出失败",
+                AppLanguage.Text("Export failed"),
                 exception.Message,
-                "确定");
+                AppLanguage.Text("OK"));
         }
     }
 
@@ -951,18 +957,18 @@ public partial class GachaPage : ContentPage
         if (ViewModel.SelectedArchive is null)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "请先选择档案。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("Select an archive first."),
+                AppLanguage.Text("OK"));
             return false;
         }
 
         if (ViewModel.Accounts.Count == 0)
         {
             await DisplayAlertAsync(
-                "无法导出",
-                "当前档案没有可导出的账号。",
-                "确定");
+                AppLanguage.Text("Could not export"),
+                AppLanguage.Text("The selected archive has no accounts to export."),
+                AppLanguage.Text("OK"));
             return false;
         }
 
@@ -971,9 +977,9 @@ public partial class GachaPage : ContentPage
 
     private Task ShowExportNotProducedAsync() =>
         DisplayAlertAsync(
-            "导出失败",
-            "导出文件未能生成，未写入任何文件。请重试；如果问题持续，请先点“重新加载”。",
-            "确定");
+            AppLanguage.Text("Export failed"),
+            AppLanguage.Text("Could not generate the export file. Try again or reload the page."),
+            AppLanguage.Text("OK"));
 
     private async Task SaveExportFileAsync(GachaExportFile file)
     {
@@ -988,15 +994,15 @@ public partial class GachaPage : ContentPage
         if (!result.IsSuccessful)
         {
             throw result.Exception ??
-                new IOException("无法保存导出文件。");
+                new IOException(AppLanguage.Text("Could not save the export file."));
         }
 
         ViewModel.NotifyExportSaved(result.FilePath);
         await DisplayAlertAsync(
-            "导出完成",
-            $"已导出 {file.Result.AccountCount} 个账号、" +
-            $"{file.Result.RecordCount} 条记录。\n" +
-            $"位置：{result.FilePath ?? "由系统文档提供器管理"}",
-            "确定");
+            AppLanguage.Text("Export complete"),
+            AppLanguage.Format($"Exported {file.Result.AccountCount} accounts, ") +
+            AppLanguage.Format($"{file.Result.RecordCount} records.\n") +
+            AppLanguage.Format($"Location: {result.FilePath ?? AppLanguage.Text("Managed by the system file provider")}"),
+            AppLanguage.Text("OK"));
     }
 }

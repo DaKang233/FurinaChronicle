@@ -8,13 +8,14 @@
     x:Class="FurinaChronicle.App.QrLoginPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="米游社扫码登录">
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    Title="{lang:Translate English='Miyoushe QR code sign-in'}">
     <VerticalStackLayout Padding="20" Spacing="14" HorizontalOptions="Center">
-        <Button HorizontalOptions="Start" Text="← 返回上一级" Clicked="OnBackClicked" />
-        <Label FontAttributes="Bold" FontSize="22" HorizontalTextAlignment="Center" Text="使用米游社 APP 扫码" />
+        <Button HorizontalOptions="Start" Text="{lang:Translate English='← Back'}" Clicked="OnBackClicked" />
+        <Label FontAttributes="Bold" FontSize="22" HorizontalTextAlignment="Center" Text="{lang:Translate English='Scan with the Miyoushe app'}" />
         <Image x:Name="QrImage" HeightRequest="280" WidthRequest="280" />
         <ActivityIndicator x:Name="BusyIndicator" IsRunning="True" />
-        <Label x:Name="StatusLabel" HorizontalTextAlignment="Center" Text="正在创建二维码…" />
-        <Button Text="重新生成二维码" Clicked="OnReloadClicked" />
+        <Label x:Name="StatusLabel" HorizontalTextAlignment="Center" Text="{lang:Translate English='Creating QR code…'}" />
+        <Button Text="{lang:Translate English='Generate a new QR code'}" Clicked="OnReloadClicked" />
     </VerticalStackLayout>
 </ContentPage>

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
@@ -61,7 +62,7 @@ public partial class ManualCookieLoginPage : ContentPage
             BusyIndicator.IsVisible = true;
             BusyIndicator.IsRunning = true;
             StatusLabel.TextColor = Colors.Gray;
-            StatusLabel.Text = "正在验证并保存…";
+            StatusLabel.Text = AppLanguage.Text("Verifying and saving…");
             CancellationToken token =
                 pageCancellation?.Token ?? CancellationToken.None;
             PassportAccount account =
@@ -82,7 +83,7 @@ public partial class ManualCookieLoginPage : ContentPage
         {
             if (!dismissed)
             {
-                StatusLabel.Text = "操作已取消。";
+                StatusLabel.Text = AppLanguage.Text("Operation canceled.");
             }
         }
         catch (Exception exception)

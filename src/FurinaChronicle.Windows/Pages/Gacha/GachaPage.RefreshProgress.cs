@@ -23,8 +23,9 @@ public sealed partial class GachaPage
     {
         if (!entered || refreshDisplay is not null || dispatcher is null || environment is null)
             throw new InvalidOperationException("The refresh display is unavailable.");
+        var names = source?.DisplayNames;
         var display = new GachaRefreshDisplayState(title,
-            id => id is null ? null : environment.GachaIconCache.GetCachedPath(state!.Snapshot.MetadataGame, id));
+            id => id is null ? null : environment.GachaIconCache.GetCachedPath(state!.Snapshot.MetadataGame, id), names);
         refreshDisplay = display;
         refreshDismissed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         display.PropertyChanged += OnRefreshDisplayChanged;
@@ -42,6 +43,7 @@ public sealed partial class GachaPage
             T outcome;
             try
             {
+                if (names is not null) await names.PrepareAsync(state!.Snapshot.MetadataGame);
                 outcome = await operation(progress);
             }
             catch

@@ -4,6 +4,8 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Gacha.Portable;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Resolves and describes the Portable export scope. The actual ZIP is produced by the production
@@ -17,13 +19,13 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
     {
         if (archiveId == Guid.Empty)
         {
-            return new(null, "请先选择要导出的档案。");
+            return new(null, AppLanguage.Text("Select an archive to export."));
         }
 
         Guid[] requested = accountIds.Distinct().ToArray();
         if (requested.Length == 0)
         {
-            return new(null, "请选择要导出的账号范围。");
+            return new(null, AppLanguage.Text("Select accounts to export."));
         }
 
         IReadOnlyList<PlayerArchive> archives;
@@ -34,7 +36,7 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
             PlayerArchive? archive = archives.FirstOrDefault(item => item.Id == archiveId);
             if (archive is null)
             {
-                return new(null, "目标档案已不存在，请重新选择。");
+                return new(null, AppLanguage.Text("The target archive no longer exists. Select one again."));
             }
 
             allAccounts = await planningSource.GetAccountsAsync(archiveId, cancellationToken)
@@ -45,28 +47,28 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
                 .ToArray();
             if (selected.Length != requested.Length)
             {
-                return new(null, "所选账号中有已失效的账号，请重新选择导出范围。");
+                return new(null, AppLanguage.Text("Some selected accounts are unavailable. Select the export scope again."));
             }
 
             GachaScopeOption[] options = selected.Select(account =>
                 new GachaScopeOption(account.Id, AccountLabel(account)) { Region = account.ServerRegion })
                 .ToArray();
             string scope = selected.Length == allAccounts.Count
-                ? $"档案全部账号（{selected.Length} 个）"
+                ? AppLanguage.Format($"All accounts in the archive ({selected.Length})")
                 : selected.Length == 1
-                    ? $"当前所选账号：{options[0].Label}"
-                    : $"已选 {selected.Length} 个账号";
+                    ? AppLanguage.Format($"Current account: {options[0].Label}")
+                    : AppLanguage.Format($"{selected.Length} selected accounts");
             var text = new List<string>
             {
-                $"档案：{archive.Name}",
-                $"范围：{scope}",
-                "账号："
+                AppLanguage.Format($"Archive: {archive.Name}"),
+                AppLanguage.Format($"Scope: {scope}"),
+                AppLanguage.Text("Accounts:")
             };
             text.AddRange(options.Select(option => $"· {option.Label}"));
-            text.Add($"Furina Gacha Portable v{GachaPortablePackage.CurrentVersion}（ZIP 抽卡数据集，包含所选账号的祈愿和颂愿）");
-            text.Add("内容：所选账号的抽卡事实与来源 provenance；本机接收信息写入独立 Receipt，不进入包内容。");
-            text.Add("边界：这是抽卡数据集，不是完整应用备份；不包含档案设置、凭据或其他领域数据。");
-            text.Add("导出说明：先在私有临时目录生成并校验，再打开系统保存对话框；取消保存会删除临时文件，不报告导出成功。");
+            text.Add(AppLanguage.Format($"Furina Gacha Portable v{GachaPortablePackage.CurrentVersion} (ZIP with Wishes and Odes from the selected accounts)"));
+            text.Add(AppLanguage.Text("Includes gacha records and their provenance. The local receipt is stored separately."));
+            text.Add(AppLanguage.Text("This gacha dataset excludes archive settings, credentials, and other kinds of data."));
+            text.Add(AppLanguage.Text("The app validates the export before asking where to save it. Canceling discards the temporary copy."));
             return new(
                 new GachaPortableExportPlan(archive.Id, archive.Name, options, scope, string.Join(Environment.NewLine, text)),
                 null);
@@ -77,7 +79,7 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
         }
         catch (Exception)
         {
-            return new(null, "无法读取本地档案与账号范围，未生成导出文件。请稍后重试。");
+            return new(null, AppLanguage.Text("Couldn't read the archive and accounts. Try exporting again later."));
         }
     }
 
@@ -88,6 +90,6 @@ public sealed class GachaPortableExportPlanner(IGachaImportPlanningSource planni
 internal static class GachaPortableExportText
 {
     public static string FormatSaved(string fileName, int accountCount, int recordCount) =>
-        $"已保存 {fileName}：{accountCount} 个账号、{recordCount} 条记录。" +
-        $"已导出 Furina 抽卡数据集（Portable v{GachaPortablePackage.CurrentVersion}）。";
+        AppLanguage.Format($"Saved {fileName}: {accountCount} accounts, {recordCount} records.") +
+        AppLanguage.Format($"Exported a Furina gacha dataset (Portable v{GachaPortablePackage.CurrentVersion}).");
 }

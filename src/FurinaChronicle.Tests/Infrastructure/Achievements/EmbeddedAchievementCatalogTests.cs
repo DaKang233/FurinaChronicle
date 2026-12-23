@@ -36,6 +36,29 @@ public sealed class EmbeddedAchievementCatalogTests
     }
 
     [Fact]
+    public void EmbeddedTranslationsCoverTheChineseCatalogWithoutReplacingItsFields()
+    {
+        AchievementCatalog catalog = EmbeddedAchievementCatalog.Instance;
+        Assert.All(catalog.Series, series =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(series.Name));
+            Assert.False(string.IsNullOrWhiteSpace(series.LocalizedNames?["en"]));
+        });
+        Assert.All(catalog.Entries, entry =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.Name));
+            Assert.False(string.IsNullOrWhiteSpace(entry.Description));
+            Assert.False(string.IsNullOrWhiteSpace(entry.LocalizedNames?["en"]));
+            Assert.False(string.IsNullOrWhiteSpace(entry.LocalizedDescriptions?["en"]));
+        });
+        AchievementDefinition entry = catalog.Resolve(80091);
+        Assert.Equal("天地万象", entry.SeriesName);
+        Assert.Equal("Wonders of the World", entry.Series?.LocalizedNames?["en"]);
+        Assert.Equal("妖鬼狂言百物语", entry.Name);
+        Assert.Equal("Tales of Monstrous Madness", entry.LocalizedNames?["en"]);
+    }
+
+    [Fact]
     public void Resolve_PreservesDistinctStagesWithTheSameName()
     {
         AchievementCatalog catalog = EmbeddedAchievementCatalog.Instance;

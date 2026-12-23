@@ -20,7 +20,7 @@ public sealed class GachaRefreshDisplayTests
         Assert.Equal(2L * int.MaxValue, Assert.Single(state.Items).Count);
         Assert.Equal(2L * int.MaxValue, state.ItemCount);
         Assert.Equal("合成角色", state.Items[0].Name);
-        Assert.Contains("角色活动祈愿", state.CurrentPool);
+        Assert.Contains("Character Event Wish", state.CurrentPool);
         state.Apply(new("302", 1, 4, GachaRefreshProgressStage.PageReceived,
             [Record("3", null, "同名未知物品"), Record("4", null, "同名未知物品")]));
         Assert.Equal(3, state.Items.Count);
@@ -32,15 +32,15 @@ public sealed class GachaRefreshDisplayTests
     {
         var state = new GachaRefreshDisplayState("刷新");
         state.Apply(new("https://example.invalid/?authkey=private", 1, 0, GachaRefreshProgressStage.RequestingPage, []));
-        Assert.Equal("正在获取其他卡池", state.CurrentPool);
+        Assert.Equal("Fetching Other banners", state.CurrentPool);
         state.Apply(new("301", 1, 1, GachaRefreshProgressStage.PageReceived, [Record("1", "10000089", "合成角色")]));
         state.Apply(new("200", 0, 1, GachaRefreshProgressStage.Saving, []));
-        Assert.Equal("正在保存", state.CurrentPool);
+        Assert.Equal("Saving", state.CurrentPool);
         Assert.Single(state.Items);
         state.Complete(false, null);
         Assert.False(state.IsRunning);
         Assert.False(state.Succeeded);
-        Assert.Contains("未确认", state.Detail);
+        Assert.Contains("has not been confirmed", state.Detail);
         state.Apply(new("302", 2, 2, GachaRefreshProgressStage.PageReceived, [Record("2", "11501", "迟到记录")]));
         Assert.Single(state.Items);
         Assert.DoesNotContain("authkey", state.CurrentPool + state.Detail + state.Totals);
@@ -53,9 +53,9 @@ public sealed class GachaRefreshDisplayTests
         state.Apply(new("301", 1, 10, GachaRefreshProgressStage.PageReceived, []));
         state.Complete(true, new(10, 2, 3, 4, 5, 1, 1));
         Assert.True(state.Succeeded);
-        Assert.Contains("新增 2", state.Detail);
-        Assert.Contains("校正 3", state.Detail);
-        Assert.Contains("永久删除抑制 1", state.Detail);
+        Assert.Contains("Added 2", state.Detail);
+        Assert.Contains("Corrected 3", state.Detail);
+        Assert.Contains("Skipped previously deleted 1", state.Detail);
         state.Complete(false, null);
         Assert.True(state.Succeeded);
     }
@@ -75,7 +75,7 @@ public sealed class GachaRefreshDisplayTests
         await dispatcher.NextAsync();
         await dispatcher.NextAsync();
         await drain;
-        Assert.Equal("正在保存", state.CurrentPool);
+        Assert.Equal("Saving", state.CurrentPool);
         Assert.Single(state.Items);
         state.Complete(true, new(1, 1, 0, 0, 1, 0));
     }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Text;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.Core.Passport;
@@ -32,7 +33,7 @@ public partial class TravelersDiaryPage : ContentPage
         InitializeComponent();
         ArchivePicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         AccountPicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
-        CurrencyPicker.ItemsSource = new[] { "全部", "原石", "摩拉" };
+        CurrencyPicker.ItemsSource = new[] { AppLanguage.Text("All"), AppLanguage.Text("Primogems"), AppLanguage.Text("Mora") };
         ShowSection();
     }
 
@@ -52,7 +53,7 @@ public partial class TravelersDiaryPage : ContentPage
     private Task ReadAsync(Func<CancellationToken, Task> read)
     {
         DiaryContent.IsVisible = Paging.IsVisible = ExportButton.IsEnabled = false;
-        return RunAsync("正在读取本地札记…", "无法读取本地札记。", async ct =>
+        return RunAsync(AppLanguage.Text("Reading saved diary entries…"), AppLanguage.Text("Could not read the saved diary."), async ct =>
         {
             await read(ct);
             return null;
@@ -102,16 +103,16 @@ public partial class TravelersDiaryPage : ContentPage
     {
         var current = state.Snapshot;
         if (current.Realm is not PassportRealm realm || current.SelectedAccountId is not Guid accountId) return;
-        await RunAsync("正在读取已登录的通行证…", "采集未完成，请检查登录状态或网络后重试。", async ct =>
+        await RunAsync(AppLanguage.Text("Checking your signed-in accounts…"), AppLanguage.Text("Collection did not complete. Check your sign-in and connection, then try again."), async ct =>
         {
             var available = (await passports.GetAllAsync(ct))
                 .Where(p => p.Realm == realm && (p.Credentials.LToken is not null || p.Credentials.CookieToken is not null))
                 .ToArray();
             ct.ThrowIfCancellationRequested();
-            string provider = realm == PassportRealm.Oversea ? "HoYoLAB" : "米游社";
+            string provider = realm == PassportRealm.Oversea ? "HoYoLAB" : AppLanguage.Text("Miyoushe");
             if (available.Length == 0)
             {
-                if (await DisplayAlertAsync("需要登录", $"请登录与所选角色绑定的{provider}账号。", "去登录", "取消")
+                if (await DisplayAlertAsync(AppLanguage.Text("Sign-in required"), AppLanguage.Format($"Sign in to the {provider} account linked to this character."), AppLanguage.Text("Sign in"), AppLanguage.Text("Cancel"))
                     && Shell.Current is AppShell shell)
                 {
                     await shell.ShowUserPageAsync();
@@ -123,12 +124,12 @@ public partial class TravelersDiaryPage : ContentPage
             string[] choices = available.Select((p, index) =>
                 $"{index + 1}. {p.DisplayName ?? provider} · {p.Aid}").ToArray();
             string target = current.Accounts.First(x => x.Id == accountId).Label;
-            string? answer = await DisplayActionSheetAsync($"为 {target} 采集可查月份，选择{provider}通行证", "取消", null, choices);
+            string? answer = await DisplayActionSheetAsync(AppLanguage.Format($"Select a {provider} account to collect available months for {target}"), AppLanguage.Text("Cancel"), null, choices);
             ct.ThrowIfCancellationRequested();
             int choice = Array.IndexOf(choices, answer);
             if (choice < 0) return null;
 
-            StatusLabel.Text = "正在读取可查月份的统计与逐笔明细…";
+            StatusLabel.Text = AppLanguage.Text("Collecting summaries and transactions for the available months…");
             CancelButton.IsVisible = true;
             return await state.CollectAsync(available[choice], ct);
         });
@@ -137,7 +138,7 @@ public partial class TravelersDiaryPage : ContentPage
     private async void OnExportClicked(object? sender, EventArgs e)
     {
         if (state.Snapshot.SelectedMonth is not int month) return;
-        await RunAsync("正在导出所选月份的全部明细…", "导出未完成，请检查保存位置。", async ct =>
+        await RunAsync(AppLanguage.Text("Exporting all transactions for the selected month…"), AppLanguage.Text("Export did not complete. Check the save location."), async ct =>
         {
             await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(state.ExportMarkdown()));
             saving = true;
@@ -145,8 +146,8 @@ public partial class TravelersDiaryPage : ContentPage
             {
                 ExportSaveResult result = await PlatformExportFileSaver.Default.SaveAsync(
                     $"furina-travelers-diary-{month}.md", stream, ct);
-                return result.IsSuccessful ? "已保存所选月份的 Markdown 札记和全部明细。"
-                    : result.IsCanceled ? "已取消导出。" : "保存失败，请检查保存位置。";
+                return result.IsSuccessful ? AppLanguage.Text("Saved the Markdown diary and all transactions for the selected month.")
+                    : result.IsCanceled ? AppLanguage.Text("Export canceled.") : AppLanguage.Text("Could not save the export. Check the save location.");
             }
             finally
             {
@@ -174,7 +175,7 @@ public partial class TravelersDiaryPage : ContentPage
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            StatusLabel.Text = "操作已取消。";
+            StatusLabel.Text = AppLanguage.Text("Operation canceled.");
         }
         catch (Exception)
         {
@@ -208,10 +209,10 @@ public partial class TravelersDiaryPage : ContentPage
             ErrorLabel.IsVisible = !string.IsNullOrWhiteSpace(snapshot.Error);
             CollectButton.IsEnabled = snapshot.Realm is not null && snapshot.SelectedAccountId is not null;
             ExportButton.IsEnabled = DiaryContent.IsVisible = snapshot.Current is not null;
-            MonthPicker.ItemsSource = snapshot.Months.Select(m => $"{m / 100} 年 {m % 100} 月").ToArray();
+            MonthPicker.ItemsSource = snapshot.Months.Select(m => AppLanguage.Format($"{m / 100}-{m % 100:00}")).ToArray();
             MonthPicker.SelectedIndex = snapshot.SelectedMonth is int selected
                 ? snapshot.Months.ToList().IndexOf(selected) : -1;
-            YearPicker.ItemsSource = snapshot.CalendarYears.Select(year => $"{year} 年").ToArray();
+            YearPicker.ItemsSource = snapshot.CalendarYears.Select(year => AppLanguage.Format($"{year}")).ToArray();
             YearPicker.SelectedIndex = snapshot.Calendar is { } calendar
                 ? snapshot.CalendarYears.ToList().IndexOf(calendar.Year) : -1;
             CurrencyPicker.SelectedIndex = (int?)snapshot.Currency ?? 0;
@@ -220,9 +221,9 @@ public partial class TravelersDiaryPage : ContentPage
             if (snapshot.Current is not { } month) return;
 
             Timestamp.Text = month.StarwardImportedAt is { } imported
-                ? $"Starward · 统计日未知\n导入于 {imported.ToLocalTime():yyyy-MM-dd HH:mm}"
-                : $"官方札记 · {month.AsOf:yyyy-MM-dd}\n采集于 {month.FetchedAt.ToLocalTime():MM-dd HH:mm}";
-            PrimogemsSourceHeading.Text = month.StarwardImportedAt.HasValue ? "Starward 保存的分类" : "官方月度统计";
+                ? AppLanguage.Format($"Starward · Unknown summary date\nImported {imported.ToLocalTime():yyyy-MM-dd HH:mm}")
+                : AppLanguage.Format($"Official diary · {month.AsOf:yyyy-MM-dd}\nCollected {month.FetchedAt.ToLocalTime():MM-dd HH:mm}");
+            PrimogemsSourceHeading.Text = month.StarwardImportedAt.HasValue ? AppLanguage.Text("Categories saved by Starward") : AppLanguage.Text("Official monthly summary");
             Primogems.Text = month.Total.Primogems.ToString("N0");
             Mora.Text = month.Total.Mora.ToString("N0");
             PreviousPrimogems.Text = Comparison(month.Total.Primogems, month.Previous.Primogems, month.PrimogemsRate);
@@ -252,7 +253,7 @@ public partial class TravelersDiaryPage : ContentPage
     }
 
     private static string Comparison(long total, long previous, int rate) =>
-        $"上月 {previous:N0}\n环比 {rate:+0;-0;0}%  ({total - previous:+#,0;-#,0;0})";
+        AppLanguage.Format($"Last month {previous:N0}\nChange {rate:+0;-0;0}% ({total - previous:+#,0;-#,0;0})");
 
     private static string DailyText(DateOnly asOf, long today, long yesterday) =>
         $"{asOf:MM-dd}  +{today:N0}\n{asOf.AddDays(-1):MM-dd}  +{yesterday:N0}";
@@ -316,7 +317,7 @@ public partial class TravelersDiaryPage : ContentPage
         CalendarSection.IsVisible = section == Section.Calendar && snapshot.Calendar is not null;
         if (CalendarSection.IsVisible && snapshot.Calendar is { } year && snapshot.Current is { } month)
         {
-            Coverage.Text = year.IncludesStarward ? year.CoverageText : $"本地札记已覆盖 {year.CoveredDays} 天";
+            Coverage.Text = year.IncludesStarward ? year.CoverageText : AppLanguage.Format($"Saved diary covers {year.CoveredDays} days");
             GemCalendar.Show(year.Primogems, year.Weeks, month.Month, snapshot.SelectedDay);
             MoraCalendar.Show(year.Mora, year.Weeks, month.Month, snapshot.SelectedDay);
         }
@@ -375,10 +376,10 @@ public partial class TravelersDiaryPage : ContentPage
     {
         var snapshot = state.Snapshot;
         DayFilter.IsVisible = Details.IsVisible && snapshot.SelectedDay is not null;
-        DayFilter.Text = $"{snapshot.SelectedDay:yyyy-MM-dd} · 清除";
+        DayFilter.Text = AppLanguage.Format($"{snapshot.SelectedDay:yyyy-MM-dd} · Clear");
         BindableLayout.SetItemsSource(Entries, snapshot.Entries.Select(row => new DiaryEntryRow(
             row.Action, row.Time.ToString("MM-dd HH:mm:ss"),
-            $"+{row.Amount:N0} {(row.Currency == DiaryCurrency.Primogems ? "原石" : "摩拉")}")).ToArray());
+            $"+{row.Amount:N0} {(row.Currency == DiaryCurrency.Primogems ? AppLanguage.Text("Primogems") : AppLanguage.Text("Mora"))}")).ToArray());
         NoEntries.IsVisible = snapshot.Entries.Count == 0;
         PageText.Text = snapshot.PageText;
         PreviousPage.IsEnabled = snapshot.HasPrevious;

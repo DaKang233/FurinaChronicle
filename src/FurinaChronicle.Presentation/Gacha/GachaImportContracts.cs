@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Importing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Platform hosts own the file picker and the confirmation container. Everything below is
@@ -20,13 +22,13 @@ public sealed record GachaImportModeOption(GachaImportMode Mode)
 {
     public bool IsFull => Mode == GachaImportMode.Full;
 
-    public string Label => IsFull ? "全量导入：覆盖同记录" : "仅补充";
+    public string Label => IsFull ? AppLanguage.Text("Replace matching records") : AppLanguage.Text("Add only");
 
     public string Description => IsFull
-        ? "只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。"
-        : "只新增本地没有的记录；已有同记录不覆盖。不删除来源缺失的本地记录。";
+        ? AppLanguage.Text("Replace matching records from the source and keep their revisions. Keep local records absent from the source.")
+        : AppLanguage.Text("Add records that are missing locally. Keep existing records and records absent from the source.");
 
-    public string ToggleLabel => IsFull ? "切换为仅补充" : "切换为全量导入：覆盖同记录";
+    public string ToggleLabel => IsFull ? AppLanguage.Text("Switch to Add only") : AppLanguage.Text("Switch to Replace matching records");
 
     public static IReadOnlyList<GachaImportModeOption> Options { get; } =
     [
@@ -144,11 +146,11 @@ public sealed record GachaImportPlanTarget(
     GameServerRegion? Region)
 {
     public string ScopeLabel => Scope == GachaImportTargetScope.CurrentAccount
-        ? "当前所选账号"
-        : "当前档案全部账号";
+        ? AppLanguage.Text("Selected account")
+        : AppLanguage.Text("All accounts in this archive");
 
     public string? AccountIdentity => Scope == GachaImportTargetScope.CurrentAccount && Uid is not null
-        ? $"{AccountName ?? "游戏账号"} · UID {Uid} · " +
+        ? AppLanguage.Format($"{AccountName ?? AppLanguage.Text("Game account")} · UID {Uid} · ") +
             GachaImportText.RegionLabel(Region ?? GameServerRegion.Unknown)
         : null;
 }

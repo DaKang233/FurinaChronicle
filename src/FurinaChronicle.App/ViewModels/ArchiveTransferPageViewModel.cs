@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.Persistence;
 using System.Collections.ObjectModel;
 using System.Text;
@@ -78,11 +79,11 @@ public partial class ArchiveTransferPageViewModel(
     [
         new(
             ArchiveDomainDatasetKind.CharacterWeaponHistory,
-            "角色／武器历史",
+            AppLanguage.Text("Character and weapon history"),
             "character-weapon-history"),
         new(
             ArchiveDomainDatasetKind.ChallengeHistory,
-            "挑战历史",
+            AppLanguage.Text("Challenge history"),
             "challenge-history")
     ];
 
@@ -131,27 +132,27 @@ public partial class ArchiveTransferPageViewModel(
 
     [ObservableProperty]
     public partial string PackageSummary { get; private set; } =
-        "尚未选择完整逻辑 Archive。";
+        AppLanguage.Text("No full archive selected.");
 
     [ObservableProperty]
     public partial string PlanSummary { get; private set; } =
-        "选择文件后才会生成恢复预览。";
+        AppLanguage.Text("Select an archive file to preview the restore.");
 
     [ObservableProperty]
     public partial string MappingSummary { get; private set; } =
-        "尚无档案或账号映射。";
+        AppLanguage.Text("No archive or account mappings yet.");
 
     [ObservableProperty]
     public partial string DiagnosticSummary { get; private set; } =
-        "尚无冲突或确认项。";
+        AppLanguage.Text("No conflicts or confirmations yet.");
 
     [ObservableProperty]
     public partial string RecoveryPointSummary { get; private set; } =
-        "正在读取设备本地恢复点状态。";
+        AppLanguage.Text("Checking local restore points.");
 
     [ObservableProperty]
     public partial string StatusMessage { get; private set; } =
-        "可以导出或选择 Archive 文件进行预览。";
+        AppLanguage.Text("Export an archive or select one to preview.");
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
@@ -244,10 +245,10 @@ public partial class ArchiveTransferPageViewModel(
             return new ArchiveTransferExportArtifact(
                 $"FurinaChronicle_Archive_{timeProvider.GetLocalNow():yyyyMMdd_HHmmss}.fca",
                 path,
-                $"完整逻辑 Archive：{summary.Catalog.Archives.Count} 个档案、" +
-                $"{summary.Catalog.AccountCount} 个账号、" +
-                $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
-                $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
+                AppLanguage.Format($"Full archive: {summary.Catalog.Archives.Count} archives, ") +
+                AppLanguage.Format($"{summary.Catalog.AccountCount} accounts, ") +
+                AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, ") +
+                AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions.") +
                 ArchiveDomainPresentation.DescribePackage(summary.Manifest));
         }
         catch
@@ -263,7 +264,7 @@ public partial class ArchiveTransferPageViewModel(
     {
         PlayerArchive archive = RequireSelectedArchive();
         ArchiveDatasetOption dataset = SelectedDataset ??
-            throw new InvalidOperationException("请先选择分类数据集。");
+            throw new InvalidOperationException(AppLanguage.Text("Select a category first."));
         string extension = markdown ? ".md" : ".json";
         string path = CreateTemporaryPath(extension);
         try
@@ -300,12 +301,12 @@ public partial class ArchiveTransferPageViewModel(
             }
 
             string kind = markdown
-                ? "只读 Markdown（不可重新导入）"
-                : "分类 Portable（internal / unpublished，可重新导入）";
+                ? AppLanguage.Text("Read-only Markdown report")
+                : AppLanguage.Text("Importable Portable category (unpublished format)");
             return new ArchiveTransferExportArtifact(
                 $"furina-{dataset.FileSlug}-{timeProvider.GetLocalNow():yyyyMMdd-HHmmss}{extension}",
                 path,
-                $"{kind}：档案“{archive.Name}”，数据集“{dataset.DisplayName}”。");
+                AppLanguage.Format($"{kind}: archive “{archive.Name}”, category “{dataset.DisplayName}”."));
         }
         catch
         {
@@ -326,7 +327,7 @@ public partial class ArchiveTransferPageViewModel(
         if (accounts.Count == 0)
         {
             throw new InvalidOperationException(
-                "所选档案没有可导出的游戏账号。");
+                AppLanguage.Text("The selected archive has no game accounts to export."));
         }
 
         string path = CreateTemporaryPath(".md");
@@ -352,8 +353,8 @@ public partial class ArchiveTransferPageViewModel(
             return new ArchiveTransferExportArtifact(
                 $"furina-gacha-{suffix}-{timeProvider.GetLocalNow():yyyyMMdd-HHmmss}.md",
                 path,
-                $"抽卡 Markdown { (includeDetails ? "明细" : "摘要") }：" +
-                $"{result.AccountCount} 个账号、{result.RecordCount} 条记录；不可重新导入。");
+                (includeDetails ? AppLanguage.Text("Gacha Markdown details: ") : AppLanguage.Text("Gacha Markdown summary: ")) +
+                AppLanguage.Format($"{result.AccountCount} accounts, {result.RecordCount} records. This report is for reading."));
         }
         catch
         {
@@ -381,15 +382,15 @@ public partial class ArchiveTransferPageViewModel(
 
         ArchivePackageSummary summary = stagedPackage.Summary;
         PackageSummary =
-            $"Archive v{summary.Manifest.FormatVersion}；" +
-            $"{summary.Catalog.Archives.Count} 个档案、" +
-            $"{summary.Catalog.AccountCount} 个账号；" +
-            $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
-            $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订；" +
-            $"容器 {stagedPackage.ContainerLength} 字节，" +
-            $"staging {stagedPackage.StagingLength} 字节。" +
+            AppLanguage.Format($"Archive v{summary.Manifest.FormatVersion}. ") +
+            AppLanguage.Format($"{summary.Catalog.Archives.Count} archives, ") +
+            AppLanguage.Format($"{summary.Catalog.AccountCount} accounts. ") +
+            AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, ") +
+            AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions. ") +
+            AppLanguage.Format($"Archive size {stagedPackage.ContainerLength} bytes, ") +
+            AppLanguage.Format($"staged size {stagedPackage.StagingLength} bytes.") +
             Environment.NewLine + ArchiveDomainPresentation.DescribePackage(summary.Manifest);
-        StatusMessage = "文件已在应用私有目录完成校验；请选择恢复方式并生成预览。";
+        StatusMessage = AppLanguage.Text("Archive verified. Select a restore mode to generate a preview.");
     }
 
     public async Task PlanRestoreAsync(
@@ -414,7 +415,7 @@ public partial class ArchiveTransferPageViewModel(
         {
             replaceSelections.Add(replaceSelection ??
                 throw new InvalidOperationException(
-                    "Replace 必须明确选择档案、账号或领域范围。"));
+                    AppLanguage.Text("Select an archive, account, or category to replace.")));
         }
         await ReplanAsync(cancellationToken);
     }
@@ -474,7 +475,7 @@ public partial class ArchiveTransferPageViewModel(
         CancellationToken cancellationToken = default)
     {
         ArchiveRestorePlan plan = CurrentPlan ??
-            throw new InvalidOperationException("尚未生成恢复预览。");
+            throw new InvalidOperationException(AppLanguage.Text("No restore preview yet."));
         foreach (ArchiveRestoreConfirmationRequirement requirement in
             plan.Confirmations.Where(item => !item.Satisfied))
         {
@@ -496,14 +497,14 @@ public partial class ArchiveTransferPageViewModel(
     {
         IArchiveRestoreStagedPackage package = RequireStagedPackage();
         ArchiveRestorePlan plan = CurrentPlan ??
-            throw new InvalidOperationException("尚未生成恢复预览。");
+            throw new InvalidOperationException(AppLanguage.Text("No restore preview yet."));
         if (!plan.CanApply)
         {
             throw new InvalidOperationException(
-                "恢复预览仍有未解决映射、冲突或确认项。");
+                AppLanguage.Text("Resolve the pending mappings, conflicts, and confirmations in the restore preview."));
         }
         OperationId id = operationId ??
-            throw new InvalidOperationException("恢复操作 ID 不存在。");
+            throw new InvalidOperationException(AppLanguage.Text("The restore operation ID is missing."));
         DateTimeOffset startedAt = timeProvider.GetUtcNow();
         try
         {
@@ -551,7 +552,7 @@ public partial class ArchiveTransferPageViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ErrorMessage = $"无法清理恢复会话：{exception.Message}";
+            ErrorMessage = AppLanguage.Format($"Could not close the restore session. {exception.Message}");
         }
     }
 
@@ -565,10 +566,10 @@ public partial class ArchiveTransferPageViewModel(
         accountDecisions.Clear();
         confirmations.Clear();
         replaceSelections.Clear();
-        PackageSummary = "尚未选择完整逻辑 Archive。";
-        PlanSummary = "选择文件后才会生成恢复预览。";
-        MappingSummary = "尚无档案或账号映射。";
-        DiagnosticSummary = "尚无冲突或确认项。";
+        PackageSummary = AppLanguage.Text("No full archive selected.");
+        PlanSummary = AppLanguage.Text("Select an archive file to preview the restore.");
+        MappingSummary = AppLanguage.Text("No archive or account mappings yet.");
+        DiagnosticSummary = AppLanguage.Text("No conflicts or confirmations yet.");
         if (releasedPackage is not null)
         {
             await releasedPackage.DisposeAsync();
@@ -586,18 +587,16 @@ public partial class ArchiveTransferPageViewModel(
         return result.Status switch
         {
             ChangeExecutionStatus.Applied =>
-                $"恢复已提交：{receipt?.AffectedRecordCount ?? 0} 项；" +
-                $"Receipt {receipt?.ReceiptId:D}。",
+                AppLanguage.Format($"Restore applied to {receipt?.AffectedRecordCount ?? 0} records. Receipt {receipt?.ReceiptId:D}."),
             ChangeExecutionStatus.NoOp =>
-                $"恢复为幂等 NoOp；Receipt {receipt?.ReceiptId:D}。",
+                AppLanguage.Format($"The restore made no changes. Receipt {receipt?.ReceiptId:D}."),
             ChangeExecutionStatus.AlreadyCommitted =>
-                $"该操作此前已经提交，已按持久化 Receipt 恢复结果：" +
-                $"{receipt?.ReceiptId:D}。",
+                AppLanguage.Format($"This restore was already applied. Saved receipt: {receipt?.ReceiptId:D}."),
             ChangeExecutionStatus.NeedsConfirmation =>
-                "空间不足，需要确认清理计划列出的较早撤销材料后重试。",
+                AppLanguage.Text("Not enough space. Confirm removal of the listed older undo entries and try again."),
             ChangeExecutionStatus.Conflict =>
-                $"恢复未提交：{result.ConflictReason ?? "目标状态已变化，请重新预览。"}",
-            _ => $"恢复未提交：{result.Status}。"
+                AppLanguage.Format($"Restore did not complete. {result.ConflictReason ?? AppLanguage.Text("The destination changed. Preview again.")}"),
+            _ => AppLanguage.Format($"Restore did not complete. Status: {result.Status}.")
         };
     }
 
@@ -621,49 +620,49 @@ public partial class ArchiveTransferPageViewModel(
     {
         string domainRemovals = ArchiveDomainPresentation.DescribeRemovals(plan);
         PlanSummary =
-            $"模式：{(plan.Mode == ArchiveRestoreMode.Merge ? "Merge（补充／合并）" : "Scoped Replace（明确范围替换）")}；" +
-            $"档案 新建 {plan.Preview.ArchiveCreateCount} / 复用 {plan.Preview.ArchiveReuseCount}；" +
-            $"账号 新建 {plan.Preview.AccountCreateCount} / 复用 {plan.Preview.AccountReuseCount} / 删除 {plan.Preview.AccountRemoveCount}；" +
-            $"冲突 {plan.Preview.ConflictCount}；Tombstone {plan.Preview.TombstoneCount}。" +
+            AppLanguage.Format($"Mode: {(plan.Mode == ArchiveRestoreMode.Merge ? AppLanguage.Text("Merge") : AppLanguage.Text("Scoped replacement"))}. ") +
+            AppLanguage.Format($"Archives created {plan.Preview.ArchiveCreateCount}, reused {plan.Preview.ArchiveReuseCount}. ") +
+            AppLanguage.Format($"Accounts created {plan.Preview.AccountCreateCount}, reused {plan.Preview.AccountReuseCount}, removed {plan.Preview.AccountRemoveCount}. ") +
+            AppLanguage.Format($"Conflicts {plan.Preview.ConflictCount}, deletion markers {plan.Preview.TombstoneCount}.") +
             Environment.NewLine +
             string.Join(
                 Environment.NewLine,
                 plan.Preview.Datasets.Select(item =>
-                    $"{FactKindName(item.Kind)}：新增 {item.AddCount}，保留 {item.SkipCount}，" +
-                    $"替换 {item.ReplaceCount}，移除 {item.RemoveCount}，" +
-                    $"冲突 {item.ConflictCount}，重引入 {item.TombstoneCount}。")) +
+                    AppLanguage.Format($"{FactKindName(item.Kind)}: added {item.AddCount}, kept {item.SkipCount}, ") +
+                    AppLanguage.Format($"replaced {item.ReplaceCount}, removed {item.RemoveCount}, ") +
+                    AppLanguage.Format($"conflicts {item.ConflictCount}, restored {item.TombstoneCount}."))) +
             (domainRemovals.Length == 0 ? "" : Environment.NewLine + domainRemovals) +
             Environment.NewLine +
-            $"预计额外数据库 {plan.Resources.EstimatedAdditionalDatabaseBytes} 字节；" +
-            $"Undo {plan.Resources.EstimatedUndoBytes} 字节；" +
-            $"恢复点 {plan.Resources.EstimatedRecoveryPointBytes} 字节。";
+            AppLanguage.Format($"Estimated database growth {plan.Resources.EstimatedAdditionalDatabaseBytes} bytes, ") +
+            AppLanguage.Format($"undo {plan.Resources.EstimatedUndoBytes} bytes, ") +
+            AppLanguage.Format($"restore point {plan.Resources.EstimatedRecoveryPointBytes} bytes.");
 
         MappingSummary = string.Join(
             Environment.NewLine,
             plan.Archives.Select(item =>
-                $"档案“{item.SourceName}” → {ArchiveMappingName(item)}")
+                AppLanguage.Format($"Archive “{item.SourceName}” → {ArchiveMappingName(item)}"))
             .Concat(plan.Accounts.Select(item =>
-                $"账号 {SourceAccountLabel(item.SourceAccountReference)} → {AccountMappingName(item)}")));
+                AppLanguage.Format($"Account {SourceAccountLabel(item.SourceAccountReference)} → {AccountMappingName(item)}"))));
         if (string.IsNullOrWhiteSpace(MappingSummary))
         {
-            MappingSummary = "所选范围没有父对象映射。";
+            MappingSummary = AppLanguage.Text("The selected scope has no archive or account mappings.");
         }
 
         var diagnostics = new List<string>();
         diagnostics.AddRange(plan.Conflicts.Select(item =>
             ArchiveDomainPresentation.DescribeConflict(item) is { } domainMessage
-                ? $"[冲突] {domainMessage}"
-                : $"[冲突/{item.Code}] {item.Message}"));
+                ? AppLanguage.Format($"[Conflict] {domainMessage}")
+                : AppLanguage.Format($"[Conflict/{item.Code}] {item.Message}")));
         diagnostics.AddRange(plan.Confirmations.Where(item => !item.Satisfied)
-            .Select(item => $"[待确认/{item.Kind}] {item.Message}"));
+            .Select(item => AppLanguage.Format($"[Awaiting confirmation/{item.Kind}] {item.Message}")));
         diagnostics.AddRange(plan.Undo.IneligibleReasons.Select(item =>
-            $"[不可撤销] {item}"));
+            AppLanguage.Format($"[Cannot undo] {item}")));
         DiagnosticSummary = diagnostics.Count == 0
-            ? "没有阻塞冲突或待确认项。"
+            ? AppLanguage.Text("No blocking conflicts or confirmations.")
             : string.Join(Environment.NewLine, diagnostics);
         StatusMessage = plan.CanApply
-            ? "预览已满足全部前置条件，可以提交。"
-            : "预览尚有待处理的映射、冲突或确认项；数据库未改变。";
+            ? AppLanguage.Text("The restore preview is ready to apply.")
+            : AppLanguage.Text("Review pending mappings, conflicts, and confirmations before applying.");
     }
 
     private async Task RefreshRecoveryPointAsync(
@@ -673,11 +672,11 @@ public partial class ArchiveTransferPageViewModel(
             await atomicRestorer.FindCurrentRecoveryPointAsync(
                 cancellationToken);
         RecoveryPointSummary = point is null
-            ? "当前没有设备本地 Replace 恢复点。"
-            : $"当前恢复点：{point.CreatedAt:yyyy-MM-dd HH:mm:ss zzz}；" +
-              $"{point.Length} 字节；Schema {point.DatabaseSchemaVersion}；" +
-              $"校验 {(point.IsValid ? "有效" : "无效")}。" +
-              " 当前版本只显示状态，不提供主库回切。";
+            ? AppLanguage.Text("No local replacement restore points.")
+            : AppLanguage.Format($"Restore point: {point.CreatedAt:yyyy-MM-dd HH:mm:ss zzz}. ") +
+              AppLanguage.Format($"{point.Length} bytes, schema {point.DatabaseSchemaVersion}. ") +
+              AppLanguage.Format($"Verification: {(point.IsValid ? AppLanguage.Text("Valid") : AppLanguage.Text("Invalid"))}.") +
+              AppLanguage.Text(" The current version can only display restore point status.");
     }
 
     private ArchiveGeneratorInfo CreateGeneratorInfo() => new(
@@ -689,11 +688,11 @@ public partial class ArchiveTransferPageViewModel(
 
     private PlayerArchive RequireSelectedArchive() =>
         SelectedArchive ?? throw new InvalidOperationException(
-            "请先选择档案。");
+            AppLanguage.Text("Select an archive first."));
 
     private IArchiveRestoreStagedPackage RequireStagedPackage() =>
         stagedPackage ?? throw new InvalidOperationException(
-            "请先选择并校验完整逻辑 Archive。");
+            AppLanguage.Text("Select and verify a full archive first."));
 
     private string SourceAccountLabel(Guid sourceAccountReference)
     {
@@ -713,10 +712,10 @@ public partial class ArchiveTransferPageViewModel(
         mapping.Kind switch
         {
             ArchiveRestoreArchiveMappingKind.MapExisting =>
-                $"现有档案 {mapping.ProposedName}",
+                AppLanguage.Format($"Existing archive {mapping.ProposedName}"),
             ArchiveRestoreArchiveMappingKind.CreateNew =>
-                $"新建档案 {mapping.ProposedName}",
-            _ => "需要手动选择"
+                AppLanguage.Format($"New archive {mapping.ProposedName}"),
+            _ => AppLanguage.Text("Select manually")
         };
 
     private static string AccountMappingName(
@@ -724,24 +723,24 @@ public partial class ArchiveTransferPageViewModel(
         mapping.Kind switch
         {
             ArchiveRestoreAccountMappingKind.MapExisting =>
-                $"现有账号 {mapping.TargetAccountId:D}",
+                AppLanguage.Format($"Existing account {mapping.TargetAccountId:D}"),
             ArchiveRestoreAccountMappingKind.CreateNew =>
-                $"新建账号 {mapping.ProposedAccountId:D}",
-            ArchiveRestoreAccountMappingKind.Collision => "身份冲突",
-            _ => "需要手动选择"
+                AppLanguage.Format($"New account {mapping.ProposedAccountId:D}"),
+            ArchiveRestoreAccountMappingKind.Collision => AppLanguage.Text("Identity conflict"),
+            _ => AppLanguage.Text("Select manually")
         };
 
     private static string FactKindName(ArchiveRestoreFactKind kind) =>
         kind switch
         {
-            ArchiveRestoreFactKind.GachaCurrent => "抽卡当前事实",
-            ArchiveRestoreFactKind.GachaRevision => "抽卡修订",
-            ArchiveRestoreFactKind.ItemObservation => "物品观察",
-            ArchiveRestoreFactKind.ManualAcquisition => "手工获取",
-            ArchiveRestoreFactKind.ManualAcquisitionRevision => "手工获取修订",
-            ArchiveRestoreFactKind.ChallengeObservation => "挑战观察",
-            ArchiveRestoreFactKind.DiaryMonth => "旅行者札记（月报）",
-            ArchiveRestoreFactKind.Achievement => "成就记录",
+            ArchiveRestoreFactKind.GachaCurrent => AppLanguage.Text("Current gacha records"),
+            ArchiveRestoreFactKind.GachaRevision => AppLanguage.Text("Gacha revisions"),
+            ArchiveRestoreFactKind.ItemObservation => AppLanguage.Text("Item observations"),
+            ArchiveRestoreFactKind.ManualAcquisition => AppLanguage.Text("Manual acquisitions"),
+            ArchiveRestoreFactKind.ManualAcquisitionRevision => AppLanguage.Text("Manual acquisition revisions"),
+            ArchiveRestoreFactKind.ChallengeObservation => AppLanguage.Text("Challenge observations"),
+            ArchiveRestoreFactKind.DiaryMonth => AppLanguage.Text("Traveler’s Diary monthly summaries"),
+            ArchiveRestoreFactKind.Achievement => AppLanguage.Text("Achievements"),
             _ => kind.ToString()
         };
 

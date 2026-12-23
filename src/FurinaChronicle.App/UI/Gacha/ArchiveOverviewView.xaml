@@ -14,6 +14,7 @@
     x:Name="OverviewRoot"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:ui="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     SizeChanged="OnOverviewSizeChanged"
@@ -25,7 +26,7 @@
             FontAttributes="Bold"
             FontSize="20"
             SizeChanged="OnOverviewSizeChanged"
-            Text="档案数据总览" />
+            Text="{lang:Translate English='Archive overview'}" />
 
         <CollectionView
             x:Name="OverviewCollection"
@@ -38,7 +39,7 @@
                     Orientation="Vertical" />
             </CollectionView.ItemsLayout>
             <CollectionView.EmptyView>
-                <Label Padding="16" HorizontalTextAlignment="Center" Text="当前档案范围暂无可统计的抽卡记录。" />
+                <Label Padding="16" HorizontalTextAlignment="Center" Text="{lang:Translate English='The current archive selection has no pull records to analyze.'}" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:GachaPoolStatisticsDisplayItem">

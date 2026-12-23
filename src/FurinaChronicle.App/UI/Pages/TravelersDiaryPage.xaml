@@ -7,9 +7,10 @@
     x:Class="FurinaChronicle.App.UI.Pages.TravelersDiaryPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
     SafeAreaEdges="All"
-    Title="旅行者札记">
+    Title="{lang:Translate English='Traveler’s Diary'}">
     <ContentPage.Resources>
         <Style x:Key="Caption" TargetType="Label">
             <Setter Property="FontSize" Value="12" />
@@ -35,15 +36,15 @@
             <VerticalStackLayout Spacing="12">
                 <VerticalStackLayout x:Name="Selectors" Spacing="8">
                     <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10">
-                        <Picker x:Name="ArchivePicker" Title="档案" AutomationId="DiaryArchivePicker"
+                        <Picker x:Name="ArchivePicker" Title="{lang:Translate English='Archives'}" AutomationId="DiaryArchivePicker"
                                 SelectedIndexChanged="OnArchiveChanged" />
-                        <Picker x:Name="AccountPicker" Grid.Column="1" Title="游戏账号" AutomationId="DiaryAccountPicker"
+                        <Picker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Game account'}" AutomationId="DiaryAccountPicker"
                                 SelectedIndexChanged="OnAccountChanged" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <Button x:Name="CollectButton" Text="采集札记" AutomationId="DiaryCollect"
+                        <Button x:Name="CollectButton" Text="{lang:Translate English='Collect diary'}" AutomationId="DiaryCollect"
                                 Clicked="OnCollectClicked" />
-                        <Button x:Name="ExportButton" Grid.Column="1" Text="导出本月" AutomationId="DiaryExport"
+                        <Button x:Name="ExportButton" Grid.Column="1" Text="{lang:Translate English='Export this month'}" AutomationId="DiaryExport"
                                 Clicked="OnExportClicked" />
                     </Grid>
                 </VerticalStackLayout>
@@ -52,7 +53,7 @@
                     <ActivityIndicator x:Name="Busy" WidthRequest="22" IsVisible="False" />
                     <Label x:Name="StatusLabel" Grid.Column="1" VerticalTextAlignment="Center"
                            Style="{StaticResource Caption}" AutomationId="DiaryStatus" />
-                    <Button x:Name="CancelButton" Grid.Column="2" Text="取消" IsVisible="False"
+                    <Button x:Name="CancelButton" Grid.Column="2" Text="{lang:Translate English='Cancel'}" IsVisible="False"
                             Clicked="OnCancelClicked" AutomationId="DiaryCancel" />
                 </Grid>
                 <Label x:Name="ErrorLabel" IsVisible="False" AutomationId="DiaryError"
@@ -60,7 +61,7 @@
 
                 <VerticalStackLayout x:Name="DiaryContent" Spacing="14" IsVisible="False">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <Picker x:Name="MonthPicker" FontSize="18" FontAttributes="Bold" Title="月份"
+                        <Picker x:Name="MonthPicker" FontSize="18" FontAttributes="Bold" Title="{lang:Translate English='Month'}"
                                 SelectedIndexChanged="OnMonthChanged" AutomationId="DiaryMonthPicker" />
                         <Label x:Name="Timestamp" Grid.Column="1" HorizontalTextAlignment="End" VerticalTextAlignment="Center"
                                Style="{StaticResource Caption}" />
@@ -72,7 +73,7 @@
                             <VerticalStackLayout Spacing="5">
                                 <Grid ColumnDefinitions="28,*" ColumnSpacing="4" HeightRequest="28">
                                     <Image Source="item_primogem.png" WidthRequest="28" HeightRequest="28" />
-                                    <Label Grid.Column="1" Text="原石获取" FontAttributes="Bold" VerticalTextAlignment="Center"
+                                    <Label Grid.Column="1" Text="{lang:Translate English='Primogems earned'}" FontAttributes="Bold" VerticalTextAlignment="Center"
                                            TextColor="{AppThemeBinding Light=#23559C, Dark=#A1C7FF}" />
                                 </Grid>
                                 <Label x:Name="Primogems" FontSize="23" FontAttributes="Bold" AutomationId="DiaryPrimogems" />
@@ -85,7 +86,7 @@
                             <VerticalStackLayout Spacing="5">
                                 <Grid ColumnDefinitions="28,*" ColumnSpacing="4" HeightRequest="28">
                                     <Image Source="item_mora.png" WidthRequest="20" HeightRequest="20" />
-                                    <Label Grid.Column="1" Text="摩拉获取" FontAttributes="Bold" VerticalTextAlignment="Center"
+                                    <Label Grid.Column="1" Text="{lang:Translate English='Mora earned'}" FontAttributes="Bold" VerticalTextAlignment="Center"
                                            TextColor="{AppThemeBinding Light=#895400, Dark=#FFD27F}" />
                                 </Grid>
                                 <Label x:Name="Mora" FontSize="23" FontAttributes="Bold" AutomationId="DiaryMora" />
@@ -96,16 +97,16 @@
                     </Grid>
 
                     <Grid x:Name="Tabs" ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                        <Button x:Name="SourcesButton" Text="来源分布" Padding="4,8" AutomationId="DiarySources"
+                        <Button x:Name="SourcesButton" Text="{lang:Translate English='Source breakdown'}" Padding="4,8" AutomationId="DiarySources"
                                 Clicked="OnSourcesClicked" />
-                        <Button x:Name="DetailsButton" Grid.Column="1" Text="逐笔明细" Padding="4,8" AutomationId="DiaryDetails"
+                        <Button x:Name="DetailsButton" Grid.Column="1" Text="{lang:Translate English='Transactions'}" Padding="4,8" AutomationId="DiaryDetails"
                                 Clicked="OnDetailsClicked" />
-                        <Button x:Name="CalendarButton" Grid.Column="2" Text="收入日历" Padding="4,8" AutomationId="DiaryCalendar"
+                        <Button x:Name="CalendarButton" Grid.Column="2" Text="{lang:Translate English='Income calendar'}" Padding="4,8" AutomationId="DiaryCalendar"
                                 Clicked="OnCalendarClicked" />
                     </Grid>
                     <Grid x:Name="EntryFilters" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <Label Text="币种" VerticalTextAlignment="Center" />
-                        <Picker x:Name="CurrencyPicker" Grid.Column="1" Title="币种"
+                        <Label Text="{lang:Translate English='Currency'}" VerticalTextAlignment="Center" />
+                        <Picker x:Name="CurrencyPicker" Grid.Column="1" Title="{lang:Translate English='Currency'}"
                                 SelectedIndexChanged="OnCurrencyChanged" AutomationId="DiaryCurrencyPicker" />
                         <Button x:Name="DayFilter" Grid.Column="2" IsVisible="False" Padding="8,4"
                                 AutomationId="DiaryClearDay" Clicked="OnClearDayClicked" />
@@ -113,12 +114,12 @@
 
                     <VerticalStackLayout x:Name="CalendarSection" Spacing="12" IsVisible="False">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Picker x:Name="YearPicker" Title="年份" FontSize="18" FontAttributes="Bold"
+                            <Picker x:Name="YearPicker" Title="{lang:Translate English='Year'}" FontSize="18" FontAttributes="Bold"
                                     AutomationId="DiaryYearPicker" SelectedIndexChanged="OnYearChanged" />
                             <Label x:Name="Coverage" Grid.Column="1" VerticalTextAlignment="Center"
                                    HorizontalTextAlignment="End" Style="{StaticResource Caption}" />
                         </Grid>
-                        <Label Text="按官方札记日期汇总。左右滑动查看全年，点按有收入的日期查看明细。"
+                        <Label Text="{lang:Translate English='Grouped by the official diary date. Swipe to browse the year and select a day to see its income.'}"
                                Style="{StaticResource Caption}" />
                         <pages:DiaryCalendarView x:Name="GemCalendar" AutomationId="DiaryPrimogemCalendar"
                                                  DayRequested="OnCalendarDayRequested" />
@@ -130,31 +131,31 @@
                     <VerticalStackLayout x:Name="Distribution" Spacing="14">
                         <VerticalStackLayout x:Name="GemDistribution" Spacing="8">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Label Text="原石来源" Style="{StaticResource Heading}" />
-                                <Label x:Name="PrimogemsSourceHeading" Grid.Column="1" Text="官方月度统计" Style="{StaticResource Caption}"
+                                <Label Text="{lang:Translate English='Primogem sources'}" Style="{StaticResource Heading}" />
+                                <Label x:Name="PrimogemsSourceHeading" Grid.Column="1" Text="{lang:Translate English='Official monthly summary'}" Style="{StaticResource Caption}"
                                        HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
                             </Grid>
                             <VerticalStackLayout x:Name="PrimogemSources" Spacing="8" AutomationId="DiaryPrimogemSources"
                                                  BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
-                            <Label x:Name="NoPrimogemSources" Text="本月暂无原石来源。" />
+                            <Label x:Name="NoPrimogemSources" Text="{lang:Translate English='No Primogem sources this month.'}" />
                         </VerticalStackLayout>
                         <VerticalStackLayout x:Name="MoraDistribution" Spacing="8">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Label Text="摩拉来源" Style="{StaticResource Heading}" />
-                                <Label Grid.Column="1" Text="根据本月明细在本地统计" Style="{StaticResource Caption}"
+                                <Label Text="{lang:Translate English='Mora sources'}" Style="{StaticResource Heading}" />
+                                <Label Grid.Column="1" Text="{lang:Translate English='Calculated from saved monthly entries'}" Style="{StaticResource Caption}"
                                        HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
                             </Grid>
                             <VerticalStackLayout x:Name="MoraSources" Spacing="8" AutomationId="DiaryMoraSources"
                                                  BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
-                            <Label x:Name="NoMoraSources" Text="本月暂无摩拉来源。" />
+                            <Label x:Name="NoMoraSources" Text="{lang:Translate English='No Mora sources this month.'}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
 
                     <VerticalStackLayout x:Name="Details" Spacing="8" IsVisible="False">
-                        <SearchBar x:Name="Search" Placeholder="搜索获取来源" TextChanged="OnSearchChanged"
+                        <SearchBar x:Name="Search" Placeholder="{lang:Translate English='Search by source'}" TextChanged="OnSearchChanged"
                                    AutomationId="DiarySearch" />
-                        <Label Text="时间按官方札记显示" Style="{StaticResource Caption}" />
-                        <Label x:Name="NoEntries" Text="没有符合条件的明细。" />
+                        <Label Text="{lang:Translate English='Times are shown as reported in the official diary'}" Style="{StaticResource Caption}" />
+                        <Label x:Name="NoEntries" Text="{lang:Translate English='No matching entries.'}" />
                         <VerticalStackLayout x:Name="Entries" Spacing="12" AutomationId="DiaryEntries">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="pages:DiaryEntryRow">
@@ -173,10 +174,10 @@
         </ScrollView>
 
         <Grid x:Name="Paging" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
-            <Button x:Name="PreviousPage" Text="上一页" Clicked="OnPreviousClicked" AutomationId="DiaryPrevious" />
+            <Button x:Name="PreviousPage" Text="{lang:Translate English='Previous'}" Clicked="OnPreviousClicked" AutomationId="DiaryPrevious" />
             <Label x:Name="PageText" Grid.Column="1" VerticalTextAlignment="Center" HorizontalTextAlignment="Center"
                    AutomationId="DiaryPageText" />
-            <Button x:Name="NextPage" Grid.Column="2" Text="下一页" Clicked="OnNextClicked" AutomationId="DiaryNext" />
+            <Button x:Name="NextPage" Grid.Column="2" Text="{lang:Translate English='Next'}" Clicked="OnNextClicked" AutomationId="DiaryNext" />
         </Grid>
     </Grid>
 </ContentPage>

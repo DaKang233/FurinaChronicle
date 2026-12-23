@@ -11,7 +11,16 @@ public enum ChallengeSectionKind
     StygianSummary, StygianStage, TheaterTeam,
 }
 
-public sealed record ChallengeMetric(string Name, string Value, ChallengePortrait? Portrait = null);
+public sealed record ChallengeMetric(string Name, string Value, ChallengePortrait? Portrait = null)
+{
+    public int? StygianMetricType { get; init; }
+}
+
+public enum StygianRunKind
+{
+    Solo,
+    CoOp,
+}
 public sealed record AbyssChamberDetail(string Title,
     IReadOnlyList<ChallengeCombatDetail> Upper, IReadOnlyList<ChallengeCombatDetail> Lower);
 public sealed record ChallengeSeasonChoice(string Id, string Title, string Period, int SnapshotCount);

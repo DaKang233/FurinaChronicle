@@ -7,13 +7,14 @@
     x:Class="FurinaChronicle.Windows.Pages.PassportPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui4PassportPage">
     <ScrollViewer Padding="24">
         <StackPanel Spacing="14">
             <StackPanel Spacing="4">
-                <TextBlock Text="登录账号" FontSize="28" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='Accounts'}" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="采集默认使用所选通行证和角色。当前档案中没有该角色时，首次保存记录会自动新建游戏账号。凭据由 Windows 在本机加密保存。"
+                    Text="{loc:Text Value='Data collection uses the selected login and role. Saving the first records creates the game account in the current archive if needed. Windows encrypts credentials on this device.'}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap"
                     AutomationProperties.AutomationId="Ui4PassportIsolationNotice" />
@@ -32,19 +33,19 @@
                 <Border Padding="16" CornerRadius="8" VerticalAlignment="Top"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="选择通行证" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Select login'}" FontSize="18" FontWeight="SemiBold" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="LoginButton" Content="登录" Click="OnLogin"
+                            <Button x:Name="LoginButton" Content="{loc:Text Value='Sign in'}" Click="OnLogin"
                                 Style="{ThemeResource AccentButtonStyle}"
                                 AutomationProperties.AutomationId="PassportLogin" />
-                            <Button x:Name="AddButton" Content="手动添加凭据" Click="OnAddCredential"
+                            <Button x:Name="AddButton" Content="{loc:Text Value='Add credentials manually'}" Click="OnAddCredential"
                                 AutomationProperties.AutomationId="Ui4PassportAdd" />
                         </StackPanel>
-                        <TextBlock x:Name="EmptyAccountsText" Text="尚未登录通行证。" TextWrapping="Wrap"
+                        <TextBlock x:Name="EmptyAccountsText" Text="{loc:Text Value='No account signed in.'}" TextWrapping="Wrap"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <ListView x:Name="CredentialList" SelectionMode="Single" MaxHeight="520"
                             SelectionChanged="OnCredentialSelectionChanged"
-                            AutomationProperties.Name="选择通行证"
+                            AutomationProperties.Name="{loc:Text Value='Select login'}"
                             AutomationProperties.AutomationId="Ui4PassportCredentialList" />
                     </StackPanel>
                 </Border>
@@ -53,15 +54,15 @@
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                         <StackPanel Spacing="8">
                             <Grid>
-                                <TextBlock Text="选择角色" FontSize="18" FontWeight="SemiBold"
+                                <TextBlock Text="{loc:Text Value='Select game role'}" FontSize="18" FontWeight="SemiBold"
                                     VerticalAlignment="Center" />
                                 <Button x:Name="RefreshButton" HorizontalAlignment="Right"
-                                    Content="刷新资料" Click="OnRefresh"
+                                    Content="{loc:Text Value='Refresh profile'}" Click="OnRefresh"
                                     AutomationProperties.AutomationId="Ui4PassportRefresh" />
                             </Grid>
                             <ListView x:Name="RoleList" SelectionMode="Single" MaxHeight="340"
                                 SelectionChanged="OnRoleSelectionChanged"
-                                AutomationProperties.Name="选择角色"
+                                AutomationProperties.Name="{loc:Text Value='Select game role'}"
                                 AutomationProperties.AutomationId="Ui4PassportRoleList" />
                             <TextBlock x:Name="RoleHintText" FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -76,20 +77,20 @@
                             <TextBlock x:Name="DetailBodyText" TextWrapping="Wrap"
                                 AutomationProperties.AutomationId="Ui4PassportDetail" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="DeleteButton" Content="删除所选凭据"
+                                <Button x:Name="DeleteButton" Content="{loc:Text Value='Delete selected credential'}"
                                     Click="OnDeleteCredential"
                                     AutomationProperties.AutomationId="Ui4PassportDelete" />
-                                <Button x:Name="ClearButton" Content="清除全部凭据"
+                                <Button x:Name="ClearButton" Content="{loc:Text Value='Clear all credentials'}"
                                     Click="OnClearCredentials"
                                     AutomationProperties.AutomationId="Ui4PassportClear" />
                             </StackPanel>
-                            <TextBlock Text="退出登录后，本地档案和记录仍可使用。"
+                            <TextBlock Text="{loc:Text Value='Local archives and records remain available after sign-out.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <Button x:Name="OpenGachaRefreshButton" Content="打开抽卡刷新入口"
+                            <Button x:Name="OpenGachaRefreshButton" Content="{loc:Text Value='Open gacha refresh'}"
                                 Click="OnOpenGachaRefresh"
                                 AutomationProperties.AutomationId="Ui4PassportOpenGachaRefresh" />
-                            <TextBlock Text="数据 · 抽卡 → 数据操作 → 通过登录账号刷新。自动获取抽卡记录支持国服角色。"
+                            <TextBlock Text="{loc:Text Value='Open Data · Gacha, then choose Data actions and Refresh using an account. Account-based gacha refresh supports mainland roles.'}"
                                 FontSize="12" TextWrapping="Wrap"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>

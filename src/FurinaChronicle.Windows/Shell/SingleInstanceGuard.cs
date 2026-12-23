@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -56,8 +57,8 @@ public sealed class SingleInstanceGuard : IDisposable
 
         _ = MessageBoxW(
             IntPtr.Zero,
-            "无法打开正在使用当前数据目录的 FurinaChronicle 窗口。\n" +
-            "请从系统托盘打开已有窗口，或待原程序退出后重试。本实例不会写入任何数据。",
+            AppLanguage.Text("Could not open the FurinaChronicle window using this data folder.\n") +
+            AppLanguage.Text("Open the existing window from the system tray or try again after the other instance exits."),
             "FurinaChronicle",
             0x00000040);
         return null;

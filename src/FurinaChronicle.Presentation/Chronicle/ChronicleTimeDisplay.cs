@@ -5,6 +5,8 @@ using System.Globalization;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Records;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Chronicle;
 
 /// <summary>
@@ -91,18 +93,18 @@ public sealed record ChronicleTimeDisplay
         if (time.ObservedAt is { } observed)
         {
             string observedText = Format(observed, null, zone);
-            string secondary = "该条目没有可确认的业务发生时间；此处为观察时间。";
+            string secondary = AppLanguage.Text("This entry has no confirmed event time. The observation time is shown.");
             if (time.FetchedAt is { } fetched)
             {
-                secondary += $"采集于 {Format(fetched, null, zone)}。";
+                secondary += AppLanguage.Format($" Collected {Format(fetched, null, zone)}.");
             }
             return new ChronicleTimeDisplay(
-                $"观察于 {observedText}",
+                AppLanguage.Format($"Observed {observedText}"),
                 secondary,
-                "观察",
-                "不适用（观察时间不声明业务精度）",
+                AppLanguage.Text("Observation"),
+                AppLanguage.Text("Event precision is not applicable to observation times"),
                 OffsetText(observed.Offset),
-                $"排序依据：{ChronicleDisplayText.SortBasis(time.SortBasis)}",
+                AppLanguage.Format($"Sorted by {ChronicleDisplayText.SortBasis(time.SortBasis)}"),
                 isUndated: false,
                 time.SortAtUtc,
                 localSort,
@@ -113,12 +115,12 @@ public sealed record ChronicleTimeDisplay
         if (time.FetchedAt is { } fetchOnly)
         {
             return new ChronicleTimeDisplay(
-                $"采集于 {Format(fetchOnly, null, zone)}",
-                "该条目没有发生时间或观察时间；此处为采集时间，不代表游戏内发生时刻。",
-                "采集",
-                "不适用（采集时间不声明业务精度）",
+                AppLanguage.Format($"Collected {Format(fetchOnly, null, zone)}"),
+                AppLanguage.Text("This entry has no event or observation time. The collection time is shown."),
+                AppLanguage.Text("Collection"),
+                AppLanguage.Text("Event precision is not applicable to collection times"),
                 OffsetText(fetchOnly.Offset),
-                $"排序依据：{ChronicleDisplayText.SortBasis(time.SortBasis)}",
+                AppLanguage.Format($"Sorted by {ChronicleDisplayText.SortBasis(time.SortBasis)}"),
                 isUndated: false,
                 time.SortAtUtc,
                 localSort,
@@ -127,12 +129,12 @@ public sealed record ChronicleTimeDisplay
         }
 
         return new ChronicleTimeDisplay(
-            "未注明时间",
-            "该条目没有发生、观察或采集时间；不会使用导入时间或当前时间替代。",
-            "未知",
-            "精度未知",
+            AppLanguage.Text("Time unavailable"),
+            AppLanguage.Text("This entry has no event, observation, or collection time."),
+            AppLanguage.Text("Unknown"),
+            AppLanguage.Text("Unknown precision"),
             originalOffsetText: null,
-            "排序依据：无排序锚点",
+            AppLanguage.Text("No time for sorting"),
             isUndated: true,
             sortAtUtc: null,
             localSortAt: null,
@@ -149,10 +151,10 @@ public sealed record ChronicleTimeDisplay
         TimePrecision? precision = occurred.Precision;
         string precisionText = PrecisionTextValue(precision);
         string observedNote = time.ObservedAt is { } observed
-            ? $"观察于 {Format(observed, null, zone)}。"
+            ? AppLanguage.Format($" Observed {Format(observed, null, zone)}.")
             : string.Empty;
         string fetchedNote = time.FetchedAt is { } fetched
-            ? $"采集于 {Format(fetched, null, zone)}。"
+            ? AppLanguage.Format($" Collected {Format(fetched, null, zone)}.")
             : string.Empty;
         string extra = observedNote + fetchedNote;
 
@@ -160,12 +162,12 @@ public sealed record ChronicleTimeDisplay
         {
             DateTimeOffset start = occurred.Start!.Value;
             return new ChronicleTimeDisplay(
-                $"发生于 {Format(start, precision, zone)}",
-                "该时间是业务发生时间。" + extra,
-                "发生",
+                AppLanguage.Format($"Occurred {Format(start, precision, zone)}"),
+                AppLanguage.Text("The event occurred at this time.") + extra,
+                AppLanguage.Text("Event"),
                 precisionText,
                 OffsetText(start.Offset),
-                $"排序依据：{ChronicleDisplayText.SortBasis(time.SortBasis)}",
+                AppLanguage.Format($"Sorted by {ChronicleDisplayText.SortBasis(time.SortBasis)}"),
                 isUndated: false,
                 time.SortAtUtc,
                 localSort,
@@ -181,12 +183,12 @@ public sealed record ChronicleTimeDisplay
         if (occurred.Kind == OccurrenceTimeKind.UncertainInterval)
         {
             return new ChronicleTimeDisplay(
-                $"发生于 {Format(rangeStart, precision, zone)} 至 {Format(rangeEnd, precision, zone)} 之间（不确定范围）",
-                "只确认该事件发生在上述范围内，不表示精确时刻。" + extra,
-                "发生",
+                AppLanguage.Format($"Occurred between {Format(rangeStart, precision, zone)} and {Format(rangeEnd, precision, zone)} (approximate)"),
+                AppLanguage.Text("The event occurred somewhere within this range.") + extra,
+                AppLanguage.Text("Event"),
                 precisionText,
                 offsetText,
-                $"排序依据：{ChronicleDisplayText.SortBasis(time.SortBasis)}",
+                AppLanguage.Format($"Sorted by {ChronicleDisplayText.SortBasis(time.SortBasis)}"),
                 isUndated: false,
                 time.SortAtUtc,
                 localSort,
@@ -195,12 +197,12 @@ public sealed record ChronicleTimeDisplay
         }
 
         return new ChronicleTimeDisplay(
-            $"发生于 {Format(rangeStart, precision, zone)} 至 {Format(rangeEnd, precision, zone)}",
-            "该时间是业务发生的确定区间。" + extra,
-            "发生",
+            AppLanguage.Format($"Occurred from {Format(rangeStart, precision, zone)} to {Format(rangeEnd, precision, zone)}"),
+            AppLanguage.Text("This is the confirmed interval for the event.") + extra,
+            AppLanguage.Text("Event"),
             precisionText,
             offsetText,
-            $"排序依据：{ChronicleDisplayText.SortBasis(time.SortBasis)}",
+            AppLanguage.Format($"Sorted by {ChronicleDisplayText.SortBasis(time.SortBasis)}"),
             isUndated: false,
             time.SortAtUtc,
             localSort,
@@ -229,18 +231,18 @@ public sealed record ChronicleTimeDisplay
     private static string PrecisionTextValue(TimePrecision? precision) =>
         precision switch
         {
-            TimePrecision.Second => "精确到秒",
-            TimePrecision.Minute => "精确到分钟",
-            TimePrecision.Hour => "精确到小时",
-            TimePrecision.Day => "精确到日",
-            TimePrecision.Week => "精确到周",
-            _ => "精度未知",
+            TimePrecision.Second => AppLanguage.Text("Second precision"),
+            TimePrecision.Minute => AppLanguage.Text("Minute precision"),
+            TimePrecision.Hour => AppLanguage.Text("Hour precision"),
+            TimePrecision.Day => AppLanguage.Text("Day precision"),
+            TimePrecision.Week => AppLanguage.Text("Week precision"),
+            _ => AppLanguage.Text("Unknown precision"),
         };
 
     private static string OffsetText(TimeSpan offset)
     {
         string sign = offset < TimeSpan.Zero ? "-" : "+";
         TimeSpan magnitude = offset.Duration();
-        return $"原始偏移 UTC{sign}{magnitude.Hours:D2}:{magnitude.Minutes:D2}";
+        return AppLanguage.Format($"Original offset UTC{sign}{magnitude.Hours:D2}:{magnitude.Minutes:D2}");
     }
 }

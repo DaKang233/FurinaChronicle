@@ -10,6 +10,7 @@ using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.Chronicle;
+using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
@@ -38,12 +39,30 @@ public sealed class ChronicleWorkspaceStateTests
         Assert.NotEmpty(state.Snapshot.Entries);
         Assert.Contains(
             state.Snapshot.Entries,
-            entry => entry.Title.Contains("获取五星角色", StringComparison.Ordinal));
+            entry => entry.Title.Contains("Acquired 5-star Character", StringComparison.Ordinal));
         Assert.NotNull(state.Snapshot.SelectedEntry);
-        Assert.Contains("已载入", state.Snapshot.Status);
+        Assert.Contains("Loaded", state.Snapshot.Status);
         string markdown = state.BuildMarkdownReport();
-        Assert.Contains("# 游戏历程", markdown, StringComparison.Ordinal);
+        Assert.Contains("# Chronicle", markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("chronicle.", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CachedEntriesLocalizeByIdAndKeepCustomNamesForTheSameItem()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await CommitGachaAsync(context, account.Id, "1", Time, id: "10000089", name: "芙宁娜");
+        await CommitGachaAsync(context, account.Id, "2", Time.AddMinutes(1), id: "10000089", name: "自定义");
+        var state = new ChronicleWorkspaceState(Service(context), new GetPlayerArchives(context.Archives),
+            new GetGameAccounts(context.Archives, context.Accounts), new EmbeddedDisplayNames());
+        await state.EnterAsync();
+        Assert.Contains(state.Snapshot.Entries, item => item.Title.Contains("Furina", StringComparison.Ordinal));
+        Assert.Contains(state.Snapshot.Entries, item => item.Title.Contains("自定义", StringComparison.Ordinal));
+        var generation = state.Snapshot.GenerationId;
+        await state.ReloadAsync();
+        Assert.Equal(generation, state.Snapshot.GenerationId);
+        Assert.Contains(state.Snapshot.Entries, item => item.Title.Contains("Furina", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -80,7 +99,7 @@ public sealed class ChronicleWorkspaceStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Archives);
-        Assert.Contains("还没有本地档案", state.Snapshot.EmptyMessage);
+        Assert.Contains("Create a local archive", state.Snapshot.EmptyMessage);
         Assert.False(state.Snapshot.IsBusy);
     }
 
@@ -96,7 +115,7 @@ public sealed class ChronicleWorkspaceStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Accounts);
-        Assert.Contains("还没有游戏账号", state.Snapshot.EmptyMessage);
+        Assert.Contains("Add a game account", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -110,7 +129,7 @@ public sealed class ChronicleWorkspaceStateTests
         await state.EnterAsync();
 
         Assert.Empty(state.Snapshot.Entries);
-        Assert.Contains("还没有可显示的历程", state.Snapshot.EmptyMessage);
+        Assert.Contains("Import or refresh", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -176,7 +195,7 @@ public sealed class ChronicleWorkspaceStateTests
 
         await state.LoadMoreAsync();
 
-        Assert.Contains("纠正、删除或撤销", state.Snapshot.StaleMessage);
+        Assert.Contains("Timeline records changed", state.Snapshot.StaleMessage);
         Assert.Empty(state.Snapshot.Entries);
         Assert.False(state.Snapshot.HasMore);
     }
@@ -207,7 +226,7 @@ public sealed class ChronicleWorkspaceStateTests
 
         await state.LoadMoreAsync();
 
-        Assert.Contains("快照已过期", state.Snapshot.StaleMessage);
+        Assert.Contains("snapshot expired", state.Snapshot.StaleMessage);
         Assert.NotEmpty(state.Snapshot.Entries);
         Assert.False(state.Snapshot.HasMore);
 
@@ -320,7 +339,7 @@ public sealed class ChronicleWorkspaceStateTests
         await state.SetDomainAsync(ChronicleDomain.Achievement);
 
         Assert.Empty(state.Snapshot.Entries);
-        Assert.Contains("筛选条件", state.Snapshot.EmptyMessage);
+        Assert.Contains("filters", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -374,16 +393,18 @@ public sealed class ChronicleWorkspaceStateTests
         DateTimeOffset time,
         int rank = 5,
         DataChangeOperationKind kind = DataChangeOperationKind.Import,
-        long? expectedVersion = null)
+        long? expectedVersion = null,
+        string id = "synthetic-five",
+        string name = "Synthetic")
     {
         var record = new GachaRecord(
             accountId,
             externalId,
-            "Synthetic",
+            name,
             rank,
             time)
         {
-            ItemId = "synthetic-five",
+            ItemId = id,
             ItemType = "Character",
             UigfGachaType = "301",
             Provenance = new RecordProvenance(DataOrigin.StandardImport),

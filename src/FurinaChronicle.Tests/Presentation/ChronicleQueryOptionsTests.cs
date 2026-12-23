@@ -161,19 +161,19 @@ public sealed class ChronicleQueryOptionsTests
     }
 
     [Fact]
-    public void RangeNames_AreChinese()
+    public void RangeNames_UseEnglishWording()
     {
         Assert.Equal(
-            "全部时间",
+            "All time",
             ChronicleTimeRangeOptions.Name(ChronicleTimeRangePreset.All));
         Assert.Equal(
-            "最近 30 天",
+            "Last 30 days",
             ChronicleTimeRangeOptions.Name(ChronicleTimeRangePreset.Last30Days));
         Assert.Equal(
-            "最近 90 天",
+            "Last 90 days",
             ChronicleTimeRangeOptions.Name(ChronicleTimeRangePreset.Last90Days));
         Assert.Equal(
-            "今年",
+            "This year",
             ChronicleTimeRangeOptions.Name(ChronicleTimeRangePreset.ThisYear));
     }
 }

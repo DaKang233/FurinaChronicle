@@ -4,6 +4,7 @@
 using System.Security;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Presentation.Diagnostics;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Windows.Composition;
@@ -17,7 +18,7 @@ public sealed partial class SettingsPage : UserControl
 {
     private readonly INotificationCenter notifications;
     private readonly IDiagnosticService diagnostics;
-    private static readonly string[] ThemeLabels = ["跟随系统", "浅色", "深色"];
+    private static readonly string[] ThemeLabels = [AppLanguage.Text("System default"), AppLanguage.Text("Light"), AppLanguage.Text("Dark")];
 
     private readonly SettingsState state;
     private readonly IDeveloperModeSettings developerMode;
@@ -27,10 +28,14 @@ public sealed partial class SettingsPage : UserControl
     private readonly IFilePickerService files;
     private readonly FurinaChronicle.Presentation.Ai.AiSettingsState aiState;
     private readonly Action<SettingsTheme> applyTheme;
+    private readonly WindowsAppLanguageSettings languageSettings;
+    private readonly string[] languageOptions = [AppLanguage.System, .. AppLanguage.SupportedLanguages];
+    private readonly string startupLanguagePreference;
+    private bool initializingLanguage = true;
     private bool renderGuard;
     private string? lastLoadError;
 
-    public SettingsPage(
+    internal SettingsPage(
         SettingsState state,
         Action<SettingsTheme> applyTheme,
         INotificationCenter notifications,
@@ -40,7 +45,8 @@ public sealed partial class SettingsPage : UserControl
         WindowsTraySettings traySettings,
         WindowsPassportSelection passports,
         WindowsGamePaths gamePaths,
-        IFilePickerService files)
+        IFilePickerService files,
+        WindowsAppLanguageSettings languageSettings)
     {
         this.state = state;
         this.notifications = notifications;
@@ -51,9 +57,47 @@ public sealed partial class SettingsPage : UserControl
         this.passports = passports;
         this.gamePaths = gamePaths;
         this.files = files;
+        this.languageSettings = languageSettings;
+        int languageIndex = LanguageIndex(languageSettings.Read());
+        startupLanguagePreference = languageOptions[languageIndex];
         InitializeComponent();
         ThemePicker.ItemsSource = ThemeLabels;
+        LanguagePicker.ItemsSource = languageOptions.Select(AppLanguage.DisplayName).ToArray();
+        LanguagePicker.SelectedIndex = languageIndex;
+        initializingLanguage = false;
         this.aiState = aiState;
+    }
+
+    private int LanguageIndex(string? preference)
+    {
+        string value = preference is null || preference.Equals(AppLanguage.System, StringComparison.OrdinalIgnoreCase)
+            ? AppLanguage.System
+            : AppLanguage.IsExplicit(preference) ? preference : AppLanguage.English;
+        return Array.FindIndex(languageOptions,
+            option => option.Equals(value, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        int selected = LanguagePicker.SelectedIndex;
+        if (initializingLanguage || selected < 0 || selected >= languageOptions.Length)
+            return;
+
+        string preference = languageOptions[selected];
+        try
+        {
+            languageSettings.Save(preference);
+            LanguageStatus.Text = preference == startupLanguagePreference
+                ? ""
+                : AppLanguage.Text("Language preference saved. Restart FurinaChronicle to apply it.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            initializingLanguage = true;
+            LanguagePicker.SelectedIndex = LanguageIndex(languageSettings.Read());
+            initializingLanguage = false;
+            LanguageStatus.Text = AppLanguage.Text("Could not save the language preference. Check your permissions and try again.");
+        }
     }
 
     public async Task EnterAsync(CancellationToken cancellationToken = default)
@@ -70,8 +114,8 @@ public sealed partial class SettingsPage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.System,
                 "settings-load",
-                "设置读取失败",
-                "设置暂未载入；可重试。",
+                AppLanguage.Text("Could not load settings"),
+                AppLanguage.Text("Settings could not be loaded. Try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -86,7 +130,7 @@ public sealed partial class SettingsPage : UserControl
         catch (Exception)
         {
             notifications.Publish(new(NotificationSeverity.Warning, NotificationCategory.System,
-                "AI 设置", "AI 设置暂未打开，请重试。"));
+                AppLanguage.Text("AI settings"), AppLanguage.Text("Could not open AI settings. Try again.")));
         }
         finally { AiSettingsButton.IsEnabled = true; }
     }
@@ -107,8 +151,8 @@ public sealed partial class SettingsPage : UserControl
             DataRootText.Text = snapshot.DataRootPath;
             DatabasePathText.Text = snapshot.DatabasePath;
             CachePathText.Text = snapshot.CacheDirectoryPath;
-            DatabaseSizeText.Text = $"数据库：{snapshot.DatabaseSizeText}";
-            CacheSizeText.Text = $"图标缓存：{snapshot.CacheSizeText}";
+            DatabaseSizeText.Text = AppLanguage.Format($"Database: {snapshot.DatabaseSizeText}");
+            CacheSizeText.Text = AppLanguage.Format($"Icon cache: {snapshot.CacheSizeText}");
             HistoryArchivePicker.ItemsSource = snapshot.Archives;
             HistoryArchivePicker.SelectedItem = snapshot.Archives.FirstOrDefault(
                 archive => archive.Id == snapshot.SelectedArchiveId);
@@ -138,13 +182,13 @@ public sealed partial class SettingsPage : UserControl
             StartAtLogonSwitch.IsOn = traySettings.StartAtLogon;
             StartAtLogonSwitch.IsEnabled = true;
             LogonHint.Text = traySettings.SimulateLogon
-                ? "当前使用独立数据目录，仅模拟开机自启动，不会更改 Windows 启动项。"
-                : "当前用户登录 Windows 时启动此版本。开启后将替换其他版本的自启动项。";
+                ? AppLanguage.Text("This test profile simulates start at sign-in without changing Windows startup settings.")
+                : AppLanguage.Text("Start this version when the current user signs in to Windows. Enabling this replaces older FurinaChronicle startup entries.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
             StartAtLogonSwitch.IsEnabled = false;
-            LogonHint.Text = "无法读取 Windows 登录启动项，请检查当前用户权限。";
+            LogonHint.Text = AppLanguage.Text("Could not read Windows startup settings. Check the current user permissions.");
         }
     }
 
@@ -160,9 +204,9 @@ public sealed partial class SettingsPage : UserControl
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
             if (ReferenceEquals(sender, StartAtLogonSwitch))
-                ReportFailure("无法设置开机自启动", "请检查程序路径和当前用户权限，再重试。");
+                ReportFailure(AppLanguage.Text("Could not configure start at sign-in"), AppLanguage.Text("Check the application path and current user permissions, then try again."));
             else
-                ReportFailure("无法保存窗口行为", "无法写入本机设置，请重试。");
+                ReportFailure(AppLanguage.Text("Could not save window behavior"), AppLanguage.Text("Could not write local settings. Try again."));
             Render();
         }
     }
@@ -178,7 +222,7 @@ public sealed partial class SettingsPage : UserControl
         try { developerMode.IsEnabled = DeveloperModeSwitch.IsOn; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            ReportFailure("无法保存开发者模式", "无法写入本机设置，请重试。");
+            ReportFailure(AppLanguage.Text("Could not save developer mode"), AppLanguage.Text("Could not write local settings. Try again."));
             Render();
         }
     }
@@ -194,7 +238,7 @@ public sealed partial class SettingsPage : UserControl
         }
         else
         {
-            ReportFailure("应用主题失败", result.Message);
+            ReportFailure(AppLanguage.Text("Could not apply theme"), result.Message);
         }
 
         Render();
@@ -205,13 +249,13 @@ public sealed partial class SettingsPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "清除图标缓存",
-            PrimaryButtonText = "清除缓存",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Clear icon cache"),
+            PrimaryButtonText = AppLanguage.Text("Clear cache"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只清除可重建的图标缓存；抽卡事实、档案、账号和元数据不会被删除。",
+                Text = AppLanguage.Text("This clears downloaded icons that the app can download again. Archives, accounts, gacha records and metadata are preserved."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -220,7 +264,7 @@ public sealed partial class SettingsPage : UserControl
         SettingsActionResult result = await state.ClearIconCacheAsync();
         Render();
         ReportActionResult(
-            "清除图标缓存",
+            AppLanguage.Text("Clear icon cache"),
             NotificationTaskKeys.SettingsClearIconCache,
             result);
     }
@@ -237,7 +281,7 @@ public sealed partial class SettingsPage : UserControl
         double value = UndoLimitBox.Value;
         if (double.IsNaN(value))
         {
-            UndoLimitValidation.Text = "请输入 0～1000 的整数。";
+            UndoLimitValidation.Text = AppLanguage.Text("Enter a whole number from 0 to 1000.");
             UndoLimitValidation.Visibility = Visibility.Visible;
             return;
         }
@@ -246,23 +290,23 @@ public sealed partial class SettingsPage : UserControl
         SettingsActionResult result = await state.SetUndoLimitAsync((int)value);
         Render();
         ReportActionResult(
-            "设置撤销保留次数",
+            AppLanguage.Text("Set undo history limit"),
             NotificationTaskKeys.SettingsUndoLimit,
             result);
     }
 
     private async void OnLicense(object sender, RoutedEventArgs e) =>
-        await ShowTextAsync("许可", state.LicenseText, "Ui4SettingsLicenseDialog");
+        await ShowTextAsync(AppLanguage.Text("License"), state.LicenseText, "Ui4SettingsLicenseDialog");
 
     private async void OnThirdParty(object sender, RoutedEventArgs e) =>
-        await ShowTextAsync("第三方声明", state.ThirdPartyNoticesText, "Ui4SettingsThirdPartyDialog");
+        await ShowTextAsync(AppLanguage.Text("Third-party notices"), state.ThirdPartyNoticesText, "Ui4SettingsThirdPartyDialog");
 
     private async void OnExportDiagnostics(object sender, RoutedEventArgs e)
     {
         SettingsActionResult result = await state.ExportDiagnosticsAsync();
         Render();
         ReportActionResult(
-            "导出诊断报告",
+            AppLanguage.Text("Export diagnostic report"),
             NotificationTaskKeys.SettingsExportDiagnostics,
             result);
     }
@@ -311,7 +355,7 @@ public sealed partial class SettingsPage : UserControl
         diagnostics.Report(new DiagnosticEvent(
             NotificationCategory.System,
             "settings-load",
-            "设置读取失败",
+            AppLanguage.Text("Could not load settings"),
             error,
             DiagnosticSeverity.Warning));
     }
@@ -322,7 +366,7 @@ public sealed partial class SettingsPage : UserControl
         {
             XamlRoot = XamlRoot,
             Title = title,
-            CloseButtonText = "关闭",
+            CloseButtonText = AppLanguage.Text("Close"),
             Content = new ScrollViewer
             {
                 MaxHeight = 420,

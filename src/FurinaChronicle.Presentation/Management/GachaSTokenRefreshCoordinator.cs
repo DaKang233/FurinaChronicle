@@ -7,6 +7,8 @@ using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public sealed record GachaSTokenRefreshPlan(
@@ -18,17 +20,17 @@ public sealed record GachaSTokenRefreshPlan(
     public PreparedGachaRefreshTarget? TargetPreparation { get; init; }
     public bool RequiresConfirmation => Mode == GachaImportMode.Full || TargetPreparation?.ArchiveToCreate is not null;
     public string ConfirmationText =>
-        $"将通过本机 WinUI 登录凭据刷新：\n" +
-        (TargetPreparation?.ArchiveName is { } archiveName ? $"目标档案：{archiveName}\n" : "") +
-        $"目标账号：UID {TargetAccount.Uid}（{TargetAccount.ServerRegion}）\n" +
-        $"模式：{(Mode == GachaImportMode.Full ? "全量刷新，覆盖本次返回的同一记录，保留未返回的记录" : "增量刷新")}\n" +
-        $"凭据：{Credential.Label ?? "未命名"} · MID {Credential.MaskedMid} · " +
-        $"绑定 UID {TargetAccount.Uid}\n" +
-        "提交阶段不可取消；不会显示或记录凭据和完整链接。" +
+        AppLanguage.Format($"Refresh using local WinUI credentials:\n") +
+        (TargetPreparation?.ArchiveName is { } archiveName ? AppLanguage.Format($"Destination archive: {archiveName}\n") : "") +
+        AppLanguage.Format($"Destination account: UID {TargetAccount.Uid} ({ManagementTexts.RegionLabel(TargetAccount.ServerRegion)})\n") +
+        AppLanguage.Format($"Mode: {(Mode == GachaImportMode.Full ? AppLanguage.Text("Full refresh. Update matching records and retain records missing from the response.") : AppLanguage.Text("Incremental refresh"))}\n") +
+        AppLanguage.Format($"Credentials: {Credential.Label ?? AppLanguage.Text("Unnamed")} · MID {Credential.MaskedMid} · ") +
+        AppLanguage.Format($"Linked UID {TargetAccount.Uid}\n") +
+        AppLanguage.Text("You cannot cancel after saving begins. Credentials and full URLs are kept private.") +
         (TargetPreparation?.AccountToCreate is not null
-            ? "\n将随记录原子创建账号" + (TargetPreparation.ArchiveToCreate is { } archive
-                ? $"和档案“{archive.Name}”" : "") +
-                "；没有可保存的新记录则不创建。包含新父对象的操作不能整体撤销。"
+            ? AppLanguage.Text("\\nA new account will be created when its first records are saved") + (TargetPreparation.ArchiveToCreate is { } archive
+                ? AppLanguage.Format($" along with archive '{archive.Name}'") : "") +
+                AppLanguage.Text(". This operation cannot be undone as a batch.")
             : "");
 }
 
@@ -82,13 +84,13 @@ public sealed class GachaSTokenRefreshCoordinator(
             throw new ArgumentOutOfRangeException(nameof(mode));
         if (gameAccountId == Guid.Empty)
         {
-            return new(false, null, "请先选择要刷新的账号。");
+            return new(false, null, AppLanguage.Text("Choose the account to refresh."));
         }
 
         GameAccount? account = await accounts.GetByIdAsync(gameAccountId, cancellationToken);
         if (account is null)
         {
-            return new(false, null, "目标账号已不存在，请重新载入抽卡页。");
+            return new(false, null, AppLanguage.Text("The destination account no longer exists. Reload the gacha page."));
         }
 
         IReadOnlyList<IsolatedCredentialSummary> stored =
@@ -98,7 +100,7 @@ public sealed class GachaSTokenRefreshCoordinator(
             return new(
                 false,
                 null,
-                "本机 WinUI 没有已保存的登录凭据；请先在“登录账号”页添加。");
+                AppLanguage.Text("Save credentials on the Sign-in page first."));
         }
 
         IsolatedCredentialSummary[] matching = stored
@@ -109,19 +111,19 @@ public sealed class GachaSTokenRefreshCoordinator(
             return new(
                 false,
                 null,
-                $"没有绑定当前档案账号 UID {account.Uid} 的登录凭据；" +
-                "请在“登录账号”页添加或更新绑定。");
+                AppLanguage.Format($"No local credentials are linked to account UID {account.Uid}. ") +
+                AppLanguage.Text("Add or update the link on the Sign-in page."));
         }
 
         var available = matching.Where(item => item.IsUsable).ToArray();
         if (available.Length > 1)
-            return new(false, null, "此角色关联了多个可用通行证，请先选定通行证和角色。");
+            return new(false, null, AppLanguage.Text("Several passports are linked to this character. Select the passport and character before continuing."));
         if (available.Length == 0)
         {
             return new(
                 false,
                 null,
-                "绑定当前账号的登录凭据已被标记失效；请在“登录账号”页删除并重新添加，或先检查凭据。");
+                AppLanguage.Text("The credentials linked to this account have expired. Check or replace them on the Sign-in page."));
         }
 
         return new(
@@ -144,15 +146,15 @@ public sealed class GachaSTokenRefreshCoordinator(
     {
         if (mode is not (GachaImportMode.Incremental or GachaImportMode.Full))
             throw new ArgumentOutOfRangeException(nameof(mode));
-        if (targets is null) return new(false, null, "此宿主未配置自动创建账号功能。");
+        if (targets is null) return new(false, null, AppLanguage.Text("This host does not support creating accounts during collection."));
         if (!GenshinGameRoleIdentity.TryCreate(uid, GameServerRegion.Unknown, out _))
-            return new(false, null, "无法可靠识别角色区服；请先在档案与账号页建立账号。");
+            return new(false, null, AppLanguage.Text("The character's server could not be determined. Create an account on the Archives and Accounts page first."));
         if (GameServerRegionResolver.Resolve(uid) is not (GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili))
-            return new(false, null, "当前自动生成抽卡链接仅支持国服角色；国际服请使用手动链接。");
+            return new(false, null, AppLanguage.Text("Automatic gacha URLs are available for mainland China. For other servers, paste a gacha URL."));
         IsolatedCredentialSummary? credential = (await credentials.ListAsync(cancellationToken))
             .FirstOrDefault(item => item.Id == passportAccountId && item.IsUsable &&
                 GachaPassportRoleChoices.Matches(item, uid));
-        if (credential is null) return new(false, null, "登录账号或角色已变化，请重新选择。");
+        if (credential is null) return new(false, null, AppLanguage.Text("The passport or character has changed. Select it again."));
         PreparedGachaRefreshTarget target;
         try
         {
@@ -161,7 +163,7 @@ public sealed class GachaSTokenRefreshCoordinator(
         }
         catch (InvalidOperationException)
         {
-            return new(false, null, "目标档案已变化或同 UID 的账号身份未解析，请在「档案与账号」中核对后重试。");
+            return new(false, null, AppLanguage.Text("The archive changed or an account with the same UID has an unresolved identity. Review the Archives and Accounts page and try again."));
         }
         return new(true, new(passportAccountId, target.Account, mode, credential)
         {
@@ -187,7 +189,7 @@ public sealed class GachaSTokenRefreshCoordinator(
         {
             return new(
                 false,
-                "登录凭据已不存在、已解除绑定或已失效；未开始网络刷新，未写入任何数据。",
+                AppLanguage.Text("The credentials were removed, unlinked, or marked invalid. The refresh did not start."),
                 null);
         }
 
@@ -217,21 +219,21 @@ public sealed class GachaSTokenRefreshCoordinator(
                 credentialStatusSaved = false;
             }
             string message =
-                $"通过登录账号刷新完成：获取 {result.FetchedCount} 条，" +
-                $"新增 {result.InsertedCount} 条，覆盖校正 {result.UpdatedCount} 条，" +
-                $"保留重复 {result.DuplicateCount} 条，永久删除抑制 {result.SuppressedCount} 条，" +
-                $"请求 {result.PageCount} 页。";
+                AppLanguage.Format($"Refresh completed using signed-in credentials. Fetched {result.FetchedCount} records, ") +
+                AppLanguage.Format($"inserted {result.InsertedCount}, updated {result.UpdatedCount}, ") +
+                AppLanguage.Format($"kept {result.DuplicateCount} duplicates, skipped {result.SuppressedCount} permanently deleted records, ") +
+                AppLanguage.Format($"and requested {result.PageCount} pages.");
             if (!credentialStatusSaved)
-                message += " 抽卡记录已保存，但本机凭据状态未更新；请重新载入登录账号页核对。";
+                message += AppLanguage.Text(" Gacha records were saved. Reload the Sign-in page to check the credential status.");
             return new(true, message, result);
         }
         catch (TaskCanceledException)
         {
-            return new(false, "网络请求失败或超时；未写入任何数据，请检查网络后重试。", null);
+            return new(false, AppLanguage.Text("The request failed or timed out. Check your connection and try again."), null);
         }
         catch (OperationCanceledException)
         {
-            return new(false, "刷新已取消；未确认任何记录被修改。", null);
+            return new(false, AppLanguage.Text("Refresh canceled."), null);
         }
         catch (Exception exception)
         {
@@ -267,22 +269,22 @@ public sealed class GachaSTokenRefreshCoordinator(
         return exception switch
         {
             KeyNotFoundException =>
-                "保存的登录凭据已被删除或不存在；未写入任何数据。",
+                AppLanguage.Text("The saved credentials could not be found."),
             InvalidOperationException operation
                 when operation.Message.Contains("genAuthKey", StringComparison.OrdinalIgnoreCase) =>
-                "登录凭据已失效或接口拒绝 genAuthKey；请重新添加凭据。未写入任何数据。",
+                AppLanguage.Text("The credentials expired or the service rejected genAuthKey. Replace the credentials and try again."),
             InvalidOperationException operation
                 when operation.Message.Contains("does not contain SToken", StringComparison.Ordinal) ||
                      operation.Message.Contains("does not contain SToken and mid", StringComparison.Ordinal) =>
-                "登录凭据缺少 SToken/MID；请重新添加。未写入任何数据。",
+                AppLanguage.Text("The credentials are missing an SToken or MID. Add the credentials again."),
             InvalidDataException =>
-                $"抽卡接口返回的 UID 与目标账号 UID {target.Uid} 不一致；未写入任何数据。",
+                AppLanguage.Format($"The gacha service returned a UID that differs from destination UID {target.Uid}."),
             NotSupportedException =>
-                "当前登录凭据仅支持国服官服/B 服原神账号；未写入任何数据。",
+                AppLanguage.Text("These credentials can only refresh mainland China Genshin Impact accounts on the official or Bilibili server."),
             HttpRequestException or TaskCanceledException =>
-                "网络请求失败或超时；未写入任何数据，请检查网络后重试。",
+                AppLanguage.Text("The request failed or timed out. Check your connection and try again."),
             _ =>
-                "通过登录账号刷新未完成；未确认任何记录被修改，请重新载入核对。"
+                AppLanguage.Text("Could not complete the gacha refresh. Reload the page to check the records.")
         };
     }
 }

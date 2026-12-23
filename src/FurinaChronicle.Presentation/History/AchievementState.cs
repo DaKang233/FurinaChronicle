@@ -6,8 +6,10 @@ using System.Text;
 using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.Archives;
+using static FurinaChronicle.Presentation.Localization.AppLanguage;
 
 namespace FurinaChronicle.Presentation.History;
 
@@ -21,9 +23,10 @@ public sealed record AchievementGroup(int? Id, string Name, int Completed, int T
 public sealed record AchievementRow(AchievementDefinition Definition, AchievementRecord? Record)
 {
     public int Id => Definition.Id;
-    public string Name => Definition.Name;
-    public string SeriesName => Definition.SeriesName;
-    public string Description => Definition.Description;
+    public string Name => DisplayName(Definition);
+    public string SeriesName => Definition.Series is { } series
+        ? Localize(series.Name, series.LocalizedNames) : Text("Unknown series");
+    public string Description => Localize(Definition.Description, Definition.LocalizedDescriptions);
     public bool? IsHidden => Definition.IsHidden;
     public bool? IsDailyQuest => Definition.IsDailyQuest;
     public string Version => Definition.Version ?? "";
@@ -41,8 +44,26 @@ public sealed record AchievementRow(AchievementDefinition Definition, Achievemen
         : Record?.Current.ToString(CultureInfo.InvariantCulture) ?? "—";
     public string TimeText => Record?.CompletedAt is { } time
         ? time.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
-        : IsCompleted ? "完成时间未知" : "";
+        : IsCompleted ? Text("Completion time unknown") : "";
     public string SourceText => DataOriginLabels.ForAchievement(Record);
+
+    internal static string DisplayName(AchievementDefinition definition) => definition.IsKnown
+        ? Localize(definition.Name, definition.LocalizedNames)
+        : Format($"Unknown achievement #{definition.Id}");
+
+    private static string Localize(string source, IReadOnlyDictionary<string, string>? translations) =>
+        GameText.ItemName(translations, source, SimplifiedChinese) ?? source;
+
+    internal bool Matches(string query)
+    {
+        bool Contains(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
+        return query.Length == 0 || Id.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.Ordinal) ||
+            Contains(Definition.Name) || Contains(Definition.Description) || Contains(Definition.SeriesName) ||
+            Definition.LocalizedNames?.Values.Any(Contains) == true ||
+            Definition.LocalizedDescriptions?.Values.Any(Contains) == true ||
+            Definition.Series?.LocalizedNames?.Values.Any(Contains) == true ||
+            !Definition.IsKnown && (Contains(Name) || Contains(SeriesName));
+    }
 }
 
 public sealed class AchievementState(
@@ -111,15 +132,14 @@ public sealed class AchievementState(
         foreach (var other in index.Values.OrderBy(r => r.Id)) rows.Add(new(catalog.Resolve(other.Id), other));
         all = rows;
         int completed = rows.Count(row => row.IsCompleted);
-        Groups = [new(null, "全部系列", completed, rows.Count),
+        Groups = [new(null, Text("All series"), completed, rows.Count),
             .. rows.GroupBy(r => r.Definition.SeriesId ?? UnknownGroup)
                 .Select(g => new AchievementGroup(g.Key, g.First().SeriesName, g.Count(r => r.IsCompleted), g.Count())
                     { Icon = g.First().Definition.Series?.Icon })];
-        Summary = $"已完成 {completed:N0} / {rows.Count:N0}   ·   已领取 {rows.Count(r => r.IsRewardTaken):N0}   ·   " +
-            $"未记录 {rows.Count - records.Count:N0}";
-        StatusText = !HasAccount ? "请先在档案中添加原神账号并补全 UID 和服务器。" :
-            !HasRecords ? "尚无成就记录。可导入 UIAF 查看进度。" :
-            $"已记录 {records.Count:N0} 项。未记录不代表未完成。时间按 UTC+8 显示。";
+        Summary = Format($"{completed:N0} / {rows.Count:N0} completed · {rows.Count(r => r.IsRewardTaken):N0} claimed · {rows.Count - records.Count:N0} unrecorded");
+        StatusText = !HasAccount ? Text("Add a Genshin Impact account with a UID and server to this archive.") :
+            !HasRecords ? Text("No achievement records yet. Import a UIAF file to view your progress.") :
+            Format($"{records.Count:N0} recorded. Unrecorded achievements have unknown status. Times are shown in UTC+8.");
         Filter(SelectedGroup, search, filterIndex);
     }
 
@@ -131,11 +151,7 @@ public sealed class AchievementState(
         var matches = AchievementOptions.FilterAt(filter);
         Rows = !HasAccount ? [] : all.Where(r =>
             (SelectedGroup is null || (r.Definition.SeriesId ?? UnknownGroup) == SelectedGroup) &&
-            (search.Length == 0 || r.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                r.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                r.SeriesName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                r.Id.ToString(CultureInfo.InvariantCulture).Contains(search, StringComparison.Ordinal)) &&
-            matches(r)).ToArray();
+            matches(r) && r.Matches(search)).ToArray();
     }
 
     private string TargetLabel => $"{Archives.First(a => a.Id == SelectedArchiveId).Label} · {HistoryLabels.AccountLabel(account!)}";
@@ -148,10 +164,10 @@ public sealed class AchievementState(
     public AchievementPlan PreviewEdit(AchievementRow row, AchievementStatus status, string current, string completedAt)
     {
         if (!HasAccount || !all.Any(item => ReferenceEquals(row, item)))
-            throw new InvalidDataException("成就或目标账号已切换，请重新打开编辑。");
-        if (AchievementOptions.EditIndex(status) < 0) throw new InvalidDataException("请选择完成状态。");
+            throw new InvalidDataException(Text("The achievement or target account changed. Open the editor again."));
+        if (AchievementOptions.EditIndex(status) < 0) throw new InvalidDataException(Text("Select an achievement status."));
         if (!uint.TryParse(current.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out uint value))
-            throw new InvalidDataException("进度应为 0 至 4294967295 之间的整数。");
+            throw new InvalidDataException(Text("Enter a whole number from 0 to 4,294,967,295 for progress."));
         DateTimeOffset? time = null;
         var now = DateTimeOffset.UtcNow;
         if (AchievementRecord.IsCompletedStatus(status) && !string.IsNullOrWhiteSpace(completedAt))
@@ -159,7 +175,7 @@ public sealed class AchievementState(
             if (!DateTimeOffset.TryParseExact(completedAt.Trim() + " +08:00", "yyyy-MM-dd HH:mm:ss zzz",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ||
                 date <= DateTimeOffset.UnixEpoch || date > now)
-                throw new InvalidDataException("请输入有效的完成时间（UTC+8，yyyy-MM-dd HH:mm:ss），不能晚于现在，也可留空。");
+                throw new InvalidDataException(Text("Enter a completion time in UTC+8 (yyyy-MM-dd HH:mm:ss) or leave it blank. Future times are invalid."));
             time = date;
         }
         return AchievementPlan.PrepareEdit(account!, TargetLabel, records,
@@ -174,10 +190,10 @@ public sealed class AchievementState(
 
     private async Task<AchievementPlan> PrepareAsync(byte[] input, AchievementCapture? capture, CancellationToken token)
     {
-        if (!HasAccount) throw new InvalidOperationException("请先选择游戏账号。");
+        if (!HasAccount) throw new InvalidOperationException(Text("Select a game account first."));
         int request = generation;
         var plan = await AchievementPlan.PrepareAsync(store, account!, TargetLabel, input, DateTimeOffset.UtcNow, token, capture);
-        if (request != generation) throw new InvalidOperationException("目标账号已切换，请重新导入。");
+        if (request != generation) throw new InvalidOperationException(Text("The target account changed. Import the file again."));
         return plan;
     }
 
@@ -185,8 +201,8 @@ public sealed class AchievementState(
     {
         if (SelectedArchiveId != plan.ArchiveId || SelectedAccountId != plan.AccountId ||
             account?.RoleIdentity?.NaturalIdentity != plan.Role)
-            throw new InvalidOperationException("预览后的目标已改变，请重新导入。");
-        if (!plan.CanApply) return "没有需要写入的成就记录。";
+            throw new InvalidOperationException(Text("The target changed after the preview. Import the file again."));
+        if (!plan.CanApply) return Text("There are no achievement changes to save.");
         int request = generation;
         // The store rechecks this entire baseline in its transaction. A second read after
         // commit could fail or select a different account. Publish the exact accepted set.
@@ -194,8 +210,8 @@ public sealed class AchievementState(
         foreach (var change in plan.Changes) merged[change.After.Id] = change.After;
         var snapshot = merged.Values.OrderBy(row => row.Id).ToArray();
         await store.ApplyAsync(plan, token);
-        string result = plan.Origin == DataOrigin.UserEntered ? "已保存手动记录。" :
-            $"已新增 {plan.Added} 项，更新 {plan.Updated} 项，保留 {plan.Conflicts.Count} 项冲突。";
+        string result = plan.Origin == DataOrigin.UserEntered ? Text("Manual entry saved.") :
+            Format($"Added {plan.Added}, updated {plan.Updated}, and kept {plan.Conflicts.Count} conflicting records.");
         if (request != generation) return result;
         records = snapshot;
         try { Rebuild(); }
@@ -204,7 +220,7 @@ public sealed class AchievementState(
             records = [];
             all = Rows = [];
             Groups = [];
-            StatusText = "数据已保存，请重新载入页面。";
+            StatusText = Text("Changes saved. Reload the page.");
             return result + " " + StatusText;
         }
         return result;
@@ -215,17 +231,17 @@ public sealed class AchievementState(
 
     public string ExportMarkdown()
     {
-        if (!HasAccount) throw new InvalidOperationException("请先选择游戏账号。");
-        var output = new StringBuilder("# 原神成就记录\n\n")
+        if (!HasAccount) throw new InvalidOperationException(Text("Select a game account first."));
+        var output = new StringBuilder(Text("# Genshin Impact Achievements\n\n"))
             .AppendLine(Cell(TargetLabel)).AppendLine().AppendLine(Summary).AppendLine()
-            .AppendLine("仅列出已记录的成就，时间按 UTC+8 显示。原石为目录奖励值。");
-        foreach (var group in all.Where(row => row.IsRecorded).GroupBy(row => row.SeriesName))
+            .AppendLine(Text("Only recorded achievements are listed. Times are shown in UTC+8. Primogem rewards come from the catalog."));
+        foreach (var group in all.Where(row => row.IsRecorded).GroupBy(row => row.Definition.SeriesId))
         {
-            output.AppendLine().Append("## ").AppendLine(Cell(group.Key)).AppendLine()
-                .AppendLine("| ID | 成就 | 描述 | 状态 | 进度 | 原石 | 完成时间 | 来源 |")
+            output.AppendLine().Append("## ").AppendLine(Cell(group.First().Definition.SeriesName)).AppendLine()
+                .AppendLine(Text("| ID | Achievement | Description | Status | Progress | Primogems | Completion time | Source |"))
                 .AppendLine("|---:|---|---|---|---:|---:|---|---|");
             foreach (var row in group)
-                output.AppendLine($"| {row.Id} | {Cell(row.Name)} | {Cell(row.Description)} | {row.StatusText} | {row.ProgressText} | {row.RewardText} | {row.TimeText} | {Cell(row.SourceText)} |");
+                output.AppendLine($"| {row.Id} | {Cell(row.Definition.Name)} | {Cell(row.Definition.Description)} | {row.StatusText} | {row.ProgressText} | {row.RewardText} | {row.TimeText} | {Cell(row.SourceText)} |");
         }
         return output.ToString();
     }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Core.Archives;
@@ -21,7 +22,7 @@ public sealed record OverviewArchiveCard(
     int RecordCount,
     string LastActivity)
 {
-    public string Summary => $"账号 {AccountCount} · 抽卡记录 {RecordCount} 条";
+    public string Summary => AppLanguage.Format($"Accounts {AccountCount} · Gacha records {RecordCount}");
 }
 
 public sealed record OverviewActivityCard(
@@ -59,7 +60,7 @@ public partial class OverviewPageViewModel(
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "尚未载入本地档案。";
+    public partial string StatusMessage { get; set; } = AppLanguage.Text("Local archives have not been loaded yet.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -85,7 +86,7 @@ public partial class OverviewPageViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecentActivities))]
     public partial string RecentActivityEmptyText { get; set; } =
-        "尚未载入最近活动。";
+        AppLanguage.Text("Recent activity has not been loaded yet.");
 
     public bool HasRecentActivities => RecentActivities.Count > 0;
 
@@ -104,7 +105,7 @@ public partial class OverviewPageViewModel(
 
         IsBusy = true;
         ErrorMessage = null;
-        StatusMessage = "正在汇总本地档案与记录…";
+        StatusMessage = AppLanguage.Text("Loading local archives and records…");
         try
         {
             Archives.Clear();
@@ -126,8 +127,8 @@ public partial class OverviewPageViewModel(
                 accountCount += accounts.Count;
                 int recordCount = 0;
                 string lastActivity = accounts.Count == 0
-                    ? "暂无游戏账号"
-                    : "暂无本地抽卡记录";
+                    ? AppLanguage.Text("No game accounts yet")
+                    : AppLanguage.Text("No local gacha records yet");
                 if (accounts.Count > 0)
                 {
                     Dictionary<Guid, string> labels = accounts.ToDictionary(
@@ -146,20 +147,20 @@ public partial class OverviewPageViewModel(
                     {
                         GachaRecord latest = page.Records[0];
                         lastActivity =
-                            $"{latest.ItemName ?? "物品未知"} · " +
+                            $"{latest.ItemName ?? AppLanguage.Text("Unknown item")} · " +
                             $"{latest.Time:yyyy-MM-dd HH:mm}";
                         activities.AddRange(page.Records.Select(
                             record => (
                                 new OverviewActivityCard(
-                                    record.ItemName ?? "物品未知",
+                                    record.ItemName ?? AppLanguage.Text("Unknown item"),
                                     $"{archive.Name} · " +
                                         labels.GetValueOrDefault(
                                             record.GameAccountId,
-                                            "游戏账号") +
+                                            AppLanguage.Text("Game account")) +
                                         " · " +
                                         (record.RankType is int rank
-                                            ? $"{rank} 星"
-                                            : "星级未知"),
+                                            ? AppLanguage.Format($"{rank} stars")
+                                            : AppLanguage.Text("Unknown rarity")),
                                     record.Time.ToString("yyyy-MM-dd HH:mm")),
                                 record.Time)));
                     }
@@ -187,23 +188,23 @@ public partial class OverviewPageViewModel(
             TotalGachaRecords = totalRecords;
             IdentityPendingNote = unresolved.Count == 0
                 ? null
-                : $"身份待确认账号：{unresolved.Count} 个；请前往“档案”页处理。";
+                : AppLanguage.Format($"{unresolved.Count} accounts need identity review. Open Archives to review them.");
             RecentActivityEmptyText = archives.Count == 0
-                ? "本地还没有档案；创建或导入档案后这里会显示最近活动。"
-                : "已载入档案，但没有可显示的本地抽卡记录。";
+                ? AppLanguage.Text("Create or import an archive to see recent activity.")
+                : AppLanguage.Text("The archives contain no gacha records to show.");
 
             CoverageNotes.Add(
-                $"抽卡记录：{totalRecords} 条（来自本地档案，不重建 Chronicle 投影）");
+                AppLanguage.Format($"Local gacha records {totalRecords}"));
             CoverageNotes.Add(
-                $"档案与账号：{archives.Count} 个档案 / {accountCount} 个账号副本");
+                AppLanguage.Format($"Archives {archives.Count} · Account copies {accountCount}"));
             CoverageNotes.Add(
-                "游戏历程：从底部“游戏历程”进入，按时间回顾领域事件。");
+                AppLanguage.Text("Open Chronicle to review events in order."));
             CoverageNotes.Add(
-                "从底部“数据”查看角色与武器、周期挑战和旅行者札记。");
+                AppLanguage.Text("Open Data for characters, weapons, challenges, and Traveler’s Diary."));
 
             StatusMessage = archives.Count == 0
-                ? "本地尚未创建档案；请前往“档案”页创建或导入。"
-                : "已载入本地聚合；本页只读，不修改任何业务数据。";
+                ? AppLanguage.Text("Open Archives to create or import an archive.")
+                : AppLanguage.Text("Local overview loaded.");
         }
         catch (OperationCanceledException)
         {
@@ -212,7 +213,7 @@ public partial class OverviewPageViewModel(
         catch (Exception exception)
         {
             ErrorMessage = ManagementTexts.DescribeOperationFailure(exception);
-            StatusMessage = "概览读取失败；本地数据未被修改。";
+            StatusMessage = AppLanguage.Text("Could not load the overview.");
         }
         finally
         {

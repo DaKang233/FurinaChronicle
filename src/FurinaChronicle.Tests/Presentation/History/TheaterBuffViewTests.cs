@@ -23,13 +23,13 @@ public sealed class TheaterBuffViewTests
             "https://untrusted.invalid/card.png?credential=fixture", StringComparison.Ordinal);
         var observation = TheaterBuffFixture.Observation(Guid.NewGuid(), (await TheaterBuffFixture.ReadAsync(response)).Snapshot!);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
-        var stage = Assert.Single(view.DetailSections, section => section.Title == "第 10 幕");
+        var stage = Assert.Single(view.DetailSections, section => section.Title == "Act 10");
         Assert.Equal(3, stage.Buffs.Count);
-        Assert.Equal("同名合成卡牌 · 已强化", stage.Buffs[0].Title);
-        Assert.Equal("同名合成卡牌 · 未强化", stage.Buffs[1].Title);
+        Assert.Equal("同名合成卡牌 · Enhanced", stage.Buffs[0].Title);
+        Assert.Equal("同名合成卡牌 · Unenhanced", stage.Buffs[1].Title);
         Assert.Equal("合成辉彩祝福 · Lv.3", stage.Buffs[2].Title);
-        Assert.Contains("选择卡牌", stage.Buffs[0].Detail);
-        Assert.Contains("辉彩祝福", stage.Buffs[2].Detail);
+        Assert.Contains("Choice card", stage.Buffs[0].Detail);
+        Assert.Contains("Splendorous Blessing", stage.Buffs[2].Detail);
         Assert.True(stage.Buffs[2].IsSplendour);
         Assert.False(stage.Buffs[0].IsSplendour);
         Assert.Equal(3, stage.Buffs[2].Level);
@@ -38,7 +38,7 @@ public sealed class TheaterBuffViewTests
         Assert.Equal(untrusted, stage.Buffs[0].Artwork.Icon is null);
         Assert.NotNull(stage.Buffs[1].Artwork.Icon);
         Assert.False(stage.Buffs[0].Artwork.IsCharacter);
-        Assert.Contains("祝福总览：合成祝福总览", stage.Lines);
+        Assert.Contains("Blessings: 合成祝福总览", stage.Lines);
         Assert.DoesNotContain(stage.Lines, line => line.StartsWith("同名合成卡牌", StringComparison.Ordinal));
     }
 
@@ -61,7 +61,7 @@ public sealed class TheaterBuffViewTests
             DataCompleteness.Partial, [],
             RecordProvenance.Unknown, [stage]);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
-        Assert.Contains("祝福总览：只提供总览", Assert.Single(view.DetailSections).Lines);
+        Assert.Contains("Blessings: 只提供总览", Assert.Single(view.DetailSections).Lines);
         Assert.Contains("只提供总览", view.Detail);
         Assert.Equal(summary, Assert.Single(view.DetailSections).BlessingText);
         Assert.Equal(ChallengeSectionKind.TheaterRound, Assert.Single(view.DetailSections).Kind);

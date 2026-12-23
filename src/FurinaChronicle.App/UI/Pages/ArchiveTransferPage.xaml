@@ -7,10 +7,11 @@
     x:Class="FurinaChronicle.App.UI.Pages.ArchiveTransferPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:ArchiveTransferPageViewModel"
-    Title="备份与恢复">
+    Title="{lang:Translate English='Backup and restore'}">
 
     <Shell.TitleView>
         <controls:PassportAvatarButton
@@ -21,11 +22,11 @@
         <VerticalStackLayout Padding="16" Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <VerticalStackLayout Spacing="2">
-                    <Label FontAttributes="Bold" FontSize="24" Text="备份与恢复" />
+                    <Label FontAttributes="Bold" FontSize="24" Text="{lang:Translate English='Backup and restore'}" />
                     <Label
                         FontSize="12"
                         Opacity="0.72"
-                        Text="完整逻辑 Archive 用于跨端迁移；所有恢复都先预览，再进入单一原子提交。" />
+                        Text="{lang:Translate English='Use a full archive to move data between devices. Review the preview before applying the restore as one transaction.'}" />
                 </VerticalStackLayout>
                 <ActivityIndicator
                     Grid.Column="1"
@@ -35,29 +36,29 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="格式说明" />
-                    <Label Text="完整逻辑 Archive（.fca）：可重新导入；保留当前事实、来源、历史观察、已保留修订、空档案/账号和声明的设置。" />
-                    <Label Text=".fca 1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。" />
-                    <Label Text="分类 Portable：只覆盖所选领域；当前属于 internal / unpublished，可重新导入。" />
-                    <Label Text="UIGF 4.2：抽卡社区标准；只表达标准及其兼容扩展允许的数据。" />
-                    <Label Text="Markdown：供人阅读和归档，不能重新导入，也不替代逻辑 Archive。" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='File formats'}" />
+                    <Label Text="{lang:Translate English='A full archive (.fca) can be imported again. It includes records, sources, observations, retained revisions, empty archives and accounts, and supported settings.'}" />
+                    <Label Text="{lang:Translate English='Version 1.2 backups include all achievement records, saved Traveler’s Diary summaries, and income entries. Restoring an older backup preserves achievements and diary entries outside its scope.'}" />
+                    <Label Text="{lang:Translate English='Portable exports can be imported again and include the selected category. The format is unpublished.'}" />
+                    <Label Text="{lang:Translate English='UIGF 4.2 is a community format for gacha records. It contains the fields defined by the format and compatible extensions.'}" />
+                    <Label Text="{lang:Translate English='Markdown is a readable report and cannot be imported as a backup.'}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="1. 导出" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='1. Export'}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Label
                             VerticalOptions="Center"
-                            Text="导出全部档案（关闭后只导出所选档案）" />
+                            Text="{lang:Translate English='Export all archives. Turn off to export only the selected archive.'}" />
                         <Switch
                             Grid.Column="1"
                             IsEnabled="{Binding IsNotBusy}"
                             IsToggled="{Binding ExportAllArchives, Mode=TwoWay}" />
                     </Grid>
                     <Picker
-                        Title="选择档案"
+                        Title="{lang:Translate English='Select an archive'}"
                         IsEnabled="{Binding IsNotBusy}"
                         ItemsSource="{Binding Archives}"
                         ItemDisplayBinding="{Binding Name}"
@@ -65,12 +66,12 @@
                     <Button
                         Clicked="OnExportArchiveClicked"
                         IsEnabled="{Binding IsNotBusy}"
-                        Text="导出完整逻辑 Archive" />
+                        Text="{lang:Translate English='Export full archive'}" />
 
                     <BoxView HeightRequest="1" Opacity="0.2" />
-                    <Label FontAttributes="Bold" Text="分类出口" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Export by category'}" />
                     <Picker
-                        Title="选择分类数据集"
+                        Title="{lang:Translate English='Select a category'}"
                         IsEnabled="{Binding IsNotBusy}"
                         ItemsSource="{Binding DatasetOptions}"
                         ItemDisplayBinding="{Binding DisplayName}"
@@ -82,23 +83,23 @@
                             <Button
                                 Clicked="OnExportDomainPortableClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="导出分类 Portable" />
+                                Text="{lang:Translate English='Export Portable category'}" />
                             <Button
                                 Clicked="OnExportDomainMarkdownClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="导出分类 Markdown" />
+                                Text="{lang:Translate English='Export category as Markdown'}" />
                             <Button
                                 Clicked="OnExportGachaSummaryClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="抽卡 Markdown 摘要" />
+                                Text="{lang:Translate English='Gacha Markdown summary'}" />
                             <Button
                                 Clicked="OnExportGachaDetailsClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="抽卡 Markdown 明细" />
+                                Text="{lang:Translate English='Gacha Markdown details'}" />
                             <Button
                                 Clicked="OnOpenGachaExportsClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="前往 UIGF / 抽卡 Portable" />
+                                Text="{lang:Translate English='Open UIGF and Gacha Portable'}" />
                         </HorizontalStackLayout>
                     </ScrollView>
                 </VerticalStackLayout>
@@ -106,7 +107,7 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="2. 打开并预览 Archive" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='2. Open and preview an archive'}" />
                     <ScrollView
                         HorizontalScrollBarVisibility="Default"
                         Orientation="Horizontal">
@@ -114,27 +115,27 @@
                             <Button
                                 Clicked="OnOpenArchiveClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="选择 .fca 文件" />
+                                Text="{lang:Translate English='Select an .fca file'}" />
                             <Button
                                 Clicked="OnRetryPreviewClicked"
                                 IsEnabled="{Binding CanInteractWithPlan}"
-                                Text="重新生成预览" />
+                                Text="{lang:Translate English='Regenerate preview'}" />
                             <Button
                                 Clicked="OnCancelRestoreClicked"
                                 IsEnabled="{Binding IsNotBusy}"
-                                Text="取消当前会话" />
+                                Text="{lang:Translate English='Cancel current session'}" />
                         </HorizontalStackLayout>
                     </ScrollView>
-                    <Label FontAttributes="Bold" Text="文件" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='File'}" />
                     <Label Text="{Binding PackageSummary}" />
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout>
-                            <Label FontAttributes="Bold" Text="应用来源可移植设置" />
+                            <Label FontAttributes="Bold" Text="{lang:Translate English='Apply settings from the backup'}" />
                             <Label
                                 FontSize="12"
                                 Opacity="0.7"
-                                Text="默认保留目标设置；开启后仍会在 Preview 中逐项列出差异。" />
+                                Text="{lang:Translate English='Keep local settings by default. When enabled, the preview lists each settings change.'}" />
                         </VerticalStackLayout>
                         <Switch
                             Grid.Column="1"
@@ -149,28 +150,28 @@
                 IsVisible="{Binding HasPlan}"
                 Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="3. 完整预览与确认" />
-                    <Label FontAttributes="Bold" Text="数据变化" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='3. Review and confirm'}" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Data changes'}" />
                     <Label Text="{Binding PlanSummary}" />
-                    <Label FontAttributes="Bold" Text="档案／账号映射" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Archive and account mapping'}" />
                     <Label Text="{Binding MappingSummary}" />
-                    <Label FontAttributes="Bold" Text="冲突、确认与撤销边界" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Conflicts, confirmations, and undo limits'}" />
                     <Label Text="{Binding DiagnosticSummary}" />
                     <Button
                         Clicked="OnApplyRestoreClicked"
                         IsEnabled="{Binding CanConfirm}"
-                        Text="确认并执行原子恢复" />
+                        Text="{lang:Translate English='Confirm and restore'}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="6">
-                    <Label FontAttributes="Bold" FontSize="18" Text="设备本地 Replace 恢复点" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Local replacement restore points'}" />
                     <Label Text="{Binding RecoveryPointSummary}" />
                     <Label
                         FontSize="12"
                         Opacity="0.7"
-                        Text="恢复点不是公开 Archive，不会跨端。当前版本尚未开放主库回切。" />
+                        Text="{lang:Translate English='Restore points are stored on this device. Switching the active database back to a restore point is not available in this version.'}" />
                 </VerticalStackLayout>
             </Border>
 

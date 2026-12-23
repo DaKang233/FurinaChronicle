@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
@@ -13,11 +14,11 @@ namespace FurinaChronicle.Presentation.Chronicle;
 /// </summary>
 public static class ChronicleMarkdownReport
 {
-    public const string NotImportableNotice =
-        "按当前筛选条件生成的可读报告，不能重新导入；导出不改变任何领域事实。";
+    public static string NotImportableNotice =>
+        AppLanguage.Text("This read-only report uses the current filters. Use a portable dataset or backup for import.");
 
-    public const string TimeSemanticsNotice =
-        "时间语义按条目分别标注：发生于、观察于、采集于与未注明时间互不替代。";
+    public static string TimeSemanticsNotice =>
+        AppLanguage.Text("Entries distinguish event, observation, collection and unavailable times.");
 
     public static string Write(
         IEnumerable<ChronicleEntryDisplay> entries,
@@ -26,16 +27,16 @@ public static class ChronicleMarkdownReport
     {
         ArgumentNullException.ThrowIfNull(entries);
         var builder = new StringBuilder();
-        builder.AppendLine("# 游戏历程");
+        builder.AppendLine($"# {AppLanguage.Text("Chronicle")}");
         builder.AppendLine();
-        builder.AppendLine($"- 数据范围：{dataScope ?? "当前页面选择"}");
+        builder.AppendLine("- " + AppLanguage.Format($"Scope: {dataScope ?? AppLanguage.Text("Current selection")}"));
         if (generatedAt is { } generated)
         {
-            builder.AppendLine(
-                $"- 生成时间：{generated.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)}");
+            string timestamp = generated.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+            builder.AppendLine("- " + AppLanguage.Format($"Generated: {timestamp}"));
         }
-        builder.AppendLine($"- 说明：{NotImportableNotice}");
-        builder.AppendLine($"- 时间：{TimeSemanticsNotice}");
+        builder.AppendLine("- " + AppLanguage.Format($"Note: {NotImportableNotice}"));
+        builder.AppendLine("- " + AppLanguage.Format($"Time: {TimeSemanticsNotice}"));
         builder.AppendLine();
 
         string? currentMonth = null;

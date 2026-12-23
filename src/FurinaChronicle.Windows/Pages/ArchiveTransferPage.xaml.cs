@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Presentation.Management;
@@ -30,9 +31,9 @@ public sealed partial class ArchiveTransferPage : UserControl
     private bool rendering;
     internal bool IsBusy => portableBusy || state.Snapshot.IsBusy;
     private static readonly string[] ModeLabels =
-        ["Merge（补充/合并）", "Scoped Replace（明确范围替换）"];
+        [AppLanguage.Text("Merge (add or merge records)"), AppLanguage.Text("Scoped Replace (replace selected data)")];
     private static readonly string[] KindLabels =
-        ["整个档案", "单个账号", "单一领域"];
+        [AppLanguage.Text("Entire archive"), AppLanguage.Text("Single account"), AppLanguage.Text("Single domain")];
     private static readonly DomainOption[] Domains = Enum.GetValues<ArchiveReplaceDomain>()
         .Select(domain => new DomainOption(domain)).ToArray();
     private static readonly DomainOption[] Version11Domains = Domains
@@ -85,7 +86,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 "archive.page",
                 "archive-page-enter",
-                "读取备份与恢复信息失败",
+                AppLanguage.Text("Could not load backup and restore information"),
                 state.Snapshot.Error);
         }
     }
@@ -103,10 +104,10 @@ public sealed partial class ArchiveTransferPage : UserControl
                 archive => archive.Id == snapshot.SelectedArchiveId);
             ExportArchivePicker.IsEnabled = !snapshot.ExportAllArchives && !snapshot.IsBusy;
             ExportScopeText.Text = snapshot.ExportAllArchives
-                ? "范围：全部档案"
+                ? AppLanguage.Text("Scope: All archives")
                 : snapshot.SelectedArchive is null
-                    ? "范围：请选择档案"
-                    : $"范围：档案“{snapshot.SelectedArchive.Name}”";
+                    ? AppLanguage.Text("Scope: Select an archive")
+                    : AppLanguage.Format($"Scope: Archive “{snapshot.SelectedArchive.Name}”");
             Guid? portableArchive = (PortableArchivePicker.SelectedItem as PlayerArchive)?.Id;
             PortableArchivePicker.ItemsSource = snapshot.Archives;
             PortableArchivePicker.SelectedItem = snapshot.Archives.FirstOrDefault(a => a.Id == portableArchive)
@@ -145,7 +146,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReplanButton.IsEnabled = snapshot.HasPackage && !snapshot.IsBusy;
             ResolveMappingsButton.IsEnabled = snapshot.HasPlan && !snapshot.IsBusy &&
                 HasUnresolvedMappings(snapshot.Plan);
-            ApplyButton.Content = snapshot.IsReplaceMode ? "应用 Scoped Replace" : "应用合并";
+            ApplyButton.Content = snapshot.IsReplaceMode ? AppLanguage.Text("Apply Scoped Replace") : AppLanguage.Text("Apply merge");
             ApplyButton.IsEnabled = !snapshot.IsBusy && snapshot.Plan is { } plan &&
                 !HasBlockingPlanIssues(plan);
             CancelSessionButton.IsEnabled = snapshot.HasPackage && !snapshot.IsBusy;
@@ -229,7 +230,7 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 NotificationTaskKeys.ArchivePlan,
-                "模式未切换",
+                AppLanguage.Text("Restore mode was not changed"),
                 result.Message);
         }
     }
@@ -240,8 +241,8 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 NotificationTaskKeys.ArchiveReplaceScope,
-                "未选择档案",
-                "请先选择来源档案。");
+                AppLanguage.Text("No archive selected"),
+                AppLanguage.Text("Select a source archive first."));
             return;
         }
 
@@ -263,8 +264,8 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 NotificationTaskKeys.ArchiveReplaceScope,
-                "未选择账号",
-                "账号/领域范围必须选择来源账号。");
+                AppLanguage.Text("No account selected"),
+                AppLanguage.Text("Select a source account for an account or domain scope."));
             return;
         }
 
@@ -279,7 +280,7 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 NotificationTaskKeys.ArchiveReplaceScope,
-                "Replace 范围未加入",
+                AppLanguage.Text("Replace scope was not added"),
                 result.Message);
         }
     }
@@ -340,21 +341,21 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             destination = await filePicker.PickSaveFileAsync(
                 $"FurinaChronicle_Archive_{DateTime.Now:yyyyMMdd_HHmmss}",
-                "Furina Archive（档案备份）",
+                AppLanguage.Text("Furina Archive (archive backup)"),
                 ".fca");
         }
         catch (Exception)
         {
             ReportFailure(NotificationTaskKeys.ArchiveExportFca, "archive.export.picker",
-                "无法选择保存位置", "请检查目录权限并重试。");
+                AppLanguage.Text("Could not select a save location"), AppLanguage.Text("Check folder permissions and try again."));
             return;
         }
         if (destination is null) return;
 
         PublishProgress(
             NotificationTaskKeys.ArchiveExportFca,
-            "导出档案备份",
-            "正在生成并校验 .fca 文件…");
+            AppLanguage.Text("Export archive backup"),
+            AppLanguage.Text("Creating and validating the .fca file…"));
         var generator = new ArchiveGeneratorInfo(
             "FurinaChronicle",
             version.Version,
@@ -370,7 +371,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchiveExportFca,
                 "archive.export.fca",
-                "导出档案备份失败",
+                AppLanguage.Text("Could not export archive backup"),
                 result.Message);
             return;
         }
@@ -378,10 +379,10 @@ public sealed partial class ArchiveTransferPage : UserControl
         Action? openFolder = CreateOpenFolderAction(destination.Path);
         PublishSuccess(
             NotificationTaskKeys.ArchiveExportFca,
-            "档案备份已导出",
-            $"已保存到 {DescribeSavedLocation(destination.Path, destination.Name)}。" +
+            AppLanguage.Text("Archive backup exported"),
+            AppLanguage.Format($"Saved to {DescribeSavedLocation(destination.Path, destination.Name)}.") +
             Environment.NewLine + result.Message,
-            openFolder is null ? null : "打开文件夹",
+            openFolder is null ? null : AppLanguage.Text("Open folder"),
             openFolder);
     }
 
@@ -410,14 +411,14 @@ public sealed partial class ArchiveTransferPage : UserControl
         catch (Exception)
         {
             ReportFailure(NotificationTaskKeys.ArchiveOpenPackage, "archive.open.picker",
-                "无法选择备份", "请检查文件是否仍可读取，然后重试。");
+                AppLanguage.Text("Could not select a backup"), AppLanguage.Text("Check that the file can still be read, then try again."));
             return;
         }
         if (file is null) return;
         PublishProgress(
             NotificationTaskKeys.ArchiveOpenPackage,
-            "打开档案备份",
-            "正在读取并校验 .fca 包…");
+            AppLanguage.Text("Open archive backup"),
+            AppLanguage.Text("Reading and validating the .fca package…"));
         ArchiveTransferActionResult result = await state.OpenPackageAsync(file.Path);
         Render();
         if (!result.Succeeded)
@@ -425,17 +426,17 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchiveOpenPackage,
                 "archive.open.fca",
-                "无法打开 .fca",
+                AppLanguage.Text("Could not open the .fca backup"),
                 result.Message);
             return;
         }
 
         string mappingHint = HasUnresolvedMappings(state.Snapshot.Plan)
-            ? Environment.NewLine + "预览包含需要手动选择的映射，请使用“解析映射”。"
+            ? Environment.NewLine + AppLanguage.Text("Some mappings require a manual choice. Select Resolve mappings.")
             : string.Empty;
         PublishSuccess(
             NotificationTaskKeys.ArchiveOpenPackage,
-            "档案备份已打开",
+            AppLanguage.Text("Archive backup opened"),
             state.Snapshot.PackageSummary + mappingHint);
     }
 
@@ -443,8 +444,8 @@ public sealed partial class ArchiveTransferPage : UserControl
     {
         PublishProgress(
             NotificationTaskKeys.ArchivePlan,
-            "生成恢复预览",
-            "正在根据当前映射与范围生成预览…");
+            AppLanguage.Text("Create restore preview"),
+            AppLanguage.Text("Building a preview with the current mappings and scope…"));
         ArchiveTransferActionResult result = await state.PlanAsync();
         Render();
         if (!result.Succeeded)
@@ -452,14 +453,14 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchivePlan,
                 "archive.plan",
-                "恢复预览未生成",
+                AppLanguage.Text("Could not create the restore preview"),
                 result.Message);
             return;
         }
 
         PublishSuccess(
             NotificationTaskKeys.ArchivePlan,
-            "恢复预览已生成",
+            AppLanguage.Text("Restore preview created"),
             state.Snapshot.PlanSummary);
     }
 
@@ -470,16 +471,16 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             PublishWarning(
                 NotificationTaskKeys.ArchivePlan,
-                "没有可查看的预览",
-                "请先打开备份并生成恢复预览。");
+                AppLanguage.Text("No preview available"),
+                AppLanguage.Text("Open a backup and create a restore preview first."));
             return;
         }
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "恢复预览与影响",
-            CloseButtonText = "关闭",
+            Title = AppLanguage.Text("Restore preview and impact"),
+            CloseButtonText = AppLanguage.Text("Close"),
             Content = new ScrollViewer
             {
                 MaxHeight = 520,
@@ -517,8 +518,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             {
                 ReportWarning(
                     NotificationTaskKeys.ArchivePlan,
-                    "没有预览",
-                    "请先生成恢复预览。");
+                    AppLanguage.Text("No preview"),
+                    AppLanguage.Text("Create a restore preview first."));
                 return;
             }
 
@@ -526,8 +527,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             {
                 ReportWarning(
                     NotificationTaskKeys.ArchivePlan,
-                    "仍有阻塞项",
-                    "预览仍有映射、冲突或待确认项；请打开“查看预览与冲突”处理，数据库未改变。");
+                    AppLanguage.Text("Some items still need attention"),
+                    AppLanguage.Text("Review mappings, conflicts and confirmations in Review preview and conflicts. The database is unchanged."));
             }
         }
         catch (Exception exception)
@@ -535,7 +536,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchivePlan,
                 "archive.plan",
-                "映射失败",
+                AppLanguage.Text("Mapping failed"),
                 ManagementTexts.DescribeOperationFailure(exception));
         }
     }
@@ -550,28 +551,28 @@ public sealed partial class ArchiveTransferPage : UserControl
 
             var choices = mapping.Candidates
                 .Select(candidate => new MappingChoice(
-                    $"{(candidate.IsExactMatch ? "同名" : "相似")}：{candidate.Name} " +
+                    AppLanguage.Format($"{AppLanguage.Text(candidate.IsExactMatch ? "Exact name" : "Similar name")}: {candidate.Name} ") +
                     $"({candidate.ArchiveId.ToString("N")[..8]})",
                     candidate.ArchiveId))
-                .Append(new MappingChoice("创建新的目标档案（自动唯一名，可在下方指定名称）", null))
+                .Append(new MappingChoice(AppLanguage.Text("Create a target archive (unique name assigned unless specified below)"), null))
                 .ToArray();
             var picker = new ComboBox
             {
                 ItemsSource = choices.Select(item => item.Label).ToArray(),
                 SelectedIndex = 0,
-                Header = "映射到"
+                Header = AppLanguage.Text("Map to")
             };
             var nameBox = new TextBox
             {
-                Header = "新建档案名称（可选；留空使用自动唯一名）",
+                Header = AppLanguage.Text("New archive name (optional)"),
                 MaxLength = 50
             };
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = $"档案映射：{mapping.SourceName}",
-                PrimaryButtonText = "应用映射",
-                CloseButtonText = "取消",
+                Title = AppLanguage.Format($"Archive mapping: {mapping.SourceName}"),
+                PrimaryButtonText = AppLanguage.Text("Apply mapping"),
+                CloseButtonText = AppLanguage.Text("Cancel"),
                 DefaultButton = ContentDialogButton.Primary,
                 Content = new StackPanel
                 {
@@ -580,8 +581,8 @@ public sealed partial class ArchiveTransferPage : UserControl
                     {
                         new TextBlock
                         {
-                            Text = "来源档案与目标档案同名/相似时需要明确选择；" +
-                                "选择“创建新的目标档案”不会覆盖现有档案。",
+                            Text = AppLanguage.Text("Choose a target when the source and target names match or are similar. ") +
+                                AppLanguage.Text("Creating a new target preserves existing archives."),
                             TextWrapping = TextWrapping.Wrap
                         },
                         picker,
@@ -608,7 +609,7 @@ public sealed partial class ArchiveTransferPage : UserControl
                 ReportFailure(
                     NotificationTaskKeys.ArchivePlan,
                     "archive.plan",
-                    "映射未应用",
+                    AppLanguage.Text("Mapping was not applied"),
                     result.Message);
                 return false;
             }
@@ -628,8 +629,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             {
                 ReportWarning(
                     NotificationTaskKeys.ArchivePlan,
-                    "账号映射未完成",
-                    "请先解析目标档案映射。");
+                    AppLanguage.Text("Account mapping is incomplete"),
+                    AppLanguage.Text("Resolve the target archive mapping first."));
                 return false;
             }
 
@@ -647,20 +648,20 @@ public sealed partial class ArchiveTransferPage : UserControl
                         $"{label} ({account.Id.ToString("N")[..8]})",
                         account.Id);
                 })
-                .Append(new MappingChoice("创建新的 Unresolved 账号副本", null))
+                .Append(new MappingChoice(AppLanguage.Text("Create an unresolved account copy"), null))
                 .ToArray();
             var picker = new ComboBox
             {
                 ItemsSource = choices.Select(item => item.Label).ToArray(),
                 SelectedIndex = 0,
-                Header = "映射到"
+                Header = AppLanguage.Text("Map to")
             };
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "Unresolved 账号映射",
-                PrimaryButtonText = "应用账号映射",
-                CloseButtonText = "取消",
+                Title = AppLanguage.Text("Unresolved account mapping"),
+                PrimaryButtonText = AppLanguage.Text("Apply account mapping"),
+                CloseButtonText = AppLanguage.Text("Cancel"),
                 DefaultButton = ContentDialogButton.Primary,
                 Content = new StackPanel
                 {
@@ -669,8 +670,8 @@ public sealed partial class ArchiveTransferPage : UserControl
                     {
                         new TextBlock
                         {
-                            Text = "来源账号身份尚未解析，必须明确映射到现有 Unresolved 副本或创建新副本；" +
-                                "不会自动合并已解析身份。",
+                            Text = AppLanguage.Text("The source account identity is unresolved. Select an existing unresolved copy or create a new copy. ") +
+                                AppLanguage.Text("Resolved identities are excluded from automatic merging."),
                             TextWrapping = TextWrapping.Wrap
                         },
                         picker
@@ -690,7 +691,7 @@ public sealed partial class ArchiveTransferPage : UserControl
                 ReportFailure(
                     NotificationTaskKeys.ArchivePlan,
                     "archive.plan",
-                    "账号映射未应用",
+                    AppLanguage.Text("Account mapping was not applied"),
                     result.Message);
                 return false;
             }
@@ -706,8 +707,8 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 NotificationTaskKeys.ArchiveApply,
-                "无法提交恢复",
-                "预览仍存在未解决的映射、冲突或确认项；数据库未改变。");
+                AppLanguage.Text("Could not commit restoration"),
+                AppLanguage.Text("Resolve the remaining mappings, conflicts and confirmations in the preview. The database is unchanged."));
             return;
         }
 
@@ -722,14 +723,14 @@ public sealed partial class ArchiveTransferPage : UserControl
             var confirm = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "确认恢复前置项",
-                PrimaryButtonText = "接受并继续",
-                CloseButtonText = "取消",
+                Title = AppLanguage.Text("Confirm restore requirements"),
+                PrimaryButtonText = AppLanguage.Text("Accept and continue"),
+                CloseButtonText = AppLanguage.Text("Cancel"),
                 DefaultButton = ContentDialogButton.Close,
                 Content = new TextBlock
                 {
                     Text = warnings + Environment.NewLine +
-                        "确认只适用于当前预览与当前 marker/version；目标变化后必须重新预览。",
+                        AppLanguage.Text("Confirmation applies to this preview and target version. If the target changes, create a new preview."),
                     TextWrapping = TextWrapping.Wrap
                 }
             };
@@ -741,8 +742,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             {
                 ReportWarning(
                     NotificationTaskKeys.ArchiveApply,
-                    "仍需处理",
-                    "预览仍有阻塞项；请打开“查看预览与冲突”处理后再提交，数据库未改变。");
+                    AppLanguage.Text("Action required"),
+                    AppLanguage.Text("Resolve outstanding issues in Review preview and conflicts before committing. The database is unchanged."));
                 return;
             }
 
@@ -753,12 +754,12 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             XamlRoot = XamlRoot,
             Title = plan.Mode == ArchiveRestoreMode.Replace
-                ? "确认破坏性 Scoped Replace"
-                : "确认提交 Merge",
+                ? AppLanguage.Text("Confirm replacement of the selected data")
+                : AppLanguage.Text("Confirm merge"),
             PrimaryButtonText = plan.Mode == ArchiveRestoreMode.Replace
-                ? "提交 Replace"
-                : "提交 Merge",
-            CloseButtonText = "取消",
+                ? AppLanguage.Text("Commit replacement")
+                : AppLanguage.Text("Commit merge"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
@@ -771,8 +772,8 @@ public sealed partial class ArchiveTransferPage : UserControl
 
         PublishProgress(
             NotificationTaskKeys.ArchiveApply,
-            plan.Mode == ArchiveRestoreMode.Replace ? "应用 Scoped Replace" : "应用 Merge",
-            "正在校验目标并提交恢复…");
+            plan.Mode == ArchiveRestoreMode.Replace ? AppLanguage.Text("Apply Scoped Replace") : AppLanguage.Text("Apply merge"),
+            AppLanguage.Text("Validating the target and restoring data…"));
         ArchiveTransferApplyOutcome outcome = await state.ApplyAsync();
         if (outcome.Result?.Status == ChangeExecutionStatus.NeedsConfirmation &&
             outcome.Result.CleanupPlan is HistoryCleanupPlan cleanup)
@@ -780,16 +781,16 @@ public sealed partial class ArchiveTransferPage : UserControl
             var cleanupDialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "撤销材料空间不足",
-                PrimaryButtonText = "允许清理并重试",
-                CloseButtonText = "取消",
+                Title = AppLanguage.Text("Not enough space for undo history"),
+                PrimaryButtonText = AppLanguage.Text("Allow cleanup and retry"),
+                CloseButtonText = AppLanguage.Text("Cancel"),
                 DefaultButton = ContentDialogButton.Close,
                 Content = new TextBlock
                 {
-                    Text = $"本次操作需要 {cleanup.RequiredBytes} 字节，当前可用 " +
-                        $"{cleanup.AvailableBytes} 字节；清理计划可回收 " +
-                        $"{cleanup.ReclaimableBytes} 字节。只清理计划列出的较早撤销材料，" +
-                        "不删除当前业务事实。",
+                    Text = AppLanguage.Format($"This operation needs {cleanup.RequiredBytes} bytes. Available: ") +
+                        AppLanguage.Format($"{cleanup.AvailableBytes} bytes. The cleanup can reclaim ") +
+                        AppLanguage.Format($"{cleanup.ReclaimableBytes} bytes by clearing the listed older undo data. ") +
+                        AppLanguage.Text("Your current records are preserved."),
                     TextWrapping = TextWrapping.Wrap
                 }
             };
@@ -811,16 +812,16 @@ public sealed partial class ArchiveTransferPage : UserControl
             ReportFailure(
                 NotificationTaskKeys.ArchiveApply,
                 "archive.apply",
-                "恢复未提交",
+                AppLanguage.Text("Restoration was not committed"),
                 outcome.Message);
             return;
         }
 
         PublishSuccess(
             NotificationTaskKeys.ArchiveApply,
-            plan.Mode == ArchiveRestoreMode.Replace ? "Scoped Replace 已提交" : "Merge 已提交",
+            plan.Mode == ArchiveRestoreMode.Replace ? AppLanguage.Text("Replacement committed") : AppLanguage.Text("Merge committed"),
             outcome.Message,
-            "刷新备份列表",
+            AppLanguage.Text("Refresh backup list"),
             CreateReloadAction());
         RestoreApplied?.Invoke(this, EventArgs.Empty);
     }
@@ -945,8 +946,8 @@ public sealed partial class ArchiveTransferPage : UserControl
         {
             ReportWarning(
                 "archive.page",
-                "刷新备份列表失败",
-                "无法重新读取备份列表；可稍后重试。",
+                AppLanguage.Text("Could not refresh the backup list"),
+                AppLanguage.Text("The backup list could not be reloaded. Try again later."),
                 exception);
         }
     }
@@ -968,8 +969,8 @@ public sealed partial class ArchiveTransferPage : UserControl
                 {
                     ReportWarning(
                         "archive.export.fca",
-                        "文件已不存在",
-                        "导出文件已被移动或删除，无法打开所在文件夹。");
+                        AppLanguage.Text("File is missing"),
+                        AppLanguage.Text("The exported file was moved or deleted. Its folder could not be opened."));
                     return;
                 }
 
@@ -984,8 +985,8 @@ public sealed partial class ArchiveTransferPage : UserControl
             {
                 ReportWarning(
                     "archive.export.fca",
-                    "无法打开文件夹",
-                    "导出文件仍在，但无法打开所在文件夹；可从保存位置手动打开。",
+                    AppLanguage.Text("Could not open the folder"),
+                    AppLanguage.Text("The exported file is still saved. Open its location manually."),
                     exception);
             }
         };
@@ -997,7 +998,7 @@ public sealed partial class ArchiveTransferPage : UserControl
             path.Contains("content://", StringComparison.OrdinalIgnoreCase) ||
             !Path.IsPathFullyQualified(path))
         {
-            return $"保存对话框所选位置 / {fileName}";
+            return AppLanguage.Format($"Selected save location / {fileName}");
         }
 
         string? folder = Path.GetDirectoryName(path);
@@ -1007,10 +1008,10 @@ public sealed partial class ArchiveTransferPage : UserControl
         string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
         string label =
-            string.Equals(folder, downloads, StringComparison.OrdinalIgnoreCase) ? "下载目录" :
-            string.Equals(folder, documents, StringComparison.OrdinalIgnoreCase) ? "文档" :
-            string.Equals(folder, desktop, StringComparison.OrdinalIgnoreCase) ? "桌面" :
-            "所选文件夹";
+            string.Equals(folder, downloads, StringComparison.OrdinalIgnoreCase) ? AppLanguage.Text("Downloads") :
+            string.Equals(folder, documents, StringComparison.OrdinalIgnoreCase) ? AppLanguage.Text("Documents") :
+            string.Equals(folder, desktop, StringComparison.OrdinalIgnoreCase) ? AppLanguage.Text("Desktop") :
+            AppLanguage.Text("Selected folder");
         return $"{label} / {fileName}";
     }
 

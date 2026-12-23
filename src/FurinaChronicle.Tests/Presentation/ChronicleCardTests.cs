@@ -16,6 +16,29 @@ public sealed class ChronicleCardTests
     private const string Medal = "UI_LeyLineChallenge_Medal_4";
 
     [Fact]
+    public void ChallengeRankingsLocalizeStoredNamesWithoutReplacingOfficialIcons()
+    {
+        var summary = Summary(ChallengeMode.SpiralAbyss) with
+        {
+            Abyss = new(6, null, "12-3", 36, revealRank: [new("10000089", 6, Portrait, 5)]),
+            AvatarNames = new Dictionary<string, string> { ["10000089"] = "芙宁娜" }
+        };
+        var entry = ChronicleTestEntries.Create(ChronicleKeyCatalog.ChallengeObservationTitle,
+            ChronicleEntryKind.ChallengeObservation, ChronicleDomain.Challenge) with { Challenge = summary };
+        var context = new ChronicleDisplayContext
+        {
+            ItemLocalizations = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                ["10000089"] = new Dictionary<string, string> { ["chs"] = "芙宁娜", ["en"] = "Furina" }
+            }
+        };
+        var row = Assert.Single(ChronicleEntryDisplay.FromEntry(entry, context).Card.Appearances);
+        Assert.Equal("Furina", row.Portrait!.Label);
+        Assert.Equal(Portrait, row.Portrait.Icon!.AbsoluteUri);
+        Assert.Equal("芙宁娜", Assert.Single(ChronicleEntryDisplay.FromEntry(entry).Card.Appearances).Portrait!.Label);
+    }
+
+    [Fact]
     public void AbyssShowsOnlyRecordedCountersAndKeepsSourcePortraitsAndLongValues()
     {
         SpiralAbyssRankEntry avatar = new("10000089", 6, Portrait, 5);
@@ -23,15 +46,15 @@ public sealed class ChronicleCardTests
             defeatRank: [avatar], takeDamageRank: [avatar], normalSkillRank: [avatar],
             damageRank: [new("10000089", 3000000000, Portrait, 5)], energySkillRank: [avatar]);
         var display = Display(Summary(ChallengeMode.SpiralAbyss) with { Abyss = stats });
-        Assert.Equal("深境螺旋·最深抵达12-3", display.Title);
-        Assert.Equal("统计周期  2026.01.01 – 2026.02.01", display.Card.Subtitle);
+        Assert.Equal("Spiral Abyss · Reached 12-3", display.Title);
+        Assert.Equal("Season dates: 2026.01.01 – 2026.02.01", display.Card.Subtitle);
         Assert.Equal("36", Assert.Single(display.Card.Metrics, row => row.IsStar).Value);
         Assert.False(Assert.Single(display.Card.Appearances).Portrait!.IsSidePortrait);
-        Assert.Equal(["最多击破数", "承受最多伤害", "元素战技释放次数", "最强一击", "元素爆发释放次数"],
+        Assert.Equal(["Most defeats", "Most damage taken", "Elemental Skills used", "Strongest single strike", "Elemental Bursts used"],
             display.Card.Rankings.Select(row => row.Label));
         Assert.Equal("3000000000", display.Card.Rankings[3].Value);
         Assert.Contains(display.Time.PrimaryText, display.DetailsText);
-        Assert.Contains("最强一击  角色 10000089  3000000000", ChronicleMarkdownReport.Write([display]));
+        Assert.Contains("Strongest single strike  Character 10000089  3000000000", ChronicleMarkdownReport.Write([display]));
         Assert.All(display.Card.Rankings, row =>
         {
             Assert.True(row.Portrait!.IsSidePortrait);
@@ -48,9 +71,9 @@ public sealed class ChronicleCardTests
             Theater = new(maxRoundId: 10, tarotFinishedCount: 2, heraldry: 4, coinCount: 1380),
         };
         var display = Display(summary);
-        Assert.Equal("幻想真境剧诗·第10幕 圣牌2", display.Title);
+        Assert.Equal("Imaginarium Theater · Act 10 · 2 Arcana cards", display.Title);
         Assert.Equal(4, display.Card.Difficulty);
-        Assert.Equal(["月谕模式", "10", "1380"], display.Card.Metrics.Select(row => row.Value));
+        Assert.Equal(["Lunar Mode", "10", "1380"], display.Card.Metrics.Select(row => row.Value));
     }
 
     [Fact]
@@ -67,13 +90,13 @@ public sealed class ChronicleCardTests
             ],
         };
         var display = Display(summary);
-        Assert.Equal("幽境危战·单人·绝境·180s", display.Title);
-        Assert.Equal("险恶·225s", Assert.Single(display.Card.Metrics).Value);
+        Assert.Equal("Stygian Onslaught · Solo · Dire · 180s", display.Title);
+        Assert.Equal("Menacing · 225s", Assert.Single(display.Card.Metrics).Value);
         Assert.Equal(Medal, display.Card.Artwork!.ResourceKey);
-        Assert.Equal(["最强一击", "最高总伤害"], display.Card.Groups[0].Rows.Select(row => row.Label));
-        Assert.StartsWith("联机", display.Card.Groups[1].Title);
+        Assert.Equal(["Strongest single strike", "Highest total damage"], display.Card.Groups[0].Rows.Select(row => row.Label));
+        Assert.StartsWith("Co-op", display.Card.Groups[1].Title);
         var multi = Display(summary with { SinglePlayer = new(false), Stages = [summary.Stages[1]] });
-        Assert.Equal("幽境危战·联机·险恶·225s", multi.Title);
+        Assert.Equal("Stygian Onslaught · Co-op · Menacing · 225s", multi.Title);
         Assert.Null(multi.Card.Artwork);
     }
 

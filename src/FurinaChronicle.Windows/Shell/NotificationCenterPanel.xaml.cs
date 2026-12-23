@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Notifications;
 using Microsoft.UI;
@@ -78,8 +79,8 @@ public sealed partial class NotificationCenterPanel : UserControl
         }
         Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         UnreadText.Text = center.UnreadCount > 0
-            ? $"{center.UnreadCount} 条未读"
-            : "无未读";
+            ? AppLanguage.Format($"{center.UnreadCount} unread")
+            : AppLanguage.Text("No unread notifications");
         MarkAllReadButton.IsEnabled = center.UnreadCount > 0;
         ClearButton.IsEnabled = !empty;
         ExportDiagnosticsButton.IsEnabled = exporter is not null;
@@ -156,8 +157,8 @@ public sealed partial class NotificationCenterPanel : UserControl
             diagnostics?.Report(new DiagnosticEvent(
                 NotificationCategory.System,
                 "notification-action",
-                "通知操作失败",
-                "通知中的操作无法继续执行；可稍后重试。",
+                AppLanguage.Text("Notification action failed"),
+                AppLanguage.Text("The notification action could not continue. Try again later."),
                 DiagnosticSeverity.Warning,
                 exception));
         }
@@ -180,8 +181,8 @@ public sealed partial class NotificationCenterPanel : UserControl
             center.Publish(new NotificationRequest(
                 NotificationSeverity.Success,
                 NotificationCategory.System,
-                "诊断报告已导出",
-                $"已保存到：{path}"));
+                AppLanguage.Text("Diagnostic report exported"),
+                AppLanguage.Format($"Saved to {path}")));
         }
         catch (Exception exception)
         {
@@ -190,8 +191,8 @@ public sealed partial class NotificationCenterPanel : UserControl
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.System,
                     "diagnostic-export",
-                    "诊断报告导出失败",
-                    "无法保存诊断报告；错误已记录，可重试。",
+                    AppLanguage.Text("Could not export diagnostic report"),
+                    AppLanguage.Text("The report could not be saved. The error was logged. You can try again."),
                     DiagnosticSeverity.Error,
                     exception));
             }
@@ -200,8 +201,8 @@ public sealed partial class NotificationCenterPanel : UserControl
                 center.Publish(new NotificationRequest(
                     NotificationSeverity.Error,
                     NotificationCategory.System,
-                    "诊断报告导出失败",
-                    "无法保存诊断报告，可重试。"));
+                    AppLanguage.Text("Could not export diagnostic report"),
+                    AppLanguage.Text("Could not save the report. Try again.")));
             }
         }
         finally
@@ -255,13 +256,13 @@ public sealed record NotificationRow(
         notification.Message,
         notification.Category switch
         {
-            NotificationCategory.System => "系统",
-            NotificationCategory.Archive => "档案",
-            NotificationCategory.Collection => "采集",
-            NotificationCategory.Passport => "登录",
-            NotificationCategory.Gacha => "抽卡",
-            NotificationCategory.Chronicle => "游戏历程",
-            _ => "设置",
+            NotificationCategory.System => AppLanguage.Text("System"),
+            NotificationCategory.Archive => AppLanguage.Text("Archives"),
+            NotificationCategory.Collection => AppLanguage.Text("Collection"),
+            NotificationCategory.Passport => AppLanguage.Text("Sign-in"),
+            NotificationCategory.Gacha => AppLanguage.Text("Gacha"),
+            NotificationCategory.Chronicle => AppLanguage.Text("Chronicle"),
+            _ => AppLanguage.Text("Settings"),
         },
         notification.OccurredAt.ToLocalTime().ToString("MM-dd HH:mm"),
         notification.RepeatCount > 1 ? $"×{notification.RepeatCount}" : string.Empty,
@@ -284,11 +285,11 @@ public sealed record NotificationRow(
         notification.IsRead ? Visibility.Collapsed : Visibility.Visible,
         notification.ActionLabel,
         notification.Action,
-        notification.IsInProgress ? "进行中…" : string.Empty,
+        notification.IsInProgress ? AppLanguage.Text("In progress…") : string.Empty,
         notification.IsInProgress ? Visibility.Visible : Visibility.Collapsed,
         string.IsNullOrWhiteSpace(notification.DiagnosticId)
             ? string.Empty
-            : $"诊断编号 {notification.DiagnosticId}",
+            : AppLanguage.Format($"Diagnostic ID {notification.DiagnosticId}"),
         string.IsNullOrWhiteSpace(notification.DiagnosticId)
             ? Visibility.Collapsed
             : Visibility.Visible);

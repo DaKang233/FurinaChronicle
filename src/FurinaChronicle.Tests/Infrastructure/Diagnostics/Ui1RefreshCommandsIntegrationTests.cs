@@ -113,8 +113,8 @@ public sealed class Ui1RefreshCommandsIntegrationTests
                 GachaImportMode.Incremental)).Plan!;
             GachaWindowsCacheRefreshOutcome missing = await coordinator.ExecuteAsync(missingPlan);
             Assert.False(missing.Succeeded);
-            Assert.Contains("未在所选目录找到", missing.Message);
-            Assert.Contains("未写入任何数据", missing.Message);
+            Assert.Contains("web cache (data_2) was not found", missing.Message);
+            Assert.Contains("No records were saved", missing.Message);
         }
         finally
         {

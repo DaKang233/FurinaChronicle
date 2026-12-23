@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Notifications;
@@ -23,13 +24,13 @@ public sealed partial class PassportPage
         UpdateActions();
         try
         {
-            var choices = new ComboBox { Header = "登录方式", HorizontalAlignment = HorizontalAlignment.Stretch };
-            choices.Items.Add("米游社扫码");
-            choices.Items.Add("米游社 Cookie");
-            choices.Items.Add("米游社手机验证码");
-            choices.Items.Add("HoYoLAB 账号与密码");
+            var choices = new ComboBox { Header = AppLanguage.Text("Sign-in method"), HorizontalAlignment = HorizontalAlignment.Stretch };
+            choices.Items.Add(AppLanguage.Text("Miyoushe QR code"));
+            choices.Items.Add(AppLanguage.Text("Miyoushe cookie"));
+            choices.Items.Add(AppLanguage.Text("Miyoushe SMS verification"));
+            choices.Items.Add(AppLanguage.Text("HoYoLAB account and password"));
             choices.SelectedIndex = 0;
-            var chooser = LoginDialog("登录通行证", choices, "继续");
+            var chooser = LoginDialog(AppLanguage.Text("Sign in"), choices, AppLanguage.Text("Continue"));
             if (await chooser.ShowAsync() != ContentDialogResult.Primary) return;
 
             PassportAccount? account = choices.SelectedIndex switch
@@ -49,8 +50,8 @@ public sealed partial class PassportPage
                 notifications.Publish(new(
                     NotificationSeverity.Information,
                     NotificationCategory.Passport,
-                    "登录完成",
-                    $"已读取 {selection.Roles.Count} 个原神角色。")
+                    AppLanguage.Text("Signed in"),
+                    AppLanguage.Format($"Loaded {selection.Roles.Count} Genshin Impact roles."))
                 {
                     TaskKey = NotificationTaskKeys.PassportRefresh,
                 });
@@ -60,8 +61,8 @@ public sealed partial class PassportPage
                 diagnostics.Report(new DiagnosticEvent(
                     NotificationCategory.Passport,
                     "passport-login",
-                    "登录后读取资料失败",
-                    "凭据已加密保存，可稍后点击“刷新资料”读取社群和角色信息。",
+                    AppLanguage.Text("Could not read the profile after sign-in"),
+                    AppLanguage.Text("Credentials are encrypted and saved. Choose Refresh profile later to load community and game role details."),
                     DiagnosticSeverity.Warning,
                     exception)
                 {
@@ -78,8 +79,8 @@ public sealed partial class PassportPage
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Passport,
                 "passport-login",
-                "登录未完成",
-                "请检查凭据、网络和安全验证结果后重试。",
+                AppLanguage.Text("Sign-in incomplete"),
+                AppLanguage.Text("Check your credentials, connection and verification result, then try again."),
                 DiagnosticSeverity.Warning,
                 exception));
         }
@@ -100,11 +101,11 @@ public sealed partial class PassportPage
         using var imageStream = buffer.AsRandomAccessStream();
         var source = new BitmapImage();
         await source.SetSourceAsync(imageStream);
-        var status = new TextBlock { Text = "请使用米游社扫描并在手机上确认。", TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Text = AppLanguage.Text("Scan with Miyoushe and confirm on your phone."), TextWrapping = TextWrapping.Wrap };
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(new Image { Source = source, Width = 240, Height = 240 });
         content.Children.Add(status);
-        ContentDialog dialog = LoginDialog("米游社扫码登录", content);
+        ContentDialog dialog = LoginDialog(AppLanguage.Text("Sign in with a Miyoushe QR code"), content);
         dialog.Closing += (_, _) => cancellation.Cancel();
         // WinRT permits a single completion handler for the dialog operation.
         Task<ContentDialogResult> dismissed = dialog.ShowAsync().AsTask();
@@ -119,11 +120,11 @@ public sealed partial class PassportPage
                 if (account is not null) return account;
                 if (result == PassportQrStatus.Expired)
                 {
-                    status.Text = "二维码已过期，请关闭后重新生成。";
+                    status.Text = AppLanguage.Text("The QR code expired. Close this dialog and generate a new one.");
                     await dismissed;
                     return null;
                 }
-                if (result == PassportQrStatus.Scanned) status.Text = "已扫描，请在手机上确认登录。";
+                if (result == PassportQrStatus.Scanned) status.Text = AppLanguage.Text("Code scanned. Confirm sign-in on your phone.");
             }
             return null;
         }
@@ -139,8 +140,8 @@ public sealed partial class PassportPage
 
     private async Task<PassportAccount?> SignInWithCookieAsync()
     {
-        var cookie = new PasswordBox { Header = "米游社 Cookie", PasswordRevealMode = PasswordRevealMode.Hidden };
-        if (await LoginDialog("米游社 Cookie 登录", cookie, "登录").ShowAsync() != ContentDialogResult.Primary)
+        var cookie = new PasswordBox { Header = AppLanguage.Text("Miyoushe cookie"), PasswordRevealMode = PasswordRevealMode.Hidden };
+        if (await LoginDialog(AppLanguage.Text("Sign in with a Miyoushe cookie"), cookie, AppLanguage.Text("Sign in")).ShowAsync() != ContentDialogResult.Primary)
             return null;
         string value = cookie.Password;
         cookie.Password = string.Empty;
@@ -149,15 +150,15 @@ public sealed partial class PassportPage
 
     private async Task<PassportAccount?> SignInWithSmsAsync()
     {
-        var mobile = new TextBox { Header = "中国大陆手机号", MaxLength = 11, InputScope = new()
+        var mobile = new TextBox { Header = AppLanguage.Text("Mainland China mobile number"), MaxLength = 11, InputScope = new()
         {
             Names = { new InputScopeName(InputScopeNameValue.TelephoneNumber) }
         } };
-        if (await LoginDialog("米游社手机登录", mobile, "发送验证码").ShowAsync() != ContentDialogResult.Primary)
+        if (await LoginDialog(AppLanguage.Text("Sign in with a Miyoushe mobile number"), mobile, AppLanguage.Text("Send verification code")).ShowAsync() != ContentDialogResult.Primary)
             return null;
         MobileCaptchaChallenge challenge = await mainland.SendMobileCaptchaAsync(mobile.Text);
-        var code = new PasswordBox { Header = "短信验证码", MaxLength = 8, PasswordRevealMode = PasswordRevealMode.Hidden };
-        if (await LoginDialog("输入短信验证码", code, "登录").ShowAsync() != ContentDialogResult.Primary)
+        var code = new PasswordBox { Header = AppLanguage.Text("SMS verification code"), MaxLength = 8, PasswordRevealMode = PasswordRevealMode.Hidden };
+        if (await LoginDialog(AppLanguage.Text("Enter the SMS verification code"), code, AppLanguage.Text("Sign in")).ShowAsync() != ContentDialogResult.Primary)
             return null;
         string value = code.Password;
         code.Password = string.Empty;
@@ -166,12 +167,12 @@ public sealed partial class PassportPage
 
     private async Task<PassportAccount?> SignInOverseasAsync()
     {
-        var account = new TextBox { Header = "HoYoLAB 账号" };
-        var password = new PasswordBox { Header = "密码", PasswordRevealMode = PasswordRevealMode.Hidden };
+        var account = new TextBox { Header = AppLanguage.Text("HoYoLAB account") };
+        var password = new PasswordBox { Header = AppLanguage.Text("Password"), PasswordRevealMode = PasswordRevealMode.Hidden };
         var content = new StackPanel { Spacing = 10 };
         content.Children.Add(account);
         content.Children.Add(password);
-        if (await LoginDialog("HoYoLAB 登录", content, "登录").ShowAsync() != ContentDialogResult.Primary)
+        if (await LoginDialog(AppLanguage.Text("Sign in to HoYoLAB"), content, AppLanguage.Text("Sign in")).ShowAsync() != ContentDialogResult.Primary)
             return null;
         string value = password.Password;
         password.Password = string.Empty;
@@ -186,7 +187,7 @@ public sealed partial class PassportPage
             Title = title,
             Content = content,
             PrimaryButtonText = primary ?? string.Empty,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
 }

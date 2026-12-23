@@ -6,6 +6,8 @@ using System.ComponentModel;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Transient read model. It never saves facts, credentials, URLs or account identifiers.
@@ -15,25 +17,28 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
     private readonly Dictionary<string, GachaRefreshDisplayItem> byItem = new(StringComparer.Ordinal);
     private readonly HashSet<string> seenRecords = new(StringComparer.Ordinal);
     private readonly Func<string?, string?> cachedIconPath;
+    private readonly GachaDisplayNames? names;
     private int anonymousRecord;
     private int fetchedRecords;
     private long itemCount;
 
-    public GachaRefreshDisplayState(string title, Func<string?, string?>? cachedIconPath = null)
+    public GachaRefreshDisplayState(string title, Func<string?, string?>? cachedIconPath = null,
+        GachaDisplayNames? names = null)
     {
         Title = title;
+        this.names = names;
         this.cachedIconPath = cachedIconPath ?? (_ => null);
         Items = new(items);
     }
 
     public string Title { get; private set; }
-    public string CurrentPool { get; private set; } = "正在准备";
-    public string Detail { get; private set; } = "正在验证账号和刷新来源…";
+    public string CurrentPool { get; private set; } = AppLanguage.Text("Preparing");
+    public string Detail { get; private set; } = AppLanguage.Text("Checking the account and refresh source…");
     public bool IsRunning { get; private set; } = true;
     public bool Succeeded { get; private set; }
     public int FetchedRecords => fetchedRecords;
     public long ItemCount => itemCount;
-    public string Totals => $"已获取 {fetchedRecords} 条记录 · {itemCount} 个物品 · {items.Count} 种";
+    public string Totals => AppLanguage.Format($"Fetched {fetchedRecords} records · {itemCount} items · {items.Count} unique");
     public ReadOnlyObservableCollection<GachaRefreshDisplayItem> Items { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -45,15 +50,15 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
         fetchedRecords = Math.Max(fetchedRecords, progress.FetchedCount);
         if (progress.Stage == GachaRefreshProgressStage.Saving)
         {
-            CurrentPool = "正在保存";
-            Detail = $"已获取 {fetchedRecords} 条，正在保存抽卡记录…";
+            CurrentPool = AppLanguage.Text("Saving");
+            Detail = AppLanguage.Format($"Saving {fetchedRecords} fetched gacha records…");
         }
         else
         {
-            CurrentPool = "正在获取" + PoolName(progress.GachaType);
+            CurrentPool = AppLanguage.Format($"Fetching {PoolName(progress.GachaType)}");
             Detail = progress.Stage == GachaRefreshProgressStage.RequestingPage
-                ? $"正在请求第 {progress.Page} 页"
-                : $"已完成第 {progress.Page} 页";
+                ? AppLanguage.Format($"Requesting page {progress.Page}")
+                : AppLanguage.Format($"Fetched page {progress.Page}");
             if (progress.Stage == GachaRefreshProgressStage.PageReceived)
                 foreach (var record in progress.Records) Add(record);
         }
@@ -65,12 +70,11 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
         if (!IsRunning) return;
         IsRunning = false;
         Succeeded = succeeded;
-        Title = succeeded ? "抽卡记录刷新完成" : "抽卡记录刷新未完成";
-        CurrentPool = succeeded ? "已完成" : "请关闭后查看通知中的说明";
+        Title = succeeded ? AppLanguage.Text("Gacha refresh completed") : AppLanguage.Text("Gacha refresh did not complete");
+        CurrentPool = succeeded ? AppLanguage.Text("Done") : AppLanguage.Text("Close to view the notification.");
         Detail = succeeded && result is not null
-            ? $"获取 {result.FetchedCount} 条 · 新增 {result.InsertedCount} 条 · 校正 {result.UpdatedCount} 条 · " +
-                $"保留重复 {result.DuplicateCount} 条 · 永久删除抑制 {result.SuppressedCount} 条"
-            : "本次获取到的物品仅为过程预览；未确认这些记录已经保存。";
+            ? AppLanguage.Format($"Fetched {result.FetchedCount} · Added {result.InsertedCount} · Corrected {result.UpdatedCount} · Duplicates {result.DuplicateCount} · Skipped previously deleted {result.SuppressedCount}")
+            : AppLanguage.Text("Preview only. Saving these records has not been confirmed.");
         Changed();
     }
 
@@ -89,8 +93,9 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
             existing.Add(count);
             return;
         }
-        var item = new GachaRefreshDisplayItem(record.ItemName, record.RankType,
-            new(itemId, cachedIconPath(itemId)) { Game = record.System.GetMetadataGame() }, count);
+        var game = record.System.GetMetadataGame();
+        var item = new GachaRefreshDisplayItem(names?.Resolve(game, itemId, record.ItemName) ?? record.ItemName,
+            record.RankType, new(itemId, cachedIconPath(itemId)) { Game = game }, count);
         byItem.Add(key, item);
         items.Add(item);
     }
@@ -98,7 +103,7 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
     private static string PoolName(string type)
     {
         var group = GachaPoolGroupResolver.FromType(type);
-        return group == GachaPoolGroup.Unknown ? "其他卡池" : GachaPoolGroupResolver.GetDisplayName(group);
+        return group == GachaPoolGroup.Unknown ? AppLanguage.Text("Other banners") : GachaPoolLabels.DisplayName(group);
     }
 
     private void Changed() => PropertyChanged?.Invoke(this, new(string.Empty));
@@ -108,7 +113,7 @@ public sealed class GachaRefreshDisplayItem : INotifyPropertyChanged
 {
     public GachaRefreshDisplayItem(string? name, int? rarity, GachaImageReference image, int count)
     {
-        Name = string.IsNullOrWhiteSpace(name) ? "未知物品" : name.Trim();
+        Name = string.IsNullOrWhiteSpace(name) ? AppLanguage.Text("Unknown item") : name.Trim();
         Rarity = rarity;
         Image = image;
         Count = Math.Max(1, count);

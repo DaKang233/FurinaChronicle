@@ -25,11 +25,11 @@ public sealed class CharacterDetailPresentationTests
             var detail = Detail(value) with { ElementalStats = [new(damage, null, null, "46.6%")] };
             var stat = CharacterDetailPresentation.Overview(detail, null)[4];
             Assert.Equal(damage, stat.Id);
-            Assert.Equal(name + "元素伤害加成", stat.Name);
+            Assert.Equal(code + " DMG Bonus", stat.Name);
             Assert.Equal("46.6%", stat.Total);
             Assert.Null(stat.Icon);
         }
-        Assert.Equal(name + "元素抗性", CharacterDetailPresentation.StatName(resistance, null));
+        Assert.Equal(code + " RES", CharacterDetailPresentation.StatName(resistance, null));
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class CharacterDetailPresentationTests
         Assert.Null(CharacterDetailPresentation.ElementAssetName(element));
         var stats = CharacterDetailPresentation.Overview(Detail(element), null);
         Assert.Equal([2000, 2001, 2002, 28, 30, 20, 22, 26, 27, 23], stats.Select(stat => stat.Id));
-        Assert.Equal("物理伤害加成", stats[4].Name);
+        Assert.Equal("Physical DMG Bonus", stats[4].Name);
         Assert.All(stats, stat => Assert.Equal("—", stat.Total));
     }
 
@@ -61,11 +61,11 @@ public sealed class CharacterDetailPresentationTests
         Assert.Null(health.Icon);
         Assert.Equal(health.Name, CharacterDetailPresentation.StatName(2000, metadata));
         var hydro = CharacterDetailPresentation.Project(new(42, "0.0%", "46.6%", "46.6%"), metadata);
-        Assert.Equal("水元素伤害加成", hydro.Name);
+        Assert.Equal("Hydro DMG Bonus", hydro.Name);
         Assert.Equal(icon, hydro.Icon);
         Assert.Null(hydro.Base);
         Assert.Null(hydro.SignedBonus);
-        Assert.Equal("属性 9999", CharacterDetailPresentation.StatName(9999, metadata));
+        Assert.Equal("Stat 9999", CharacterDetailPresentation.StatName(9999, metadata));
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed class SettingsStateTests
         await state.EnterAsync();
 
         Assert.Equal(SettingsTheme.Dark, state.Snapshot.Theme);
-        Assert.Equal("深色", state.Snapshot.ThemeLabel);
+        Assert.Equal("Dark", state.Snapshot.ThemeLabel);
         Assert.Equal(ArchiveId, state.Snapshot.SelectedArchiveId);
         Assert.Equal(3, state.Snapshot.UndoLimit);
         Assert.Equal("E:\\isolated", state.Snapshot.DataRootPath);
@@ -62,7 +62,7 @@ public sealed class SettingsStateTests
 
         Assert.False(result.Succeeded);
         Assert.Equal(0, fixture.History.SetLimitCallCount);
-        Assert.Contains("0～1000", state.Snapshot.Error);
+        Assert.Contains("0 to 1,000", state.Snapshot.Error);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class SettingsStateTests
         Assert.True(result.Succeeded);
         Assert.Equal(1, fixture.History.SetLimitCallCount);
         Assert.Equal(0, fixture.History.LastLimit);
-        Assert.Contains("清理了 1 份", result.Message);
+        Assert.Contains("Removed 1 older undo entries", result.Message);
         Assert.Equal(0, state.Snapshot.UndoLimit);
     }
 
@@ -97,7 +97,7 @@ public sealed class SettingsStateTests
         Assert.True(result.Succeeded);
         Assert.Equal(1, fixture.Storage.ClearCallCount);
         Assert.Equal("0 B", state.Snapshot.CacheSizeText);
-        Assert.Contains("抽卡事实", result.Message);
+        Assert.Contains("Cleared the icon cache", result.Message);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class SettingsStateTests
         Assert.Equal("UI-4", fixture.Storage.DiagnosticsPhase);
         Assert.Equal("abc123", fixture.Storage.DiagnosticsCommit);
         Assert.Contains("ui4-diagnostics", result.Message);
-        Assert.Contains("不含抽卡数据内容", result.Message);
+        Assert.Contains("Gacha records, credentials, and full user paths are excluded", result.Message);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class SettingsStateTests
 
         Assert.False(result.Succeeded);
         Assert.DoesNotContain("C:\\", result.Message);
-        Assert.Contains("本地数据未被修改", state.Snapshot.Error);
+        Assert.Contains("The operation couldn't complete", state.Snapshot.Error);
     }
 
     private sealed class Fixture

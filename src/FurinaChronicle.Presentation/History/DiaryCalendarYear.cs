@@ -3,6 +3,8 @@
 
 using FurinaChronicle.Core.TravelersDiary;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 public sealed record DiaryCalendarDay(
@@ -14,10 +16,10 @@ public sealed record DiaryCalendarDay(
     {
         get
         {
-            string name = Currency == DiaryCurrency.Primogems ? "原石" : "摩拉";
+            string name = Currency == DiaryCurrency.Primogems ? AppLanguage.Text("Primogems") : AppLanguage.Text("Mora");
             return IsCovered
-                ? $"{Date:yyyy-MM-dd} · {name} {Amount:N0} · {Count:N0} 笔"
-                : $"{Date:yyyy-MM-dd} · {name} · 札记未覆盖";
+                ? AppLanguage.Format($"{Date:yyyy-MM-dd} · {name} {Amount:N0} · {Count:N0} entries")
+                : AppLanguage.Format($"{Date:yyyy-MM-dd} · {name} · No diary coverage");
         }
     }
 }
@@ -25,7 +27,7 @@ public sealed record DiaryCalendarDay(
 public sealed record DiaryCalendarHeatmap(
     DiaryCurrency Currency, IReadOnlyList<DiaryCalendarDay> Days, long PeakAmount)
 {
-    public string CurrencyName => Currency == DiaryCurrency.Primogems ? "原石" : "摩拉";
+    public string CurrencyName => Currency == DiaryCurrency.Primogems ? AppLanguage.Text("Primogems") : AppLanguage.Text("Mora");
     public decimal TotalAmount { get; } = Days.Sum(day => (decimal)day.Amount);
     public int CoveredDays { get; } = Days.Count(day => day.IsCovered);
     public int ActiveDays { get; } = Days.Count(day => day.Count > 0);
@@ -56,8 +58,8 @@ public sealed record DiaryCalendarYear(
     public int CoveredDays { get; } = Primogems.Days.Zip(Mora.Days).Count(d => d.First.IsCovered || d.Second.IsCovered);
     public bool IncludesStarward { get; private init; }
     public string CoverageText => IncludesStarward
-        ? $"原石覆盖 {Primogems.CoveredDays} 天 · 摩拉覆盖 {Mora.CoveredDays} 天。Starward 仅覆盖各自有明细的日期。"
-        : $"已覆盖 {CoveredDays} 天";
+        ? AppLanguage.Format($"Primogems: {Primogems.CoveredDays} days · Mora: {Mora.CoveredDays} days. Starward covers only dates with recorded entries for each currency.")
+        : AppLanguage.Format($"{CoveredDays} days covered");
 
     public static DiaryCalendarYear FromMonths(int year, IEnumerable<DiaryMonth> months)
     {
@@ -71,8 +73,8 @@ public sealed record DiaryCalendarYear(
         var mora = new (long Amount, int Count)[length];
         foreach (var month in months.Where(m => m.Year == year))
         {
-            if (!month.IsComplete()) throw new InvalidDataException("札记月报校验失败。");
-            if (!seen.Add(month.Month)) throw new InvalidDataException("同一账号的札记月份重复。");
+            if (!month.IsComplete()) throw new InvalidDataException(AppLanguage.Text("Diary monthly report validation failed."));
+            if (!seen.Add(month.Month)) throw new InvalidDataException(AppLanguage.Text("Duplicate diary month for the same account."));
             if (month.StarwardImportedAt.HasValue)
                 includesStarward = true;
             else

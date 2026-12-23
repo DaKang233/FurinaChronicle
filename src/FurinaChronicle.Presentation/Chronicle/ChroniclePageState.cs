@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Chronicle;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Chronicle;
 
 namespace FurinaChronicle.Presentation.Chronicle;
@@ -201,11 +202,11 @@ public sealed class ChroniclePageState
                 NextCursor = null;
                 StaleReason = ChronicleStaleReason.None;
                 LoadState = ChronicleLoadState.Error;
-                ErrorMessage = "当前筛选条件不受游戏历程查询支持，请调整条件后重试。";
+                ErrorMessage = AppLanguage.Text("The timeline does not support these filters. Change the filters and try again.");
                 break;
             default:
                 LoadState = ChronicleLoadState.Error;
-                ErrorMessage = "读取游戏历程时遇到未知查询错误，请重新载入。";
+                ErrorMessage = AppLanguage.Text("An unexpected error occurred while reading the timeline. Reload to try again.");
                 break;
         }
     }
@@ -215,7 +216,7 @@ public sealed class ChroniclePageState
         pending = false;
         pendingInitial = false;
         DiagnosticMessage = diagnostic;
-        ErrorMessage = "读取游戏历程失败，请稍后重试。";
+        ErrorMessage = AppLanguage.Text("Could not load the timeline. Try again later.");
         LoadState = entries.Count == 0
             ? ChronicleLoadState.Error
             : ChronicleLoadState.Loaded;

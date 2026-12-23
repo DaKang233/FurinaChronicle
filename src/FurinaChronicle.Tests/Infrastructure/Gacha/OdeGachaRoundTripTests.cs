@@ -123,7 +123,7 @@ public sealed class OdeGachaRoundTripTests
         await state.EnterAsync();
         Assert.Equal("剑", Assert.Single(state.Snapshot.Rows).Name);
         string label = Assert.Single(state.Snapshot.Accounts).Label;
-        Assert.Contains("UID 800000001 · 原神 · 亚服", label);
+        Assert.Contains("UID 800000001 · Genshin Impact · Asia", label);
         Assert.Equal(1, label.Split("800000001").Length - 1);
         await state.SelectSystemAsync(GachaSystem.Ode);
         Assert.Equal(3, state.Snapshot.TotalCount);
@@ -132,13 +132,13 @@ public sealed class OdeGachaRoundTripTests
         var accessory = Assert.Single(state.Snapshot.Rows);
         Assert.Equal(("9", "ugc:9"), (accessory.ExternalRecordId, accessory.Reference!.Value.ExternalRecordId));
         await state.SelectViewAsync(GachaReadOnlyView.Overview);
-        var standard = Assert.Single(state.Snapshot.Rows, r => r.Name == "常驻颂愿").Overview!;
-        Assert.Contains("二星 1", standard.Statistics);
-        Assert.Equal("四星历史", standard.HistoryLabel);
-        Assert.Equal("2 抽", Assert.Single(standard.VisibleItems).Subtitle);
+        var standard = Assert.Single(state.Snapshot.Rows, r => r.Name == "Standard Ode").Overview!;
+        Assert.Contains("2-star 1", standard.Statistics);
+        Assert.Equal("4-star history", standard.HistoryLabel);
+        Assert.Equal("2 pulls", Assert.Single(standard.VisibleItems).Subtitle);
         await state.SelectViewAsync(GachaReadOnlyView.History);
         Assert.Equal(2, state.Snapshot.TotalCount);
-        Assert.Contains(state.Snapshot.Rows, row => row.History!.Version == "期次 65");
+        Assert.Contains(state.Snapshot.Rows, row => row.History!.Version == "Schedule 65");
         await state.SelectViewAsync(GachaReadOnlyView.Items);
         Assert.Equal(3, state.Snapshot.TotalCount);
         Assert.All(state.Snapshot.Rows, row => Assert.Null(row.Image.CachedPath));

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
@@ -103,16 +104,16 @@ internal sealed class TrayIcon : IDisposable
         uint selected;
         try
         {
-            if (canHide()) AppendMenuW(menu, 0, (nuint)TrayCommand.Hide, "隐藏主窗口");
-            else AppendMenuW(menu, 0, (nuint)TrayCommand.Show, "显示主窗口");
+            if (canHide()) AppendMenuW(menu, 0, (nuint)TrayCommand.Hide, AppLanguage.Text("Hide main window"));
+            else AppendMenuW(menu, 0, (nuint)TrayCommand.Show, AppLanguage.Text("Show main window"));
             AppendMenuW(menu, MenuSeparator, 0, null);
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Gacha, "抽卡记录");
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Challenges, "周期挑战");
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Achievements, "成就记录");
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Diary, "旅行者札记");
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Settings, "设置");
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Gacha, AppLanguage.Text("Gacha records"));
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Challenges, AppLanguage.Text("Challenges"));
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Achievements, AppLanguage.Text("Achievements"));
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Diary, AppLanguage.Text("Travelers Diary"));
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Settings, AppLanguage.Text("Settings"));
             AppendMenuW(menu, MenuSeparator, 0, null);
-            AppendMenuW(menu, 0, (nuint)TrayCommand.Exit, "退出");
+            AppendMenuW(menu, 0, (nuint)TrayCommand.Exit, AppLanguage.Text("Exit"));
             SetForegroundWindow(data.Window);
             selected = TrackPopupMenuEx(menu, TrackRightButton | TrackReturnCommand | TrackNoNotify,
                 x, y, data.Window, 0);

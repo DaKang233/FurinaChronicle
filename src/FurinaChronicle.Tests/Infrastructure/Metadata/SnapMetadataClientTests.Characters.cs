@@ -11,6 +11,48 @@ namespace FurinaChronicle.Tests.Infrastructure.Metadata;
 
 public sealed partial class SnapMetadataClientTests
 {
+    [Theory]
+    [InlineData(false, false, 205101, 8921)]
+    [InlineData(true, false, 2051, 8921)]
+    [InlineData(false, true, 205101, 892101)]
+    [InlineData(true, true, 205101, 892101)]
+    public async Task SpecialAndInherentSkillsUseExactObservedIdsBeforeKnownGroups(
+        bool hasGroup, bool hasExact, int expectedSpecial, int expectedInherent)
+    {
+        using var http = new HttpClient(new RecordingHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/Genshin/EN/Meta.json" => Json("{}"),
+            "/Genshin/EN/Avatar/10000089.json" => Json("""
+                {"Id":10000089,"SkillDepot":{
+                  "SpecialSkills":[{"Id":205101,"GroupId":2051,"Name":"Special","Proud":{
+                    "Descriptions":["Healing|{param1:F2P} Max HP+{param2:I}"],
+                    "Parameters":[{"Level":1,"Parameters":[0.048,462.2253]}]}}],
+                  "Inherents":[{"Id":892101,"GroupId":8921,"Name":"Passive"}]}}
+                """),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        }));
+        using var snap = new SnapMetadataClient(new(cacheDirectory, BaseAddress, language: "en"), http);
+        var observed = new List<CharacterTalent>();
+        if (hasGroup)
+        {
+            observed.Add(new(2051, null, null, null, null, null, null, null));
+            observed.Add(new(2051, null, 1, null, null, null, null, null));
+            observed.Add(new(8921, CharacterTalent.InherentType, 1, null, null, null, null, null));
+        }
+        if (hasExact)
+        {
+            observed.Add(new(205101, null, null, null, null, null, null, null));
+            observed.Add(new(892101, CharacterTalent.InherentType, null, null, null, null, null, null));
+        }
+
+        var metadata = await snap.ResolveCharacterMechanicsAsync("10000089", observed, CancellationToken.None);
+        Assert.Equal([expectedSpecial, expectedInherent], metadata!.Talents.Select(item => item.Id));
+        if (hasGroup && !hasExact)
+            Assert.Equal(new CharacterTalentValue("Healing", "4.80% Max HP+462"), Assert.Single(metadata.Talents[0].Attributes!));
+        else
+            Assert.Null(metadata.Talents[0].Attributes);
+    }
+
     [Fact]
     public async Task CharacterTalents_ShowAllLeveledTypesByDefaultAndMergePassiveMetadata()
     {

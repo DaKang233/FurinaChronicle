@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.Windows.Shell.NotificationCenterPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     KeyDown="OnKeyDown"
     AutomationProperties.AutomationId="Ui7NotificationCenterPanel">
     <Grid>
@@ -34,7 +35,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="通知中心" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Notifications'}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock
                             x:Name="UnreadText"
                             FontSize="12"
@@ -47,8 +48,8 @@
                         Grid.Column="1"
                         Click="OnCollapseClicked"
                         Padding="6"
-                        ToolTipService.ToolTip="收起通知中心"
-                        AutomationProperties.Name="收起通知中心"
+                        ToolTipService.ToolTip="{loc:Text Value='Hide notification center'}"
+                        AutomationProperties.Name="{loc:Text Value='Hide notification center'}"
                         AutomationProperties.AutomationId="Ui7CollapseNotifications">
                         <FontIcon Glyph="&#xE70E;" FontSize="14" />
                     </Button>
@@ -133,12 +134,12 @@
                                             Click="OnActionClicked"
                                             Padding="6,2"
                                             FontSize="11"
-                                            AutomationProperties.Name="执行通知操作" />
+                                            AutomationProperties.Name="{loc:Text Value='Run notification action'}" />
                                         <Button
                                             Tag="{Binding Id}"
                                             Click="OnDismissClicked"
                                             Padding="6"
-                                            AutomationProperties.Name="移除通知">
+                                            AutomationProperties.Name="{loc:Text Value='Dismiss notification'}">
                                             <FontIcon Glyph="&#xE711;" FontSize="14" />
                                         </Button>
                                     </StackPanel>
@@ -151,23 +152,23 @@
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
                     <Button
                         x:Name="MarkAllReadButton"
-                        Content="全部已读"
+                        Content="{loc:Text Value='Mark all as read'}"
                         Click="OnMarkAllReadClicked"
                         FontSize="12"
                         AutomationProperties.AutomationId="Ui7MarkAllRead" />
                     <Button
                         x:Name="ClearButton"
-                        Content="清空"
+                        Content="{loc:Text Value='Clear'}"
                         Click="OnClearClicked"
                         FontSize="12"
                         AutomationProperties.AutomationId="Ui7ClearNotifications" />
                     <Button
                         x:Name="ExportDiagnosticsButton"
-                        Content="导出诊断"
+                        Content="{loc:Text Value='Export diagnostics'}"
                         Click="OnExportDiagnosticsClicked"
                         FontSize="12"
-                        ToolTipService.ToolTip="保存本地诊断报告"
-                        AutomationProperties.Name="导出本地诊断报告"
+                        ToolTipService.ToolTip="{loc:Text Value='Save local diagnostic report'}"
+                        AutomationProperties.Name="{loc:Text Value='Export local diagnostic report'}"
                         AutomationProperties.AutomationId="Ui7ExportDiagnostics" />
                 </StackPanel>
             </Grid>
@@ -183,8 +184,8 @@
             Visibility="Collapsed"
             Click="OnOpenClicked"
             Background="{ThemeResource AccentFillColorDefaultBrush}"
-            ToolTipService.ToolTip="通知中心"
-            AutomationProperties.Name="打开通知中心"
+            ToolTipService.ToolTip="{loc:Text Value='Notifications'}"
+            AutomationProperties.Name="{loc:Text Value='Open notification center'}"
             AutomationProperties.AutomationId="Ui7NotificationBell">
             <Grid>
                 <FontIcon Glyph="&#xEA8F;" FontSize="20" Foreground="White" />

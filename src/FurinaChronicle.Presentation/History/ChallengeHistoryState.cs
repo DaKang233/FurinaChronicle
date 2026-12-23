@@ -7,6 +7,8 @@ using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.HistoryDomains;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 public sealed record ChallengeHistorySnapshot
@@ -25,7 +27,7 @@ public sealed record ChallengeHistorySnapshot
     public int PageSize { get; init; } = ChallengeHistoryState.DefaultPageSize;
     public int TotalCount { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入挑战观察。";
+    public string Status { get; init; } = AppLanguage.Text("Challenge snapshots have not loaded yet.");
     public string? Error { get; init; }
     public string EmptyMessage { get; init; } = string.Empty;
 
@@ -38,8 +40,8 @@ public sealed record ChallengeHistorySnapshot
             item.ObservationId == SelectedObservationId);
 
     public string PageText => TotalCount == 0
-        ? "0 次观察"
-        : $"{Offset + 1}–{Math.Min(Offset + PageSize, TotalCount)} / {TotalCount} 次观察";
+        ? AppLanguage.Text("0 snapshots")
+        : AppLanguage.Format($"{Offset + 1}–{Math.Min(Offset + PageSize, TotalCount)} of {TotalCount} snapshots");
 }
 
 /// <summary>
@@ -196,7 +198,7 @@ public sealed class ChallengeHistoryState
             EmptyMessage = string.Empty,
             IsBusy = true,
             Error = null,
-            Status = "正在读取挑战观察…",
+            Status = AppLanguage.Text("Loading challenge snapshots…"),
         });
         try
         {
@@ -275,8 +277,8 @@ public sealed class ChallengeHistoryState
                     var schedule = await metadata.ResolveScheduleAsync(mode, season, linked.Token);
                     if (request != generation) return;
                     if (schedule is not null && (schedule.Mode != mode || schedule.ScheduleId != season)) schedule = null;
-                    seasonChoices.Add(new(season, schedule?.Name ?? $"第 {season} 期",
-                        $"{(period.PeriodStart ?? schedule?.Start)?.ToString("yyyy.MM.dd") ?? "起始未知"} ～ {(period.PeriodEnd ?? schedule?.End)?.ToString("yyyy.MM.dd") ?? "结束未知"}", records.Length));
+                    seasonChoices.Add(new(season, schedule?.Name ?? AppLanguage.Format($"Season {season}"),
+                        $"{(period.PeriodStart ?? schedule?.Start)?.ToString("yyyy.MM.dd") ?? AppLanguage.Text("Unknown start")} ～ {(period.PeriodEnd ?? schedule?.End)?.ToString("yyyy.MM.dd") ?? AppLanguage.Text("Unknown end")}", records.Length));
                 }
                 if (seasons.Length > 0)
                 {
@@ -324,7 +326,7 @@ public sealed class ChallengeHistoryState
             GameAccount? selectedAccountEntity = accountList.FirstOrDefault(
                 item => item.Id == accountId);
             string accountLabel = selectedAccountEntity is null
-                ? "未知账号"
+                ? AppLanguage.Text("Unknown account")
                 : HistoryLabels.AccountLabel(selectedAccountEntity);
             var views = new List<ChallengeObservationView>(items.Count);
             foreach (Core.Challenges.ChallengeObservation item in items)
@@ -342,14 +344,14 @@ public sealed class ChallengeHistoryState
 
             string modeLabel = HistoryLabels.Mode(mode);
             string empty = archiveChoices.Count == 0
-                ? "还没有本地档案。请先在“档案与账号管理”中创建档案。"
+                ? AppLanguage.Text("Create a local archive in Archives & Accounts.")
                 : accountChoices.Count == 0
-                    ? "当前档案还没有游戏账号。请先在“档案与账号管理”中添加账号。"
+                    ? AppLanguage.Text("Add a game account in Archives & Accounts.")
                     : seasons.Length == 0
-                        ? hasOnlyUnqualified ? "已保存的观察缺少整期明细，请重新采集。原记录仍保留在备份中。"
-                            : $"该账号还没有{HistoryLabels.Mode(mode)}挑战观察。"
+                        ? hasOnlyUnqualified ? AppLanguage.Text("The saved snapshot lacks details for the full season. Collect it again. The original remains in backups.")
+                            : AppLanguage.Format($"This account has no {HistoryLabels.Mode(mode)} snapshots.")
                         : views.Count == 0
-                            ? "该期次没有可显示的历史观察。"
+                            ? AppLanguage.Text("There are no snapshots to display for this season.")
                             : string.Empty;
             Guid? selectedObservation = views.Any(item =>
                     item.ObservationId == preferredObservationId)
@@ -376,7 +378,7 @@ public sealed class ChallengeHistoryState
                 IsBusy = false,
                 Status = empty.Length > 0
                     ? empty
-                    : $"共 {total} 次{modeLabel}观察（第 {selectedSeasonId} 期）；默认显示最新观察，可切换历史观察。",
+                    : AppLanguage.Format($"{total} {modeLabel} snapshots for season {selectedSeasonId}. Select a snapshot to see older records."),
                 Error = null,
                 EmptyMessage = empty,
             });
@@ -395,8 +397,8 @@ public sealed class ChallengeHistoryState
                 Set(Snapshot with
                 {
                     IsBusy = false,
-                    Status = "读取挑战观察失败；本地数据未改变。",
-                    Error = "读取挑战观察失败，请稍后重试。",
+                    Status = AppLanguage.Text("Couldn't load challenge snapshots."),
+                    Error = AppLanguage.Text("Couldn't load challenge snapshots. Try again later."),
                 });
             }
         }

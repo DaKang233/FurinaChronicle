@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
@@ -76,7 +77,7 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
             BusyIndicator.IsVisible = true;
             BusyIndicator.IsRunning = true;
             StatusLabel.TextColor = Colors.Gray;
-            StatusLabel.Text = "正在登录 HoYoLAB…";
+            StatusLabel.Text = AppLanguage.Text("Signing in to HoYoLAB…");
             CancellationToken token =
                 pageCancellation?.Token ?? CancellationToken.None;
             PassportAccount account =
@@ -92,7 +93,7 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
             }
 
             PasswordEntry.Text = string.Empty;
-            StatusLabel.Text = "登录成功。";
+            StatusLabel.Text = AppLanguage.Text("Signed in.");
             await LoginNavigation.CompleteAsync(
                 this,
                 userPageViewModel,
@@ -103,7 +104,7 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
         {
             if (!dismissed)
             {
-                StatusLabel.Text = "操作已取消。";
+                StatusLabel.Text = AppLanguage.Text("Operation canceled.");
             }
         }
         catch (Exception exception)
@@ -159,8 +160,8 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
         cancellationToken.ThrowIfCancellationRequested();
         string destinationKind =
             challenge.Method == HoYoLabVerificationMethod.Mobile
-                ? "手机"
-                : "邮箱";
+                ? AppLanguage.Text("phone")
+                : AppLanguage.Text("email address");
         return await MainThread.InvokeOnMainThreadAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -168,13 +169,13 @@ public partial class HoYoLabPasswordLoginPage : ContentPage,
             try
             {
                 return await DisplayPromptAsync(
-                    "HoYoLAB 账号安全验证",
+                    AppLanguage.Text("Verify your HoYoLAB account"),
                     string.IsNullOrWhiteSpace(challenge.Destination)
-                        ? $"验证码已发送到账号绑定的{destinationKind}，请输入验证码。"
-                        : $"验证码已发送到 {challenge.Destination}，请输入验证码。",
-                    accept: "验证",
-                    cancel: "取消",
-                    placeholder: "安全验证码",
+                        ? AppLanguage.Format($"Enter the verification code sent to your registered {destinationKind}.")
+                        : AppLanguage.Format($"Enter the verification code sent to {challenge.Destination}."),
+                    accept: AppLanguage.Text("Verify"),
+                    cancel: AppLanguage.Text("Cancel"),
+                    placeholder: AppLanguage.Text("Verification code"),
                     maxLength: 8,
                     keyboard: Keyboard.Numeric);
             }

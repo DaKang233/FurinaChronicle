@@ -26,6 +26,7 @@ public sealed class SqliteChronicleQueryServiceTests
     [Theory]
     [InlineData("ExpiresAtUtcTicks = 1")]
     [InlineData("CatalogVersion = 'obsolete'")]
+    [InlineData("CatalogVersion = replace(CatalogVersion, '|item-labels-v2', '')")]
     public async Task ExpiredGenerationBlocksContinuationButDoesNotTrapRefresh(string change)
     {
         await using var context = SqliteRepositoryTestContext.Create();
@@ -66,8 +67,8 @@ public sealed class SqliteChronicleQueryServiceTests
         Assert.Equal(ChronicleQueryError.None, refreshed.Error);
         Assert.NotEqual(first.GenerationId, refreshed.GenerationId);
         Assert.Collection(refreshed.Entries,
-            weapon => Assert.StartsWith("获取五星武器：静水流涌之辉", ChronicleEntryDisplay.FromEntry(weapon).Title),
-            avatar => Assert.StartsWith("获取五星角色：芙宁娜", ChronicleEntryDisplay.FromEntry(avatar).Title));
+            weapon => Assert.StartsWith("Acquired 5-star Weapon: 静水流涌之辉", ChronicleEntryDisplay.FromEntry(weapon).Title),
+            avatar => Assert.StartsWith("Acquired 5-star Character: 芙宁娜", ChronicleEntryDisplay.FromEntry(avatar).Title));
     }
 
     [Fact]
@@ -109,11 +110,11 @@ public sealed class SqliteChronicleQueryServiceTests
             Assert.Equal(3, page.Entries.Count);
             var cards = page.Entries.Select(item => ChronicleEntryDisplay.FromEntry(item))
                 .ToDictionary(item => item.Title, item => item.Card);
-            Assert.All(cards.Values, card => Assert.StartsWith("统计周期", card.Subtitle));
-            Assert.Contains(cards["深境螺旋·最深抵达12-3"].Metrics, row => row.IsStar && row.Value == "33");
-            Assert.Equal("芙宁娜", Assert.Single(cards["深境螺旋·最深抵达12-3"].Rankings).Portrait?.Label);
-            Assert.Contains(cards["幻想真境剧诗·第1幕"].Metrics, row => row.IsStar && row.Value == "1");
-            Assert.Equal(["50s", "60s", "70s"], cards["幽境危战·绝境·180s"].Groups.Select(group => group.Value));
+            Assert.All(cards.Values, card => Assert.StartsWith("Season dates:", card.Subtitle));
+            Assert.Contains(cards["Spiral Abyss · Reached 12-3"].Metrics, row => row.IsStar && row.Value == "33");
+            Assert.Equal("芙宁娜", Assert.Single(cards["Spiral Abyss · Reached 12-3"].Rankings).Portrait?.Label);
+            Assert.Contains(cards["Imaginarium Theater · Act 1"].Metrics, row => row.IsStar && row.Value == "1");
+            Assert.Equal(["50s", "60s", "70s"], cards["Stygian Onslaught · Dire · 180s"].Groups.Select(group => group.Value));
         }
     }
 

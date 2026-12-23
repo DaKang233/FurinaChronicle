@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Presentation.History;
@@ -29,9 +30,10 @@ public partial class CharacterHistoryPage
         CloseCharacterSheet();
         string? previous = SelectedProfile()?.TypeId;
         profileObservation = observation;
+        var language = observation is null ? null : GameText.RecordLanguage(observation.Provenance);
         profileEntries = observation is null ? [] : CharacterDetailPresentation.Characters(observation);
         ProfilePicker.ItemsSource = profileEntries.Select(entry =>
-            $"{CharacterDetailPresentation.Name(entry)} · {CharacterDetailPresentation.Level(entry.Level)}").ToArray();
+            $"{CharacterDetailPresentation.DisplayName(entry, metadata, language)} · {CharacterDetailPresentation.Level(entry.Level)}").ToArray();
         int index = Array.FindIndex(profileEntries.ToArray(), entry => entry.TypeId == previous);
         ProfilePicker.SelectedIndex = index >= 0 ? index : profileEntries.Count > 0 ? 0 : -1;
         SelectProfile();
@@ -46,12 +48,13 @@ public partial class CharacterHistoryPage
     {
         profileMetadataRequest?.Cancel();
         RenderProfile();
-        if (SelectedProfile() is not { CharacterDetail: not null } entry) return;
+        if (SelectedProfile() is not { CharacterDetail: not null } entry || profileObservation is not { } observation) return;
         using var request = new CancellationTokenSource();
         profileMetadataRequest = request;
         try
         {
-            var enriched = await CharacterDetailPresentation.WithMetadataAsync(entry, metadata, request.Token);
+            var enriched = await CharacterDetailPresentation.WithMetadataAsync(entry, metadata, request.Token,
+                GameText.RecordLanguage(observation.Provenance));
             if (ReferenceEquals(profileMetadataRequest, request) && !request.IsCancellationRequested)
                 RenderProfile(enriched);
         }
@@ -70,65 +73,68 @@ public partial class CharacterHistoryPage
     {
         ProfileContent.Clear();
         if (profileObservation is not { } observation || SelectedProfile() is not { } entry) return;
-        var detail = enriched ?? entry.CharacterDetail;
+        var language = GameText.RecordLanguage(observation.Provenance);
+        var detail = enriched ?? CharacterDetailPresentation.DisplayDetail(entry, metadata, language);
+        var properties = CharacterDetailPresentation.DisplayProperties(observation);
 
-        ProfileContent.Add(ProfileHeader(entry, detail));
+        ProfileContent.Add(ProfileHeader(entry, detail, detail?.Name ??
+            CharacterDetailPresentation.DisplayName(entry, metadata, language)));
 
         var copy = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6 };
-        copy.Add(ProfileButton("复制角色", () => CopyProfileAsync(CharacterDetailPresentation.Export(observation, entry))));
-        copy.Add(ProfileButton("复制此快照全部", () => CopyProfileAsync(CharacterDetailPresentation.Export(observation))), 1, 0);
+        copy.Add(ProfileButton(AppLanguage.Text("Copy character"), () => CopyProfileAsync(CharacterDetailPresentation.Export(observation, entry))));
+        copy.Add(ProfileButton(AppLanguage.Text("Copy full snapshot"), () => CopyProfileAsync(CharacterDetailPresentation.Export(observation))), 1, 0);
         ProfileContent.Add(copy);
         if (detail is null)
         {
-            ProfileContent.Add(ProfileLabel("此快照仅保存角色概况。"));
+            ProfileContent.Add(ProfileLabel(AppLanguage.Text("This snapshot contains a character summary.")));
             return;
         }
 
         var constellations = ProfileWrap();
         foreach (var item in (detail.Constellations ?? []).OrderBy(item => item.Position))
-            constellations.Add(ProfileSkill(item.Name ?? $"命座 {item.Position}", item.Icon, item.Unlocked,
-                item.Position is int pos ? $"C{pos}" : "命座", "命座详情", CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), null));
-        if (constellations.Children.Count != 0) ProfileContent.Add(ProfileCard("命座", constellations));
+            constellations.Add(ProfileSkill(item.Name ?? AppLanguage.Format($"Constellation {item.Position}"), item.Icon, item.Unlocked,
+                item.Position is int pos ? $"C{pos}" : AppLanguage.Text("Constellations"), AppLanguage.Text("Constellation details"), CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement), null));
+        if (constellations.Children.Count != 0) ProfileContent.Add(ProfileCard(AppLanguage.Text("Constellations"), constellations));
 
         var talents = ProfileWrap();
         foreach (var item in CharacterDetailPresentation.VisibleTalents(detail, developerMode.IsEnabled))
-            talents.Add(ProfileSkill(item.Name ?? $"天赋 {item.Id}", item.Icon, item.Unlocked,
-                item.Level is int level ? $"Lv.{level}" : "天赋", "天赋详情", CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement),
+            talents.Add(ProfileSkill(item.Name ?? AppLanguage.Format($"Talent {item.Id}"), item.Icon, item.Unlocked,
+                item.Level is int level ? $"Lv.{level}" : AppLanguage.Text("Talents"), AppLanguage.Text("Talent details"), CharacterDetailPresentation.Mechanics(item.Description, item.Enhancement),
                 item.Attributes, item.Level));
-        if (talents.Children.Count != 0) ProfileContent.Add(ProfileCard("天赋", talents));
+        if (talents.Children.Count != 0) ProfileContent.Add(ProfileCard(AppLanguage.Text("Talents"), talents));
 
         var attributes = new VerticalStackLayout { Spacing = 3 };
-        attributes.Add(ProfileStats(CharacterDetailPresentation.Overview(detail, observation.CharacterMetadata)));
-        attributes.Add(ProfileButton("全部属性", async () =>
+        attributes.Add(ProfileStats(CharacterDetailPresentation.Overview(detail, properties)));
+        attributes.Add(ProfileButton(AppLanguage.Text("All attributes"), async () =>
         {
             var groups = new VerticalStackLayout { Spacing = 6 };
             foreach (var (name, stats) in CharacterDetailPresentation.AllGroups(detail))
             {
                 groups.Add(ProfileLabel(name, 16, true));
-                groups.Add(ProfileStats(stats.Select(stat => CharacterDetailPresentation.Project(stat, observation.CharacterMetadata))));
+                groups.Add(ProfileStats(stats.Select(stat => CharacterDetailPresentation.Project(stat, properties))));
             }
-            await ShowCharacterSheetAsync("全部属性", groups);
+            await ShowCharacterSheetAsync(AppLanguage.Text("All attributes"), groups);
         }));
-        ProfileContent.Add(ProfileCard("角色属性", attributes));
+        ProfileContent.Add(ProfileCard(AppLanguage.Text("Character attributes"), attributes));
 
         if (detail.Weapon is { } weapon)
         {
             var card = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
             card.Add(ProfileItemIcon(weapon.Icon, weapon.Rarity));
             var info = new VerticalStackLayout { Spacing = 3 };
-            info.Add(ProfileLabel(weapon.Name ?? $"武器 {weapon.Id}", 16, true));
-            info.Add(ProfileLabel($"{CharacterDetailPresentation.Level(weapon.Level)} · 精炼 {weapon.Refinement?.ToString() ?? "未知"}"));
+            info.Add(ProfileLabel(weapon.Name ?? AppLanguage.Format($"Weapon {weapon.Id}"), 16, true));
+            info.Add(ProfileLabel(AppLanguage.Format($"{CharacterDetailPresentation.Level(weapon.Level)} · Refinement {weapon.Refinement?.ToString() ?? AppLanguage.Text("Unknown")}")));
             info.Add(ProfileLabel(CharacterDetailPresentation.Ascension(weapon.Ascension)));
-            info.Add(ProfileStats(CharacterDetailPresentation.WeaponStats(weapon, observation.CharacterMetadata)));
+            info.Add(ProfileStats(CharacterDetailPresentation.WeaponStats(weapon, properties)));
             card.Add(info, 1, 0);
             ProfileContent.Add(ProfileCard(card));
         }
         foreach (var artifact in (detail.Artifacts ?? []).OrderBy(item => item.Slot))
-            ProfileContent.Add(ArtifactCard(artifact, observation.CharacterMetadata));
+            ProfileContent.Add(ArtifactCard(artifact, properties));
         _ = ProfileScroll.ScrollToAsync(0, 0, false);
     }
 
-    private static Grid ProfileHeader(InventoryStateEntry entry, CharacterDetail? detail)
+    private static Grid ProfileHeader(InventoryStateEntry entry, CharacterDetail? detail, string displayName)
     {
         int? rank = detail?.Rarity ?? detail?.Roster?.Rarity;
         var header = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
@@ -144,7 +150,7 @@ public partial class CharacterHistoryPage
         };
         if (CharacterDetailPresentation.ElementAssetName(detail?.Element) is { } asset)
             name.Add(LocalIcon(asset, 21));
-        name.Add(ProfileLabel(detail?.Name ?? CharacterDetailPresentation.Name(entry), 19, true), 1, 0);
+        name.Add(ProfileLabel(displayName, 19, true), 1, 0);
         name.Add(ProfileLabel(CharacterDetailPresentation.Level(entry.Level)), 2, 0);
         name.Add(GoldLabel(CharacterDetailPresentation.Rarity(rank), 13), 3, 0);
         text.Add(name);
@@ -152,7 +158,7 @@ public partial class CharacterHistoryPage
         var progress = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 5 };
         progress.Add(ProfileLabel(CharacterDetailPresentation.Ascension(detail?.Ascension)));
         progress.Add(MonochromeIcon(LocalIcon("ui_icon_fetter.png", 17)), 1, 0);
-        progress.Add(ProfileLabel(detail?.Friendship is int friendship ? $"好感度 {friendship}" : "好感度未知"), 2, 0);
+        progress.Add(ProfileLabel(detail?.Friendship is int friendship ? AppLanguage.Format($"Companionship {friendship}") : AppLanguage.Text("Unknown companionship level")), 2, 0);
         text.Add(progress);
         header.Add(text, 1, 0);
         return header;
@@ -163,11 +169,11 @@ public partial class CharacterHistoryPage
         try
         {
             await Clipboard.Default.SetTextAsync(value);
-            StatusLabel.Text = "已复制角色数据";
+            StatusLabel.Text = AppLanguage.Text("Character data copied");
         }
         catch (Exception)
         {
-            StatusLabel.Text = "复制失败，请重试";
+            StatusLabel.Text = AppLanguage.Text("Could not copy. Try again.");
         }
     }
 
@@ -175,7 +181,7 @@ public partial class CharacterHistoryPage
         IReadOnlyList<CharacterTalentValue>? attributes, int? talentLevel = null)
     {
         var tile = new Grid { WidthRequest = 48, HeightRequest = 48 };
-        tile.Add(SkillArtwork(icon, 38, talentLevel.HasValue ? "天赋" : badge));
+        tile.Add(SkillArtwork(icon, 38, talentLevel.HasValue ? AppLanguage.Text("Talents") : badge));
         if (talentLevel is int level)
         {
             var number = ProfileLabel(level.ToString(), 12, true);
@@ -195,14 +201,14 @@ public partial class CharacterHistoryPage
             lockIcon.VerticalOptions = LayoutOptions.End;
             tile.Add(lockIcon);
         }
-        SemanticProperties.SetDescription(tile, name + (talentLevel.HasValue ? " " + badge : "") + (unlocked == false ? "（未解锁）" : ""));
+        SemanticProperties.SetDescription(tile, name + (talentLevel.HasValue ? " " + badge : "") + (unlocked == false ? AppLanguage.Text(" (locked)") : ""));
         var gesture = new TapGestureRecognizer();
         gesture.Tapped += async (_, _) =>
         {
             var panel = new VerticalStackLayout { Spacing = 8 };
             if (ProfileArtwork(icon, 56) is { } sheetArtwork) panel.Add(SkillFrame(sheetArtwork));
             panel.Add(ProfileLabel(name + " · " + badge, 18, true));
-            var intro = ProfileRichLabel(description ?? "暂无机制说明");
+            var intro = ProfileRichLabel(description ?? AppLanguage.Text("No description available"));
             panel.Add(intro);
             if (attributes is { Count: > 0 })
             {
@@ -221,13 +227,13 @@ public partial class CharacterHistoryPage
                     values.Add(row);
                 }
                 var tabs = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
-                tabs.Add(ProfileButton("技能介绍", () =>
+                tabs.Add(ProfileButton(AppLanguage.Text("Description"), () =>
                 {
                     intro.IsVisible = true;
                     values.IsVisible = false;
                     return Task.CompletedTask;
                 }));
-                tabs.Add(ProfileButton("详细属性", () =>
+                tabs.Add(ProfileButton(AppLanguage.Text("Detailed attributes"), () =>
                 {
                     intro.IsVisible = false;
                     values.IsVisible = true;
@@ -327,7 +333,7 @@ public partial class CharacterHistoryPage
     {
         var heading = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 3 };
         var title = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 5 };
-        title.Add(ProfileLabel(artifact.Name ?? $"圣遗物 {artifact.Id}", 16, true));
+        title.Add(ProfileLabel(artifact.Name ?? AppLanguage.Format($"Artifact {artifact.Id}"), 16, true));
         if (artifact.Level is int level) title.Add(GoldLabel($"+{level}", 14), 1, 0);
         heading.Add(title);
         var subtitle = string.Join(" · ", new[] { artifact.Set?.Name, artifact.SlotName }.Where(s => !string.IsNullOrWhiteSpace(s)));

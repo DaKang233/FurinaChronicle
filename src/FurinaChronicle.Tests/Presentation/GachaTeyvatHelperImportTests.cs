@@ -58,7 +58,7 @@ public sealed class GachaTeyvatHelperImportTests
             GachaImportMode.Incremental);
 
         Assert.False(planned.Succeeded);
-        Assert.Contains("未发起第三方请求", planned.FailureMessage);
+        Assert.Contains("No third-party request was sent", planned.FailureMessage);
         Assert.Equal(0, harness.Gateway.AvailabilityCalls);
         Assert.Equal(0, harness.Gateway.DownloadCalls);
     }

@@ -13,33 +13,34 @@
     x:Class="FurinaChronicle.App.UI.Pages.ChallengeHistoryPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
     xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
     SafeAreaEdges="All"
-    Title="挑战历史">
+    Title="{lang:Translate English='Challenge history'}">
     <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="12" AutomationId="ChallengeObservationDetail">
         <VerticalStackLayout x:Name="Filters" Spacing="8">
-            <Label Text="挑战历史" FontSize="24" FontAttributes="Bold" />
-            <Picker x:Name="ModePicker" Title="挑战模式"
+            <Label Text="{lang:Translate English='Challenge history'}" FontSize="24" FontAttributes="Bold" />
+            <Picker x:Name="ModePicker" Title="{lang:Translate English='Challenge mode'}"
                     SelectedIndexChanged="OnModeChanged"
                     AutomationId="ChallengeModePicker" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Picker x:Name="ArchivePicker" Title="档案"
+                <Picker x:Name="ArchivePicker" Title="{lang:Translate English='Archives'}"
                         SelectedIndexChanged="OnArchiveChanged"
                         AutomationId="ChallengeArchivePicker" />
-                <Picker x:Name="AccountPicker" Grid.Column="1" Title="账号"
+                <Picker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Account'}"
                         SelectedIndexChanged="OnAccountChanged"
                         AutomationId="ChallengeAccountPicker" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <Picker x:Name="PeriodPicker" Title="隔离验证期次" AutomationId="ChallengeCollectionPeriod" />
-                <Button x:Name="RefreshButton" Grid.Column="1" Text="采集本期和上期"
+                <Picker x:Name="PeriodPicker" Title="{lang:Translate English='Test season'}" AutomationId="ChallengeCollectionPeriod" />
+                <Button x:Name="RefreshButton" Grid.Column="1" Text="{lang:Translate English='Collect current and previous seasons'}"
                         Clicked="OnRefreshClicked" AutomationId="RefreshChallengeCollection" />
-                <Button x:Name="ValidateButton" Grid.Column="2" Text="隔离验证采集"
+                <Button x:Name="ValidateButton" Grid.Column="2" Text="{lang:Translate English='Collect in test environment'}"
                         Clicked="OnValidateClicked" AutomationId="ValidateChallengeCollection" />
             </Grid>
             <Label x:Name="StatusLabel" AutomationId="ChallengeCollectionStatus" />
-            <Picker x:Name="ObservationPicker" Title="历史观察（最新在前）"
+            <Picker x:Name="ObservationPicker" Title="{lang:Translate English='Observations (newest first)'}"
                     SelectedIndexChanged="OnObservationChanged"
                     AutomationId="ChallengeObservationPicker" />
         </VerticalStackLayout>
@@ -47,7 +48,7 @@
         <CollectionView x:Name="HistoryList" Grid.Row="1" SelectionMode="None"
                         AutomationId="ChallengeObservationList">
             <CollectionView.EmptyView>
-                <Label Text="此模式暂无可展示的整期战绩，请尝试重新采集。" Margin="0,8" />
+                <Label Text="{lang:Translate English='No complete season is available for this mode. Try collecting data again.'}" Margin="0,8" />
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="history:ChallengeDetailSection">
@@ -62,10 +63,10 @@
         </CollectionView>
 
         <Grid x:Name="Paging" Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-            <Button x:Name="PreviousButton" Text="上一页" Clicked="OnPreviousClicked" />
+            <Button x:Name="PreviousButton" Text="{lang:Translate English='Previous'}" Clicked="OnPreviousClicked" />
             <Label x:Name="PageLabel" Grid.Column="1" HorizontalTextAlignment="Center"
                    VerticalTextAlignment="Center" />
-            <Button x:Name="NextButton" Grid.Column="2" Text="下一页" Clicked="OnNextClicked" />
+            <Button x:Name="NextButton" Grid.Column="2" Text="{lang:Translate English='Next'}" Clicked="OnNextClicked" />
         </Grid>
     </Grid>
 </ContentPage>

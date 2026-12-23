@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Chronicle;
@@ -33,7 +34,7 @@ public sealed class ChronicleEntryCard : ContentView
         foreach (ChronicleMetric metric in card.Metrics) stats.Add(Metric(metric, card.Mode));
         if (card.Appearances.Count > 0)
         {
-            stats.Add(Text("出战次数", 13));
+            stats.Add(Text(AppLanguage.Text("Appearances"), 13));
             stats.Add(Appearances(card.Appearances));
         }
 

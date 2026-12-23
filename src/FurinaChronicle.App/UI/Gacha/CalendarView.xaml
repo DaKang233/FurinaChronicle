@@ -8,15 +8,16 @@
     x:Class="FurinaChronicle.App.UI.Gacha.CalendarView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
     <VerticalStackLayout Spacing="10" Padding="0,8">
-        <Label FontAttributes="Bold" FontSize="20" Text="抽卡日历" />
+        <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Gacha calendar'}" />
         <HorizontalStackLayout Spacing="8">
-            <Button x:Name="PreviousYear" Text="上一年" Clicked="OnPreviousYear" IsEnabled="{Binding IsNotBusy}" />
-            <Picker x:Name="YearPicker" Title="年份" WidthRequest="110"
+            <Button x:Name="PreviousYear" Text="{lang:Translate English='Previous year'}" Clicked="OnPreviousYear" IsEnabled="{Binding IsNotBusy}" />
+            <Picker x:Name="YearPicker" Title="{lang:Translate English='Year'}" WidthRequest="110"
                     SelectedIndexChanged="OnYearChanged" IsEnabled="{Binding IsNotBusy}" />
-            <Button x:Name="NextYear" Text="下一年" Clicked="OnNextYear" IsEnabled="{Binding IsNotBusy}" />
+            <Button x:Name="NextYear" Text="{lang:Translate English='Next year'}" Clicked="OnNextYear" IsEnabled="{Binding IsNotBusy}" />
         </HorizontalStackLayout>
         <Label x:Name="YearSummary" FontSize="12" />
         <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Always">
@@ -24,7 +25,7 @@
                   HorizontalOptions="Start" AutomationId="GachaCalendarHeatmap" />
         </ScrollView>
         <HorizontalStackLayout x:Name="Legend" Spacing="4" />
-        <Label FontSize="11" Text="每列一周、周一至周日从上到下排列。点击方格查看当天统计。按 UTC+08:00 分日，仅统计本地记录。" />
+        <Label FontSize="11" Text="{lang:Translate English='Each column covers Monday through Sunday. Select a day to see local pull records in UTC+08:00.'}" />
         <Label x:Name="SelectedDay" FontSize="13" />
     </VerticalStackLayout>
 </ContentView>

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Chronicle;
 
@@ -24,9 +25,9 @@ public partial class ChroniclePageViewModel : ObservableObject
         IChronicleQueryService chronicleQueryService,
         GetPlayerArchives getPlayerArchives,
         GetGameAccounts getGameAccounts,
-        IDomainMetadataService metadata)
+        IDomainMetadataService metadata, AchievementCatalog achievements)
     {
-        state = new ChronicleWorkspaceState(chronicleQueryService, getPlayerArchives, getGameAccounts, metadata)
+        state = new ChronicleWorkspaceState(chronicleQueryService, getPlayerArchives, getGameAccounts, metadata, achievements)
         {
             SelectAllAccountsByDefault = true,
         };

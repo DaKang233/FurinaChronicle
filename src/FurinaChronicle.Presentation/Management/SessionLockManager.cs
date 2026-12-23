@@ -3,6 +3,8 @@
 
 using System.Text.Json;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public sealed record SessionLockInfo(
@@ -61,7 +63,7 @@ public sealed class SessionLockManager(IProcessIdentityPort process) : IAsyncDis
     {
         if (stream is not null)
         {
-            return new(SessionLockState.AlreadyHeld, held, "当前进程已持有数据目录锁。");
+            return new(SessionLockState.AlreadyHeld, held, AppLanguage.Text("This process already holds the data folder lock."));
         }
 
         string fullPath = Path.GetFullPath(lockPath);
@@ -97,22 +99,22 @@ public sealed class SessionLockManager(IProcessIdentityPort process) : IAsyncDis
                     return new(
                         SessionLockState.HeldByOther,
                         existing,
-                        $"数据目录已被进程 {existing.ProcessId}（{existing.HostKind}）占用；" +
-                        "请先关闭该实例。");
+                        AppLanguage.Format($"Process {existing.ProcessId} ({existing.HostKind}) is using the data folder. ") +
+                        AppLanguage.Text("Close that instance and try again."));
                 }
             }
 
             return new(
                 SessionLockState.HeldByOther,
                 existing,
-                "数据目录锁无法获取（可能被其他进程占用）；未写入任何数据。");
+                AppLanguage.Text("Could not lock the data folder. Close other instances that may be using it."));
         }
         catch (Exception)
         {
             return new(
                 SessionLockState.Failed,
                 null,
-                "数据目录锁无法创建；请检查目录访问权限。");
+                AppLanguage.Text("Could not create the data folder lock. Check folder permissions."));
         }
 
         SessionLockInfo? previous = await TryReadAsync(fullPath, cancellationToken);
@@ -128,9 +130,9 @@ public sealed class SessionLockManager(IProcessIdentityPort process) : IAsyncDis
                 stale ? SessionLockState.RecoveredStale : SessionLockState.Acquired,
                 previous,
                 stale
-                    ? $"已安全接管陈旧 session.lock（原 PID {previous!.ProcessId}，主机 {previous.MachineName}）；" +
-                        "已写入当前进程锁。"
-                    : "已获取数据目录独占锁。");
+                    ? AppLanguage.Format($"Replaced a stale session.lock (previous PID {previous!.ProcessId} on {previous.MachineName}). ") +
+                        AppLanguage.Text("This process now holds the lock.")
+                    : AppLanguage.Text("Acquired the exclusive data folder lock."));
         }
         catch (Exception)
         {
@@ -146,7 +148,7 @@ public sealed class SessionLockManager(IProcessIdentityPort process) : IAsyncDis
             return new(
                 SessionLockState.Failed,
                 previous,
-                "数据目录锁写入失败；请检查目录访问权限。");
+                AppLanguage.Text("Could not write the data folder lock. Check folder permissions."));
         }
     }
 

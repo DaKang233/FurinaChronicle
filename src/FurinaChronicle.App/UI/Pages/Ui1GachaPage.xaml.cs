@@ -4,6 +4,7 @@
 using FurinaChronicle.App.Persistence;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
+using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha;
@@ -44,7 +45,8 @@ public partial class Ui1GachaPage : ContentPage
                     new GetGameAccounts(environment.Archives, environment.Accounts), new GetGachaRecordPage(environment.Records),
                     environment.InitializeAsync, environment.GetCachedIconPath,
                     new BuildGachaAnalytics(environment.Records, new EmptyGachaItemMetadataProvider(), new EmbeddedGachaEventCatalog()),
-                    environment.Changes.GetRecordRevisionsAsync);
+                    environment.Changes.GetRecordRevisionsAsync,
+                    displayNames: new GachaDisplayNames(new EmbeddedGachaLocalizationSource().LoadDisplayAsync));
                 state = new(source, new MauiUiDispatcher());
                 state.PropertyChanged += (_, _) => Render();
             }

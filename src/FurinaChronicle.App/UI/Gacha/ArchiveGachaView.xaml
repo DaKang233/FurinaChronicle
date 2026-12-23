@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.App.UI.Gacha.ArchiveGachaView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
@@ -16,7 +17,7 @@
         <Border Padding="10">
             <VerticalStackLayout Spacing="6">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <Label FontAttributes="Bold" Text="档案数据" VerticalTextAlignment="Center" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Archive data'}" VerticalTextAlignment="Center" />
                     <Label
                         Grid.Column="1"
                         FontSize="12"
@@ -26,7 +27,7 @@
                         Grid.Column="2"
                         Command="{Binding ApplyScopeCommand}"
                         IsEnabled="{Binding IsNotBusy}"
-                        Text="应用账号选择" />
+                        Text="{lang:Translate English='Apply account selection'}" />
                 </Grid>
                 <ScrollView Orientation="Horizontal">
                     <HorizontalStackLayout

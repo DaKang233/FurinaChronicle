@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.ComponentModel;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.App.ViewModels;
@@ -13,7 +14,7 @@ namespace FurinaChronicle.App.UI.Pages;
 
 public partial class ArchiveTransferPage : ContentPage
 {
-    private const string CancelOption = "取消";
+    private static string CancelOption => AppLanguage.Text("Cancel");
     private bool changingSettings;
 
     private ArchiveTransferPageViewModel ViewModel =>
@@ -46,7 +47,7 @@ public partial class ArchiveTransferPage : ContentPage
         catch (Exception exception)
         {
             ViewModel.CompleteOperation(
-                "无法读取备份与恢复状态。",
+                AppLanguage.Text("Could not load backup and restore status."),
                 exception.Message);
         }
     }
@@ -74,65 +75,65 @@ public partial class ArchiveTransferPage : ContentPage
 
     private async void OnExportArchiveClicked(object? sender, EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在创建一致的完整逻辑 Archive。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Creating a consistent full archive…")))
         {
             return;
         }
         await ExportArtifactAsync(
             () => ViewModel.CreateArchiveExportAsync(),
-            "完整逻辑 Archive");
+            AppLanguage.Text("Full archive"));
     }
 
     private async void OnExportDomainPortableClicked(
         object? sender,
         EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在创建分类 Portable。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Creating a category Portable export…")))
         {
             return;
         }
         await ExportArtifactAsync(
             () => ViewModel.CreateDomainExportAsync(markdown: false),
-            "分类 Portable");
+            AppLanguage.Text("Category Portable"));
     }
 
     private async void OnExportDomainMarkdownClicked(
         object? sender,
         EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在创建分类 Markdown。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Creating a category Markdown export…")))
         {
             return;
         }
         await ExportArtifactAsync(
             () => ViewModel.CreateDomainExportAsync(markdown: true),
-            "分类 Markdown");
+            AppLanguage.Text("Category Markdown"));
     }
 
     private async void OnExportGachaSummaryClicked(
         object? sender,
         EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在创建抽卡 Markdown 摘要。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Creating the gacha Markdown summary…")))
         {
             return;
         }
         await ExportArtifactAsync(
             () => ViewModel.CreateGachaMarkdownAsync(includeDetails: false),
-            "抽卡 Markdown 摘要");
+            AppLanguage.Text("Gacha Markdown summary"));
     }
 
     private async void OnExportGachaDetailsClicked(
         object? sender,
         EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在创建抽卡 Markdown 明细。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Creating the detailed gacha Markdown report…")))
         {
             return;
         }
         await ExportArtifactAsync(
             () => ViewModel.CreateGachaMarkdownAsync(includeDetails: true),
-            "抽卡 Markdown 明细");
+            AppLanguage.Text("Gacha Markdown details"));
     }
 
     private async Task ExportArtifactAsync(
@@ -156,32 +157,32 @@ public partial class ArchiveTransferPage : ContentPage
             if (saved.IsCanceled)
             {
                 ViewModel.CompleteOperation(
-                    "已取消选择保存位置；临时导出已清理。");
+                    AppLanguage.Text("Export canceled. The temporary file was removed."));
                 return;
             }
             if (!saved.IsSuccessful)
             {
                 throw saved.Exception ??
-                    new IOException("系统文件提供器未能保存导出文件。");
+                    new IOException(AppLanguage.Text("The system file provider could not save the export."));
             }
 
             string location = string.IsNullOrWhiteSpace(saved.FilePath)
-                ? "由系统文档提供器管理"
+                ? AppLanguage.Text("Managed by the system file provider")
                 : saved.FilePath;
-            string message = $"{artifact.Summary}{Environment.NewLine}位置：{location}";
-            ViewModel.CompleteOperation($"{title}已保存。");
-            await DisplayAlertAsync($"{title}完成", message, "确定");
+            string message = AppLanguage.Format($"{artifact.Summary}{Environment.NewLine}Location: {location}");
+            ViewModel.CompleteOperation(AppLanguage.Format($"{title} saved."));
+            await DisplayAlertAsync(AppLanguage.Format($"{title} complete"), message, AppLanguage.Text("OK"));
         }
         catch (Exception exception)
         {
-            ViewModel.CompleteOperation($"{title}失败。", exception.Message);
-            await DisplayAlertAsync($"{title}失败", exception.Message, "确定");
+            ViewModel.CompleteOperation(AppLanguage.Format($"{title} failed."), exception.Message);
+            await DisplayAlertAsync(AppLanguage.Format($"{title} failed"), exception.Message, AppLanguage.Text("OK"));
         }
     }
 
     private async void OnOpenArchiveClicked(object? sender, EventArgs e)
     {
-        if (!ViewModel.TryBeginOperation("正在选择完整逻辑 Archive。"))
+        if (!ViewModel.TryBeginOperation(AppLanguage.Text("Selecting a full archive…")))
         {
             return;
         }
@@ -191,12 +192,12 @@ public partial class ArchiveTransferPage : ContentPage
             FileResult? file = await FilePicker.Default.PickAsync(
                 new PickOptions
                 {
-                    PickerTitle = "选择 Furina 完整逻辑 Archive",
+                    PickerTitle = AppLanguage.Text("Select a full Furina archive"),
                     FileTypes = ArchiveFileTypes()
                 });
             if (file is null)
             {
-                ViewModel.CompleteOperation("已取消选择文件。");
+                ViewModel.CompleteOperation(AppLanguage.Text("File selection canceled."));
                 return;
             }
 
@@ -205,19 +206,19 @@ public partial class ArchiveTransferPage : ContentPage
                 await ViewModel.StageRestoreAsync(source);
             }
 
-            const string mergeOption = "Merge：补充／合并，不删除目标事实";
-            const string replaceOption = "Scoped Replace：替换明确选择的范围";
+            string mergeOption = AppLanguage.Text("Merge into existing archive");
+            string replaceOption = AppLanguage.Text("Replace selected data");
             string? selectedMode = await DisplayActionSheetAsync(
-                "选择恢复方式",
+                AppLanguage.Text("Select a restore mode"),
                 CancelOption,
                 destruction: null,
                 mergeOption,
                 replaceOption);
-            if (selectedMode is null or CancelOption)
+            if (selectedMode is null || selectedMode == CancelOption)
             {
                 await ViewModel.ReleaseRestoreSessionAsync();
                 ViewModel.CompleteOperation(
-                    "已在预览前取消；数据库未改变。");
+                    AppLanguage.Text("Restore preview canceled."));
                 return;
             }
 
@@ -229,7 +230,7 @@ public partial class ArchiveTransferPage : ContentPage
                 {
                     await ViewModel.ReleaseRestoreSessionAsync();
                     ViewModel.CompleteOperation(
-                        "未选择 Replace 范围；数据库未改变。");
+                        AppLanguage.Text("No replacement scope was selected."));
                     return;
                 }
                 await ViewModel.PlanRestoreAsync(
@@ -244,25 +245,25 @@ public partial class ArchiveTransferPage : ContentPage
             if (!await ResolveMappingsAsync())
             {
                 ViewModel.CompleteOperation(
-                    "已取消映射选择；数据库未改变。");
+                    AppLanguage.Text("Mapping selection canceled."));
                 return;
             }
 
             ViewModel.CompleteOperation(
                 ViewModel.CurrentPlan?.CanApply == true
-                    ? "完整预览已生成，可以确认提交。"
-                    : "完整预览已生成；请处理冲突或确认项。");
+                    ? AppLanguage.Text("The preview is ready for confirmation.")
+                    : AppLanguage.Text("The preview is ready. Review conflicts and confirmations."));
         }
         catch (Exception exception)
         {
             await ViewModel.ReleaseRestoreSessionAsync();
             ViewModel.CompleteOperation(
-                "Archive 校验或预览失败；数据库未改变。",
+                AppLanguage.Text("Archive validation or preview failed."),
                 exception.Message);
             await DisplayAlertAsync(
-                "无法预览 Archive",
+                AppLanguage.Text("Could not preview the archive"),
                 exception.Message,
-                "确定");
+                AppLanguage.Text("OK"));
         }
     }
 }

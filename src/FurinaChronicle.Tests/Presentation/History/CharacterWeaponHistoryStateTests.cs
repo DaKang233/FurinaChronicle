@@ -30,7 +30,7 @@ public sealed class CharacterWeaponHistoryStateTests
 
         Assert.Empty(state.Snapshot.Archives);
         Assert.Empty(state.Snapshot.Observations);
-        Assert.Contains("还没有本地档案", state.Snapshot.EmptyMessage);
+        Assert.Contains("Create a local archive", state.Snapshot.EmptyMessage);
         Assert.False(state.Snapshot.IsBusy);
     }
 
@@ -47,7 +47,7 @@ public sealed class CharacterWeaponHistoryStateTests
 
         Assert.Single(state.Snapshot.Archives);
         Assert.Empty(state.Snapshot.Accounts);
-        Assert.Contains("还没有游戏账号", state.Snapshot.EmptyMessage);
+        Assert.Contains("Add a game account", state.Snapshot.EmptyMessage);
     }
 
     [Fact]
@@ -67,9 +67,9 @@ public sealed class CharacterWeaponHistoryStateTests
         Assert.Equal(2, state.Snapshot.Observations.Count);
         Assert.Equal(newer, state.Snapshot.SelectedObservationId);
         Assert.NotNull(state.Snapshot.SelectedObservation);
-        Assert.Contains("观察于", state.Snapshot.SelectedObservation!.ObservedText);
-        Assert.Contains("官方 API", state.Snapshot.SelectedObservation.SourceText);
-        Assert.Contains("完整度", state.Snapshot.SelectedObservation.CompletenessText);
+        Assert.Contains("Observed", state.Snapshot.SelectedObservation!.ObservedText);
+        Assert.Contains("Official API", state.Snapshot.SelectedObservation.SourceText);
+        Assert.Contains("Coverage", state.Snapshot.SelectedObservation.CompletenessText);
 
         state.SelectObservation(older);
 
@@ -101,7 +101,7 @@ public sealed class CharacterWeaponHistoryStateTests
 
         Assert.Equal(InventoryItemKind.Weapon, state.Snapshot.Kind);
         Assert.Single(state.Snapshot.Observations);
-        Assert.Contains("武器", state.Snapshot.Observations[0].Title);
+        Assert.Contains("Weapon", state.Snapshot.Observations[0].Title);
     }
 
     [Fact]

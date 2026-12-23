@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Refreshing;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Windows web-cache refresh seam. The provider discovers a temporary gacha URL from the local
@@ -68,17 +70,17 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
 
         if (!gateway.IsSupported)
         {
-            return new(null, "网页缓存刷新仅在 Windows 上可用。未写入任何数据。");
+            return new(null, AppLanguage.Text("Web-cache refresh is available on Windows."));
         }
 
         if (string.IsNullOrWhiteSpace(gameInstallationPath))
         {
-            return new(null, "请选择原神游戏安装目录。未写入任何数据。");
+            return new(null, AppLanguage.Text("Select the Genshin Impact installation folder."));
         }
 
         if (archiveId == Guid.Empty || gameAccountId == Guid.Empty)
         {
-            return new(null, "请先选择档案和要刷新的账号。未写入任何数据。");
+            return new(null, AppLanguage.Text("Select an archive and account to refresh."));
         }
 
         try
@@ -88,7 +90,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
             PlayerArchive? archive = archives.FirstOrDefault(item => item.Id == archiveId);
             if (archive is null)
             {
-                return new(null, "目标档案已不存在，未写入任何数据。请重新选择。");
+                return new(null, AppLanguage.Text("The target archive no longer exists. Select one again."));
             }
 
             IReadOnlyList<GameAccount> accounts = await planningSource
@@ -97,23 +99,23 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
             GameAccount? account = accounts.FirstOrDefault(item => item.Id == gameAccountId);
             if (account is null)
             {
-                return new(null, "目标账号已不存在，未写入任何数据。请重新选择档案和账号。");
+                return new(null, AppLanguage.Text("The target account no longer exists. Select an archive and account again."));
             }
 
             string modeLabel = mode == GachaImportMode.Full
-                ? "全量导入：覆盖同记录"
-                : "仅补充";
+                ? AppLanguage.Text("Full import (overwrite matching records)")
+                : AppLanguage.Text("Add only");
             string text =
-                $"来源：Windows 游戏网页缓存（本机）" + Environment.NewLine +
-                $"目标：{archive.Name} · {AccountLabel(account)}" + Environment.NewLine +
-                $"模式：{modeLabel}" + Environment.NewLine +
+                AppLanguage.Format($"Source: local Windows game web cache") + Environment.NewLine +
+                AppLanguage.Format($"Target: {archive.Name} · {AccountLabel(account)}") + Environment.NewLine +
+                AppLanguage.Format($"Mode: {modeLabel}") + Environment.NewLine +
                 (mode == GachaImportMode.Full
-                    ? "覆盖说明：只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。"
-                    : "覆盖说明：仅补充模式不会覆盖不同的既有事实；不删除来源缺失的本地记录。") +
+                    ? AppLanguage.Text("Only matching records from the source are updated. Revisions and local records absent from the source are kept.")
+                    : AppLanguage.Text("Add-only mode retains existing records, including records absent from the source.")) +
                 Environment.NewLine +
-                "说明：此操作读取本机游戏网页缓存中的临时抽卡链接，链接不显示、不保存、不写入日志。" +
+                AppLanguage.Text("This uses a temporary gacha link from the local game cache. The link stays out of the interface, storage, and logs.") +
                 Environment.NewLine +
-                "其他说明：请求会访问米哈游抽卡接口；命中本机不可逆删除的记录会被抑制，不会静默恢复；成功后重查当前范围。";
+                AppLanguage.Text("The refresh contacts the gacha API, skips previously deleted records, and reloads the current view on success.");
             return new(
                 new GachaWindowsCacheRefreshPlan(
                     archive.Id,
@@ -130,7 +132,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
         }
         catch (Exception)
         {
-            return new(null, "无法读取本地档案与账号范围，未发起刷新。请稍后重试。");
+            return new(null, AppLanguage.Text("Couldn't read the archive and account. Try refreshing again later."));
         }
     }
 
@@ -142,7 +144,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
         ArgumentNullException.ThrowIfNull(plan);
         if (string.IsNullOrWhiteSpace(plan.GameInstallationPath))
         {
-            return new(false, null, "请选择原神游戏安装目录。未写入任何数据。");
+            return new(false, null, AppLanguage.Text("Select the Genshin Impact installation folder."));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -164,7 +166,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
                 return new(
                     false,
                     null,
-                    "目标账号或档案已在预览后变化，未写入任何数据。请重新选择目标并重试。");
+                    AppLanguage.Text("The target account or archive changed after preview. Select the target again and retry. No records were saved."));
             }
 
             GachaRefreshIdentity identity = await gateway.DiscoverIdentityAsync(
@@ -176,8 +178,8 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
                 return new(
                     false,
                     null,
-                    $"网页缓存返回的 UID {identity.Uid} 与目标账号 UID {account.Uid} 不一致，" +
-                    "未写入任何数据。请确认游戏账号与所选档案账号一致。");
+                    AppLanguage.Format($"The cache returned UID {identity.Uid}, but the selected account has UID {account.Uid}.") +
+                    AppLanguage.Text("No records were saved. Verify that the game account matches the selected archive account."));
             }
 
             GachaRefreshResult result = await gateway.RefreshAsync(
@@ -186,9 +188,7 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
                 plan.GameInstallationPath,
                 cancellationToken, progress, system).ConfigureAwait(false);
             string message =
-                $"网页缓存刷新完成：获取 {result.FetchedCount} 条，新增 {result.InsertedCount} 条，" +
-                $"覆盖校正 {result.UpdatedCount} 条，保留重复 {result.DuplicateCount} 条，" +
-                $"永久删除抑制 {result.SuppressedCount} 条，请求 {result.PageCount} 页。";
+                AppLanguage.Format($"Web-cache refresh completed: fetched {result.FetchedCount}, added {result.InsertedCount}, corrected {result.UpdatedCount}, kept {result.DuplicateCount} duplicates, skipped {result.SuppressedCount} previously deleted records, and requested {result.PageCount} pages.");
             return new(true, result, message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -204,19 +204,18 @@ public sealed class GachaWindowsCacheRefreshCoordinator(
     private static string DescribeFailure(Exception exception) => exception switch
     {
         PlatformNotSupportedException =>
-            "网页缓存刷新仅在 Windows 上可用。未写入任何数据。",
+            AppLanguage.Text("Web-cache refresh is available on Windows."),
         FileNotFoundException or DirectoryNotFoundException =>
-            "未在所选目录找到原神网页缓存文件（data_2）。请选择包含“YuanShen_Data”或" +
-            "“GenshinImpact_Data”的游戏安装目录，或先在游戏内打开抽卡历史后重试。未写入任何数据。",
+            AppLanguage.Text("The Genshin Impact web cache (data_2) was not found. Select the installation folder containing YuanShen_Data or GenshinImpact_Data, or open gacha history in the game and retry. No records were saved."),
         GachaCacheLinkNotFoundException =>
-            "网页缓存中没有找到可用的抽卡链接。请先在游戏内打开抽卡历史，再重试。未写入任何数据。",
+            AppLanguage.Text("No usable gacha link is in the web cache. Open gacha history in the game and retry. No records were saved."),
         InvalidDataException =>
-            "抽卡接口返回的记录未通过校验，未写入任何数据。请确认抽卡链接对应的角色和区服，或稍后重试。",
+            AppLanguage.Text("The gacha response failed validation. Verify the role and server or try again later. No records were saved."),
         FormatException =>
-            "网页缓存中的抽卡链接无效或缺少 authkey，未写入任何数据。请重新打开游戏抽卡历史后重试。",
+            AppLanguage.Text("The cached gacha link is invalid or missing its authkey. Reopen gacha history in the game and retry."),
         UnauthorizedAccessException or IOException =>
-            "无法读取游戏网页缓存，未写入任何数据。请关闭游戏或确认缓存文件可访问后重试。",
-        _ => "网页缓存刷新未完成；未确认任何记录被修改，请重试。"
+            AppLanguage.Text("Couldn't read the game web cache. Close the game or verify access to the cache and retry."),
+        _ => AppLanguage.Text("The web-cache refresh did not complete. Try again.")
     };
 
     private static string AccountLabel(GameAccount account) =>

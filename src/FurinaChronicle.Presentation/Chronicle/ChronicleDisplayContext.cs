@@ -4,6 +4,9 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Services.Achievements;
+
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
@@ -27,6 +30,11 @@ public sealed record ChronicleDisplayContext
     /// stable item key such as <c>1:10000002</c>. Names are display data only.
     /// </summary>
     public IReadOnlyDictionary<string, string> ItemNames { get; init; } = NoItems;
+
+    public AchievementCatalog? Achievements { get; init; }
+
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> ItemLocalizations { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>();
     public IReadOnlyDictionary<string, string> ItemIcons { get; init; } = NoItems;
 
     /// <summary>Archive-scoped account labels keyed by game account copy ID.</summary>
@@ -39,22 +47,23 @@ public sealed record ChronicleDisplayContext
     public TimeZoneInfo DisplayTimeZone { get; init; } = TimeZoneInfo.Local;
 
     public string? ResolveItemName(ChronicleEntry entry)
-        => entry.ItemName ?? ResolveItem(entry, ItemNames);
+        => GameText.ItemName(ResolveItem(entry, ItemLocalizations), entry.ItemName)
+            ?? ResolveItem(entry, ItemNames);
 
     public string? ResolveItemIcon(ChronicleEntry entry)
         => entry.ItemIconUrl ?? ResolveItem(entry, ItemIcons);
 
-    private static string? ResolveItem(ChronicleEntry entry, IReadOnlyDictionary<string, string> items)
+    private static T? ResolveItem<T>(ChronicleEntry entry, IReadOnlyDictionary<string, T> items) where T : class
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.SummaryArguments.TryGetValue("item_key", out string? stableKey) &&
             !string.IsNullOrWhiteSpace(stableKey) &&
-            items.TryGetValue(stableKey.Trim(), out string? keyed))
+            items.TryGetValue(stableKey.Trim(), out T? keyed))
         {
             return keyed;
         }
         if (entry.ItemId is { Length: > 0 } itemId &&
-            items.TryGetValue(itemId, out string? named))
+            items.TryGetValue(itemId, out T? named))
         {
             return named;
         }
@@ -65,7 +74,7 @@ public sealed record ChronicleDisplayContext
         AccountLabels.TryGetValue(gameAccountId, out string? label) &&
         !string.IsNullOrWhiteSpace(label)
             ? label
-            : "未知账号";
+            : AppLanguage.Text("Unknown account");
 }
 
 /// <summary>
@@ -87,13 +96,13 @@ public static class ChronicleAccountLabel
 
     public static string ServerRegion(GameServerRegion region) => region switch
     {
-        GameServerRegion.ChinaOfficial => "天空岛（官服）",
-        GameServerRegion.ChinaBilibili => "世界树（B服）",
-        GameServerRegion.America => "美服",
-        GameServerRegion.Europe => "欧服",
-        GameServerRegion.Asia => "亚服",
-        GameServerRegion.TaiwanHongKongMacao => "港澳台服",
-        _ => "未知区服",
+        GameServerRegion.ChinaOfficial => AppLanguage.Text("Celestia (Mainland China)"),
+        GameServerRegion.ChinaBilibili => AppLanguage.Text("Irminsul (Bilibili)"),
+        GameServerRegion.America => AppLanguage.Text("America"),
+        GameServerRegion.Europe => AppLanguage.Text("Europe"),
+        GameServerRegion.Asia => AppLanguage.Text("Asia"),
+        GameServerRegion.TaiwanHongKongMacao => AppLanguage.Text("TW, HK, MO"),
+        _ => AppLanguage.Text("Unknown server"),
     };
 }
 

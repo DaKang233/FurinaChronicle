@@ -7,6 +7,8 @@ using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.TravelersDiary;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 public sealed record TravelersDiarySnapshot
@@ -31,9 +33,9 @@ public sealed record TravelersDiarySnapshot
     public int TotalCount { get; init; }
     public bool HasNext => Offset + Entries.Count < TotalCount;
     public bool HasPrevious => Offset > 0;
-    public string PageText => TotalCount == 0 ? "0 条" : $"{Offset + 1}–{Offset + Entries.Count} / {TotalCount:N0} 条";
+    public string PageText => TotalCount == 0 ? AppLanguage.Text("0 entries") : AppLanguage.Format($"{Offset + 1}–{Offset + Entries.Count} of {TotalCount:N0} entries");
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入札记。";
+    public string Status { get; init; } = AppLanguage.Text("Traveler's Diary has not loaded yet.");
     public string? Error { get; init; }
 }
 
@@ -94,9 +96,9 @@ public sealed class TravelersDiaryState(
                 Months = months.Select(m => m.YearMonth).ToArray(),
                 CalendarYears = months.Select(m => m.Year).Distinct().ToArray(),
                 Currency = old.Currency,
-                Status = copy is null ? "请先在档案中添加游戏账号。" :
-                    realm is null ? "请先补全账号的 UID 和服务器。" :
-                    months.Count == 0 ? "该账号尚未保存旅行者札记。" : $"已保存 {months.Count} 个月的收入记录。",
+                Status = copy is null ? AppLanguage.Text("Add a game account to this archive.") :
+                    realm is null ? AppLanguage.Text("Complete the account's UID and server.") :
+                    months.Count == 0 ? AppLanguage.Text("This account has no saved Traveler's Diary records.") : AppLanguage.Format($"Saved income records for {months.Count} months."),
             };
             filtered = [];
             if (months.Count > 0)
@@ -111,7 +113,7 @@ public sealed class TravelersDiaryState(
         {
             if (request != generation) return;
             if (switching) { months = []; filtered = []; }
-            Snapshot = Snapshot with { IsBusy = false, Error = "无法读取札记，请检查本地档案后重试。" };
+            Snapshot = Snapshot with { IsBusy = false, Error = AppLanguage.Text("Couldn't read Traveler's Diary. Check the local archive and try again.") };
         }
     }
 
@@ -186,48 +188,48 @@ public sealed class TravelersDiaryState(
     public async Task<string> CollectAsync(PassportAccount passport, CancellationToken cancellationToken = default,
         PreparedCollectionTarget? target = null)
     {
-        if (Snapshot.IsBusy) return "正在处理札记。";
+        if (Snapshot.IsBusy) return AppLanguage.Text("Processing Traveler's Diary…");
         if (Snapshot.SelectedArchiveId is not Guid archiveId ||
             (target?.Account.Id ?? Snapshot.SelectedAccountId) is not Guid accountId)
-            return Fail("请先选择档案与游戏账号。");
+            return Fail(AppLanguage.Text("Select an archive and game account first."));
         if (target is not null && target.Account.PlayerArchiveId != archiveId)
-            return Fail("档案已变化，请重新选择。");
+            return Fail(AppLanguage.Text("The archive has changed. Select it again."));
         int request = ++generation;
         Snapshot = Snapshot with { IsBusy = true, Error = null };
         try
         {
             var result = await collect.ExecuteAsync(archiveId, accountId, passport, cancellationToken, target);
-            if (request != generation) return "账号已切换，请在原账号查看采集结果。";
+            if (request != generation) return AppLanguage.Text("The account changed. View the results under the original account.");
             if (result.Status != DiaryStatus.Saved)
             {
                 string reason = result.Status switch
                 {
-                    DiaryStatus.AuthenticationRequired => "登录状态已过期，请重新登录。",
-                    DiaryStatus.RoleNotBound => "所选通行证未绑定该角色。",
-                    DiaryStatus.UnsupportedRealm => "请选择同一服务器区域的通行证。",
-                    DiaryStatus.TargetUnavailable => "当前档案或账号已变更，请重新选择。",
-                    DiaryStatus.NetworkError => "请求超时或网络不可用。",
-                    DiaryStatus.RateLimited => "请求过于频繁，请稍后重试。",
-                    DiaryStatus.NoData => "官方暂未提供可查询的月份。",
-                    DiaryStatus.Incomplete => "明细缺页，或收入合计与月报不一致。",
-                    DiaryStatus.InvalidResponse => "官方响应与札记格式不兼容。",
-                    _ => "官方服务未返回有效札记。",
+                    DiaryStatus.AuthenticationRequired => AppLanguage.Text("Your session has expired. Sign in again."),
+                    DiaryStatus.RoleNotBound => AppLanguage.Text("The selected passport does not contain this game role."),
+                    DiaryStatus.UnsupportedRealm => AppLanguage.Text("Select a passport for the same server region."),
+                    DiaryStatus.TargetUnavailable => AppLanguage.Text("The archive or account changed. Select it again."),
+                    DiaryStatus.NetworkError => AppLanguage.Text("The connection timed out or the network is unavailable."),
+                    DiaryStatus.RateLimited => AppLanguage.Text("Too many requests. Try again later."),
+                    DiaryStatus.NoData => AppLanguage.Text("No months are available from the official service."),
+                    DiaryStatus.Incomplete => AppLanguage.Text("Some entries are missing, or the totals do not match the monthly report."),
+                    DiaryStatus.InvalidResponse => AppLanguage.Text("The official response does not match the diary format."),
+                    _ => AppLanguage.Text("The official service returned no valid diary records."),
                 };
-                return Fail(reason + "本地记录未变更。");
+                return Fail(reason + AppLanguage.Text(" Local records were kept."));
             }
-            string message = $"已保存 {result.Months!.Count} 个月、{result.Months.Sum(m => m.Entries.Count):N0} 条明细。";
-            if (target is { CreateAccount: true }) message = "已在当前档案添加游戏账号。" + message;
+            string message = AppLanguage.Format($"Saved {result.Months!.Count} months and {result.Months.Sum(m => m.Entries.Count):N0} entries.");
+            if (target is { CreateAccount: true }) message = AppLanguage.Text("A game account was added to this archive. ") + message;
             Snapshot = Snapshot with { IsBusy = false };
             // Switch the displayed account only after the account and all months commit.
             int? month = Snapshot.SelectedAccountId == accountId ? Snapshot.SelectedMonth : null;
             await LoadAsync(archiveId, accountId, month, CancellationToken.None);
             if (generation != request + 1) return message;
-            return Snapshot.Error is null ? message : Fail(message + "请刷新页面重新载入。");
+            return Snapshot.Error is null ? message : Fail(message + AppLanguage.Text(" Reload this page."));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception)
         {
-            return request == generation ? Fail("札记采集失败，请检查账号及本地存储。") : "账号已切换。";
+            return request == generation ? Fail(AppLanguage.Text("Couldn't collect the diary. Check the account and local storage.")) : AppLanguage.Text("The account changed.");
         }
         finally
         {
@@ -242,8 +244,8 @@ public sealed class TravelersDiaryState(
     }
 
     public string ExportMarkdown() => DiaryReport.ToMarkdown(
-        Snapshot.Current ?? throw new InvalidOperationException("没有可导出的月份。"),
+        Snapshot.Current ?? throw new InvalidOperationException(AppLanguage.Text("No month is available to export.")),
         Snapshot.Archives.Single(a => a.Id == Snapshot.SelectedArchiveId).Label,
         Snapshot.Accounts.Single(a => a.Id == Snapshot.SelectedAccountId).Label,
-        Snapshot.Realm == PassportRealm.Oversea ? "HoYoLAB" : "米游社");
+        Snapshot.Realm == PassportRealm.Oversea ? "HoYoLAB" : AppLanguage.Text("Miyoushe"));
 }

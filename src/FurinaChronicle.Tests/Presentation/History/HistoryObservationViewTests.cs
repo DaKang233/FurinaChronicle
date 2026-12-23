@@ -45,14 +45,14 @@ public sealed class HistoryObservationViewTests
                 NullDomainMetadataService.Instance,
                 "UID 800000001");
 
-        Assert.Contains("角色", view.Title);
-        Assert.Contains("观察于", view.ObservedText);
-        Assert.Contains("不适用", view.OccurredText);
-        Assert.Contains("部分", view.CompletenessText);
-        Assert.Contains("用户录入", view.SourceText);
-        Assert.Contains("缺少等级", view.MissingFieldsNote);
+        Assert.Contains("Character", view.Title);
+        Assert.Contains("Observed", view.ObservedText);
+        Assert.Contains("not applicable", view.OccurredText);
+        Assert.Contains("Partial", view.CompletenessText);
+        Assert.Contains("Manual entry", view.SourceText);
+        Assert.Contains("without levels", view.MissingFieldsNote);
         Assert.Contains("10000002", view.Detail);
-        Assert.Equal("角色", view.KindLabel);
+        Assert.Equal("Character", view.KindLabel);
         Assert.Contains("UID 800000001", view.DetailText);
     }
 
@@ -70,14 +70,14 @@ public sealed class HistoryObservationViewTests
                 NullDomainMetadataService.Instance,
                 "UID 800000001");
 
-        Assert.StartsWith("发生于", view.OccurredText, StringComparison.Ordinal);
+        Assert.StartsWith("Occurred", view.OccurredText, StringComparison.Ordinal);
         Assert.Equal(view.OccurredText, view.ListTimeText);
-        Assert.Equal("星数：9", view.StarsText);
-        Assert.Equal("难度：未知", view.DifficultyText);
-        Assert.Equal("奖章：未知", view.MedalText);
-        Assert.Equal("秒数成绩：不适用", view.SecondsText);
-        Assert.Contains("第 12 层", view.Detail);
-        Assert.Contains("深境螺旋", view.Title);
+        Assert.Equal("Stars: 9", view.StarsText);
+        Assert.Equal("Difficulty unknown", view.DifficultyText);
+        Assert.Equal("Medals unknown", view.MedalText);
+        Assert.Equal("Clear time not applicable", view.SecondsText);
+        Assert.Contains("Floor 12", view.Detail);
+        Assert.Contains("Spiral Abyss", view.Title);
     }
 
     [Fact]
@@ -96,17 +96,17 @@ public sealed class HistoryObservationViewTests
             spiralAbyssStatistics: statistics);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(
             observation, NullDomainMetadataService.Instance, "合成账号");
-        Assert.Contains("34 星", view.Title);
-        Assert.Equal("星数：34", view.StarsText);
+        Assert.Contains("34 stars", view.Title);
+        Assert.Equal("Stars: 34", view.StarsText);
         Assert.Equal(7, view.DetailSections.Count);
-        Assert.Contains("战斗次数：17", view.DetailSections[0].Lines);
-        Assert.Contains("胜利次数：12", view.DetailSections[0].Lines);
-        Assert.Contains("最深进度：12-3", view.DetailSections[0].Lines);
-        Assert.Equal(new[] { "出战次数", "击破次数", "最强一击", "承受伤害", "元素战技释放", "元素爆发释放" },
+        Assert.Contains("Battles: 17", view.DetailSections[0].Lines);
+        Assert.Contains("Victories: 12", view.DetailSections[0].Lines);
+        Assert.Contains("Deepest chamber: 12-3", view.DetailSections[0].Lines);
+        Assert.Equal(new[] { "Appearances", "Defeats", "Strongest single strike", "Damage taken", "Elemental Skills used", "Elemental Bursts used" },
             view.DetailSections.Skip(1).Select(section => section.Title));
-        var damage = Assert.Single(view.DetailSections, section => section.Title == "最强一击");
+        var damage = Assert.Single(view.DetailSections, section => section.Title == "Strongest single strike");
         Assert.Equal("10000089 · 3000000000", damage.Battles[0].Groups[0].Portraits[0].Label);
-        Assert.Contains("未知", view.OccurredText);
+        Assert.Contains("unknown", view.OccurredText);
     }
 
     [Fact]
@@ -149,13 +149,13 @@ public sealed class HistoryObservationViewTests
                 NullDomainMetadataService.Instance,
                 "UID 800000001");
 
-        Assert.StartsWith("发生于", view.OccurredText, StringComparison.Ordinal);
+        Assert.StartsWith("Occurred", view.OccurredText, StringComparison.Ordinal);
         Assert.Equal(view.OccurredText, view.ListTimeText);
-        Assert.Equal("难度：卓越模式", view.DifficultyText);
-        Assert.Equal("奖章：9", view.MedalText);
+        Assert.Equal("Difficulty: Visionary Mode", view.DifficultyText);
+        Assert.Equal("Medals: 9", view.MedalText);
         Assert.Contains("10000002", view.Detail);
         Assert.Contains("攻击提升", view.Detail);
-        Assert.Contains("未知", view.Detail);
+        Assert.Contains("Unknown", view.Detail);
         var section = Assert.Single(view.DetailSections);
         Assert.Contains("攻击提升", section.Lines);
         var battle = Assert.Single(section.Battles);
@@ -163,7 +163,7 @@ public sealed class HistoryObservationViewTests
         Assert.Equal("10000002(Lv.90)", character.Label);
         Assert.Equal("act-webstatic.mihoyo.com", character.Icon?.Host);
         var enemy = Assert.Single(battle.Groups[1].Portraits);
-        Assert.Equal("未知敌人(Lv.95)", enemy.Label);
+        Assert.Equal("Unknown enemy(Lv.95)", enemy.Label);
         Assert.Null(enemy.Icon);
     }
 
@@ -197,12 +197,12 @@ public sealed class HistoryObservationViewTests
                 NullDomainMetadataService.Instance,
                 "UID 800000001");
 
-        Assert.Contains("未知（只以观察/采集时间排序）", view.OccurredText);
-        Assert.Contains("最快 60 秒", view.SecondsText);
-        Assert.Contains("观察于", view.ObservedText);
-        Assert.Contains("幽境危战", view.Title);
-        Assert.Equal("难度：6", view.DifficultyText);
-        Assert.Equal("奖章：未知", view.MedalText);
+        Assert.Contains("In-game event time unknown. Sorted by observation or collection time.", view.OccurredText);
+        Assert.Contains("Fastest local stage: 60 s", view.SecondsText);
+        Assert.Contains("Observed", view.ObservedText);
+        Assert.Contains("Stygian Onslaught", view.Title);
+        Assert.Equal("Difficulty: 6", view.DifficultyText);
+        Assert.Equal("Medals unknown", view.MedalText);
     }
 
     private static ChallengeObservation Abyss(

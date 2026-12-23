@@ -8,6 +8,8 @@ using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Platform port for the presentation state: file staging/publishing and temporary cleanup live in
@@ -80,12 +82,12 @@ public sealed record ArchiveTransferSnapshot
     public ArchiveRestoreMode Mode { get; init; } = ArchiveRestoreMode.Merge;
     public IReadOnlyList<ArchiveReplaceSelection> ReplaceSelections { get; init; } = [];
     public IReadOnlyList<ArchiveCatalogArchive> PackageArchives { get; init; } = [];
-    public string PackageSummary { get; init; } = "尚未选择逻辑档案文件。";
-    public string PlanSummary { get; init; } = "选择文件并生成预览后显示。";
-    public string MappingSummary { get; init; } = "尚无档案或账号映射。";
-    public string DiagnosticSummary { get; init; } = "尚无冲突或待确认项。";
-    public string RecoveryPointSummary { get; init; } = "正在读取设备本地恢复点状态。";
-    public string Status { get; init; } = "可以导出或选择 .fca 文件进行预览。";
+    public string PackageSummary { get; init; } = AppLanguage.Text("Choose a backup file.");
+    public string PlanSummary { get; init; } = AppLanguage.Text("A restore preview will appear here after you choose a file.");
+    public string MappingSummary { get; init; } = AppLanguage.Text("No archive or account mappings.");
+    public string DiagnosticSummary { get; init; } = AppLanguage.Text("No conflicts or confirmations.");
+    public string RecoveryPointSummary { get; init; } = AppLanguage.Text("Checking for local recovery points…");
+    public string Status { get; init; } = AppLanguage.Text("Export a backup or choose an .fca file to preview.");
     public string? Error { get; init; }
     public bool IsBusy { get; init; }
 
@@ -93,8 +95,8 @@ public sealed record ArchiveTransferSnapshot
         Archives.FirstOrDefault(archive => archive.Id == SelectedArchiveId);
 
     public string ExportScopeLabel => ExportAllArchives
-        ? "全部档案"
-        : SelectedArchive is null ? "尚未选择档案" : $"所选档案：{SelectedArchive.Name}";
+        ? AppLanguage.Text("All archives")
+        : SelectedArchive is null ? AppLanguage.Text("Choose an archive") : AppLanguage.Format($"Selected archive: {SelectedArchive.Name}");
 
     public bool IsReplaceMode => Mode == ArchiveRestoreMode.Replace;
 }
@@ -142,7 +144,7 @@ public sealed class ArchiveTransferState(
             {
                 Archives = archives,
                 SelectedArchiveId = selected,
-                Status = "可以导出或选择 .fca 文件进行预览。",
+                Status = AppLanguage.Text("Export a backup or choose an .fca file to preview."),
                 Error = null
             });
             await RefreshRecoveryPointAsync(cancellationToken);
@@ -156,7 +158,7 @@ public sealed class ArchiveTransferState(
             Set(Snapshot with
             {
                 Error = Describe(exception),
-                Status = "读取备份与恢复信息失败；本地数据未改变。"
+                Status = AppLanguage.Text("Could not load backup and restore information.")
             });
         }
     }
@@ -180,7 +182,7 @@ public sealed class ArchiveTransferState(
     {
         if (string.IsNullOrWhiteSpace(destinationPath))
         {
-            return new(false, "未选择保存位置。");
+            return new(false, AppLanguage.Text("Choose where to save the backup."));
         }
 
         ArchiveExportScope scope;
@@ -220,18 +222,19 @@ public sealed class ArchiveTransferState(
             await workspace.PublishAsync(temporaryPath, destinationPath, cancellationToken);
             ArchivePackageSummary summary = result.Summary;
             string message =
-                $"已导出完整逻辑档案（可合并/替换恢复，不是 SQLite 原始拷贝）：" +
-                $"{summary.Catalog.Archives.Count} 个档案、" +
-                $"{summary.Catalog.AccountCount} 个账号、" +
-                $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
-                $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
+                AppLanguage.Text("Exported a complete archive backup for merge or scoped replacement. ") +
+                AppLanguage.Format($"{summary.Catalog.Archives.Count} archives, ") +
+                AppLanguage.Format($"{summary.Catalog.AccountCount} accounts, ") +
+                AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, and ") +
+                AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions.") +
+                Environment.NewLine +
                 ArchiveDomainPresentation.DescribePackage(summary.Manifest);
             Set(Snapshot with { Status = message, Error = null });
             return new(true, message);
         }
         catch (OperationCanceledException)
         {
-            return Fail("已取消导出，未写出目标文件。");
+            return Fail(AppLanguage.Text("Export canceled. No file was written."));
         }
         catch (Exception exception)
         {
@@ -270,9 +273,9 @@ public sealed class ArchiveTransferState(
                 PackageArchives = package.Catalog.Archives,
                 Mode = ArchiveRestoreMode.Merge,
                 ReplaceSelections = [],
-                PlanSummary = "选择文件后已校验；正在生成 Merge 预览。",
-                MappingSummary = "尚无档案或账号映射。",
-                DiagnosticSummary = "尚无冲突或待确认项。",
+                PlanSummary = AppLanguage.Text("File verified. Preparing the merge preview…"),
+                MappingSummary = AppLanguage.Text("No archive or account mappings."),
+                DiagnosticSummary = AppLanguage.Text("No conflicts or confirmations."),
                 ApplyPortableSettings = false,
                 Plan = null,
                 HasPackage = true,
@@ -280,15 +283,15 @@ public sealed class ArchiveTransferState(
                 IncludesDiary = ArchiveDiaryPresentation.IncludesDiary(package.Summary.Manifest),
                 HasPlan = false,
                 CanApply = false,
-                Status = "文件已完成校验；请检查恢复预览。",
+                Status = AppLanguage.Text("The file passed validation. Review the restore preview."),
                 Error = null
             });
             ArchiveTransferActionResult plan = await PlanAsync(cancellationToken);
             return new(
                 true,
                 plan.Succeeded
-                    ? "文件已校验并生成预览。"
-                    : "文件已校验；预览仍有未解决的映射、冲突或确认项，数据库未改变。");
+                    ? AppLanguage.Text("The file passed validation and the preview is ready.")
+                    : AppLanguage.Text("Review the outstanding mappings, conflicts, and confirmations before restoring."));
         }
         catch (OperationCanceledException)
         {
@@ -304,7 +307,7 @@ public sealed class ArchiveTransferState(
     public async Task<ArchiveTransferActionResult> PlanAsync(
         CancellationToken cancellationToken = default)
     {
-        if (package is null) return Fail("请先选择 .fca 文件。");
+        if (package is null) return Fail(AppLanguage.Text("Choose an .fca file first."));
         try
         {
             ArchiveRestorePlan plan = await ReplanAsync(cancellationToken);
@@ -314,8 +317,8 @@ public sealed class ArchiveTransferState(
             return new(
                 plan.CanApply,
                 plan.CanApply
-                    ? $"{modeLabel} 预览已满足全部前置条件，可以确认提交。"
-                    : $"{modeLabel} 预览仍有未解决的映射、冲突或确认项；数据库未改变。");
+                    ? AppLanguage.Format($"The {modeLabel} preview is ready to apply.")
+                    : AppLanguage.Format($"Resolve the mappings, conflicts, and confirmations in the {modeLabel} preview before applying."));
         }
         catch (OperationCanceledException)
         {
@@ -371,7 +374,7 @@ public sealed class ArchiveTransferState(
     {
         Set(Snapshot with { ApplyPortableSettings = apply });
         return package is null
-            ? new(false, "请先选择 .fca 文件。")
+            ? new(false, AppLanguage.Text("Choose an .fca file first."))
             : await ReplanActionAsync(cancellationToken);
     }
 
@@ -381,14 +384,14 @@ public sealed class ArchiveTransferState(
     {
         if (!Enum.IsDefined(requestedMode))
         {
-            return Fail("不支持的恢复模式。");
+            return Fail(AppLanguage.Text("The requested restore mode is unavailable."));
         }
 
         if (package is null)
         {
             mode = ArchiveRestoreMode.Merge;
             Set(Snapshot with { Mode = mode });
-            return Fail("请先选择 .fca 文件。");
+            return Fail(AppLanguage.Text("Choose an .fca file first."));
         }
 
         mode = requestedMode;
@@ -408,8 +411,8 @@ public sealed class ArchiveTransferState(
             HasPlan = false,
             CanApply = false,
             Status = mode == ArchiveRestoreMode.Merge
-                ? "已切换为 Merge；正在生成预览。"
-                : "已切换为 Scoped Replace；请选择至少一个不可重叠范围。"
+                ? AppLanguage.Text("Changed to Merge. Preparing a preview…")
+                : AppLanguage.Text("Changed to Scoped Replace. Choose one or more scopes that do not overlap.")
         });
         return await ReplanActionAsync(cancellationToken);
     }
@@ -420,10 +423,10 @@ public sealed class ArchiveTransferState(
     {
         if (mode != ArchiveRestoreMode.Replace)
         {
-            return Fail("请先切换到 Scoped Replace 模式。");
+            return Fail(AppLanguage.Text("Switch to Scoped Replace first."));
         }
 
-        if (package is null) return Fail("请先选择 .fca 文件。");
+        if (package is null) return Fail(AppLanguage.Text("Choose an .fca file first."));
         List<ArchiveReplaceSelection> next = [.. replaceSelections, selection];
         string? validation = ArchiveReplaceScopeValidator.Validate(
             package.Catalog,
@@ -435,7 +438,7 @@ public sealed class ArchiveTransferState(
             Set(Snapshot with
             {
                 Error = validation,
-                Status = "Replace 范围未加入；数据库未改变。"
+                Status = AppLanguage.Text("Could not add the replacement scope.")
             });
             return new(false, validation);
         }
@@ -448,8 +451,8 @@ public sealed class ArchiveTransferState(
         return new(
             true,
             planResult.Succeeded
-                ? "Replace 范围已加入。"
-                : "Replace 范围已加入；预览仍有待确认或冲突项，请查看诊断，数据库未改变。");
+                ? AppLanguage.Text("Added the replacement scope.")
+                : AppLanguage.Text("Added the replacement scope. Check the preview for conflicts and confirmations."));
     }
 
     public async Task<ArchiveTransferActionResult> RemoveReplaceSelectionAsync(
@@ -457,7 +460,7 @@ public sealed class ArchiveTransferState(
         CancellationToken cancellationToken = default)
     {
         replaceSelections.RemoveAll(item => item == selection);
-        if (package is null) return Fail("请先选择 .fca 文件。");
+        if (package is null) return Fail(AppLanguage.Text("Choose an .fca file first."));
         confirmations.Clear();
         if (replaceSelections.Count == 0)
         {
@@ -467,10 +470,10 @@ public sealed class ArchiveTransferState(
                 Plan = null,
                 HasPlan = false,
                 CanApply = false,
-                Status = "Replace 范围已为空；请至少选择一个不可重叠范围。",
+                Status = AppLanguage.Text("Choose at least one scope. Scopes cannot overlap."),
                 Error = null
             });
-            return new(false, "尚未选择 Replace 范围。");
+            return new(false, AppLanguage.Text("Choose a replacement scope."));
         }
 
         return await ReplanActionAsync(cancellationToken);
@@ -487,11 +490,11 @@ public sealed class ArchiveTransferState(
             Plan = null,
             HasPlan = false,
             CanApply = false,
-            Status = "已清除 Replace 范围；请重新选择范围。"
+            Status = AppLanguage.Text("The replacement scopes were cleared. Select a new scope.")
         });
         return package is null
-            ? Fail("请先选择 .fca 文件。")
-            : new(false, "尚未选择 Replace 范围。");
+            ? Fail(AppLanguage.Text("Choose an .fca file first."))
+            : new(false, AppLanguage.Text("Choose a replacement scope."));
     }
 
     public string DescribeReplaceSelection(ArchiveReplaceSelection selection) =>
@@ -500,10 +503,10 @@ public sealed class ArchiveTransferState(
     public string BuildApplyConfirmationText()
     {
         ArchiveRestorePlan? plan = Snapshot.Plan;
-        if (plan is null) return "尚未生成恢复预览。";
+        if (plan is null) return AppLanguage.Text("Prepare a restore preview first.");
         string scopeText = plan.ReplaceSelections.Count == 0
-            ? "范围：Merge 全包（补充/合并）。"
-            : "Replace 范围（不可重叠）：" + Environment.NewLine +
+            ? AppLanguage.Text("Merge scope: the entire backup.")
+            : AppLanguage.Text("Replacement scopes (no overlap):") + Environment.NewLine +
                 string.Join(
                     Environment.NewLine,
                     plan.ReplaceSelections.Select(item =>
@@ -511,29 +514,29 @@ public sealed class ArchiveTransferState(
                             package?.Catalog,
                             item)));
         string destructive = plan.Mode == ArchiveRestoreMode.Replace
-            ? "这是破坏性 Scoped Replace：上述范围内目标独有的事实将被移除；范围外数据保留。" +
+            ? AppLanguage.Text("Scoped Replace removes records that exist only in the destination within the scopes above. ") +
                 Environment.NewLine +
                 (Snapshot.IncludesDiary
-                    ? "替换旅行者札记时，将删除所选范围内仅本机存有的月份和明细。"
+                    ? AppLanguage.Text("Replacing Traveler's Diary removes locally stored months and entries that are absent from the backup.")
                     : ArchiveDiaryPresentation.LegacyScope) +
                 Environment.NewLine +
                 (Snapshot.IncludesAchievements
-                    ? "替换成就时，将删除所选范围内仅本机存有的成就记录。"
+                    ? AppLanguage.Text("Replacing achievements removes locally stored achievements in scope that are absent from the backup.")
                     : ArchiveDomainPresentation.LegacyAchievements) +
                 Environment.NewLine +
-                "Tombstone 需独立确认；提交失败不改变原数据；本页不提供热回切。"
-            : "Merge 不静默删除目标数据；缺失 Dataset 不等于清空；Tombstone 需独立确认。";
+                AppLanguage.Text("Confirm restoration of permanently deleted records separately. If the operation fails, the original records will be kept.")
+            : AppLanguage.Text("Merge adds or combines records and keeps data from domains missing in the backup. Confirm restoration of permanently deleted records separately.");
         return scopeText + Environment.NewLine + Environment.NewLine +
             destructive + Environment.NewLine + Environment.NewLine +
             Snapshot.PlanSummary + Environment.NewLine + Environment.NewLine +
-            "确认只适用于当前包指纹、计划指纹与当前目标状态；目标变化后必须重新预览。" +
+            AppLanguage.Text("This confirmation applies to the selected file, the plan, and the current destination. Create a new preview if the destination changes.") +
             Environment.NewLine + Snapshot.DiagnosticSummary;
     }
 
     public async Task<ArchiveTransferActionResult> AcceptPendingConfirmationsAsync(
         CancellationToken cancellationToken = default)
     {
-        if (Snapshot.Plan is not ArchiveRestorePlan plan) return Fail("尚未生成恢复预览。");
+        if (Snapshot.Plan is not ArchiveRestorePlan plan) return Fail(AppLanguage.Text("Prepare a restore preview first."));
         foreach (ArchiveRestoreConfirmationRequirement requirement in
             plan.Confirmations.Where(item => !item.Satisfied))
         {
@@ -556,20 +559,20 @@ public sealed class ArchiveTransferState(
         if (package is null || Snapshot.Plan is not ArchiveRestorePlan plan ||
             operationId is not OperationId id)
         {
-            return ApplyFail("请先选择文件并生成恢复预览。");
+            return ApplyFail(AppLanguage.Text("Choose a file and prepare a restore preview."));
         }
 
         if (plan.PackageFingerprint != package.PackageFingerprint)
         {
-            return ApplyFail("预览对应的文件已变化；请重新选择文件并生成预览。");
+            return ApplyFail(AppLanguage.Text("The backup changed after you prepared the preview. Select the file again and create a new preview."));
         }
 
         if (!plan.CanApply)
         {
-            return ApplyFail("预览仍存在未解决的映射、冲突或确认项，数据库未改变。");
+            return ApplyFail(AppLanguage.Text("Resolve the outstanding mappings, conflicts, and confirmations before restoring."));
         }
 
-        Set(Snapshot with { IsBusy = true, Error = null, Status = "正在校验目标状态…" });
+        Set(Snapshot with { IsBusy = true, Error = null, Status = AppLanguage.Text("Checking the destination…") });
         try
         {
             ArchiveRestorePlanFreshness freshness =
@@ -577,8 +580,8 @@ public sealed class ArchiveTransferState(
             if (!freshness.IsCurrent)
             {
                 return ApplyFail(
-                    "预览已过期：目标状态或 Schema 在预览后发生变化；请重新生成预览，" +
-                    "旧预览不会写入任何数据。");
+                    AppLanguage.Text("The destination or schema has changed since the preview was made. ") +
+                    AppLanguage.Text("Create a fresh preview and try again."));
             }
 
             DateTimeOffset startedAt = timeProvider.GetUtcNow();
@@ -628,7 +631,7 @@ public sealed class ArchiveTransferState(
                 return new(true, message, result);
             }
 
-            Set(Snapshot with { IsBusy = false, Status = "恢复未提交；数据库保持提交前状态。", Error = message });
+            Set(Snapshot with { IsBusy = false, Status = AppLanguage.Text("Restore failed. Your previous data is still available."), Error = message });
             return new(false, message, result);
         }
         catch (OperationCanceledException)
@@ -641,7 +644,7 @@ public sealed class ArchiveTransferState(
             Set(Snapshot with
             {
                 IsBusy = false,
-                Status = "恢复结果未知；请使用同一预览重试或重新检查数据。",
+                Status = AppLanguage.Text("The restore result is unknown. Retry with this preview or check the records."),
                 Error = message
             });
             return ApplyFail(message);
@@ -653,7 +656,7 @@ public sealed class ArchiveTransferState(
         await ReleasePackageAsync();
         Set(Snapshot with
         {
-            Status = "当前预览会话已释放；数据库未改变。",
+            Status = AppLanguage.Text("Closed the restore preview."),
             Error = null
         });
     }
@@ -673,11 +676,11 @@ public sealed class ArchiveTransferState(
             Set(Snapshot with
             {
                 RecoveryPointSummary = point is null
-                    ? "当前没有设备本地 Replace 恢复点。"
-                    : $"当前恢复点：{point.CreatedAt:yyyy-MM-dd HH:mm:ss zzz}；" +
-                        $"{point.Length} 字节；Schema {point.DatabaseSchemaVersion}；" +
-                        $"校验 {(point.IsValid ? "有效" : "无效")}。" +
-                        " 本页只读：当前服务仅提供恢复点摘要，不提供恢复点应用/主库切换/热回切。"
+                    ? AppLanguage.Text("No local recovery points for Scoped Replace.")
+                    : AppLanguage.Format($"Current recovery point: {point.CreatedAt:yyyy-MM-dd HH:mm:ss zzz} · ") +
+                        AppLanguage.Format($"{point.Length} bytes · Schema {point.DatabaseSchemaVersion} · ") +
+                        AppLanguage.Format($"{AppLanguage.Text(point.IsValid ? "Verified" : "Invalid")}.") +
+                        AppLanguage.Text(" Recovery points are shown here for reference.")
             });
         }
         catch (OperationCanceledException)
@@ -688,7 +691,7 @@ public sealed class ArchiveTransferState(
         {
             Set(Snapshot with
             {
-                RecoveryPointSummary = "无法读取恢复点状态；本页不提供切换操作。",
+                RecoveryPointSummary = AppLanguage.Text("Could not load the recovery point."),
                 Error = Describe(exception)
             });
         }
@@ -697,15 +700,15 @@ public sealed class ArchiveTransferState(
     private async Task<ArchiveTransferActionResult> ReplanActionAsync(
         CancellationToken cancellationToken)
     {
-        if (package is null) return Fail("请先选择 .fca 文件。");
+        if (package is null) return Fail(AppLanguage.Text("Choose an .fca file first."));
         try
         {
             ArchiveRestorePlan plan = await ReplanAsync(cancellationToken);
             return new(
                 plan.CanApply,
                 plan.CanApply
-                    ? "预览已满足全部前置条件，可以确认提交。"
-                    : "预览仍有未解决的映射、冲突或确认项；数据库未改变。");
+                    ? AppLanguage.Text("The restore preview is ready to apply.")
+                    : AppLanguage.Text("Resolve the outstanding mappings, conflicts, and confirmations before restoring."));
         }
         catch (OperationCanceledException)
         {
@@ -719,11 +722,11 @@ public sealed class ArchiveTransferState(
 
     private async Task<ArchiveRestorePlan> ReplanAsync(CancellationToken cancellationToken)
     {
-        if (package is null) throw new InvalidOperationException("尚未选择 .fca 文件。");
+        if (package is null) throw new InvalidOperationException(AppLanguage.Text("Choose an .fca file first."));
         if (mode == ArchiveRestoreMode.Replace && replaceSelections.Count == 0)
         {
             throw new InvalidOperationException(
-                "Replace 需要至少选择一个不可重叠的 Archive/Account/Domain 范围。");
+                AppLanguage.Text("Choose one or more archive, account, or domain scopes that do not overlap."));
         }
 
         ArchiveRestorePlan plan = await source.PlanAsync(
@@ -746,64 +749,64 @@ public sealed class ArchiveTransferState(
     {
         string domainRemovals = ArchiveDomainPresentation.DescribeRemovals(plan);
         string settings = plan.Settings.Differences.Count == 0
-            ? "设置：无差异。"
-            : "设置差异：" + string.Join(
+            ? AppLanguage.Text("Settings match.")
+            : AppLanguage.Text("Settings differences: ") + string.Join(
                 "；",
                 plan.Settings.Differences.Select(item =>
-                    $"{item.Setting} {item.SourceValue ?? "无"} → {item.TargetValue ?? "无"}"));
+                    AppLanguage.Format($"{item.Setting} {item.SourceValue ?? AppLanguage.Text("None")} → {item.TargetValue ?? AppLanguage.Text("None")}")));
         string planSummary =
-            $"模式：{(plan.Mode == ArchiveRestoreMode.Replace ? "Scoped Replace（明确范围替换）" : "Merge（补充/合并）")}；" +
-            $"档案 新建 {plan.Preview.ArchiveCreateCount} / 复用 {plan.Preview.ArchiveReuseCount}；" +
-            $"账号 新建 {plan.Preview.AccountCreateCount} / 复用 {plan.Preview.AccountReuseCount}" +
+            AppLanguage.Format($"Mode: {AppLanguage.Text(plan.Mode == ArchiveRestoreMode.Replace ? "Scoped Replace" : "Merge")}. ") +
+            AppLanguage.Format($"Archives: {plan.Preview.ArchiveCreateCount} new, {plan.Preview.ArchiveReuseCount} reused. ") +
+            AppLanguage.Format($"Accounts: {plan.Preview.AccountCreateCount} new, {plan.Preview.AccountReuseCount} reused") +
             (plan.Mode == ArchiveRestoreMode.Replace
-                ? $" / 移除 {plan.Preview.AccountRemoveCount}"
+                ? AppLanguage.Format($", {plan.Preview.AccountRemoveCount} removed")
                 : "") +
-            $"；冲突 {plan.Preview.ConflictCount}；Tombstone {plan.Preview.TombstoneCount}。" +
+            AppLanguage.Format($". Conflicts: {plan.Preview.ConflictCount}. Permanently deleted records: {plan.Preview.TombstoneCount}.") +
             Environment.NewLine +
             string.Join(
                 Environment.NewLine,
                 plan.Preview.Datasets.Select(item =>
-                    $"{FactKindName(item.Kind)}：新增 {item.AddCount}，保留 {item.SkipCount}，" +
-                    $"替换 {item.ReplaceCount}，移除 {item.RemoveCount}，" +
-                    $"冲突 {item.ConflictCount}，重引入 {item.TombstoneCount}。")) +
+                    AppLanguage.Format($"{FactKindName(item.Kind)}: {item.AddCount} new, {item.SkipCount} kept, ") +
+                    AppLanguage.Format($"{item.ReplaceCount} replaced, {item.RemoveCount} removed, ") +
+                    AppLanguage.Format($"{item.ConflictCount} conflicts, {item.TombstoneCount} to restore."))) +
             (domainRemovals.Length == 0 ? "" : Environment.NewLine + domainRemovals) +
             Environment.NewLine + settings +
             Environment.NewLine +
             (plan.Mode == ArchiveRestoreMode.Replace
-                ? "Replace 范围：\n" + string.Join(
+                ? AppLanguage.Text("Replacement scopes:\n") + string.Join(
                     Environment.NewLine,
                     plan.ReplaceSelections.Select(item =>
                         "• " + ArchiveReplaceScopeValidator.Describe(package?.Catalog, item))) +
                     Environment.NewLine +
                     (Snapshot.IncludesAchievements ? "" : ArchiveDomainPresentation.LegacyAchievements) +
                     (Snapshot.IncludesDiary ? "" : ArchiveDiaryPresentation.LegacyScope) +
-                    "替换范围外的数据保留，缺少必需数据集时会阻止替换。" +
-                    "Tombstone 独立确认；提交失败不改变原数据；" +
-                    "不提供热回切。"
-                : "Merge 边界：来源缺失的 Dataset 不会清空目标；Tombstone 独立确认；" +
-                    "提交失败不改变原数据；本页不提供热回切。");
+                    AppLanguage.Text("Data outside the replacement scope is kept. Required datasets must be present. ") +
+                    AppLanguage.Text("Confirm restoration of permanently deleted records separately. ") +
+                    AppLanguage.Text("If the operation fails, the previous records are kept.")
+                : AppLanguage.Text("Merge keeps data from datasets missing in the backup. ") +
+                    AppLanguage.Text("Confirm restoration of permanently deleted records separately."));
         string mapping = string.Join(
             Environment.NewLine,
             plan.Archives.Select(item =>
-                $"档案“{item.SourceName}” → {ArchiveMappingLabel(item)}")
+                AppLanguage.Format($"Archive '{item.SourceName}' → {ArchiveMappingLabel(item)}"))
                 .Concat(plan.Accounts.Select(item =>
-                    $"账号 {SourceAccountLabel(item.SourceAccountReference)} → {AccountMappingLabel(item)}")));
+                    AppLanguage.Format($"Account {SourceAccountLabel(item.SourceAccountReference)} → {AccountMappingLabel(item)}"))));
         List<string> diagnostics = [];
         diagnostics.AddRange(plan.Conflicts.Select(item =>
-            $"[冲突/{ConflictLabel(item.Code)}] {ArchiveDomainPresentation.DescribeConflict(item) ?? item.Message}"));
+            AppLanguage.Format($"[Conflict/{ConflictLabel(item.Code)}] {ArchiveDomainPresentation.DescribeConflict(item) ?? item.Message}")));
         diagnostics.AddRange(plan.Confirmations.Where(item => !item.Satisfied)
-            .Select(item => $"[待确认/{ConfirmationLabel(item.Kind)}] {item.Message}"));
+            .Select(item => AppLanguage.Format($"[Confirmation/{ConfirmationLabel(item.Kind)}] {item.Message}")));
         diagnostics.AddRange(plan.Undo.IneligibleReasons.Select(item =>
-            $"[不可撤销] {item}"));
+            AppLanguage.Format($"[Cannot be undone] {item}")));
         if (plan.Tombstones.Count > 0)
         {
             diagnostics.Add(
-                $"[Tombstone] 命中 {plan.Tombstones.Count} 项；确认只作用于当前 marker/version，" +
-                "目标变化后必须重新预览。");
+                AppLanguage.Format($"[Permanent deletion] {plan.Tombstones.Count} affected records. Confirmation applies to the current markers and versions. ") +
+                AppLanguage.Text("Create a new preview if the destination changes."));
         }
 
         string diagnosis = diagnostics.Count == 0
-            ? "没有阻塞冲突或待确认项。"
+            ? AppLanguage.Text("No remaining conflicts or required confirmations.")
             : string.Join(Environment.NewLine, diagnostics);
         Set(Snapshot with
         {
@@ -815,12 +818,12 @@ public sealed class ArchiveTransferState(
             PackageArchives = package?.Catalog.Archives ?? [],
             PlanSummary = planSummary,
             MappingSummary = string.IsNullOrWhiteSpace(mapping)
-                ? "所选范围没有父对象映射。"
+                ? AppLanguage.Text("There are no archive or account mappings in this scope.")
                 : mapping,
             DiagnosticSummary = diagnosis,
             Status = plan.CanApply
-                ? "预览已满足全部前置条件，可以确认提交。"
-                : "预览尚有待处理的映射、冲突或确认项；数据库未改变。",
+                ? AppLanguage.Text("The restore preview is ready to apply.")
+                : AppLanguage.Text("Resolve the outstanding mappings, conflicts, and confirmations before restoring."),
             Error = null
         });
     }
@@ -851,10 +854,10 @@ public sealed class ArchiveTransferState(
             PackageArchives = [],
             Mode = ArchiveRestoreMode.Merge,
             ReplaceSelections = [],
-            PackageSummary = "尚未选择逻辑档案文件。",
-            PlanSummary = "选择文件并生成预览后显示。",
-            MappingSummary = "尚无档案或账号映射。",
-            DiagnosticSummary = "尚无冲突或待确认项。"
+            PackageSummary = AppLanguage.Text("Choose a backup file."),
+            PlanSummary = AppLanguage.Text("A restore preview will appear here after you choose a file."),
+            MappingSummary = AppLanguage.Text("No archive or account mappings."),
+            DiagnosticSummary = AppLanguage.Text("No conflicts or confirmations.")
         });
     }
 
@@ -862,12 +865,12 @@ public sealed class ArchiveTransferState(
     {
         ArchivePackageSummary summary = staged.Summary;
         return $"Archive v{summary.Manifest.FormatVersion}；" +
-            $"来源 {summary.Manifest.Generator.App} {summary.Manifest.Generator.AppVersion}" +
+            AppLanguage.Format($"Generated by {summary.Manifest.Generator.App} {summary.Manifest.Generator.AppVersion}") +
             $" ({summary.Manifest.Generator.SourcePlatform})；" +
-            $"{summary.Catalog.Archives.Count} 个档案、" +
-            $"{summary.Catalog.AccountCount} 个账号；" +
-            $"{summary.GachaCurrentFactCount + summary.DomainFactCount} 条当前事实、" +
-            $"{summary.GachaRevisionCount + summary.DomainRevisionCount} 条修订。" +
+            AppLanguage.Format($"{summary.Catalog.Archives.Count} archives, ") +
+            AppLanguage.Format($"{summary.Catalog.AccountCount} accounts, ") +
+            AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, and ") +
+            AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions.") +
             ArchiveDomainPresentation.DescribePackage(summary.Manifest);
     }
 
@@ -875,21 +878,21 @@ public sealed class ArchiveTransferState(
         mapping.Kind switch
         {
             ArchiveRestoreArchiveMappingKind.MapExisting =>
-                $"现有档案“{mapping.ProposedName}”",
+                AppLanguage.Format($"Existing archive '{mapping.ProposedName}'"),
             ArchiveRestoreArchiveMappingKind.CreateNew =>
-                $"新建档案“{mapping.ProposedName}”（唯一名）",
-            _ => "需要手动选择"
+                AppLanguage.Format($"New archive '{mapping.ProposedName}' (unique name)"),
+            _ => AppLanguage.Text("Choose manually")
         };
 
     private string AccountMappingLabel(ArchiveRestoreAccountMapping mapping) =>
         mapping.Kind switch
         {
             ArchiveRestoreAccountMappingKind.MapExisting =>
-                $"现有账号 {mapping.TargetAccountId:D}",
+                AppLanguage.Format($"Existing account {mapping.TargetAccountId:D}"),
             ArchiveRestoreAccountMappingKind.CreateNew =>
-                $"新建账号 {mapping.ProposedAccountId:D}",
-            ArchiveRestoreAccountMappingKind.Collision => "身份冲突",
-            _ => "需要手动选择"
+                AppLanguage.Format($"New account {mapping.ProposedAccountId:D}"),
+            ArchiveRestoreAccountMappingKind.Collision => AppLanguage.Text("Identity conflict"),
+            _ => AppLanguage.Text("Choose manually")
         };
 
     private string SourceAccountLabel(Guid sourceAccountReference)
@@ -906,42 +909,42 @@ public sealed class ArchiveTransferState(
 
     private static string FactKindName(ArchiveRestoreFactKind kind) => kind switch
     {
-        ArchiveRestoreFactKind.GachaCurrent => "抽卡当前事实",
-        ArchiveRestoreFactKind.GachaRevision => "抽卡修订",
-        ArchiveRestoreFactKind.ItemObservation => "角色/武器观察",
-        ArchiveRestoreFactKind.ManualAcquisition => "手工获取",
-        ArchiveRestoreFactKind.ManualAcquisitionRevision => "手工获取修订",
-        ArchiveRestoreFactKind.ChallengeObservation => "挑战观察",
-        ArchiveRestoreFactKind.DiaryMonth => "旅行者札记（月报）",
-        ArchiveRestoreFactKind.Achievement => "成就记录",
+        ArchiveRestoreFactKind.GachaCurrent => AppLanguage.Text("Current gacha records"),
+        ArchiveRestoreFactKind.GachaRevision => AppLanguage.Text("Gacha revisions"),
+        ArchiveRestoreFactKind.ItemObservation => AppLanguage.Text("Character and weapon observations"),
+        ArchiveRestoreFactKind.ManualAcquisition => AppLanguage.Text("Manual acquisitions"),
+        ArchiveRestoreFactKind.ManualAcquisitionRevision => AppLanguage.Text("Manual acquisition revisions"),
+        ArchiveRestoreFactKind.ChallengeObservation => AppLanguage.Text("Challenge observations"),
+        ArchiveRestoreFactKind.DiaryMonth => AppLanguage.Text("Traveler's Diary monthly summaries"),
+        ArchiveRestoreFactKind.Achievement => AppLanguage.Text("Achievement records"),
         _ => kind.ToString()
     };
 
     private static string ConflictLabel(ArchiveRestoreConflictCode code) => code switch
     {
-        ArchiveRestoreConflictCode.ArchiveMapping => "档案映射",
-        ArchiveRestoreConflictCode.AccountMapping => "账号映射",
-        ArchiveRestoreConflictCode.IdentityCollision => "身份冲突",
-        ArchiveRestoreConflictCode.DuplicateSourceIdentity => "来源身份重复",
-        ArchiveRestoreConflictCode.CurrentFactDifference => "当前事实差异",
-        ArchiveRestoreConflictCode.RevisionDifference => "修订差异",
-        ArchiveRestoreConflictCode.SettingsConflict => "设置冲突",
-        ArchiveRestoreConflictCode.UnsupportedPartialRestore => "不支持的部分恢复",
-        ArchiveRestoreConflictCode.AchievementAccountRemoval => "成就记录保护",
-        ArchiveRestoreConflictCode.OdeAccountRemoval => "颂愿记录保护",
-        ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval => "旅行者札记保护",
+        ArchiveRestoreConflictCode.ArchiveMapping => AppLanguage.Text("Archive mapping"),
+        ArchiveRestoreConflictCode.AccountMapping => AppLanguage.Text("Account mapping"),
+        ArchiveRestoreConflictCode.IdentityCollision => AppLanguage.Text("Identity conflict"),
+        ArchiveRestoreConflictCode.DuplicateSourceIdentity => AppLanguage.Text("Duplicate source identity"),
+        ArchiveRestoreConflictCode.CurrentFactDifference => AppLanguage.Text("Record differences"),
+        ArchiveRestoreConflictCode.RevisionDifference => AppLanguage.Text("Revision differences"),
+        ArchiveRestoreConflictCode.SettingsConflict => AppLanguage.Text("Settings conflict"),
+        ArchiveRestoreConflictCode.UnsupportedPartialRestore => AppLanguage.Text("Partial restore unavailable"),
+        ArchiveRestoreConflictCode.AchievementAccountRemoval => AppLanguage.Text("Achievement records protection"),
+        ArchiveRestoreConflictCode.OdeAccountRemoval => AppLanguage.Text("Ode records protection"),
+        ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval => AppLanguage.Text("Traveler's Diary protection"),
         _ => code.ToString()
     };
 
     private static string ConfirmationLabel(ArchiveRestoreConfirmationKind kind) => kind switch
     {
-        ArchiveRestoreConfirmationKind.PartialOptionalDatasets => "可选数据集不完整",
-        ArchiveRestoreConfirmationKind.SimilarArchiveName => "相似档案名",
-        ArchiveRestoreConfirmationKind.UnresolvedAccountMapping => "待确认账号映射",
-        ArchiveRestoreConfirmationKind.TombstoneReintroduction => "Tombstone 重引入",
-        ArchiveRestoreConfirmationKind.ApplyPortableSettings => "应用包设置",
-        ArchiveRestoreConfirmationKind.NonUndoableOperation => "不可撤销操作",
-        ArchiveRestoreConfirmationKind.DestructiveReplace => "破坏性 Replace",
+        ArchiveRestoreConfirmationKind.PartialOptionalDatasets => AppLanguage.Text("Optional datasets are incomplete"),
+        ArchiveRestoreConfirmationKind.SimilarArchiveName => AppLanguage.Text("Similar archive name"),
+        ArchiveRestoreConfirmationKind.UnresolvedAccountMapping => AppLanguage.Text("Confirm account mapping"),
+        ArchiveRestoreConfirmationKind.TombstoneReintroduction => AppLanguage.Text("Restore permanently deleted records"),
+        ArchiveRestoreConfirmationKind.ApplyPortableSettings => AppLanguage.Text("Apply backup settings"),
+        ArchiveRestoreConfirmationKind.NonUndoableOperation => AppLanguage.Text("Operation cannot be undone"),
+        ArchiveRestoreConfirmationKind.DestructiveReplace => AppLanguage.Text("Destructive replacement"),
         _ => kind.ToString()
     };
 
@@ -951,32 +954,32 @@ public sealed class ArchiveTransferState(
         result.Status switch
         {
             ChangeExecutionStatus.Applied =>
-                $"{(plan.Mode == ArchiveRestoreMode.Replace ? "Scoped Replace" : "Merge")} 已提交：" +
-                $"影响 {result.Receipt?.AffectedRecordCount ?? 0} 项，" +
+                AppLanguage.Format($"{AppLanguage.Text(plan.Mode == ArchiveRestoreMode.Replace ? "Scoped Replace" : "Merge")} committed. ") +
+                AppLanguage.Format($"Affected records: {result.Receipt?.AffectedRecordCount ?? 0}. ") +
                 $"Receipt {result.Receipt?.ReceiptId:D}；" +
-                $"受影响档案 {result.Receipt?.Archives.Count ?? 0} 个、" +
-                $"账号映射 {result.Receipt?.Accounts.Count ?? 0} 个。",
+                AppLanguage.Format($"Affected archives: {result.Receipt?.Archives.Count ?? 0}. ") +
+                AppLanguage.Format($"Account mappings: {result.Receipt?.Accounts.Count ?? 0}."),
             ChangeExecutionStatus.NoOp =>
-                $"恢复为幂等 NoOp；Receipt {result.Receipt?.ReceiptId:D}。",
+                AppLanguage.Format($"The backup is already restored. Receipt {result.Receipt?.ReceiptId:D}."),
             ChangeExecutionStatus.AlreadyCommitted =>
-                $"该操作此前已经提交，已按持久化 Receipt 恢复结果：" +
+                AppLanguage.Format($"This restore already committed. Showing its saved receipt: ") +
                 $"{result.Receipt?.ReceiptId:D}。",
             ChangeExecutionStatus.NeedsConfirmation =>
-                "空间不足，需要确认清理较早撤销材料后重试；当前恢复未提交。",
+                AppLanguage.Text("There is not enough space. Confirm removal of older undo entries before retrying."),
             ChangeExecutionStatus.Conflict =>
-                "恢复未提交：目标状态或预览已变化，请重新生成预览。",
+                AppLanguage.Text("The destination or preview changed. Create a new preview."),
             ChangeExecutionStatus.Suppressed =>
-                "恢复未提交：命中永久删除抑制，数据未改变。",
-            _ => "恢复未提交，数据库保持提交前状态。"
+                AppLanguage.Text("Restore was blocked because some records were permanently deleted."),
+            _ => AppLanguage.Text("Restore did not commit. The previous database is still available.")
         };
 
     private static string Describe(Exception exception) => exception switch
     {
         ArchivePackageException packageException => DescribePackageError(packageException),
         InvalidDataException or FormatException or System.Text.Json.JsonException =>
-            "所选文件不是有效的完整逻辑档案；未写入任何数据。",
+            AppLanguage.Text("The selected file is not a valid complete archive backup. No data was written."),
         EndOfStreamException =>
-            "文件被截断或损坏，无法作为完整逻辑档案读取；未写入任何数据。",
+            AppLanguage.Text("The file appears truncated or damaged and could not be opened. No data was written."),
         _ => ManagementTexts.DescribeOperationFailure(exception)
     };
 
@@ -984,29 +987,29 @@ public sealed class ArchiveTransferState(
         packageException.Code switch
         {
             ArchivePackageErrorCode.UnsupportedVersion =>
-                "包版本不受支持；未写入任何数据。",
+                AppLanguage.Text("This backup version is not supported. No data was written."),
             ArchivePackageErrorCode.HashMismatch =>
-                "包校验和/哈希不匹配，文件可能被截断或损坏；未写入任何数据。",
+                AppLanguage.Text("The backup checksum or hash does not match. The file may be truncated or damaged. No data was written."),
             ArchivePackageErrorCode.MissingEntry or ArchivePackageErrorCode.LengthMismatch =>
-                "包缺少必要内容或长度不匹配；未写入任何数据。",
+                AppLanguage.Text("The backup is incomplete or its length does not match. No data was written."),
             ArchivePackageErrorCode.InvalidPackage =>
-                "所选文件不是有效的完整逻辑档案；未写入任何数据。",
+                AppLanguage.Text("The selected file is not a valid complete archive backup. No data was written."),
             ArchivePackageErrorCode.ResourceLimitExceeded =>
-                "包超出当前资源限制；未写入任何数据。",
+                AppLanguage.Text("The backup exceeds the current resource limits. No data was written."),
             ArchivePackageErrorCode.InvalidPath or ArchivePackageErrorCode.InvalidReference =>
-                "包内引用或路径无效；未写入任何数据。",
+                AppLanguage.Text("A reference or path in the backup is invalid. No data was written."),
             ArchivePackageErrorCode.UnknownRequiredDataset =>
-                "包声明了当前版本不支持的必需数据集；未写入任何数据。",
-            _ => "读取逻辑档案失败；未写入任何数据。"
+                AppLanguage.Text("The backup requires a dataset that this version does not support. No data was written."),
+            _ => AppLanguage.Text("Could not read the archive backup. No data was written.")
         };
 
     private PlayerArchive RequireSelectedArchive() =>
         Snapshot.SelectedArchive ??
-        throw new InvalidOperationException("请先选择要导出的档案。");
+        throw new InvalidOperationException(AppLanguage.Text("Choose the archive you want to export."));
 
     private ArchiveTransferActionResult Fail(string message)
     {
-        Set(Snapshot with { Error = message, Status = "操作未完成；本地数据未改变。" });
+        Set(Snapshot with { Error = message, Status = AppLanguage.Text("The operation did not complete.") });
         return new(false, message);
     }
 
@@ -1015,7 +1018,7 @@ public sealed class ArchiveTransferState(
         Set(Snapshot with
         {
             Error = message,
-            Status = "预览未生成；数据库未改变。",
+            Status = AppLanguage.Text("The preview could not be generated."),
             Plan = null,
             HasPlan = false,
             CanApply = false
@@ -1029,7 +1032,7 @@ public sealed class ArchiveTransferState(
         {
             IsBusy = false,
             Error = message,
-            Status = "恢复未提交；数据库保持提交前状态。"
+            Status = AppLanguage.Text("Restore did not commit. The previous database is still available.")
         });
         return new(false, message, null);
     }

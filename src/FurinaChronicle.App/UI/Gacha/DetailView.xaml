@@ -8,24 +8,25 @@
     x:Class="FurinaChronicle.App.UI.Gacha.DetailView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
 
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
-        <Label FontAttributes="Bold" FontSize="20" Text="明细表格" />
+        <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Detailed records'}" />
         <ScrollView Grid.Row="1" Orientation="Horizontal">
             <HorizontalStackLayout Spacing="8">
                 <Picker
                     ItemDisplayBinding="{Binding Name}"
                     ItemsSource="{Binding PoolFilters}"
                     SelectedItem="{Binding SelectedPoolFilter}"
-                    Title="卡池"
+                    Title="{lang:Translate English='Banner'}"
                     WidthRequest="170" />
                 <Picker
                     ItemDisplayBinding="{Binding Name}"
                     ItemsSource="{Binding RankFilters}"
                     SelectedItem="{Binding SelectedRankFilter}"
-                    Title="星级"
+                    Title="{lang:Translate English='Rarity'}"
                     WidthRequest="120" />
                 <CheckBox IsChecked="{Binding HasStartDate}" />
                 <DatePicker Date="{Binding StartDate}" IsEnabled="{Binding HasStartDate}" />
@@ -33,14 +34,14 @@
                 <DatePicker Date="{Binding EndDate}" IsEnabled="{Binding HasEndDate}" />
                 <HorizontalStackLayout Spacing="3">
                     <CheckBox IsChecked="{Binding IsNewestFirst}" />
-                    <Label Text="时间倒序" VerticalTextAlignment="Center" />
+                    <Label Text="{lang:Translate English='Newest first'}" VerticalTextAlignment="Center" />
                 </HorizontalStackLayout>
-                <Label Text="每页" VerticalTextAlignment="Center" />
+                <Label Text="{lang:Translate English='Per page'}" VerticalTextAlignment="Center" />
                 <Picker
                     ItemsSource="{Binding DetailPageSizeOptions}"
                     SelectedItem="{Binding DetailPageSize}"
                     WidthRequest="90" />
-                <Button Command="{Binding ApplyDetailFiltersCommand}" Text="应用筛选" />
+                <Button Command="{Binding ApplyDetailFiltersCommand}" Text="{lang:Translate English='Apply filters'}" />
             </HorizontalStackLayout>
         </ScrollView>
 
@@ -51,10 +52,10 @@
             AlignItems="Center"
             Direction="Row"
             Wrap="Wrap">
-            <Label Margin="0,0,8,4" Text="选中后：" VerticalTextAlignment="Center" />
-            <Button Margin="0,0,8,4" Clicked="OnCorrectRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="纠正" />
-            <Button Margin="0,0,8,4" Clicked="OnDeleteRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="普通删除（可撤销）" />
-            <Button Margin="0,0,8,4" Clicked="OnPurgeRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="永久删除" />
+            <Label Margin="0,0,8,4" Text="{lang:Translate English='Selected record'}" VerticalTextAlignment="Center" />
+            <Button Margin="0,0,8,4" Clicked="OnCorrectRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="{lang:Translate English='Correct'}" />
+            <Button Margin="0,0,8,4" Clicked="OnDeleteRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="{lang:Translate English='Delete (undo available)'}" />
+            <Button Margin="0,0,8,4" Clicked="OnPurgeRecordClicked" IsEnabled="{Binding IsNotBusy}" Text="{lang:Translate English='Delete permanently'}" />
         </FlexLayout>
 
         <ScrollView Grid.Row="3" HorizontalScrollBarVisibility="Always" Orientation="Horizontal">
@@ -64,12 +65,12 @@
                     BackgroundColor="{AppThemeBinding Light=#EEEEEE, Dark=#303030}"
                     ColumnDefinitions="140,2*,70,175,150,90"
                     ColumnSpacing="8">
-                    <Label FontAttributes="Bold" Text="账号" />
-                    <Label Grid.Column="1" FontAttributes="Bold" Text="名称" />
-                    <Label Grid.Column="2" FontAttributes="Bold" Text="星级" />
-                    <Label Grid.Column="3" FontAttributes="Bold" Text="时间" />
-                    <Label Grid.Column="4" FontAttributes="Bold" Text="卡池" />
-                    <Label Grid.Column="5" FontAttributes="Bold" Text="类型" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Account'}" />
+                    <Label Grid.Column="1" FontAttributes="Bold" Text="{lang:Translate English='Name'}" />
+                    <Label Grid.Column="2" FontAttributes="Bold" Text="{lang:Translate English='Rarity'}" />
+                    <Label Grid.Column="3" FontAttributes="Bold" Text="{lang:Translate English='Time'}" />
+                    <Label Grid.Column="4" FontAttributes="Bold" Text="{lang:Translate English='Banner'}" />
+                    <Label Grid.Column="5" FontAttributes="Bold" Text="{lang:Translate English='Type'}" />
                 </Grid>
                 <CollectionView
                     Grid.Row="1"
@@ -78,7 +79,7 @@
                     SelectionMode="Single"
                     VerticalScrollBarVisibility="Always">
                     <CollectionView.EmptyView>
-                        <Label Padding="16" HorizontalTextAlignment="Center" Text="没有符合筛选条件的记录。" />
+                        <Label Padding="16" HorizontalTextAlignment="Center" Text="{lang:Translate English='No records match the filters.'}" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:GachaRecordAnalysisDisplayItem">
@@ -97,9 +98,9 @@
         </ScrollView>
 
         <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
-            <Button Command="{Binding PreviousDetailPageCommand}" IsEnabled="{Binding CanGoToPreviousDetailPage}" Text="上一页" />
+            <Button Command="{Binding PreviousDetailPageCommand}" IsEnabled="{Binding CanGoToPreviousDetailPage}" Text="{lang:Translate English='Previous'}" />
             <Label Grid.Column="1" HorizontalTextAlignment="Center" Text="{Binding DetailPageSummary}" VerticalTextAlignment="Center" />
-            <Button Grid.Column="2" Command="{Binding NextDetailPageCommand}" IsEnabled="{Binding CanGoToNextDetailPage}" Text="下一页" />
+            <Button Grid.Column="2" Command="{Binding NextDetailPageCommand}" IsEnabled="{Binding CanGoToNextDetailPage}" Text="{lang:Translate English='Next'}" />
         </Grid>
 
     </Grid>

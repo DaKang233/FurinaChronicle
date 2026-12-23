@@ -27,7 +27,7 @@ public sealed class GachaWindowsCacheRefreshTests
             GameFolder, ArchiveId, AccountId, GachaImportMode.Incremental);
 
         Assert.False(planned.Succeeded);
-        Assert.Contains("仅在 Windows", planned.FailureMessage);
+        Assert.Contains("available on Windows", planned.FailureMessage);
         Assert.Equal(0, harness.Gateway.DiscoverCalls);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
@@ -61,18 +61,18 @@ public sealed class GachaWindowsCacheRefreshTests
         Assert.Equal(AccountId, plan.TargetAccount.Id);
         Assert.Equal(GachaImportMode.Full, plan.Mode);
         Assert.Equal(GameFolder, plan.GameInstallationPath);
-        Assert.Contains("全量导入：覆盖同记录", plan.ConfirmationText);
+        Assert.Contains("Full import (overwrite matching records)", plan.ConfirmationText);
         Assert.Contains(
-            "只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。",
+            "Only matching records from the source are updated. Revisions and local records absent from the source are kept.",
             plan.ConfirmationText);
-        Assert.Contains("网页缓存", plan.ConfirmationText);
+        Assert.Contains("web cache", plan.ConfirmationText);
         Assert.Contains("UID 100000001", plan.ConfirmationText);
         Assert.DoesNotContain(GameFolder, plan.ConfirmationText);
-        Assert.Contains("不显示、不保存、不写入日志", plan.ConfirmationText);
+        Assert.Contains("stays out of the interface, storage, and logs", plan.ConfirmationText);
     }
 
     [Fact]
-    public async Task MissingCacheFileMapsToChineseWithoutRefreshing()
+    public async Task MissingCacheFileShowsLocalizedErrorWithoutRefreshing()
     {
         var harness = new Harness();
         harness.SetupTarget();
@@ -83,13 +83,13 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("未在所选目录找到原神网页缓存文件", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("Genshin Impact web cache (data_2) was not found", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
 
     [Fact]
-    public async Task CacheWithoutUrlMapsToChinese()
+    public async Task CacheWithoutUrlShowsLocalizedError()
     {
         var harness = new Harness();
         harness.SetupTarget();
@@ -100,8 +100,8 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("没有找到可用的抽卡链接", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("No usable gacha link", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
 
@@ -117,13 +117,13 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("抽卡接口返回的记录未通过校验", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("The gacha response failed validation", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.Equal(1, harness.Gateway.RefreshCalls);
     }
 
     [Fact]
-    public async Task InvalidCachedUrlMapsToChinese()
+    public async Task InvalidCachedUrlShowsLocalizedError()
     {
         var harness = new Harness();
         harness.SetupTarget();
@@ -134,7 +134,7 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("无效或缺少 authkey", outcome.Message);
+        Assert.Contains("invalid or missing its authkey", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
 
@@ -152,7 +152,7 @@ public sealed class GachaWindowsCacheRefreshTests
         Assert.False(outcome.Succeeded);
         Assert.Contains("100000002", outcome.Message);
         Assert.Contains("100000001", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
 
@@ -168,7 +168,7 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("预览后变化", outcome.Message);
+        Assert.Contains("changed after preview", outcome.Message);
         Assert.Equal(0, harness.Gateway.DiscoverCalls);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
@@ -185,12 +185,12 @@ public sealed class GachaWindowsCacheRefreshTests
         GachaWindowsCacheRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan);
 
         Assert.True(outcome.Succeeded);
-        Assert.Contains("获取 5 条", outcome.Message);
-        Assert.Contains("新增 3 条", outcome.Message);
-        Assert.Contains("覆盖校正 1 条", outcome.Message);
-        Assert.Contains("保留重复 1 条", outcome.Message);
-        Assert.Contains("永久删除抑制 1 条", outcome.Message);
-        Assert.Contains("请求 2 页", outcome.Message);
+        Assert.Contains("fetched 5", outcome.Message);
+        Assert.Contains("added 3", outcome.Message);
+        Assert.Contains("corrected 1", outcome.Message);
+        Assert.Contains("kept 1 duplicates", outcome.Message);
+        Assert.Contains("skipped 1 previously deleted records", outcome.Message);
+        Assert.Contains("requested 2 pages", outcome.Message);
         Assert.Equal(GachaImportMode.Full, harness.Gateway.LastMode);
         Assert.Equal(GameFolder, harness.Gateway.LastPath);
         Assert.Equal(AccountId, harness.Gateway.LastTarget!.Id);

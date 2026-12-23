@@ -9,78 +9,79 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     x:Name="SettingsPageRoot"
     SafeAreaEdges="All"
-    Title="设置">
+    Title="{lang:Translate English='Settings'}">
     <ScrollView VerticalScrollBarVisibility="Always">
         <VerticalStackLayout Padding="16,12,16,24" Spacing="12" MaximumWidthRequest="720">
-            <Label FontAttributes="Bold" FontSize="26" Text="设置" />
+            <Label FontAttributes="Bold" FontSize="26" Text="{lang:Translate English='Settings'}" />
             <Label
                 FontSize="12"
                 LineBreakMode="WordWrap"
                 Opacity="0.72"
-                Text="外观、AI 服务、数据存储、历史撤销与应用信息。AI 密钥仅保存到本机安全存储。" />
+                Text="{lang:Translate English='Manage appearance, AI, storage, undo, and app information. AI keys are kept in secure storage on this device.'}" />
+
+            <Border Padding="14">
+                <VerticalStackLayout Spacing="10">
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='App language'}" />
+                    <Picker
+                        x:Name="LanguagePicker"
+                        AutomationId="AppLanguagePicker"
+                        SelectedIndexChanged="OnLanguageChanged"
+                        Title="{lang:Translate English='App language'}" />
+                </VerticalStackLayout>
+            </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
                     <Label FontAttributes="Bold" FontSize="18" Text="AI" />
                     <Label FontSize="12" Opacity="0.72"
-                        Text="管理供应商、模型、服务密钥与模型参数。" />
-                    <Button x:Name="AiSettingsButton" Text="AI 设置" MinimumHeightRequest="44"
+                        Text="{lang:Translate English='Manage providers, models, API keys, and model parameters.'}" />
+                    <Button x:Name="AiSettingsButton" Text="{lang:Translate English='AI settings'}" MinimumHeightRequest="44"
                         Clicked="OnOpenAiSettingsClicked" AutomationId="AiSettingsEntry" />
                 </VerticalStackLayout>
             </Border>
             <Border Padding="14">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <VerticalStackLayout Spacing="4">
-                        <Label FontAttributes="Bold" FontSize="18" Text="开发者模式" />
+                        <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Developer mode'}" />
                         <Label FontSize="12" Opacity="0.72"
-                            Text="角色详情默认显示所有带等级的天赋。开启后也显示没有等级的天赋，仅影响本机。" />
+                            Text="{lang:Translate English='Show talents without a level in Character details on this device.'}" />
                     </VerticalStackLayout>
                     <Switch x:Name="DeveloperModeSwitch" Grid.Column="1" VerticalOptions="Center"
                         Toggled="OnDeveloperModeToggled" AutomationId="SettingsDeveloperMode"
-                        SemanticProperties.Description="开发者模式" />
+                        SemanticProperties.Description="{lang:Translate English='Developer mode'}" />
                 </Grid>
             </Border>
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="外观" />
-                    <Label FontSize="12" Opacity="0.72" Text="主题" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Appearance'}" />
+                    <Label FontSize="12" Opacity="0.72" Text="{lang:Translate English='Theme'}" />
                     <Picker
                         x:Name="ThemePicker"
                         AutomationId="SettingsThemePicker"
                         SelectedIndexChanged="OnThemeChanged"
-                        Title="主题">
-                        <Picker.Items>
-                            <x:String>跟随系统</x:String>
-                            <x:String>浅色</x:String>
-                            <x:String>深色</x:String>
-                        </Picker.Items>
-                    </Picker>
-                    <Label FontAttributes="Bold" Text="抽卡物品底图" />
+                        Title="{lang:Translate English='Theme'}" />
+                    <Label FontAttributes="Bold" Text="{lang:Translate English='Gacha item background'}" />
                     <Picker
                         x:Name="ItemBackgroundPicker"
-                        Title="选择物品底图"
+                        Title="{lang:Translate English='Select an item background'}"
                         AutomationId="GachaItemBackgroundStyle"
-                        SelectedIndexChanged="OnItemBackgroundChanged">
-                        <Picker.Items>
-                            <x:String>新版底图（内嵌标记）</x:String>
-                            <x:String>经典底图（独立标记）</x:String>
-                        </Picker.Items>
-                    </Picker>
+                        SelectedIndexChanged="OnItemBackgroundChanged" />
                     <gacha:GachaItemIconView
                         RankType="5"
                         IconSize="72"
                         CardWidth="120"
-                        ItemName="五星底图预览"
+                        ItemName="{lang:Translate English='Five-star background preview'}"
                         HorizontalOptions="Start" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="数据与存储" />
-                    <Label FontSize="12" Opacity="0.72" Text="隔离数据目录" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Data and storage'}" />
+                    <Label FontSize="12" Opacity="0.72" Text="{lang:Translate English='Local data folder'}" />
                     <Label
                         x:Name="DataRootLabel"
                         FontSize="12"
@@ -88,7 +89,7 @@
                         AutomationId="SettingsDataRoot" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontSize="12" Opacity="0.72" Text="数据库" />
+                            <Label FontSize="12" Opacity="0.72" Text="{lang:Translate English='Database'}" />
                             <Label
                                 x:Name="DatabaseLabel"
                                 FontSize="12"
@@ -105,7 +106,7 @@
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontSize="12" Opacity="0.72" Text="图标缓存" />
+                            <Label FontSize="12" Opacity="0.72" Text="{lang:Translate English='Icon cache'}" />
                             <Label
                                 x:Name="CacheLabel"
                                 FontSize="12"
@@ -123,48 +124,48 @@
                     <Button
                         Clicked="OnClearIconCacheClicked"
                         MinimumHeightRequest="44"
-                        Text="清除图标缓存（不删除抽卡事实）"
+                        Text="{lang:Translate English='Clear icon cache'}"
                         AutomationId="SettingsClearIconCache" />
                     <Button
                         Clicked="OnExportDiagnosticsClicked"
                         MinimumHeightRequest="44"
-                        Text="导出本地诊断文本"
+                        Text="{lang:Translate English='Export local diagnostics'}"
                         AutomationId="SettingsExportDiagnostics" />
                     <Label
                         FontSize="11"
                         LineBreakMode="WordWrap"
                         Opacity="0.66"
-                        Text="诊断文本只含版本、阶段、提交、数据库/缓存文件大小与安全声明，不含记录内容、凭据或完整用户路径。缓存清除只删除可重建的图标文件。" />
+                        Text="{lang:Translate English='Diagnostics contain the app version, phase, commit, file sizes, and security notes. They exclude personal records, credentials, and full user paths. Cached icons can be downloaded again.'}" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="历史（撤销保留）" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Undo history'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="撤销材料保留次数与“操作历史”页共用同一设置；0 表示不再保留未来操作的撤销材料，但不会删除修订历史。" />
+                        Text="{lang:Translate English='This limit also applies in Operation history. Zero disables undo for future operations. Revision history is kept.'}" />
                     <Picker
                         x:Name="ArchivePicker"
                         AutomationId="SettingsArchivePicker"
                         ItemDisplayBinding="{Binding Name}"
                         SelectedIndexChanged="OnHistoryArchiveChanged"
-                        Title="选择档案" />
+                        Title="{lang:Translate English='Select an archive'}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Entry
                             x:Name="UndoLimitEntry"
                             AutomationId="SettingsUndoLimit"
                             Keyboard="Numeric"
                             MaxLength="4"
-                            Placeholder="0～1000"
+                            Placeholder="{lang:Translate English='0–1000'}"
                             Text="3" />
                         <Button
                             Grid.Column="1"
                             Clicked="OnSaveUndoLimitClicked"
                             MinimumHeightRequest="44"
-                            Text="保存保留次数"
+                            Text="{lang:Translate English='Save undo limit'}"
                             AutomationId="SettingsUndoLimitSave" />
                     </Grid>
                 </VerticalStackLayout>
@@ -172,7 +173,7 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="应用" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='About'}" />
                     <Label
                         x:Name="VersionLabel"
                         AutomationId="ApplicationVersion" />
@@ -184,7 +185,7 @@
                     <Button
                         Clicked="OnToggleLicenseClicked"
                         MinimumHeightRequest="44"
-                        Text="查看许可"
+                        Text="{lang:Translate English='View license'}"
                         AutomationId="SettingsLicenseToggle" />
                     <Label
                         x:Name="LicenseLabel"
@@ -195,7 +196,7 @@
                     <Button
                         Clicked="OnToggleThirdPartyClicked"
                         MinimumHeightRequest="44"
-                        Text="查看第三方声明"
+                        Text="{lang:Translate English='View third-party notices'}"
                         AutomationId="SettingsThirdPartyToggle" />
                     <Label
                         x:Name="ThirdPartyLabel"
@@ -207,7 +208,7 @@
                         FontSize="11"
                         LineBreakMode="WordWrap"
                         Opacity="0.66"
-                        Text="本页不提供“全量备份”按钮：完整逻辑 Archive 的导出、Merge 与 Scoped Replace 只在“档案 → 备份与恢复”中执行。" />
+                        Text="{lang:Translate English='Find full backups, merge, and scoped replacement under Archives → Backup and restore.'}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -216,21 +217,21 @@
                 Padding="14"
                 IsVisible="False">
                 <VerticalStackLayout Spacing="10">
-                    <Label FontAttributes="Bold" FontSize="18" Text="开发与验收（隔离验证构建）" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Development and isolated validation'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="UI-0 / UI-1 技术预览页仅用于交互验证，不连接生产库或凭据。" />
+                        Text="{lang:Translate English='UI-0 and UI-1 previews use isolated test data.'}" />
                     <Button
                         Clicked="OnOpenUi0PreviewClicked"
                         MinimumHeightRequest="44"
-                        Text="打开 UI-0 交互验证页"
+                        Text="{lang:Translate English='Open UI-0 interaction preview'}"
                         AutomationId="SettingsOpenUi0" />
                     <Button
                         Clicked="OnOpenUi1PreviewClicked"
                         MinimumHeightRequest="44"
-                        Text="打开 UI-1 抽卡只读预览"
+                        Text="{lang:Translate English='Open UI-1 read-only gacha preview'}"
                         AutomationId="SettingsOpenUi1" />
                 </VerticalStackLayout>
             </Border>

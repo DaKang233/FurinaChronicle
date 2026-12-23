@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.App.UI.Gacha.GachaRefreshProgressView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaPageViewModel">
@@ -39,11 +40,11 @@
             Grid.Row="1"
             FontAttributes="Bold"
             FontSize="14"
-            Text="本次刷新获取到的物品" />
+            Text="{lang:Translate English='Items found in this refresh'}" />
 
         <CollectionView
             Grid.Row="2"
-            EmptyView="尚未获取到新记录…"
+            EmptyView="{lang:Translate English='No new records yet…'}"
             ItemsSource="{Binding RefreshItems}"
             VerticalScrollBarVisibility="Always">
             <CollectionView.ItemsLayout>

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Notifications;
@@ -63,8 +64,8 @@ public sealed partial class PassportPage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Passport,
                 "passport-load",
-                "登录凭据读取失败",
-                "登录凭据暂未载入；可重试。",
+                AppLanguage.Text("Could not read sign-in credentials"),
+                AppLanguage.Text("Sign-in credentials could not be loaded. Try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -126,19 +127,19 @@ public sealed partial class PassportPage : UserControl
             }
             UpdateRoleHint();
             DetailTitleText.Text = selected is null
-                ? "账号详情"
+                ? AppLanguage.Text("Account details")
                 : PassportVisuals.AccountName(selected);
             DetailBodyText.Text = selected is null
-                ? "登录后可查看绑定角色 UID、脱敏 MID、更新时间和可用状态。"
-                : $"账号类型：{PassportVisuals.AccountType(selected)}\n" +
-                    $"MID：{selected.MaskedMid}（脱敏）\n" +
-                    $"绑定角色 UID：{selected.RoleLabel}\n" +
-                    $"更新时间：{selected.UpdatedAt:yyyy-MM-dd HH:mm:ss zzz}\n" +
-                    $"状态：{(selected.IsUsable ? "可用" : "失效")}" +
+                ? AppLanguage.Text("Sign in to see linked role UIDs, masked account ID, update time and status.")
+                : AppLanguage.Format($"Account type: {PassportVisuals.AccountType(selected)}\n") +
+                    AppLanguage.Format($"MID: {selected.MaskedMid} (masked)\n") +
+                    AppLanguage.Format($"Linked game role UID: {selected.RoleLabel}\n") +
+                    AppLanguage.Format($"Updated: {selected.UpdatedAt:yyyy-MM-dd HH:mm:ss zzz}\n") +
+                    AppLanguage.Format($"Status: {AppLanguage.Text(selected.IsUsable ? "Available" : "Expired")}") +
                     (string.IsNullOrWhiteSpace(selected.FailureReason)
                         ? string.Empty
-                        : $"\n原因：{selected.FailureReason}") +
-                    "\nSToken：不在界面显示。";
+                        : AppLanguage.Format($"\nReason: {selected.FailureReason}")) +
+                    AppLanguage.Text("\nSign-in token is hidden.");
             UpdateActions();
         }
         finally
@@ -151,13 +152,13 @@ public sealed partial class PassportPage : UserControl
     {
         RoleHintText.Text = selection.Account switch
         {
-            null => state.Snapshot.HasCredentials ? "请先选择通行证。" : "请先登录并选择通行证。",
-            { IsManualBinding: true } => "手动添加的凭据仅可用于所绑定角色的抽卡刷新。",
-            { Roles: null } => "点击「刷新资料」读取社群昵称、头像和角色资料。",
-            { Roles.Count: 0 } => "未读取到绑定的原神角色。",
-            _ when selection.Role is null => "请重新选择用于采集的角色。",
+            null => state.Snapshot.HasCredentials ? AppLanguage.Text("Select an account first.") : AppLanguage.Text("Sign in and select an account first."),
+            { IsManualBinding: true } => AppLanguage.Text("Manually added credentials refresh gacha records for their linked role."),
+            { Roles: null } => AppLanguage.Text("Choose Refresh profile to load the nickname, avatar and game roles."),
+            { Roles.Count: 0 } => AppLanguage.Text("No linked Genshin Impact roles were found."),
+            _ when selection.Role is null => AppLanguage.Text("Select the game role to use for collection again."),
             _ when selection.Roles.Any(role => role.AvatarUrl is null) =>
-                "可点击「刷新资料」从官方战绩获取游戏头像。头像缺失时显示昵称首字。",
+                AppLanguage.Text("Choose Refresh profile to load game avatars from the official record. Missing avatars use the first letter of the nickname."),
             _ => string.Empty
         };
         RoleHintText.Visibility = RoleHintText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -196,32 +197,32 @@ public sealed partial class PassportPage : UserControl
         var sTokenBox = new PasswordBox
         {
             Header = "SToken",
-            PlaceholderText = "仅用于本机 DPAPI 加密保存；不会回显",
+            PlaceholderText = AppLanguage.Text("Encrypted on this device with Windows Data Protection"),
             PasswordRevealMode = PasswordRevealMode.Hidden
         };
         var midBox = new PasswordBox
         {
             Header = "MID",
-            PlaceholderText = "米哈游通行证 MID（纯数字）",
+            PlaceholderText = AppLanguage.Text("miHoYo account MID (digits only)"),
             PasswordRevealMode = PasswordRevealMode.Hidden
         };
         var uidBox = new TextBox
         {
-            Header = "绑定角色 UID",
-            PlaceholderText = "例如 100000001"
+            Header = AppLanguage.Text("Linked game role UID"),
+            PlaceholderText = AppLanguage.Text("For example, 100000001")
         };
         var labelBox = new TextBox
         {
-            Header = "标签（可选）",
+            Header = AppLanguage.Text("Label (optional)"),
             MaxLength = 50
         };
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
-            Title = "手动添加抽卡刷新凭据",
-            PrimaryButtonText = "保存",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Add gacha refresh credentials manually"),
+            PrimaryButtonText = AppLanguage.Text("Save"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -230,7 +231,7 @@ public sealed partial class PassportPage : UserControl
                 {
                     new TextBlock
                     {
-                        Text = "用于绑定角色的抽卡刷新。凭据由 Windows 加密保存在本机。",
+                        Text = AppLanguage.Text("Use these credentials to refresh gacha records for the linked role. Windows encrypts and stores credentials on this device."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     sTokenBox,
@@ -253,7 +254,7 @@ public sealed partial class PassportPage : UserControl
             uidBox.Text,
             labelBox.Text);
         await SyncSelectionAsync(result.Succeeded ? state.Snapshot.SelectedCredentialId : null);
-        Report("保存登录凭据", NotificationTaskKeys.PassportSave, result);
+        Report(AppLanguage.Text("Save sign-in credentials"), NotificationTaskKeys.PassportSave, result);
     }
 
     private async void OnDeleteCredential(object sender, RoutedEventArgs e)
@@ -263,13 +264,13 @@ public sealed partial class PassportPage : UserControl
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
-            Title = "删除本机凭据",
-            PrimaryButtonText = "删除凭据",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Delete local credential"),
+            PrimaryButtonText = AppLanguage.Text("Delete credential"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只删除本机的这一条登录凭据，保留档案、游戏账号和历史记录。",
+                Text = AppLanguage.Text("Delete this credential from this device. Archives, game accounts and history are preserved."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -277,7 +278,7 @@ public sealed partial class PassportPage : UserControl
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         PassportCredentialActionResult result = await state.DeleteSelectedAsync();
         await SyncSelectionAsync();
-        Report("删除登录凭据", NotificationTaskKeys.PassportDelete, result);
+        Report(AppLanguage.Text("Delete sign-in credential"), NotificationTaskKeys.PassportDelete, result);
     }
 
     private async void OnClearCredentials(object sender, RoutedEventArgs e)
@@ -286,13 +287,13 @@ public sealed partial class PassportPage : UserControl
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
-            Title = "清除全部本机凭据",
-            PrimaryButtonText = "清除全部",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Clear all local credentials"),
+            PrimaryButtonText = AppLanguage.Text("Clear all"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只清除本机的全部登录凭据，保留档案、游戏账号和历史记录。",
+                Text = AppLanguage.Text("Delete all credentials from this device. Archives, game accounts and history are preserved."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -300,7 +301,7 @@ public sealed partial class PassportPage : UserControl
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         PassportCredentialActionResult result = await state.ClearAsync();
         await SyncSelectionAsync();
-        Report("清除全部登录凭据", NotificationTaskKeys.PassportClear, result);
+        Report(AppLanguage.Text("Clear all sign-in credentials"), NotificationTaskKeys.PassportClear, result);
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
@@ -308,7 +309,7 @@ public sealed partial class PassportPage : UserControl
         if (signingIn || selection.Account is not { IsManualBinding: false } selected) return;
         signingIn = true;
         UpdateActions();
-        RefreshButton.Content = "刷新中…";
+        RefreshButton.Content = AppLanguage.Text("Refreshing…");
         bool? hasSession = null;
         try
         {
@@ -324,8 +325,8 @@ public sealed partial class PassportPage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Passport,
                 "passport-refresh",
-                "刷新通行证资料失败",
-                "资料暂未更新，请检查网络或重新登录。",
+                AppLanguage.Text("Could not refresh account profile"),
+                AppLanguage.Text("Could not refresh the profile. Check your connection or sign in again."),
                 DiagnosticSeverity.Warning,
                 exception));
         }
@@ -333,17 +334,17 @@ public sealed partial class PassportPage : UserControl
         {
             await EnterAsync();
             signingIn = false;
-            RefreshButton.Content = "刷新资料";
+            RefreshButton.Content = AppLanguage.Text("Refresh profile");
             UpdateActions();
         }
         if (hasSession is bool available && selection.Account?.Id == selected.Id)
         {
-            string notice = $"已更新 {selection.Roles.Count} 个原神角色。";
-            if (!available) notice += "战绩查询凭据暂不可用。";
+            string notice = AppLanguage.Format($"Updated {selection.Roles.Count} Genshin Impact roles.");
+            if (!available) notice += AppLanguage.Text(" Game record credentials are currently unavailable.");
             notifications.Publish(new(
                 NotificationSeverity.Information,
                 NotificationCategory.Passport,
-                "刷新通行证资料",
+                AppLanguage.Text("Refresh account profile"),
                 notice)
             {
                 TaskKey = NotificationTaskKeys.PassportRefresh,
@@ -388,7 +389,7 @@ public sealed partial class PassportPage : UserControl
         diagnostics.Report(new DiagnosticEvent(
             NotificationCategory.Passport,
             "passport-load",
-            "登录凭据读取异常",
+            AppLanguage.Text("Error reading sign-in credentials"),
             issue,
             DiagnosticSeverity.Warning));
     }

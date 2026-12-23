@@ -163,7 +163,7 @@ public sealed class GachaTeyvatAutomaticImportTests
             .ExecuteAsync(otherArchive.Id, Uid, GameServerRegion.ChinaOfficial, null);
         var first = await h.DownloadReadAndPlanAsync(GachaImportMode.Incremental);
         Assert.Contains(first.Accounts, account => account.WillCreateAccount);
-        Assert.Contains("撤销", first.ConfirmationText);
+        Assert.Contains("undo", first.ConfirmationText, StringComparison.OrdinalIgnoreCase);
         var applied = await h.Import.ExecuteAsync(first);
         Assert.True(applied.IsSuccess, applied.Message);
         Assert.Equal(2, applied.Result!.ImportedCount);

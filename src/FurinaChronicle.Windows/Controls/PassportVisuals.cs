@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Globalization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
@@ -36,7 +37,7 @@ public static class PassportVisuals
         account.IsManualBinding ? $"UID {account.BoundRoleUid}" : $"MID {account.MaskedMid}";
 
     public static string AccountType(IsolatedCredentialSummary account) =>
-        account.Realm == PassportRealm.Oversea ? "HoYoverse通行证" : "米哈游通行证";
+        account.Realm == PassportRealm.Oversea ? AppLanguage.Text("HoYoverse account") : AppLanguage.Text("miHoYo account");
 
     public static FrameworkElement Account(IsolatedCredentialSummary account) =>
         Row(account.AvatarUrl, AccountName(account), AccountType(account));
@@ -55,11 +56,11 @@ public static class PassportVisuals
 
     public static FrameworkElement Role(PassportGameRole role)
     {
-        string nickname = string.IsNullOrWhiteSpace(role.Nickname) ? "未获取角色昵称" : role.Nickname;
+        string nickname = string.IsNullOrWhiteSpace(role.Nickname) ? AppLanguage.Text("Game role nickname unavailable") : role.Nickname;
         string game = role.GameBiz is GenshinGameRoleIdentity.MainlandGameBiz or GenshinGameRoleIdentity.GlobalGameBiz
-            ? "原神" : role.GameBiz;
+            ? AppLanguage.Text("Genshin Impact") : role.GameBiz;
         string region = string.IsNullOrWhiteSpace(role.RegionName) ? role.Region : role.RegionName;
-        string level = role.Level > 0 ? $"Lv. {role.Level}" : "等级未知";
+        string level = role.Level > 0 ? $"Lv. {role.Level}" : AppLanguage.Text("Unknown level");
         return Row(role.AvatarUrl, nickname, $"UID {role.Uid} | {game} | {region} | {level}");
     }
 

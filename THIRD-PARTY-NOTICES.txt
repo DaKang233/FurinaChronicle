@@ -32,6 +32,13 @@ Source: https://github.com/SnapHutaoRemasteringProject/Snap.Metadata
 Achievement names, goals and descriptions, and offline third-party import
 item metadata from Avatar/*.json and Weapon.json (IDs, names and ratings):
 https://github.com/SnapHutaoRemasteringProject/Snap.Metadata/tree/2aec6530c1ea4975df06b0034af1f674aaa6d5c7/Genshin/CHS
+English and Simplified Chinese display names for characters, weapons, artifacts
+and artifact sets from Avatar/*.json, Weapon.json, Reliquary.json and
+ReliquarySet.json, plus English achievement names, descriptions and series from
+Achievement.json and AchievementGoal.json at the same revision:
+https://github.com/SnapHutaoRemasteringProject/Snap.Metadata/tree/2aec6530c1ea4975df06b0034af1f674aaa6d5c7/Genshin/EN
+Character mechanics are also retrieved from the EN and CHS Avatar directories
+of the same project and cached locally.
 Miliastra item IDs, types, ratings, icon identifiers and display names from
 Genshin/*/BeyondItem.json at the same revision, with public updates from
 https://raw.githubusercontent.com/SnapHutaoRemasteringProject/Snap.Metadata/main/Genshin/CHS/BeyondItem.json

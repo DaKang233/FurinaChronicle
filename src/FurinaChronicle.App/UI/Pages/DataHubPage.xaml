@@ -8,9 +8,10 @@
     x:Class="FurinaChronicle.App.UI.Pages.DataHubPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     SafeAreaEdges="All"
-    Title="数据">
+    Title="{lang:Translate English='Data'}">
 
     <Shell.TitleView>
         <controls:PassportAvatarButton
@@ -20,105 +21,105 @@
     <ScrollView VerticalScrollBarVisibility="Always">
         <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
             <VerticalStackLayout Spacing="2">
-                <Label FontAttributes="Bold" FontSize="26" Text="数据" />
+                <Label FontAttributes="Bold" FontSize="26" Text="{lang:Translate English='Data'}" />
                 <Label
                     FontSize="12"
                     LineBreakMode="WordWrap"
                     Opacity="0.72"
-                    Text="各页面独立保留档案与账号选择。" />
+                    Text="{lang:Translate English='Each page keeps its own archive and account selection.'}" />
             </VerticalStackLayout>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="抽卡记录" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Gacha records'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="本地抽卡记录、分析总览、明细表格与操作历史；刷新、导入 UIGF/Portable、导出 UIGF/表格/Portable 都从抽卡页的“数据操作”进入。" />
+                        Text="{lang:Translate English='Review local pulls, statistics, and changes. Use Data actions to refresh, import UIGF or Portable files, or export records.'}" />
                     <Button
                         Clicked="OnOpenGachaClicked"
                         HorizontalOptions="Start"
                         MinimumHeightRequest="44"
-                        Text="打开抽卡记录"
+                        Text="{lang:Translate English='Open gacha records'}"
                         AutomationId="DataOpenGacha" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="角色与武器" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Characters and weapons'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="角色与武器的本地观测/获得历史（独立领域数据，与抽卡记录分开保存与导出）。" />
+                        Text="{lang:Translate English='Review, collect, and export character and weapon observations and acquisition history.'}" />
                     <Button
                         Clicked="OnOpenCharacterWeaponClicked"
                         HorizontalOptions="Start"
                         MinimumHeightRequest="44"
-                        Text="打开角色与武器"
+                        Text="{lang:Translate English='Open characters and weapons'}"
                         AutomationId="DataOpenCharacterWeapon" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="周期挑战" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Recurring challenges'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="深境螺旋与挑战模式的本地观测历史（周期成绩、进度与证据来源分别标注）。" />
+                        Text="{lang:Translate English='Review saved seasons, progress, and sources for Spiral Abyss and other challenge modes.'}" />
                     <Button
                         Clicked="OnOpenChallengeClicked"
                         HorizontalOptions="Start"
                         MinimumHeightRequest="44"
-                        Text="打开周期挑战"
+                        Text="{lang:Translate English='Open challenges'}"
                         AutomationId="DataOpenChallenge" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="成就记录" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Achievements'}" />
                     <Label FontSize="12" LineBreakMode="WordWrap" Opacity="0.72"
-                        Text="按系列查看成就进度、原石奖励与完成日期。可从文件或剪贴板导入 UIAF，也可导出为 UIAF 或 Markdown。" />
+                        Text="{lang:Translate English='View progress, Primogem rewards, and completion dates by series. Import UIAF from a file or the clipboard, or export UIAF or Markdown.'}" />
                     <Button Clicked="OnOpenAchievementsClicked" HorizontalOptions="Start"
-                        MinimumHeightRequest="44" Text="打开成就记录" AutomationId="DataOpenAchievements" />
+                        MinimumHeightRequest="44" Text="{lang:Translate English='Open achievements'}" AutomationId="DataOpenAchievements" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="旅行者札记" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Traveler’s Diary'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="按月查看原石和摩拉的获取量、原石来源与逐笔明细，保存后可离线查阅。" />
+                        Text="{lang:Translate English='View monthly Primogem and Mora totals, Primogem sources, and individual entries offline after collecting them.'}" />
                     <Button
                         Clicked="OnOpenTravelersDiaryClicked"
                         HorizontalOptions="Start"
                         MinimumHeightRequest="44"
-                        Text="打开旅行者札记"
+                        Text="{lang:Translate English='Open Traveler’s Diary'}"
                         AutomationId="DataOpenTravelersDiary" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="跨领域视图" />
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Timeline'}" />
                     <Label
                         FontSize="12"
                         LineBreakMode="WordWrap"
                         Opacity="0.72"
-                        Text="游戏历程（Chronicle）把这些领域事件按时间汇总；它是独立的一级目的地。" />
+                        Text="{lang:Translate English='See events from these categories in a single timeline.'}" />
                     <Button
                         Clicked="OnOpenChronicleClicked"
                         HorizontalOptions="Start"
                         MinimumHeightRequest="44"
-                        Text="打开游戏历程"
+                        Text="{lang:Translate English='Open Chronicle'}"
                         AutomationId="DataOpenChronicle" />
                 </VerticalStackLayout>
             </Border>
@@ -127,7 +128,7 @@
                 FontSize="11"
                 Opacity="0.66"
                 LineBreakMode="WordWrap"
-                Text="提示：归档、账号身份与备份恢复在“档案”页；设置与操作历史也在档案页底部可达。" />
+                Text="{lang:Translate English='Manage accounts, backups, settings, and operation history from Archives.'}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

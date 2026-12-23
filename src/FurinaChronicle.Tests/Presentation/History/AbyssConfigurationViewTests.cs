@@ -25,29 +25,29 @@ public sealed class AbyssConfigurationViewTests
         Assert.Equal(ChallengeSectionKind.AbyssFloor, floor.Kind);
         Assert.Equal(12, floor.Number);
         Assert.Equal(2, floor.Chambers.Count);
-        Assert.Contains(floor.Chambers[0].Upper, half => half.Groups.Any(group => group.Title == "阵容"));
-        Assert.Contains(floor.Chambers[0].Lower, half => half.Title.Contains("下半"));
-        Assert.All(floor.Chambers[1].Upper, half => Assert.DoesNotContain(half.Groups, group => group.Title == "阵容"));
-        Assert.Contains(floor.Lines, line => line.Contains("不表示实际出战或击破"));
-        Assert.Contains("上半异常：合成上半异常", floor.Lines);
-        Assert.Contains("下半异常：合成下半异常", floor.Lines);
-        var upper = Assert.Single(floor.Battles, battle => battle.Title.StartsWith("第 1 间 · 上半 · 完成"));
+        Assert.Contains(floor.Chambers[0].Upper, half => half.Groups.Any(group => group.Title == "Team"));
+        Assert.Contains(floor.Chambers[0].Lower, half => half.Title.Contains("Second half"));
+        Assert.All(floor.Chambers[1].Upper, half => Assert.DoesNotContain(half.Groups, group => group.Title == "Team"));
+        Assert.Contains(floor.Lines, line => line.Contains("do not show battles fought or enemies defeated"));
+        Assert.Contains("First-half disorder: 合成上半异常", floor.Lines);
+        Assert.Contains("Second-half disorder: 合成下半异常", floor.Lines);
+        var upper = Assert.Single(floor.Battles, battle => battle.Title.StartsWith("Chamber 1 · First half · Completed"));
         Assert.Contains(Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), upper.Title);
-        Assert.Contains("机关（期次配置）：合成机关", upper.Lines);
+        Assert.Contains("Device (season configuration): 合成机关", upper.Lines);
         Assert.Equal("10000089(Lv.90)", upper.Groups[0].Portraits[0].Label);
-        var wave = Assert.Single(floor.Battles, battle => battle.Title.Contains("A 组第 1 波"));
-        Assert.Contains("（期次配置）", wave.Title);
+        var wave = Assert.Single(floor.Battles, battle => battle.Title.Contains("Group A, wave 1"));
+        Assert.Contains("(season configuration)", wave.Title);
         Assert.Contains("追加说明", wave.Lines);
-        Assert.Contains("合成敌人：会攻击地脉镇石", wave.Lines);
-        Assert.Contains("合成敌人 · 词缀：合成词缀 · 词缀效果", wave.Lines);
+        Assert.Contains("合成敌人 · Attacks the Ley Line Monolith", wave.Lines);
+        Assert.Contains("合成敌人 · Affix: 合成词缀 · 词缀效果", wave.Lines);
         Assert.Equal("合成敌人(Lv.99) ×3000000000", wave.Groups[0].Portraits[0].Label);
         Assert.NotNull(wave.Groups[0].Portraits[0].Icon);
         Assert.False(wave.Groups[0].Portraits[0].IsCharacter);
-        var missingBattle = Assert.Single(floor.Battles, battle => battle.Title == "第 2 间 · 上半（期次配置）");
-        Assert.Contains("未保存该半场战斗记录。", missingBattle.Lines);
+        var missingBattle = Assert.Single(floor.Battles, battle => battle.Title == "Chamber 2 · First half (season configuration)");
+        Assert.Contains("No battle record saved for this half.", missingBattle.Lines);
         Assert.Empty(missingBattle.Groups); // Metadata cannot become a player's party.
-        var legacy = Assert.Single(floor.Battles, battle => battle.Title.Contains("旧版，波次未知"));
-        Assert.Equal("敌人 #999(Lv.100) · 数量未知", legacy.Groups[0].Portraits[0].Label);
+        var legacy = Assert.Single(floor.Battles, battle => battle.Title.Contains("legacy data, unknown wave"));
+        Assert.Equal("Enemy #999(Lv.100) · Unknown count", legacy.Groups[0].Portraits[0].Label);
         Assert.Null(legacy.Groups[0].Portraits[0].Icon);
         Assert.Equal(before, JsonSerializer.Serialize(observation));
         Assert.Single(observation.SpiralAbyssFloors[0].Chambers);
@@ -97,11 +97,11 @@ public sealed class AbyssConfigurationViewTests
         Assert.Contains("渊月祝福", text);
         Assert.Contains("伤害 & 增益\n下一行", text);
         Assert.Contains("基础\n规则", text);
-        Assert.Contains("上半异常：合成上半异常", text);
-        Assert.Contains("下半异常：合成下半异常", text);
-        Assert.Contains("机关（期次配置）：合成机关", text);
+        Assert.Contains("First-half disorder: 合成上半异常", text);
+        Assert.Contains("Second-half disorder: 合成下半异常", text);
+        Assert.Contains("Device (season configuration): 合成机关", text);
         Assert.Contains("维持5名盗宝团在场，击败一名补充一名", text);
-        Assert.Contains("合成敌人 · 词缀：合成词缀 · 词缀效果 <未知标记>", text);
+        Assert.Contains("合成敌人 · Affix: 合成词缀 · 词缀效果 <未知标记>", text);
         Assert.DoesNotContain("<b>", text);
         Assert.DoesNotContain("<color", text);
         Assert.DoesNotContain("<size", text);
@@ -121,7 +121,7 @@ public sealed class AbyssConfigurationViewTests
         string shown = Flatten(view);
         Assert.DoesNotContain("合成敌人", shown);
         Assert.DoesNotContain("合成上半异常", shown);
-        Assert.Contains("不从其他期次推断", shown);
+        Assert.Contains("unavailable for this season", shown);
     }
 
     [Fact]
@@ -130,16 +130,16 @@ public sealed class AbyssConfigurationViewTests
         var schedule = Schedule() with { Abyss = new([Schedule().Abyss!.Floors[0] with { Floor = 11 }]) };
         var view = await HistoryObservationViewBuilder.ChallengeAsync(Observation(), new Metadata(schedule), "合成");
         Assert.Contains("10000089(Lv.90)", Flatten(view));
-        Assert.Contains("敌方配置缺失", Flatten(view));
+        Assert.Contains("Enemy configuration", Flatten(view));
         Assert.DoesNotContain("合成敌人", Flatten(view));
     }
 
     [Theory]
-    [InlineData(123456, "其他刷新规则（类型 123456）")]
-    [InlineData(99, "暂缺分波信息")]
-    [InlineData(999, "增援怪物")]
-    [InlineData(1999, "第 1 波增援")]
-    [InlineData(99999, "维持 4 名盗宝团在场，击败后补充（总计 12 名）")]
+    [InlineData(123456, "Other spawn rule (type 123456)")]
+    [InlineData(99, "Wave information unavailable")]
+    [InlineData(999, "Reinforcement enemies")]
+    [InlineData(1999, "Reinforcement wave 1")]
+    [InlineData(99999, "Four Treasure Hoarders are active at once. Defeated enemies are replaced until all 12 have spawned.")]
     public async Task WaveRulesAreVisibleAndDoNotInventTimeOrStarResults(int type, string label)
     {
         var observation = Observation() with { };
@@ -179,7 +179,7 @@ public sealed class AbyssConfigurationViewTests
         }]) };
         var view = await HistoryObservationViewBuilder.ChallengeAsync(Observation(), new Metadata(schedule), "合成");
         var target = Assert.Single(view.DetailSections[0].Battles,
-            battle => battle.Title.Contains("A 组第 1 波"));
+            battle => battle.Title.Contains("Group A, wave 1"));
         Assert.Null(Assert.Single(target.Groups[0].Portraits).Icon);
         Assert.Contains("合成敌人", Flatten(view));
     }
@@ -195,9 +195,9 @@ public sealed class AbyssConfigurationViewTests
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(unrelated), "合成");
         var floor = Assert.Single(view.DetailSections);
         var chamber = Assert.Single(floor.Chambers);
-        Assert.Contains("3 星", chamber.Title);
+        Assert.Contains("3 stars", chamber.Title);
         Assert.Empty(chamber.Upper); Assert.Empty(chamber.Lower);
-        Assert.Contains(floor.DisplayLines, line => line.Contains("配置缺失"));
+        Assert.Contains(floor.DisplayLines, line => line.Contains("configuration for this floor is unavailable"));
         Assert.DoesNotContain("另一时期", view.Title);
         Assert.Equal(before, JsonSerializer.Serialize(observation));
     }
@@ -207,8 +207,8 @@ public sealed class AbyssConfigurationViewTests
     {
         var observation = Observation();
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(Schedule()), "合成");
-        Assert.Equal("抓取 " + Time.AddMinutes(2).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), view.CollectionTimeText);
-        Assert.NotEqual("采集 " + Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), view.CollectionTimeText);
+        Assert.Equal("Fetched " + Time.AddMinutes(2).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), view.CollectionTimeText);
+        Assert.NotEqual("Collected " + Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), view.CollectionTimeText);
         Assert.Null(observation.Provenance.Timestamps.ObservedAt);
     }
 

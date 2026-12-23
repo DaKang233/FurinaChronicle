@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Gacha;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // Hosts own dispatch, paths, image objects and navigation. No platform objects cross this boundary.
@@ -83,14 +85,14 @@ public enum GachaReadOnlyView { Records, Overview, History, Calendar, Items }
 public sealed record GachaReadOnlyViewOption(GachaReadOnlyView View, string Label)
 {
     public static IReadOnlyList<GachaReadOnlyViewOption> Options { get; } =
-    [new(GachaReadOnlyView.Overview, "总览"), new(GachaReadOnlyView.Records, "明细"),
-        new(GachaReadOnlyView.History, "历史"), new(GachaReadOnlyView.Calendar, "日历"), new(GachaReadOnlyView.Items, "物品")];
+    [new(GachaReadOnlyView.Overview, AppLanguage.Text("Overview")), new(GachaReadOnlyView.Records, AppLanguage.Text("Details")),
+        new(GachaReadOnlyView.History, AppLanguage.Text("History")), new(GachaReadOnlyView.Calendar, AppLanguage.Text("Calendar")), new(GachaReadOnlyView.Items, AppLanguage.Text("Items"))];
 }
 
 public sealed record GachaSystemOption(GachaSystem System, string Label)
 {
     public static IReadOnlyList<GachaSystemOption> Options { get; } =
-        [new(GachaSystem.Prayer, "原神·祈愿"), new(GachaSystem.Ode, "原神·颂愿")];
+        [new(GachaSystem.Prayer, AppLanguage.Text("Genshin Impact · Wishes")), new(GachaSystem.Ode, AppLanguage.Text("Genshin Impact · Odes"))];
 }
 
 public sealed record GachaReadOnlyFilter(
@@ -110,7 +112,7 @@ public sealed record GachaReadOnlyFilter(
     public void Validate()
     {
         if (Day is null && StartDay > EndDay)
-            throw new ArgumentException("结束日期不能早于开始日期。");
+            throw new ArgumentException(AppLanguage.Text("The end date must be on or after the start date."));
     }
 
     private DateTimeOffset? Boundary(DateOnly? date, bool end)
@@ -122,7 +124,7 @@ public sealed record GachaReadOnlyFilter(
         return new DateTimeOffset(local, offset);
     }
 
-    public static IReadOnlyList<string> Ranks { get; } = ["全部星级", "三星", "四星", "五星"];
+    public static IReadOnlyList<string> Ranks { get; } = [AppLanguage.Text("All rarities"), AppLanguage.Text("3-star"), AppLanguage.Text("4-star"), AppLanguage.Text("5-star")];
     private static readonly ReadOnlyCollection<GachaPoolGroup> PrayerGroups = CreateGroups(GachaSystem.Prayer);
     private static readonly ReadOnlyCollection<GachaPoolGroup> OdeGroups = CreateGroups(GachaSystem.Ode);
 
@@ -135,13 +137,13 @@ public sealed record GachaReadOnlyFilter(
         system == GachaSystem.Ode ? OdeGroups : PrayerGroups;
 
     private static IReadOnlyList<string> PoolLabels(IEnumerable<GachaPoolGroup> groups) =>
-        ["全部卡池", .. groups.Select(GachaPoolGroupResolver.GetDisplayName)];
+        [AppLanguage.Text("All banners"), .. groups.Select(GachaPoolLabels.DisplayName)];
 
     public static IReadOnlyList<string> Pools { get; } = PoolLabels(PrayerGroups);
     private static IReadOnlyList<string> OdePools { get; } = PoolLabels(OdeGroups);
-    public IReadOnlyList<string> AvailableRanks => System == GachaSystem.Ode ? ["全部星级", "二星", "三星", "四星", "五星"] : Ranks;
+    public IReadOnlyList<string> AvailableRanks => System == GachaSystem.Ode ? [AppLanguage.Text("All rarities"), AppLanguage.Text("2-star"), AppLanguage.Text("3-star"), AppLanguage.Text("4-star"), AppLanguage.Text("5-star")] : Ranks;
     public IReadOnlyList<string> AvailablePools => System == GachaSystem.Ode ? OdePools : Pools;
-    public static IReadOnlyList<string> SortOrders { get; } = ["最新在前", "最早在前"];
+    public static IReadOnlyList<string> SortOrders { get; } = [AppLanguage.Text("Newest first"), AppLanguage.Text("Oldest first")];
     public int RankIndex => Rank is int rank ? rank - (System == GachaSystem.Ode ? 1 : 2) : 0;
     public int PoolIndex => Pool is GachaPoolGroup pool ? GroupsFor(System).IndexOf(pool) + 1 : 0;
 
@@ -169,9 +171,9 @@ public sealed record GachaCalendarCell(DateOnly Date, int Column, int Week, int 
     public int FiveStarCount { get; init; }
     public int FourStarCount { get; init; }
     public int IntensityLevel { get; init; }
-    public string HighRanks => $"五星 {FiveStarCount} · 四星 {FourStarCount}";
-    public string Label => $"{Date:yyyy-MM-dd} · {Pulls} 抽";
-    public static IReadOnlyList<string> Weekdays { get; } = ["一", "二", "三", "四", "五", "六", "日"];
+    public string HighRanks => AppLanguage.Format($"5-star: {FiveStarCount} · 4-star: {FourStarCount}");
+    public string Label => AppLanguage.Format($"{Date:yyyy-MM-dd} · {Pulls} pulls");
+    public static IReadOnlyList<string> Weekdays { get; } = [AppLanguage.Text("Mon"), AppLanguage.Text("Tue"), AppLanguage.Text("Wed"), AppLanguage.Text("Thu"), AppLanguage.Text("Fri"), AppLanguage.Text("Sat"), AppLanguage.Text("Sun")];
 
     public static IEnumerable<GachaCalendarCell> Build(DateOnly month, IReadOnlyList<GachaReadOnlyRow> rows) =>
         BuildRange(new(month.Year, month.Month, 1), DateTime.DaysInMonth(month.Year, month.Month), rows);
@@ -218,10 +220,10 @@ public sealed record GachaReadOnlySnapshot
     public int PageSize { get; init; } = GachaReadOnlyState.PageSize;
     public int TotalPages { get; init; } = 1;
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入";
+    public string Status { get; init; } = AppLanguage.Text("Not loaded");
     public string Summary => View == GachaReadOnlyView.Calendar
-        ? $"有抽卡记录 {TotalCount} 天"
-        : $"{(View == GachaReadOnlyView.Records ? "本地记录" : "分析条目")} {TotalCount} 条 · 第 {PageNumber}/{TotalPages} 页";
+        ? AppLanguage.Format($"{TotalCount} days with gacha records")
+        : AppLanguage.Format($"{(View == GachaReadOnlyView.Records ? AppLanguage.Text("Local records") : AppLanguage.Text("Analysis entries"))}: {TotalCount} · Page {PageNumber}/{TotalPages}");
     public bool CanPrevious => !IsBusy && PageNumber > 1;
     public bool CanNext => !IsBusy && PageNumber < TotalPages;
 }

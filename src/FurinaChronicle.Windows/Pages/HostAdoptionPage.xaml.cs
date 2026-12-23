@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -36,18 +37,18 @@ public sealed partial class HostAdoptionPage : UserControl
             : Visibility.Visible;
         Progress.IsActive = snapshot.IsBusy;
         DatabaseText.Text =
-            $"数据库：{snapshot.Paths.DatabasePath}\n" +
-            $"存在：{(snapshot.Database.Exists ? "是" : "否")}；" +
-            $"大小：{(snapshot.Database.Exists ? $"{snapshot.Database.SizeBytes} B" : "无")}；" +
-            $"最后写入：{(snapshot.Database.LastWriteUtc is { } time ? time.ToString("yyyy-MM-dd HH:mm:ss zzz") : "无")}";
-        BackupText.Text = $"接管前强制备份目录：{snapshot.Paths.BackupsDirectory}";
+            AppLanguage.Format($"Database: {snapshot.Paths.DatabasePath}\n") +
+            AppLanguage.Format($"Exists: {AppLanguage.Text(snapshot.Database.Exists ? "Yes" : "No")}. ") +
+            AppLanguage.Format($"Size: {(snapshot.Database.Exists ? $"{snapshot.Database.SizeBytes} B" : "—")}. ") +
+            AppLanguage.Format($"Last modified: {snapshot.Database.LastWriteUtc?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "—"}");
+        BackupText.Text = AppLanguage.Format($"Backup folder for database adoption: {snapshot.Paths.BackupsDirectory}");
         MarkerText.Text = snapshot.Marker is { } marker
-            ? $"接管标记：{marker.Status}；时间 {marker.CompletedAtUtc:yyyy-MM-dd HH:mm:ss zzz}；" +
-                $"备份 {marker.BackupFileName ?? "无（新库初始化）"}；" +
-                $"数据库 SHA-256 {marker.DatabaseSha256[..Math.Min(16, marker.DatabaseSha256.Length)]}…"
-            : "接管标记：尚未写入。";
+            ? AppLanguage.Format($"Adoption: {marker.Status}. Time: {marker.CompletedAtUtc:yyyy-MM-dd HH:mm:ss zzz}. ") +
+                AppLanguage.Format($"Backup: {marker.BackupFileName ?? AppLanguage.Text("None (new database)")}. ") +
+                AppLanguage.Format($"Database SHA-256: {marker.DatabaseSha256[..Math.Min(16, marker.DatabaseSha256.Length)]}…")
+            : AppLanguage.Text("No database adoption marker has been written.");
         LegacyText.Text = snapshot.LegacyHostRunning
-            ? "检测到旧 MAUI 宿主可能正在运行；请先关闭旧宿主，WinUI 与 MAUI 不可同时打开同一库。"
+            ? AppLanguage.Text("The older MAUI app may still be running. Close it before WinUI opens the same database.")
             : string.Empty;
         LegacyText.Visibility = snapshot.LegacyHostRunning
             ? Visibility.Visible
@@ -73,16 +74,16 @@ public sealed partial class HostAdoptionPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "接管现有数据",
-            PrimaryButtonText = "接管并使用同一数据库",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Open existing data in place"),
+            PrimaryButtonText = AppLanguage.Text("Use the existing database"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = $"数据库（原路径、同样文件）：{snapshot.Paths.DatabasePath}\n" +
-                    $"接管前备份：{snapshot.Paths.BackupsDirectory}\n\n" +
-                    "WinUI 将直接读写该数据库，不复制、不移动。原库不会被删除；" +
-                    "接管前强制备份并校验。回退=关闭 WinUI 用旧 MAUI；凭据需重新授权。",
+                Text = AppLanguage.Format($"Database to use in place: {snapshot.Paths.DatabasePath}\n") +
+                    AppLanguage.Format($"Backup folder: {snapshot.Paths.BackupsDirectory}\n\n") +
+                    AppLanguage.Text("WinUI will use the database at its current location. ") +
+                    AppLanguage.Text("It will verify the database and create a backup before opening it. To switch back, close WinUI and open the older MAUI app. Sign in again to restore access."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -100,14 +101,14 @@ public sealed partial class HostAdoptionPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "初始化新生产库",
-            PrimaryButtonText = "创建并使用",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Initialize a new database"),
+            PrimaryButtonText = AppLanguage.Text("Create and open"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = $"将按 MAUI Schema 初始化：{snapshot.Paths.DatabasePath}\n" +
-                    "不会播种合成数据；不会复制任何旧库。创建后写入脱敏接管标记。",
+                Text = AppLanguage.Format($"Create a database with the existing schema at {snapshot.Paths.DatabasePath}\n") +
+                    AppLanguage.Text("The new database starts empty. A sanitized adoption marker is saved after it is created."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -130,8 +131,8 @@ public sealed partial class HostAdoptionPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = result.Succeeded ? "接管完成" : "接管未完成",
-            CloseButtonText = "确定",
+            Title = result.Succeeded ? AppLanguage.Text("Database adoption complete") : AppLanguage.Text("Database adoption incomplete"),
+            CloseButtonText = AppLanguage.Text("OK"),
             Content = new TextBlock { Text = result.Message, TextWrapping = TextWrapping.Wrap }
         };
         AutomationProperties.SetAutomationId(dialog, "Ui6AdoptionResultDialog");

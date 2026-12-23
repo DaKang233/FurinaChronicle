@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Presentation.Management;
@@ -29,7 +30,7 @@ public sealed class WindowsStartupProbe(
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "数据目录配置无效。",
+                AppLanguage.Text("The data folder configuration is invalid."),
                 configurationError);
         }
 
@@ -46,20 +47,20 @@ public sealed class WindowsStartupProbe(
             {
                 if (!databaseSession.TryAcquire())
                 {
-                    return new(false, StartupFailureKind.SessionBusy, "数据库正在被其他实例使用。",
-                        "请关闭正在使用此数据库的 MAUI 或 WinUI 宿主，然后重试。");
+                    return new(false, StartupFailureKind.SessionBusy, AppLanguage.Text("Another instance is using the database."),
+                        AppLanguage.Text("Close the MAUI or WinUI app using this database and try again."));
                 }
             }
             catch (UnauthorizedAccessException exception)
             {
-                return new(false, StartupFailureKind.DirectoryNotWritable, "无法建立数据库会话锁。",
-                    $"Windows 拒绝访问（0x{exception.HResult:X8}）。请检查调试进程的权限。\n" +
-                    $"锁文件：{databaseSession.DatabasePath}.initialize.lock");
+                return new(false, StartupFailureKind.DirectoryNotWritable, AppLanguage.Text("Could not acquire the database session lock."),
+                    AppLanguage.Format($"Windows denied access (0x{exception.HResult:X8}). Check the process permissions.\n") +
+                    AppLanguage.Format($"Lock file: {databaseSession.DatabasePath}.initialize.lock"));
             }
             catch (IOException)
             {
-                return new(false, StartupFailureKind.DirectoryNotWritable, "数据库目录不可用。",
-                    "无法建立数据库会话锁，请检查数据目录。");
+                return new(false, StartupFailureKind.DirectoryNotWritable, AppLanguage.Text("The database folder is unavailable."),
+                    AppLanguage.Text("Could not create the database session lock. Check the data folder."));
             }
 
             await adoption.EnterAsync(cancellationToken);
@@ -69,8 +70,8 @@ public sealed class WindowsStartupProbe(
                 return new(
                     false,
                     StartupFailureKind.SessionBusy,
-                    "旧 MAUI 宿主可能正在运行。",
-                    "请先完全关闭旧 MAUI 宿主；WinUI 与 MAUI 不可同时打开同一数据库。未写入任何数据。");
+                    AppLanguage.Text("The previous MAUI app may still be running."),
+                    AppLanguage.Text("Close the older MAUI app before opening the same database with WinUI. No changes were saved."));
             }
 
             if (adoption.Snapshot.RequiresAction)
@@ -79,7 +80,7 @@ public sealed class WindowsStartupProbe(
                     false,
                     StartupFailureKind.ProductionAdoptionRequired,
                     adoption.Snapshot.Status,
-                    "需要用户确认后才能接管或初始化生产数据库；在此之前不会打开/修改该库。")
+                    AppLanguage.Text("Confirm database adoption or initialization before the app opens or modifies the production database."))
                 {
                     Warning = adoption.Snapshot.Error
                 };
@@ -96,7 +97,7 @@ public sealed class WindowsStartupProbe(
             return new(
                 false,
                 StartupFailureKind.SessionBusy,
-                "数据目录被其他实例占用。",
+                AppLanguage.Text("Another instance is using the data folder."),
                 lockResult.Message);
         }
 
@@ -118,24 +119,24 @@ public sealed class WindowsStartupProbe(
             return new(
                 false,
                 StartupFailureKind.DirectoryNotWritable,
-                "数据目录不可写。",
-                "无法在该目录创建数据库结构；请检查数据目录访问权限后重试。");
+                AppLanguage.Text("The data folder is not writable."),
+                AppLanguage.Text("Could not create the database structure in this folder. Check its permissions and try again."));
         }
         catch (IOException)
         {
             return new(
                 false,
                 StartupFailureKind.DatabaseOpenFailed,
-                "数据库无法创建。",
-                "目录可能被其他进程占用或路径不可用。");
+                AppLanguage.Text("Could not create the database."),
+                AppLanguage.Text("The folder may be in use or the path may be unavailable."));
         }
         catch (Exception)
         {
             return new(
                 false,
                 StartupFailureKind.Unknown,
-                "数据库环境初始化失败。",
-                "创建数据环境时出现未预期错误；请重试。");
+                AppLanguage.Text("Could not initialize the database environment."),
+                AppLanguage.Text("An unexpected error occurred while preparing the data environment. Try again."));
         }
 
         try
@@ -144,8 +145,8 @@ public sealed class WindowsStartupProbe(
             return new(
                 true,
                 StartupFailureKind.None,
-                paths.IsIsolated ? "隔离数据库已就绪。" : "生产数据库已就绪。",
-                $"数据库：{environment.DatabasePath}")
+                paths.IsIsolated ? AppLanguage.Text("The isolated database is ready.") : AppLanguage.Text("The production database is ready."),
+                AppLanguage.Format($"Database: {environment.DatabasePath}"))
             {
                 Warning = lockWarning
             };
@@ -159,42 +160,42 @@ public sealed class WindowsStartupProbe(
             return new(
                 false,
                 StartupFailureKind.SchemaIncompatible,
-                "数据库版本不兼容。",
-                $"实际 application_id 0x{exception.ActualApplicationId:X8} / Schema " +
-                $"{exception.ActualSchemaVersion}；当前构建支持 0x{exception.SupportedApplicationId:X8} / " +
-                $"Schema {exception.SupportedSchemaVersion}。原数据库未被修改。");
+                AppLanguage.Text("The database version is incompatible."),
+                AppLanguage.Format($"Found application_id 0x{exception.ActualApplicationId:X8} / schema ") +
+                AppLanguage.Format($"{exception.ActualSchemaVersion}. This build supports 0x{exception.SupportedApplicationId:X8} / ") +
+                AppLanguage.Format($"schema {exception.SupportedSchemaVersion}. The database is unchanged."));
         }
         catch (InvalidDataException)
         {
             return new(
                 false,
                 StartupFailureKind.DatabaseOpenFailed,
-                "数据库结构不完整。",
-                "数据库结构不完整或无法由当前版本打开；原数据库未被修改。");
+                AppLanguage.Text("The database structure is incomplete."),
+                AppLanguage.Text("The database structure is incomplete or unsupported by this version. The original database is unchanged."));
         }
         catch (UnauthorizedAccessException)
         {
             return new(
                 false,
                 StartupFailureKind.DatabaseOpenFailed,
-                "数据库无法打开。",
-                "请检查数据库文件与所在目录的访问权限后重试。");
+                AppLanguage.Text("Could not open the database."),
+                AppLanguage.Text("Check permissions for the database and its folder, then try again."));
         }
         catch (IOException)
         {
             return new(
                 false,
                 StartupFailureKind.DatabaseOpenFailed,
-                "数据库无法打开。",
-                "数据库文件可能被其他进程占用或已损坏；未修改任何数据。");
+                AppLanguage.Text("Could not open the database."),
+                AppLanguage.Text("Another process may be using the database, or the database may be damaged. No data was changed."));
         }
         catch (Exception)
         {
             return new(
                 false,
                 StartupFailureKind.Unknown,
-                "启动初始化失败。",
-                "初始化过程出现未预期错误；本地数据未被修改，请重试。");
+                AppLanguage.Text("Startup initialization failed."),
+                AppLanguage.Text("An unexpected error interrupted startup. Your local records are unchanged. Try again."));
         }
     }
 }

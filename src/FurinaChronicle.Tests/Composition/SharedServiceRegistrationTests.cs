@@ -11,6 +11,7 @@ using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
+using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.Passport;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.TravelersDiary;
@@ -144,14 +145,15 @@ public sealed class SharedServiceRegistrationTests
         // Mirrors the Windows synthetic branch. A duplicate online binding would
         // otherwise be hidden by last-registration-wins resolution.
         services.AddSingleton<IGachaEventCatalog>(sp => sp.GetRequiredService<EmbeddedGachaEventCatalog>());
-        AssertUnique(services, 36);
+        services.AddSingleton<IDomainMetadataService, EmbeddedDisplayNames>();
+        AssertUnique(services, 37);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         Assert.Null(provider.GetService<GachaMetadataDatabase>());
         Assert.Null(provider.GetService<IGachaLocalizationSource>());
         Assert.Null(provider.GetService<CachedGachaItemMetadataProvider>());
         Assert.Null(provider.GetService<IGachaMetadataRemoteSource>());
         Assert.Null(provider.GetService<IGachaItemMetadataProvider>());
-        Assert.Null(provider.GetService<IDomainMetadataService>());
+        Assert.IsType<EmbeddedDisplayNames>(provider.GetRequiredService<IDomainMetadataService>());
         var catalog = Assert.Single(provider.GetServices<IGachaEventCatalog>());
         Assert.Same(provider.GetRequiredService<EmbeddedGachaEventCatalog>(), catalog);
         Assert.NotEmpty(await catalog.GetAllAsync(GachaGame.GenshinImpact));

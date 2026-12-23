@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.History;
@@ -37,7 +38,7 @@ public sealed partial class ChroniclePage : UserControl
         TimeRangePicker.ItemsSource = state.TimeRangeOptions;
         DomainPicker.ItemsSource = state.DomainOptions;
         RankPicker.ItemsSource = state.RankOptions;
-        AutomationProperties.SetName(this, "游戏历程");
+        AutomationProperties.SetName(this, AppLanguage.Text("Chronicle"));
 
         // Subscribe only after XAML has connected all controls and set their initial values.
         ArchivePicker.SelectionChanged += OnArchiveSelectionChanged;
@@ -109,15 +110,15 @@ public sealed partial class ChroniclePage : UserControl
             bool stale = !string.IsNullOrWhiteSpace(snapshot.StaleMessage);
             bool failed = !string.IsNullOrWhiteSpace(snapshot.Error);
             StalePanel.Visibility = stale || failed ? Visibility.Visible : Visibility.Collapsed;
-            StaleText.Text = stale ? ShortStale(snapshot.StaleMessage!) :
-                failed ? "读取游戏历程失败，请重新载入。" : string.Empty;
+            StaleText.Text = snapshot.StaleMessage ??
+                (failed ? AppLanguage.Text("Could not load the timeline. Reload to try again.") : string.Empty);
             EmptyText.Text = snapshot.EmptyMessage ?? string.Empty;
             EmptyText.Visibility = !stale && !failed &&
                 !string.IsNullOrWhiteSpace(snapshot.EmptyMessage)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
             SetLoading(snapshot.IsBusy);
-            PageText.Text = $"{snapshot.Entries.Count} 条已载入";
+            PageText.Text = AppLanguage.Format($"{snapshot.Entries.Count} entries loaded");
             ReportFailureState(snapshot);
             RenderDetail();
         }
@@ -131,11 +132,11 @@ public sealed partial class ChroniclePage : UserControl
     {
         ChronicleEntryDisplay? entry = state.Snapshot.SelectedEntry;
         if (DetailScroll.VerticalOffset > 0) DetailScroll.ChangeView(null, 0, null, true);
-        DetailTitleText.Text = entry?.Title ?? "选择一条历程查看详情";
+        DetailTitleText.Text = entry?.Title ?? AppLanguage.Text("Select a milestone to view its details");
         DetailBodyText.Text = entry?.DetailsText ?? string.Empty;
         AutomationProperties.SetName(
             DetailBodyText,
-            entry is null ? "历程详情" : $"历程详情：{entry.Title}");
+            entry is null ? AppLanguage.Text("Milestone details") : AppLanguage.Format($"Milestone details: {entry.Title}"));
     }
 
     private void ReportFailureState(ChronicleWorkspaceSnapshot snapshot)
@@ -149,9 +150,9 @@ public sealed partial class ChroniclePage : UserControl
         {
             ReportOnce(
                 $"stale|{snapshot.StaleMessage}",
-                "读取游戏历程",
-                "游戏历程视图已失效",
-                ShortStale(snapshot.StaleMessage),
+                AppLanguage.Text("Load Chronicle"),
+                AppLanguage.Text("Chronicle needs to reload"),
+                snapshot.StaleMessage,
                 DiagnosticSeverity.Warning);
             return;
         }
@@ -160,9 +161,9 @@ public sealed partial class ChroniclePage : UserControl
         {
             ReportOnce(
                 $"error|{snapshot.Error}",
-                "读取游戏历程",
-                "游戏历程读取失败",
-                "记录可能未完整显示，请稍后刷新。",
+                AppLanguage.Text("Load Chronicle"),
+                AppLanguage.Text("Could not load Chronicle"),
+                AppLanguage.Text("The list may be incomplete. Try refreshing later."),
                 DiagnosticSeverity.Error);
             return;
         }
@@ -200,21 +201,6 @@ public sealed partial class ChroniclePage : UserControl
         {
             // A failing notification/log path must never break the page.
         }
-    }
-
-    private static string ShortStale(string message)
-    {
-        if (message.Contains("过期", StringComparison.Ordinal))
-        {
-            return "浏览快照已过期，请重新载入。";
-        }
-        if (message.Contains("纠正", StringComparison.Ordinal) ||
-            message.Contains("删除", StringComparison.Ordinal) ||
-            message.Contains("撤销", StringComparison.Ordinal))
-        {
-            return "时间线数据已变化，请重新载入。";
-        }
-        return "当前视图已失效，请重新载入。";
     }
 
     private async Task RunAsync(Func<Task> operation)
@@ -403,9 +389,9 @@ public sealed partial class ChroniclePage : UserControl
             ReportBox.SelectAll();
             SafeReport(new DiagnosticEvent(
                 NotificationCategory.Chronicle,
-                "复制报告",
-                "复制失败",
-                "无法写入剪贴板，请手动选择报告文本。",
+                AppLanguage.Text("Copy report"),
+                AppLanguage.Text("Could not copy"),
+                AppLanguage.Text("Could not write to the clipboard. Select the report text to copy it."),
                 DiagnosticSeverity.Warning,
                 exception));
         }

@@ -3,11 +3,13 @@
 
 using FurinaChronicle.Services.Archives.Portable;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public static class ArchiveDiaryPresentation
 {
-    public const string LegacyScope = "此版本备份未包含旅行者札记，恢复时保留本地札记。";
+    public static string LegacyScope => AppLanguage.Text("This backup version does not contain Traveler's Diary. Restore will keep local diary records.");
 
     public static bool IncludesDiary(ArchiveManifest manifest) =>
         ArchiveVersionDispatcher.IncludesTravelersDiary(manifest.FormatVersion);
@@ -16,18 +18,18 @@ public static class ArchiveDiaryPresentation
     {
         if (!IncludesDiary(manifest)) return LegacyScope;
         var counts = manifest.Datasets.Single(d => d.DatasetReference == "travelers-diary").RecordCounts;
-        return $"旅行者札记共 {counts["months"]:N0} 份月报、{counts["entries"]:N0} 笔收入。";
+        return AppLanguage.Format($"Traveler's Diary contains {counts["months"]:N0} monthly summaries and {counts["entries"]:N0} income entries.");
     }
 
     public static string? DescribeConflict(ArchiveRestoreConflict conflict) => conflict switch
     {
         { Code: ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval } =>
-            "此备份未包含旅行者札记。整档替换会删除保有札记的账号，请改用合并或缩小替换范围。",
+            AppLanguage.Text("This backup does not contain Traveler's Diary. Replacing the whole archive would remove accounts that have diary records. Merge the backup or narrow the replacement scope."),
         { FactKind: ArchiveRestoreFactKind.DiaryMonth, Code: ArchiveRestoreConflictCode.CurrentFactDifference } =>
-            $"旅行者札记 {MonthLabel(conflict.StableReference)} 的内容与本地不同，无法合并。" +
-            "如需以备份为准，请选择该账号的旅行者札记进行替换，先核对将移除的月份。",
+            AppLanguage.Format($"The backup and local records differ for Traveler's Diary {MonthLabel(conflict.StableReference)}.") +
+            AppLanguage.Text(" To restore from this backup, choose Traveler's Diary for the account and review which months will be removed."),
         { FactKind: ArchiveRestoreFactKind.DiaryMonth, Code: ArchiveRestoreConflictCode.AccountMapping } =>
-            $"旅行者札记 {MonthLabel(conflict.StableReference)} 无法匹配角色，请检查账号映射。",
+            AppLanguage.Format($"Traveler's Diary {MonthLabel(conflict.StableReference)} could not be matched to a game character. Check the account mapping."),
         _ => null
     };
 
@@ -48,7 +50,7 @@ public static class ArchiveDiaryPresentation
                 ?? accountId.ToString("N")[..8];
             string months = string.Join("、", group.OrderBy(r => r.StableReference, StringComparer.Ordinal)
                 .Select(r => MonthLabel(r.StableReference)));
-            lines.Add($"将移除档案“{archive}”下账号 {account} 的旅行者札记（{months}）及全部对应明细。");
+            lines.Add(AppLanguage.Format($"Traveler's Diary for account {account} in archive '{archive}' will be removed for {months}, including all entries."));
         }
         return string.Join(Environment.NewLine, lines);
     }

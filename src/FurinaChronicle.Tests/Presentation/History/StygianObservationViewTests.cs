@@ -20,28 +20,28 @@ public sealed class StygianObservationViewTests
         var snapshot = (await StygianDetailFixture.ReadAsync()).Snapshot!;
         var observation = StygianDetailFixture.Observation(Guid.NewGuid(), snapshot);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
-        Assert.Contains("单人总成绩：180 秒", view.SecondsText);
-        Assert.Contains("联机总成绩：240 秒", view.SecondsText);
-        Assert.Contains("绝境（6）", view.DifficultyText);
-        Assert.Contains("无畏（5）", view.DifficultyText);
-        Assert.Contains("未知", view.OccurredText);
-        var single = Assert.Single(view.DetailSections, section => section.Title == "单人 · 合成关卡");
-        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "联机 · 合成关卡");
-        Assert.Equal("单人挑战", single.Run);
-        Assert.Equal("联机挑战", multiplayer.Run);
+        Assert.Contains("Solo total time: 180 sec", view.SecondsText);
+        Assert.Contains("Co-op total time: 240 sec", view.SecondsText);
+        Assert.Contains("Dire (6)", view.DifficultyText);
+        Assert.Contains("Fearless (5)", view.DifficultyText);
+        Assert.Contains("unknown", view.OccurredText);
+        var single = Assert.Single(view.DetailSections, section => section.Title == "Solo · 合成关卡");
+        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "Co-op · 合成关卡");
+        Assert.Equal(StygianRunKind.Solo, single.StygianRun);
+        Assert.Equal(StygianRunKind.CoOp, multiplayer.StygianRun);
         Assert.Equal(2, single.Metrics.Count);
         Assert.All(single.Metrics, metric => Assert.False(metric.Portrait!.UseRarityBackground));
-        Assert.All(single.Battles.SelectMany(battle => battle.Groups).Where(group => group.Title == "阵容").SelectMany(group => group.Portraits), portrait => Assert.True(portrait.UseRarityBackground));
-        Assert.Contains(single.Lines, line => line == "敌人说明：合成敌人说明\n合成机制第二行");
-        Assert.Contains("敌人标签：合成元素抗性", single.Lines);
-        Assert.Contains("敌人标签：合成多人标签", multiplayer.Lines);
+        Assert.All(single.Battles.SelectMany(battle => battle.Groups).Where(group => group.Title == "Team").SelectMany(group => group.Portraits), portrait => Assert.True(portrait.UseRarityBackground));
+        Assert.Contains(single.Lines, line => line == "Enemy description: 合成敌人说明\n合成机制第二行");
+        Assert.Contains("Enemy tag: 合成元素抗性", single.Lines);
+        Assert.Contains("Enemy tag: 合成多人标签", multiplayer.Lines);
         var portraits = single.Battles.SelectMany(battle => battle.Groups).SelectMany(group => group.Portraits).ToArray();
-        Assert.Contains(portraits, portrait => portrait.Label.Contains("6 命", StringComparison.Ordinal));
-        Assert.Contains(portraits, portrait => portrait.Label.Contains("0 命", StringComparison.Ordinal));
-        Assert.Contains(portraits, portrait => portrait.Label.Contains("最强一击：3000000000", StringComparison.Ordinal));
-        Assert.Contains(portraits, portrait => portrait.Label.Contains("最高总伤害：6000000000", StringComparison.Ordinal));
-        var blings = Assert.Single(view.DetailSections, section => section.Title == "增辉角色");
-        Assert.Contains(blings.Battles[0].Groups[0].Portraits, portrait => portrait.Label.Contains("上榜状态未知", StringComparison.Ordinal));
+        Assert.Contains(portraits, portrait => portrait.Label.Contains("C6", StringComparison.Ordinal));
+        Assert.Contains(portraits, portrait => portrait.Label.Contains("C0", StringComparison.Ordinal));
+        Assert.Contains(portraits, portrait => portrait.Label.Contains("Strongest single strike: 3000000000", StringComparison.Ordinal));
+        Assert.Contains(portraits, portrait => portrait.Label.Contains("Highest total damage: 6000000000", StringComparison.Ordinal));
+        var blings = Assert.Single(view.DetailSections, section => section.Title == "Radiant characters");
+        Assert.Contains(blings.Battles[0].Groups[0].Portraits, portrait => portrait.Label.Contains("Ranking unknown", StringComparison.Ordinal));
         Assert.DoesNotContain("DPS", view.Detail);
         Assert.All(portraits.Where(portrait => portrait.IsCharacter), portrait => Assert.Equal(5, portrait.Rarity));
         Assert.Contains(portraits, portrait => !portrait.IsCharacter && portrait.Rarity is null);
@@ -57,13 +57,13 @@ public sealed class StygianObservationViewTests
         var observation = StygianDetailFixture.Observation(Guid.NewGuid(), snapshot);
         string before = JsonSerializer.Serialize(observation);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成");
-        var single = Assert.Single(view.DetailSections, section => section.Title == "单人 · 合成关卡");
-        Assert.Contains("敌人说明：敌人说明 & 机制\n合成机制第二行", single.Lines);
-        Assert.Contains("敌人标签：抗性 & 元素\n下一行", single.Lines);
+        var single = Assert.Single(view.DetailSections, section => section.Title == "Solo · 合成关卡");
+        Assert.Contains("Enemy description: 敌人说明 & 机制\n合成机制第二行", single.Lines);
+        Assert.Contains("Enemy tag: 抗性 & 元素\n下一行", single.Lines);
         Assert.Contains(single.RichLines, line => line.Contains("<size=20>"));
         Assert.Equal(before, JsonSerializer.Serialize(observation));
         Assert.Contains("<size=20>", observation.Stages[0].StygianDetails!.MonsterDescriptions[0]);
-        Assert.Contains("未知", view.OccurredText);
+        Assert.Contains("unknown", view.OccurredText);
     }
 
     [Theory]
@@ -80,20 +80,20 @@ public sealed class StygianObservationViewTests
             DataCompleteness.Partial, [],
             RecordProvenance.Unknown, difficulty: 6, stygianStatistics: statistics);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
-        var single = Assert.Single(view.DetailSections, section => section.Title == "单人挑战");
-        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "联机挑战");
+        var single = Assert.Single(view.DetailSections, section => section.Title == "Solo challenge");
+        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "Co-op challenge");
         Assert.Equal(visible, single.HasHeaderArtwork);
         if (visible)
         {
             Assert.Equal(singleIcon, single.HeaderArtwork!.Icon!.AbsoluteUri);
-            Assert.Equal("单人挑战 · 绝境（6）", single.HeaderArtwork.Label);
+            Assert.Equal("Solo challenge · Dire (6)", single.HeaderArtwork.Label);
         }
         Assert.Equal(multiplayerIcon, multiplayer.HeaderArtwork!.Icon!.AbsoluteUri);
-        Assert.Equal("联机挑战 · 无畏（5）", multiplayer.HeaderArtwork.Label);
-        Assert.Contains("总成绩：180 秒", single.Lines);
-        Assert.Contains("总成绩：240 秒", multiplayer.Lines);
+        Assert.Equal("Co-op challenge · Fearless (5)", multiplayer.HeaderArtwork.Label);
+        Assert.Contains("Total time: 180 sec", single.Lines);
+        Assert.Contains("Total time: 240 sec", multiplayer.Lines);
         Assert.Equal(singleIcon, statistics.SinglePlayer!.IconUrl);
-        Assert.Contains("未知", view.OccurredText);
+        Assert.Contains("unknown", view.OccurredText);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class StygianObservationViewTests
             stygianStatistics: new StygianStatistics(new(false), new(true, 5, 240)));
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
         Assert.All(view.DetailSections, section => Assert.False(section.HasHeaderArtwork));
-        Assert.Contains("暂无官方记录。", view.DetailSections[0].Lines);
+        Assert.Contains("No official records yet.", view.DetailSections[0].Lines);
     }
 
     [Theory]
@@ -149,9 +149,9 @@ public sealed class StygianObservationViewTests
                 new(true, 5, 240, "UI_LeyLineChallenge_Medal_3,UI_LeyLineChallenge_Medal_5")));
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
         Assert.Equal("UI_LeyLineChallenge_Medal_4",
-            Assert.Single(view.DetailSections, section => section.Title == "单人挑战").HeaderArtwork!.ResourceKey);
+            Assert.Single(view.DetailSections, section => section.Title == "Solo challenge").HeaderArtwork!.ResourceKey);
         Assert.Equal("UI_LeyLineChallenge_Medal_5",
-            Assert.Single(view.DetailSections, section => section.Title == "联机挑战").HeaderArtwork!.ResourceKey);
+            Assert.Single(view.DetailSections, section => section.Title == "Co-op challenge").HeaderArtwork!.ResourceKey);
     }
 
     [Theory]
@@ -165,11 +165,11 @@ public sealed class StygianObservationViewTests
             new RecordProvenance(DataOrigin.OfficialApi,
                 new RecordTimestamps(ObservedAt: observed ? stamp : null, FetchedAt: stamp)));
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成账号");
-        Assert.StartsWith(observed ? "观察于" : "采集于", view.ListTimeText, StringComparison.Ordinal);
+        Assert.StartsWith(observed ? "Observed" : "Collected", view.ListTimeText, StringComparison.Ordinal);
         Assert.Contains(stamp.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), view.ListTimeText);
-        Assert.Contains("发生时间未知", view.ListTimeText);
-        Assert.DoesNotContain("发生于", view.ListTimeText);
-        Assert.Contains("未知", view.OccurredText);
+        Assert.Contains("Event time unknown", view.ListTimeText);
+        Assert.DoesNotContain("Occurred", view.ListTimeText);
+        Assert.Contains("unknown", view.OccurredText);
         Assert.Empty(observation.Stages);
         Assert.Equal(stamp, observation.Provenance.Timestamps.FetchedAt);
     }
@@ -186,15 +186,15 @@ public sealed class StygianObservationViewTests
         var observation = StygianDetailFixture.Observation(Guid.NewGuid(), snapshot);
         string before = JsonSerializer.Serialize(observation);
         var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(), "合成");
-        var single = Assert.Single(view.DetailSections, section => section.Title == "单人 · 合成关卡");
+        var single = Assert.Single(view.DetailSections, section => section.Title == "Solo · 合成关卡");
         var text = Assert.IsType<StygianStageText>(single.StygianText);
         Assert.Equal(descriptions.Where(value => !string.IsNullOrWhiteSpace(value)), text.Descriptions);
         Assert.Equal(new[] { "合成元素抗性", "合成机制标签" }, text.Tags);
-        Assert.Equal(new[] { "75 秒" }, text.Summary);
+        Assert.Equal(new[] { "75 sec" }, text.Summary);
         Assert.Contains(HoYoRichText.Parse(text.Descriptions[1]), run => run.Underline && run.Bold && run.GameTermId == "N211101" && run.Text == "电涌");
         Assert.Contains(HoYoRichText.Parse(text.Descriptions[0]), run => run.Color == "#FFD780FF");
         Assert.Equal(before, JsonSerializer.Serialize(observation));
-        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "联机 · 合成关卡");
+        var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "Co-op · 合成关卡");
         Assert.Equal(new[] { "合成多人机制" }, multiplayer.StygianText!.Descriptions);
     }
 
@@ -205,7 +205,7 @@ public sealed class StygianObservationViewTests
         var stage = snapshot.Stages[0];
         var old = snapshot with { Stages = [new ChallengeStageResult(stage.StageId, stage.Score, stage.CompletedAt, stage.Participants, stage.Buffs, stage.Enemies)] };
         var view = await HistoryObservationViewBuilder.ChallengeAsync(StygianDetailFixture.Observation(Guid.NewGuid(), old), new Metadata(), "合成");
-        var section = Assert.Single(view.DetailSections, value => value.Kind == ChallengeSectionKind.StygianStage && value.Run == "单人挑战");
+        var section = Assert.Single(view.DetailSections, value => value.Kind == ChallengeSectionKind.StygianStage && value.StygianRun == StygianRunKind.Solo);
         Assert.Empty(section.StygianText!.Descriptions);
         Assert.Empty(section.StygianText.Tags);
     }

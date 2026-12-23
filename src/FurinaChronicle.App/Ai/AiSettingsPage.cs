@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Ai;
 
 namespace FurinaChronicle.App.Ai;
@@ -11,15 +12,15 @@ public sealed class AiSettingsPage : ContentPage
     private bool loaded;
     public AiSettingsPage(AiSettingsState state)
     {
-        Title = "AI 设置";
+        Title = AppLanguage.Text("AI settings");
         AutomationId = "AiSettingsPage";
         Shell.SetNavBarIsVisible(this, false);
         editor = new AiSettingsView(state);
-        var back = new Button { Text = "返回设置", AutomationId = "AiSettingsBack" };
+        var back = new Button { Text = AppLanguage.Text("Back to Settings"), AutomationId = "AiSettingsBack" };
         back.Clicked += async (_, _) => await Navigation.PopAsync();
         var header = new HorizontalStackLayout { Spacing = 12 };
         header.Add(back);
-        header.Add(new Label { Text = "AI 设置", FontSize = 22, VerticalOptions = LayoutOptions.Center });
+        header.Add(new Label { Text = AppLanguage.Text("AI settings"), FontSize = 22, VerticalOptions = LayoutOptions.Center });
         var root = new Grid { Padding = 16, RowSpacing = 12, RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
         root.Add(header);
         var scroll = new ScrollView { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Always };

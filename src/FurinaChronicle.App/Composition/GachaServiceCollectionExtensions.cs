@@ -13,6 +13,7 @@ using FurinaChronicle.Infrastructure.Gacha.Refreshing;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.Compatibility;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Infrastructure.Importing.Json;
+using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Abstractions;
@@ -75,6 +76,8 @@ internal static class GachaServiceCollectionExtensions
     private static void AddMetadata(IServiceCollection services)
     {
         services.AddSharedGachaMetadata();
+        services.AddSingleton(sp => new GachaDisplayNames(
+            sp.GetRequiredService<IGachaLocalizationSource>().LoadDisplayAsync));
         string metadataDatabasePath = Path.Combine(
             PlatformStoragePaths.AppDataDirectory,
             "genshin-metadata.db3");

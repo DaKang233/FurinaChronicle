@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
@@ -68,7 +69,7 @@ public partial class MobileCaptchaLoginPage : ContentPage
             MobileEntry.Text = mobile;
             challenge = nextChallenge;
             challengeMobile = mobile;
-            StatusLabel.Text = "验证码已发送，请查收短信。";
+            StatusLabel.Text = AppLanguage.Text("Check your phone for the verification code.");
             captchaCooldown.Start();
             StartCooldownDisplay();
         });
@@ -80,7 +81,7 @@ public partial class MobileCaptchaLoginPage : ContentPage
         {
             if (challenge is null || challengeMobile is null)
             {
-                throw new InvalidOperationException("请先发送短信验证码。");
+                throw new InvalidOperationException(AppLanguage.Text("Request an SMS verification code first."));
             }
 
             PassportAccount account =
@@ -124,7 +125,7 @@ public partial class MobileCaptchaLoginPage : ContentPage
         {
             if (!dismissed)
             {
-                StatusLabel.Text = "操作已取消。";
+                StatusLabel.Text = AppLanguage.Text("Operation canceled.");
             }
         }
         catch (Exception exception)
@@ -173,8 +174,8 @@ public partial class MobileCaptchaLoginPage : ContentPage
     {
         int remaining = captchaCooldown.RemainingSeconds;
         SendButton.Text = remaining > 0
-            ? $"{remaining} 秒后重试"
-            : "发送验证码";
+            ? AppLanguage.Format($"Try again in {remaining} seconds")
+            : AppLanguage.Text("Send code");
         SendButton.IsEnabled = !dismissed && !busy && remaining == 0;
     }
 
@@ -193,7 +194,7 @@ public partial class MobileCaptchaLoginPage : ContentPage
         challengeMobile = null;
         CaptchaEntry.Text = string.Empty;
         StatusLabel.TextColor = Colors.Gray;
-        StatusLabel.Text = "手机号已更改，请重新获取验证码。";
+        StatusLabel.Text = AppLanguage.Text("The phone number changed. Request a new code.");
     }
 
     private async void OnBackClicked(object? sender, EventArgs e)

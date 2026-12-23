@@ -4,34 +4,36 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Shared wording for the archive/account management page. The destructive confirmations mirror
 // the MAUI host so both front ends communicate the same cascade scope and irreversibility.
 public static class ManagementTexts
 {
-    public const string DeleteArchiveConfirmation =
-        "确定要永久删除所选档案吗？档案内的全部账号和本地业务数据将被清除且无法撤销；" +
-        "已经导出的文件、其他设备和云端备份不受影响。";
+    public static string DeleteArchiveConfirmation => AppLanguage.Text(
+        "Permanently delete this archive, including its game accounts and local records? " +
+        "This action cannot be undone. Exports, other devices, and cloud backups are unaffected.");
 
-    public const string DeleteAccountConfirmation =
-        "确定要永久删除所选游戏账号吗？该账号在当前档案中的本地业务数据将被清除且无法撤销；" +
-        "已经导出的文件、其他档案、其他设备和云端备份不受影响。";
+    public static string DeleteAccountConfirmation => AppLanguage.Text(
+        "Permanently delete this game account and its local records in this archive? " +
+        "This action cannot be undone. Other archives, exports, devices, and cloud backups are unaffected.");
 
     public static string RegionLabel(GameServerRegion region) => region switch
     {
-        GameServerRegion.ChinaOfficial => "官服（天空岛）",
-        GameServerRegion.ChinaBilibili => "B 服（世界树）",
-        GameServerRegion.America => "美服",
-        GameServerRegion.Europe => "欧服",
-        GameServerRegion.Asia => "亚服",
-        GameServerRegion.TaiwanHongKongMacao => "港澳台服",
-        _ => "区服未知"
+        GameServerRegion.ChinaOfficial => AppLanguage.Text("Celestia (Mainland China)"),
+        GameServerRegion.ChinaBilibili => AppLanguage.Text("Irminsul (Bilibili)"),
+        GameServerRegion.America => AppLanguage.Text("America"),
+        GameServerRegion.Europe => AppLanguage.Text("Europe"),
+        GameServerRegion.Asia => AppLanguage.Text("Asia"),
+        GameServerRegion.TaiwanHongKongMacao => AppLanguage.Text("TW, HK, MO"),
+        _ => AppLanguage.Text("Unknown server")
     };
 
     public static string AccountLabel(GameAccount account) =>
         (string.IsNullOrWhiteSpace(account.DisplayName) || account.DisplayName.Contains(account.Uid, StringComparison.Ordinal)
-            ? "" : $"{account.DisplayName} · ") + $"UID {account.Uid} · 原神 · {RegionLabel(account.ServerRegion)}";
+            ? "" : $"{account.DisplayName} · ") + AppLanguage.Format($"UID {account.Uid} · Genshin Impact · {RegionLabel(account.ServerRegion)}");
 
     public static string IdentityStatus(
         GameAccount account,
@@ -39,31 +41,30 @@ public static class ManagementTexts
     {
         if (diagnostic is not null)
         {
-            return $"身份待确认：{UnresolvedReasonLabel(diagnostic.Reason)}";
+            return AppLanguage.Format($"Identity needs review: {UnresolvedReasonLabel(diagnostic.Reason)}");
         }
 
         return account.RoleIdentity is not null
-            ? "身份已确认"
-            : "身份未解析（缺少角色身份）";
+            ? AppLanguage.Text("Identity confirmed")
+            : AppLanguage.Text("Identity unresolved (missing role identity)");
     }
 
     public static string UnresolvedReasonLabel(UnresolvedGameAccountReason reason) =>
         reason switch
         {
-            UnresolvedGameAccountReason.PlaceholderAccount => "占位账号，尚未完成身份确认",
-            UnresolvedGameAccountReason.InvalidUid => "UID 结构无效",
-            UnresolvedGameAccountReason.UidRegionMismatch => "UID 推断区服与记录不一致",
-            UnresolvedGameAccountReason.UnknownServerRegion => "区服未知",
-            _ => "缺少已解析角色身份"
+            UnresolvedGameAccountReason.PlaceholderAccount => AppLanguage.Text("Placeholder account awaiting confirmation"),
+            UnresolvedGameAccountReason.InvalidUid => AppLanguage.Text("Invalid UID format"),
+            UnresolvedGameAccountReason.UidRegionMismatch => AppLanguage.Text("The UID points to a different server"),
+            UnresolvedGameAccountReason.UnknownServerRegion => AppLanguage.Text("Unknown server"),
+            _ => AppLanguage.Text("Resolved role identity is missing")
         };
 
     public static string ArchiveCascadeWarning(int accountCount) =>
-        $"级联范围：该档案内的 {accountCount} 个账号副本，以及它们的抽卡记录、修订和撤销材料" +
-        "将一并清除；此操作不可撤销，也不影响已导出的文件、其他设备和云端备份。";
+        AppLanguage.Format($"Permanently deletes {accountCount} account copies, their gacha records, revisions, and undo history. This does not affect exports, other devices, or cloud backups.");
 
     public static string AccountCascadeWarning() =>
-        "级联范围：该账号副本在当前档案中的抽卡记录、修订和撤销材料将一并清除；" +
-        "此操作不可撤销，也不影响其他档案、已导出的文件、其他设备和云端备份。";
+        AppLanguage.Text("Permanently deletes this account copy's gacha records, revisions, and undo history. " +
+            "This does not affect other archives, exports, other devices, or cloud backups.");
 
     // Only surface messages that business use cases deliberately write in Chinese. Unknown
     // exceptions must not leak paths or SQLite details into the UI.
@@ -71,7 +72,7 @@ public static class ManagementTexts
     {
         ArgumentException or InvalidOperationException or KeyNotFoundException
             when IsSafeMessage(exception.Message) => exception.Message,
-        _ => "操作未完成；本地数据未被修改。请重新载入后重试。"
+        _ => AppLanguage.Text("The operation couldn't complete. Reload and try again.")
     };
 
     private static bool IsSafeMessage(string? message) =>

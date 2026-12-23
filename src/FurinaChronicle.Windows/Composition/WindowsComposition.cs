@@ -8,6 +8,7 @@ using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
+using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Remote;
 using FurinaChronicle.Infrastructure.Metadata;
@@ -16,6 +17,7 @@ using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Abstractions;
@@ -122,7 +124,8 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddSingleton<IGachaRecordRepository>(
             sp => sp.GetRequiredService<SqliteGachaRecordRepository>());
         services.AddSingleton(sp => new SnapMetadataClient(new SnapMetadataOptions(
-            Path.Combine(paths.MetadataDirectory, "SnapMetadata"))));
+            Path.Combine(paths.MetadataDirectory, "SnapMetadata"),
+            language: AppLanguage.Culture.Name)));
         if (paths.IsProduction)
         {
             services.AddSharedGachaMetadata();
@@ -136,6 +139,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         else
         {
             services.AddSingleton<IGachaEventCatalog>(sp => sp.GetRequiredService<EmbeddedGachaEventCatalog>());
+            services.AddSingleton<IDomainMetadataService, EmbeddedDisplayNames>();
         }
 
         services.AddSingleton<GetPlayerArchives>();
@@ -225,7 +229,8 @@ public sealed class WindowsComposition : IAsyncDisposable
             new GetGameAccounts(
                 sp.GetRequiredService<IPlayerArchiveRepository>(),
                 sp.GetRequiredService<IGameAccountRepository>()),
-            sp.GetService<IDomainMetadataService>() ?? NullDomainMetadataService.Instance));
+            sp.GetService<IDomainMetadataService>() ?? NullDomainMetadataService.Instance,
+            sp.GetRequiredService<AchievementCatalog>()));
         services.AddTransient<CharacterWeaponHistoryState>();
         services.AddTransient<ChallengeHistoryState>();
         services.AddAiAnalysis(paths, conversations);
@@ -257,6 +262,7 @@ public sealed class WindowsComposition : IAsyncDisposable
             sp.GetRequiredService<STokenRefreshComposition>().TeyvatImport,
             sp.GetRequiredService<IIsolatedCredentialStore>(),
             sp.GetRequiredService<IGachaEventCatalog>(),
+            sp.GetService<IGachaLocalizationSource>() ?? new EmbeddedGachaLocalizationSource(),
             sp.GetService<IGachaItemMetadataProvider>(),
             sp.GetService<CachedGachaItemMetadataProvider>(),
             sp.GetRequiredService<INotificationCenter>(),
@@ -318,6 +324,7 @@ public sealed class WindowsComposition : IAsyncDisposable
         TeyvatHelperUigfImportSource teyvatSource,
         IIsolatedCredentialStore credentialStore,
         IGachaEventCatalog eventCatalog,
+        IGachaLocalizationSource localization,
         IGachaItemMetadataProvider? itemMetadata,
         IGachaItemMetadataProvider? exportMetadata,
         INotificationCenter notifications,
@@ -339,7 +346,8 @@ public sealed class WindowsComposition : IAsyncDisposable
                 exportMetadata ?? new EmptyGachaItemMetadataProvider(),
                 eventCatalog),
             environment.Changes.GetRecordRevisionsAsync,
-            eventCatalog);
+            eventCatalog,
+            new GachaDisplayNames(localization.LoadDisplayAsync));
         return new GachaPageServices(
             environment,
             readOnlySource,

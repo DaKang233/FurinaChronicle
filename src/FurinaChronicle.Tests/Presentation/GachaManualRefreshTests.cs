@@ -36,7 +36,7 @@ public sealed class GachaManualRefreshTests
             GachaImportMode.Incremental);
 
         Assert.False(planned.Succeeded);
-        Assert.Contains("未写入任何数据", planned.FailureMessage);
+        Assert.Contains("No records were saved", planned.FailureMessage);
         Assert.Equal(0, harness.Gateway.DiscoverCalls);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }
@@ -59,8 +59,8 @@ public sealed class GachaManualRefreshTests
         Assert.Equal(ArchiveId, plan.ArchiveId);
         Assert.Equal(harness.Account.Id, plan.TargetAccount.Id);
         Assert.Equal(GachaImportMode.Full, plan.Mode);
-        Assert.Contains("全量导入：覆盖同记录", plan.ConfirmationText);
-        Assert.Contains("不显示、不保存", plan.ConfirmationText);
+        Assert.Contains("Full import (overwrite matching records)", plan.ConfirmationText);
+        Assert.Contains("stays out of the interface, storage", plan.ConfirmationText);
         Assert.Contains("A 账号", plan.ConfirmationText);
         Assert.Contains("UID 100000001", plan.ConfirmationText);
         Assert.DoesNotContain("supersecret", plan.ConfirmationText);
@@ -85,13 +85,13 @@ public sealed class GachaManualRefreshTests
         Assert.False(outcome.Succeeded);
         Assert.Contains("100000002", outcome.Message);
         Assert.Contains("100000001", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
         Assert.DoesNotContain("supersecret", outcome.Message);
     }
 
     [Fact]
-    public async Task ExecuteMapsNetworkFailureToChineseWithoutLeakingUrl()
+    public async Task ExecuteMapsNetworkFailureWithoutLeakingUrl()
     {
         var harness = new Harness();
         harness.Planning.SetArchives(Archive());
@@ -106,8 +106,8 @@ public sealed class GachaManualRefreshTests
         GachaManualRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan, Url);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("无法访问米哈游抽卡接口", outcome.Message);
-        Assert.Contains("未写入任何数据", outcome.Message);
+        Assert.Contains("Couldn't reach the gacha API", outcome.Message);
+        Assert.Contains("No records were saved", outcome.Message);
         Assert.DoesNotContain("internal detail", outcome.Message);
         Assert.DoesNotContain("supersecret", outcome.Message);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
@@ -129,12 +129,12 @@ public sealed class GachaManualRefreshTests
         GachaManualRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan, Url);
 
         Assert.True(outcome.Succeeded);
-        Assert.Contains("获取 5 条", outcome.Message);
-        Assert.Contains("新增 3 条", outcome.Message);
-        Assert.Contains("覆盖校正 1 条", outcome.Message);
-        Assert.Contains("保留重复 1 条", outcome.Message);
-        Assert.Contains("永久删除抑制 1 条", outcome.Message);
-        Assert.Contains("请求 2 页", outcome.Message);
+        Assert.Contains("fetched 5", outcome.Message);
+        Assert.Contains("added 3", outcome.Message);
+        Assert.Contains("corrected 1", outcome.Message);
+        Assert.Contains("kept 1 duplicates", outcome.Message);
+        Assert.Contains("skipped 1 previously deleted records", outcome.Message);
+        Assert.Contains("requested 2 pages", outcome.Message);
         Assert.Equal(GachaImportMode.Full, harness.Gateway.LastMode);
         Assert.Equal(harness.Account.Id, harness.Gateway.LastTarget!.Id);
         Assert.DoesNotContain("supersecret", outcome.Message);
@@ -156,7 +156,7 @@ public sealed class GachaManualRefreshTests
         GachaManualRefreshOutcome outcome = await harness.Coordinator.ExecuteAsync(plan, Url);
 
         Assert.False(outcome.Succeeded);
-        Assert.Contains("预览后变化", outcome.Message);
+        Assert.Contains("changed after preview", outcome.Message);
         Assert.Equal(0, harness.Gateway.DiscoverCalls);
         Assert.Equal(0, harness.Gateway.RefreshCalls);
     }

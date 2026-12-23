@@ -1,7 +1,9 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using FurinaChronicle.Presentation.Diagnostics;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Windows.Composition;
 using FurinaChronicle.Windows.Pages;
@@ -21,6 +23,8 @@ public partial class App : Application
 
     public App()
     {
+        var language = new WindowsAppLanguageSettings(new WindowsPaths());
+        AppLanguage.Initialize(language.Read(), CultureInfo.CurrentUICulture);
         InitializeComponent();
         UnhandledException += OnUnhandledException;
     }
@@ -91,8 +95,8 @@ public partial class App : Application
             report = diagnostics?.Report(new DiagnosticEvent(
                 Presentation.Notifications.NotificationCategory.System,
                 "unhandled-exception",
-                "应用发生致命错误",
-                "应用无法继续运行；本地数据未被修改。",
+                AppLanguage.Text("Fatal application error"),
+                AppLanguage.Text("FurinaChronicle could not continue. Your local records are unchanged."),
                 DiagnosticSeverity.Fatal,
                 exception)) ?? FallbackReport(exception);
         }
@@ -104,7 +108,7 @@ public partial class App : Application
 
         try
         {
-            fatalWindow = new Window { Title = "FurinaChronicle · 致命错误" };
+            fatalWindow = new Window { Title = AppLanguage.Text("FurinaChronicle · Fatal error") };
             fatalWindow.AppWindow.SetIcon(Path.Combine(
                 AppContext.BaseDirectory, "Assets", "AppIcon", "FurinaChronicle.ico"));
             if (composition?.Services.GetService<IFilePickerService>() is { } picker)
@@ -144,8 +148,8 @@ public partial class App : Application
             DiagnosticSeverity.Fatal,
             Presentation.Notifications.NotificationCategory.System,
             "unhandled-exception",
-            "应用发生致命错误",
-            "应用无法继续运行；本地数据未被修改。",
+            AppLanguage.Text("Fatal application error"),
+            AppLanguage.Text("FurinaChronicle could not continue. Your local records are unchanged."),
             exception.GetType().FullName,
             LogSanitizer.SanitizeException(exception, "unhandled-exception"),
             LogWriteFailed: true);

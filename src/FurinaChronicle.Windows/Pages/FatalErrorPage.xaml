@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.Windows.Pages.FatalErrorPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui7FatalErrorPage">
     <Grid Padding="32" RowSpacing="16" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
@@ -19,7 +20,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock
-            Text="应用无法继续运行"
+            Text="{loc:Text Value='The app cannot continue'}"
             FontSize="26"
             FontWeight="SemiBold"
             AutomationProperties.AutomationId="Ui7FatalTitle" />
@@ -41,7 +42,7 @@
 
         <Expander
             Grid.Row="3"
-            Header="开发者详情（已脱敏）"
+            Header="{loc:Text Value='Developer details (sanitized)'}"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Top"
             AutomationProperties.AutomationId="Ui7FatalDetailsExpander">
@@ -59,16 +60,16 @@
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
             <Button
-                Content="复制详情"
+                Content="{loc:Text Value='Copy details'}"
                 Click="OnCopyClicked"
                 AutomationProperties.AutomationId="Ui7FatalCopy" />
             <Button
                 x:Name="ExportButton"
-                Content="导出诊断报告"
+                Content="{loc:Text Value='Export diagnostic report'}"
                 Click="OnExportClicked"
                 AutomationProperties.AutomationId="Ui7FatalExport" />
             <Button
-                Content="退出"
+                Content="{loc:Text Value='Exit'}"
                 Click="OnExitClicked"
                 AutomationProperties.AutomationId="Ui7FatalExit" />
             <TextBlock

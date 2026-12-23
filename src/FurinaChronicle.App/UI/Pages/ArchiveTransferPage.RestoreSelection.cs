@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives.Portable;
 
@@ -11,7 +12,7 @@ public partial class ArchiveTransferPage
     private async Task<ArchiveReplaceSelection?> SelectReplaceScopeAsync()
     {
         ArchiveCatalog catalog = ViewModel.StagedCatalog ??
-            throw new InvalidOperationException("Archive catalog 不存在。");
+            throw new InvalidOperationException(AppLanguage.Text("The archive catalog is missing."));
         ArchiveCatalogArchive? sourceArchive = await ChooseSourceArchiveAsync(
             catalog.Archives);
         if (sourceArchive is null)
@@ -19,17 +20,17 @@ public partial class ArchiveTransferPage
             return null;
         }
 
-        const string archiveScope = "整个来源档案";
-        const string accountScope = "一个来源账号";
-        const string domainScope = "一个账号的单一领域";
+        string archiveScope = AppLanguage.Text("Entire source archive");
+        string accountScope = AppLanguage.Text("One source account");
+        string domainScope = AppLanguage.Text("One category in one account");
         string? scope = await DisplayActionSheetAsync(
-            "选择 Replace 范围",
+            AppLanguage.Text("Select replacement scope"),
             CancelOption,
             destruction: null,
             archiveScope,
             accountScope,
             domainScope);
-        if (scope is null or CancelOption)
+        if (scope is null || scope == CancelOption)
         {
             return null;
         }
@@ -57,25 +58,25 @@ public partial class ArchiveTransferPage
         var domains = new Dictionary<string, ArchiveReplaceDomain>(
             StringComparer.Ordinal)
         {
-            ["抽卡当前事实与修订"] = ArchiveReplaceDomain.Gacha,
-            ["角色／武器物品观察"] = ArchiveReplaceDomain.ItemObservation,
-            ["手工获取与修订"] = ArchiveReplaceDomain.ManualAcquisition,
-            ["挑战观察"] = ArchiveReplaceDomain.ChallengeObservation
+            [AppLanguage.Text("Gacha records and revisions")] = ArchiveReplaceDomain.Gacha,
+            [AppLanguage.Text("Character and weapon observations")] = ArchiveReplaceDomain.ItemObservation,
+            [AppLanguage.Text("Manual acquisitions and revisions")] = ArchiveReplaceDomain.ManualAcquisition,
+            [AppLanguage.Text("Challenge observations")] = ArchiveReplaceDomain.ChallengeObservation
         };
         if (ViewModel.IncludesAchievements)
         {
-            domains.Add("成就记录", ArchiveReplaceDomain.Achievements);
+            domains.Add(AppLanguage.Text("Achievements"), ArchiveReplaceDomain.Achievements);
         }
         if (ViewModel.IncludesDiary)
         {
-            domains.Add("旅行者札记（月报与明细）", ArchiveReplaceDomain.TravelersDiary);
+            domains.Add(AppLanguage.Text("Traveler’s Diary summaries and transactions"), ArchiveReplaceDomain.TravelersDiary);
         }
         string? selected = await DisplayActionSheetAsync(
-            "选择 Replace 领域",
+            AppLanguage.Text("Select a category to replace"),
             CancelOption,
             destruction: null,
             domains.Keys.ToArray());
-        if (selected is null or CancelOption ||
+        if (selected is null || selected == CancelOption ||
             !domains.TryGetValue(selected, out ArchiveReplaceDomain domain))
         {
             return null;
@@ -100,22 +101,22 @@ public partial class ArchiveTransferPage
                 break;
             }
 
-            const string createNew = "创建新的目标档案";
+            string createNew = AppLanguage.Text("Create a new destination archive");
             var options = new Dictionary<string, Guid>(StringComparer.Ordinal);
             foreach (ArchiveRestoreArchiveCandidate candidate in
                 unresolvedArchive.Candidates)
             {
                 string label =
-                    $"{(candidate.IsExactMatch ? "同名" : "相似")}：{candidate.Name} " +
+                    $"{(candidate.IsExactMatch ? AppLanguage.Text("Exact match") : AppLanguage.Text("Similar name"))}：{candidate.Name} " +
                     $"({candidate.ArchiveId.ToString("N")[..8]})";
                 options[label] = candidate.ArchiveId;
             }
             string? selected = await DisplayActionSheetAsync(
-                $"来源档案“{unresolvedArchive.SourceName}”映射到",
+                AppLanguage.Format($"Map source archive “{unresolvedArchive.SourceName}” to"),
                 CancelOption,
                 destruction: null,
                 options.Keys.Append(createNew).ToArray());
-            if (selected is null or CancelOption)
+            if (selected is null || selected == CancelOption)
             {
                 return false;
             }
@@ -154,13 +155,13 @@ public partial class ArchiveTransferPage
                 options[$"{displayName} ({account.Id.ToString("N")[..8]})"] =
                     account.Id;
             }
-            const string createNew = "创建新的 Unresolved 账号副本";
+            string createNew = AppLanguage.Text("Create an unresolved account copy");
             string? selected = await DisplayActionSheetAsync(
-                "Unresolved 来源账号必须明确映射",
+                AppLanguage.Text("Choose a destination for the unresolved account"),
                 CancelOption,
                 destruction: null,
                 options.Keys.Append(createNew).ToArray());
-            if (selected is null or CancelOption)
+            if (selected is null || selected == CancelOption)
             {
                 return false;
             }
@@ -180,7 +181,7 @@ public partial class ArchiveTransferPage
             item => item,
             StringComparer.Ordinal);
         string? selected = await DisplayActionSheetAsync(
-            "选择来源档案",
+            AppLanguage.Text("Select source archive"),
             CancelOption,
             destruction: null,
             options.Keys.ToArray());
@@ -204,7 +205,7 @@ public partial class ArchiveTransferPage
             item => item,
             StringComparer.Ordinal);
         string? selected = await DisplayActionSheetAsync(
-            "选择来源账号",
+            AppLanguage.Text("Select source account"),
             CancelOption,
             destruction: null,
             options.Keys.ToArray());

@@ -5,6 +5,8 @@ using System.ComponentModel;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Gacha;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 // One instance per page; optional device preferences belong only to this page.
@@ -98,7 +100,7 @@ public sealed class GachaReadOnlyState(
         Set(Snapshot with
         {
             Rows = [], VisibleMonth = null, TotalCount = 0, PageNumber = 1, TotalPages = 1,
-            IsBusy = false, Status = "已取消载入；可重新载入"
+            IsBusy = false, Status = AppLanguage.Text("Loading canceled. You can reload.")
         });
     }
 
@@ -126,7 +128,7 @@ public sealed class GachaReadOnlyState(
             PageSize = requestedPageSize,
             Accounts = requestedArchive == Snapshot.ArchiveId ? Snapshot.Accounts : [],
             Rows = [], VisibleMonth = null, TotalCount = 0, PageNumber = 1, TotalPages = 1,
-            IsBusy = true, Status = "正在读取本地记录…"
+            IsBusy = true, Status = AppLanguage.Text("Loading local records…")
         });
         try
         {
@@ -184,12 +186,12 @@ public sealed class GachaReadOnlyState(
                     Rows = result?.Rows ?? [], TotalCount = result?.TotalCount ?? 0,
                     VisibleMonth = result?.VisibleMonth ?? (view == GachaReadOnlyView.Calendar ? calendar.Month : null),
                     PageNumber = result?.PageNumber ?? 1, TotalPages = result?.TotalPages ?? 1,
-                    Status = (scopeShrank ? "原范围包含已失效账号，已移除这些账号。" :
-                        fallback ? "原选择已不存在，已回退到首个可用范围。" : "") +
-                        (archiveId is null ? "尚未创建本地档案" : accountId is null ? "此档案还没有游戏账号" :
-                        scopeIds.Length == 0 ? "请为此档案范围选择账号" :
+                    Status = (scopeShrank ? AppLanguage.Text(" Removed unavailable accounts from the selection. ") :
+                        fallback ? AppLanguage.Text(" The previous selection is unavailable. Showing the first available scope. ") : "") +
+                        (archiveId is null ? AppLanguage.Text("No local archive exists.") : accountId is null ? AppLanguage.Text("This archive has no game accounts.") :
+                        scopeIds.Length == 0 ? AppLanguage.Text("Select accounts for this archive.") :
                         result?.TotalCount == 0 ? (view == GachaReadOnlyView.Records && archiveAccountIds is null && filter == new GachaReadOnlyFilter(System: filter.System)
-                            ? "尚未记录此账号的抽卡数据" : "当前范围与筛选条件下暂无数据") : "本地读取完成；图片缺失时显示占位，不需要联网")
+                            ? AppLanguage.Text("This account has no saved gacha records.") : AppLanguage.Text("No records match the selection and filters.")) : AppLanguage.Text("Local records loaded."))
                 });
             }).ConfigureAwait(false);
             await saveSelection.ConfigureAwait(false);
@@ -203,7 +205,7 @@ public sealed class GachaReadOnlyState(
             // Platform exceptions can contain paths or source contents. Keep the UI message bounded.
             await ApplyAsync(version, token, () => Set(Snapshot with
             {
-                Rows = [], IsBusy = false, Status = "本地记录载入失败；请重新载入。已有数据未改变。"
+                Rows = [], IsBusy = false, Status = AppLanguage.Text("Couldn't load local records. Reload to try again.")
             })).ConfigureAwait(false);
         }
     }

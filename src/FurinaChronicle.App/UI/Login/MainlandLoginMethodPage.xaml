@@ -8,17 +8,18 @@
     x:Class="FurinaChronicle.App.MainlandLoginMethodPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    Title="登录米游社账号">
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    Title="{lang:Translate English='Sign in to Miyoushe'}">
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="12">
-            <Button HorizontalOptions="Start" Text="← 返回上一级" Clicked="OnBackClicked" />
-            <Label FontAttributes="Bold" FontSize="24" Text="登录米游社账号（国服）" />
+            <Button HorizontalOptions="Start" Text="{lang:Translate English='← Back'}" Clicked="OnBackClicked" />
+            <Label FontAttributes="Bold" FontSize="24" Text="{lang:Translate English='Sign in to Miyoushe (Mainland China)'}" />
             <Label
                 FontSize="12"
-                Text="此入口仅用于米游社中国大陆账号。登录成功后会自动返回用户页。" />
-            <Button Text="米游社 APP 扫码" Clicked="OnQrClicked" />
-            <Button Text="中国大陆手机号验证码" Clicked="OnMobileClicked" />
-            <Button Text="手动输入米游社 Cookie" Clicked="OnCookieClicked" />
+                Text="{lang:Translate English='For Mainland China Miyoushe accounts. You will return to Accounts after signing in.'}" />
+            <Button Text="{lang:Translate English='Scan with Miyoushe'}" Clicked="OnQrClicked" />
+            <Button Text="{lang:Translate English='Mainland China SMS code'}" Clicked="OnMobileClicked" />
+            <Button Text="{lang:Translate English='Enter a Miyoushe cookie'}" Clicked="OnCookieClicked" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

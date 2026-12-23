@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Windows.Composition;
@@ -15,12 +16,12 @@ public sealed partial class AchievementPage
     private async Task<AchievementPlan?> CollectWithYaeAsync(CancellationToken token)
     {
         bool mainland = state.GameBiz == GenshinGameRoleIdentity.MainlandGameBiz;
-        string client = mainland ? "国服 YuanShen.exe" : "国际服 GenshinImpact.exe";
+        string client = mainland ? AppLanguage.Text("Mainland YuanShen.exe") : AppLanguage.Text("International GenshinImpact.exe");
         var description = new StackPanel { Spacing = 8 };
         var target = new ComboBox
         {
-            Header = $"本次目标 · {client}",
-            PlaceholderText = "请选择本次要启动的游戏程序",
+            Header = AppLanguage.Format($"Client for this collection · {client}"),
+            PlaceholderText = AppLanguage.Text("Select a game client to launch"),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetAutomationId(target, "AchievementYaeTarget");
@@ -31,11 +32,11 @@ public sealed partial class AchievementPage
         {
             saved = gamePaths.Read(mainland);
             if (saved.Any(entry => !entry.Available))
-                hint = "已跳过不可用的路径，可在「设置 → 原神程序」中更新。";
+                hint = AppLanguage.Text("Unavailable paths were skipped. Update them under Settings → Genshin Impact clients.");
         }
         catch (Exception)
         {
-            hint = "无法读取已保存的路径，仍可为本次采集选择程序。";
+            hint = AppLanguage.Text("Saved paths could not be read. You can still select a client for this collection.");
         }
         foreach (var entry in saved.Where(entry => entry.Available))
         {
@@ -44,7 +45,7 @@ public sealed partial class AchievementPage
             target.Items.Add(item);
             if (entry.Selected) target.SelectedItem = item;
         }
-        target.Items.Add(new ComboBoxItem { Content = "浏览…（仅本次使用）" });
+        target.Items.Add(new ComboBoxItem { Content = AppLanguage.Text("Browse… (this collection only)") });
         if (target.Items.Count == 1) target.SelectedIndex = 0;
         var path = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         description.Children.Add(path);
@@ -52,24 +53,24 @@ public sealed partial class AchievementPage
             description.Children.Add(new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, FontSize = 12 });
         description.Children.Add(new TextBlock
         {
-            Text = $"请先关闭游戏，确认客户端版本为 7.3.0。首次使用将从 GitHub 下载并校验第三方独立程序 YaeAchievement {WindowsYaeCollector.Version}。\n\n" +
-                "Yae 会联网检查更新，启动游戏并将成就写入本地。请使用当前账号进入世界，如提示使用上次数据，请选「否」。采集结束后 Yae 可能自动关闭游戏。\n\n" +
-                "本应用会设置本机 Yae 共用的遥测禁用标记。Yae 可能保留本地缓存。取消等待不会关闭外部程序。\n\n" +
-                "结果不含 UID。采集后请在预览中核对目标账号，确认后才会保存。",
+            Text = AppLanguage.Format($"Close the game first and confirm that the client version is 7.3.0. On first use, the app downloads and verifies the standalone YaeAchievement {WindowsYaeCollector.Version} tool from GitHub.\n\n") +
+                AppLanguage.Text("Yae checks for updates online, launches the game and writes achievements locally. Enter the world with the current account and choose No if asked to reuse previous data. Yae may close the game after collection.\n\n") +
+                AppLanguage.Text("FurinaChronicle sets the shared local Yae telemetry opt-out. Yae may keep a local cache. Canceling stops the wait and leaves Yae running.\n\n") +
+                AppLanguage.Text("The results contain no UID. Review the target account in the preview and confirm to save the records."),
             TextWrapping = TextWrapping.Wrap
         });
         description.Children.Add(new HyperlinkButton
         {
-            Content = "查看 Yae 发布说明",
+            Content = AppLanguage.Text("View Yae release notes"),
             NavigateUri = new Uri(WindowsYaeCollector.Release)
         });
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
-            Title = "通过 Yae 采集成就",
+            Title = AppLanguage.Text("Collect achievements with Yae"),
             Content = description,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
         GameInstallation? Selection() => (target.SelectedItem as ComboBoxItem)?.Tag as GameInstallation;
@@ -77,8 +78,8 @@ public sealed partial class AchievementPage
         {
             var selected = Selection();
             dialog.IsPrimaryButtonEnabled = target.SelectedItem is not null;
-            dialog.PrimaryButtonText = selected is null ? "选择游戏并采集" : "确认并采集";
-            path.Text = selected?.Executable ?? "可在「设置 → 原神程序」中保存常用路径。";
+            dialog.PrimaryButtonText = selected is null ? AppLanguage.Text("Choose game and collect") : AppLanguage.Text("Confirm and collect");
+            path.Text = selected?.Executable ?? AppLanguage.Text("Save commonly used game paths under Settings → Genshin Impact clients.");
         }
         target.SelectionChanged += (_, _) => ShowSelection();
         ShowSelection();
@@ -87,7 +88,7 @@ public sealed partial class AchievementPage
         token.ThrowIfCancellationRequested();
         string? game = Selection()?.Executable ?? (await files.PickOpenFileAsync(".exe"))?.Path;
         if (game is null) return null;
-        StatusText.Text = "正在准备 Yae，请按采集器提示进入游戏。取消只会停止等待。";
+        StatusText.Text = AppLanguage.Text("Preparing Yae. Follow its instructions to enter the game. Cancel stops the wait.");
         var capture = await yae.CollectAchievementsAsync(game, mainland, token);
         return await state.PreviewCaptureAsync(capture, token);
     }

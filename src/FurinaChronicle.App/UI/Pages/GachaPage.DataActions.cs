@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.App.UI.Pages;
 
 public partial class GachaPage
@@ -13,40 +15,44 @@ public partial class GachaPage
         dataActionsOpen = true;
         try
         {
-            string? group = await DisplayActionSheetAsync("抽卡数据操作", "取消", null,
-                "刷新记录", "导入数据", "导出数据", "更多操作");
+            string refreshLabel = AppLanguage.Text("Refresh records");
+            string importLabel = AppLanguage.Text("Import");
+            string exportLabel = AppLanguage.Text("Export");
+            string moreLabel = AppLanguage.Text("More actions");
+            string? group = await DisplayActionSheetAsync(AppLanguage.Text("Gacha data actions"),
+                AppLanguage.Text("Cancel"), null, refreshLabel, importLabel, exportLabel, moreLabel);
             switch (group)
             {
-                case "刷新记录":
+                case var choice when choice == refreshLabel:
                     var refresh = new List<(string, Func<Task>)>
                     {
-                        ("通过登录账号刷新", RefreshFromPassportAsync),
-                        ("输入手动链接刷新", RefreshFromLinkAsync)
+                        (AppLanguage.Text("Refresh with a signed-in account"), RefreshFromPassportAsync),
+                        (AppLanguage.Text("Refresh from a history URL"), RefreshFromLinkAsync)
                     };
-                    if (OperatingSystem.IsWindows()) refresh.Insert(1, ("通过网页缓存刷新", RefreshFromWebCacheAsync));
-                    await RunDataActionAsync(group, refresh);
+                    if (OperatingSystem.IsWindows()) refresh.Insert(1, (AppLanguage.Text("Refresh from web cache"), RefreshFromWebCacheAsync));
+                    await RunDataActionAsync(refreshLabel, refresh);
                     break;
-                case "导入数据":
-                    await RunDataActionAsync(group,
+                case var choice when choice == importLabel:
+                    await RunDataActionAsync(importLabel,
                     [
-                        ("导入 UIGF 到档案", ImportIntoArchiveAsync),
-                        ("导入 UIGF 到所选账号", ImportIntoSelectedAccountAsync),
-                        ("从提瓦特小助手导入", ImportFromTeyvatHelperAsync),
-                        ("导入 Furina 抽卡数据集", ImportPortableAsync)
+                        (AppLanguage.Text("Import UIGF into an archive"), ImportIntoArchiveAsync),
+                        (AppLanguage.Text("Import UIGF into the selected account"), ImportIntoSelectedAccountAsync),
+                        (AppLanguage.Text("Import from Teyvat Helper"), ImportFromTeyvatHelperAsync),
+                        (AppLanguage.Text("Import a Furina gacha dataset"), ImportPortableAsync)
                     ]);
                     break;
-                case "导出数据":
-                    await RunDataActionAsync(group,
+                case var choice when choice == exportLabel:
+                    await RunDataActionAsync(exportLabel,
                     [
-                        ("导出档案 UIGF", ExportArchiveUigfAsync),
-                        ("导出所选账号 UIGF", ExportAccountUigfAsync),
-                        ("导出档案表格", ExportArchiveTableAsync),
-                        ("导出所选账号表格", ExportAccountTableAsync),
-                        ("导出档案 Furina 抽卡数据集", ExportPortableAsync)
+                        (AppLanguage.Text("Export archive as UIGF"), ExportArchiveUigfAsync),
+                        (AppLanguage.Text("Export selected account as UIGF"), ExportAccountUigfAsync),
+                        (AppLanguage.Text("Export archive as a spreadsheet"), ExportArchiveTableAsync),
+                        (AppLanguage.Text("Export selected account as a spreadsheet"), ExportAccountTableAsync),
+                        (AppLanguage.Text("Export archive as a Furina gacha dataset"), ExportPortableAsync)
                     ]);
                     break;
-                case "更多操作":
-                    await RunDataActionAsync(group, [("清除图标缓存", ClearGachaIconCacheAsync)]);
+                case var choice when choice == moreLabel:
+                    await RunDataActionAsync(moreLabel, [(AppLanguage.Text("Clear icon cache"), ClearGachaIconCacheAsync)]);
                     break;
             }
         }
@@ -58,7 +64,7 @@ public partial class GachaPage
 
     private async Task RunDataActionAsync(string title, IReadOnlyList<(string Label, Func<Task> Execute)> actions)
     {
-        string? selected = await DisplayActionSheetAsync(title, "取消", null, actions.Select(action => action.Label).ToArray());
+        string? selected = await DisplayActionSheetAsync(title, AppLanguage.Text("Cancel"), null, actions.Select(action => action.Label).ToArray());
         if (ViewModel.IsBusy) return;
         foreach ((string label, Func<Task> execute) in actions)
         {

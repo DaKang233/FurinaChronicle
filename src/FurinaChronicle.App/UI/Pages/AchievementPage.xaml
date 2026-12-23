@@ -7,9 +7,10 @@
     x:Class="FurinaChronicle.App.UI.Pages.AchievementPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
     SafeAreaEdges="All"
-    Title="成就记录">
+    Title="{lang:Translate English='Achievements'}">
     <ContentPage.Resources>
         <Style x:Key="Caption" TargetType="Label">
             <Setter Property="FontSize" Value="12" />
@@ -20,17 +21,17 @@
     <Grid Padding="16,4,16,8" RowDefinitions="Auto,*" RowSpacing="6">
         <VerticalStackLayout x:Name="SelectorPanel" Spacing="6">
             <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10">
-                <Picker x:Name="ArchivePicker" Title="档案" SelectedIndexChanged="OnArchiveChanged"
+                <Picker x:Name="ArchivePicker" Title="{lang:Translate English='Archives'}" SelectedIndexChanged="OnArchiveChanged"
                         AutomationId="AchievementArchivePicker" />
-                <Picker x:Name="AccountPicker" Grid.Column="1" Title="游戏账号" SelectedIndexChanged="OnAccountChanged"
+                <Picker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Game account'}" SelectedIndexChanged="OnAccountChanged"
                         AutomationId="AchievementAccountPicker" />
             </Grid>
             <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                <Button x:Name="ImportButton" Text="导入 UIAF" Padding="6,8" IsEnabled="False"
+                <Button x:Name="ImportButton" Text="{lang:Translate English='Import UIAF'}" Padding="6,8" IsEnabled="False"
                         Clicked="OnImportClicked" AutomationId="AchievementImport" />
-                <Button x:Name="ExportButton" Grid.Column="1" Text="导出" Padding="6,8" IsEnabled="False"
+                <Button x:Name="ExportButton" Grid.Column="1" Text="{lang:Translate English='Export'}" Padding="6,8" IsEnabled="False"
                         Clicked="OnExportClicked" AutomationId="AchievementExport" />
-                <Button Grid.Column="2" Text="UIAF 标准 ↗" Padding="6,8" BackgroundColor="Transparent"
+                <Button Grid.Column="2" Text="{lang:Translate English='UIAF specification ↗'}" Padding="6,8" BackgroundColor="Transparent"
                         TextColor="{AppThemeBinding Light=#1E5B9C, Dark=#A1C7FF}"
                         Clicked="OnStandardClicked" AutomationId="AchievementStandard" />
             </Grid>
@@ -38,18 +39,18 @@
                 <ActivityIndicator x:Name="Busy" WidthRequest="20" HeightRequest="20" IsVisible="False" />
                 <Label x:Name="StatusLabel" Grid.Column="1" Style="{StaticResource Caption}"
                        VerticalTextAlignment="Center" AutomationId="AchievementStatus" />
-                <Button x:Name="RetryButton" Grid.Column="2" Text="重试" IsVisible="False"
+                <Button x:Name="RetryButton" Grid.Column="2" Text="{lang:Translate English='Retry'}" IsVisible="False"
                         Clicked="OnRetryClicked" AutomationId="AchievementRetry" />
             </Grid>
             <VerticalStackLayout x:Name="Filters" IsVisible="False" Spacing="2">
                 <Grid ColumnDefinitions="3*,2*" ColumnSpacing="10">
-                    <Picker x:Name="GroupPicker" Title="成就系列" FontSize="14"
+                    <Picker x:Name="GroupPicker" Title="{lang:Translate English='Achievement series'}" FontSize="14"
                             SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementGroup" />
-                    <Picker x:Name="StatusPicker" Grid.Column="1" Title="完成状态" FontSize="14"
+                    <Picker x:Name="StatusPicker" Grid.Column="1" Title="{lang:Translate English='Completion status'}" FontSize="14"
                             SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementStatusFilter" />
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <SearchBar x:Name="Search" Placeholder="搜索成就名称、描述或 ID" FontSize="14"
+                    <SearchBar x:Name="Search" Placeholder="{lang:Translate English='Search achievements by name, description, or ID'}" FontSize="14"
                                TextChanged="OnSearchChanged" AutomationId="AchievementSearch" />
                     <Label x:Name="ResultCount" Grid.Column="1" Style="{StaticResource Caption}"
                            VerticalTextAlignment="Center" AutomationId="AchievementCount" />
@@ -103,8 +104,8 @@
                                     <Label Text="{Binding TimeText}" Style="{StaticResource Caption}" />
                                     <Label Text="{Binding SourceText}" Style="{StaticResource Caption}" />
                                 </VerticalStackLayout>
-                                <Button Grid.Column="1" Text="编辑" Clicked="OnEditClicked" Padding="16,6"
-                                        SemanticProperties.Description="{Binding Name, StringFormat='编辑成就 {0}'}"
+                                <Button Grid.Column="1" Text="{lang:Translate English='Edit'}" Clicked="OnEditClicked" Padding="16,6"
+                                        SemanticProperties.Description="{Binding Name, StringFormat='Edit achievement {0}'}"
                                         AutomationId="AchievementEdit" />
                             </Grid>
                         </VerticalStackLayout>

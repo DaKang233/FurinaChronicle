@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.Windows.Shell.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     xmlns:gacha="using:FurinaChronicle.Windows.Pages.Gacha"
     Title="FurinaChronicle">
     <Grid x:Name="RootGrid" Background="Transparent">
@@ -28,58 +29,58 @@
             ItemInvoked="OnNavigationInvoked"
             SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="OverviewDestination" Content="概览" Tag="overview"
+                <NavigationViewItem x:Name="OverviewDestination" Content="{loc:Text Value='Overview'}" Tag="overview"
                     AutomationProperties.AutomationId="Ui4NavigationOverview">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Home" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="ChronicleDestination" Content="游戏历程"
+                <NavigationViewItem x:Name="ChronicleDestination" Content="{loc:Text Value='Chronicle'}"
                     Tag="chronicle"
                     AutomationProperties.AutomationId="Ui4NavigationChronicle">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Clock" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="AiDestination" Content="AI 聊天" Tag="ai"
+                <NavigationViewItem x:Name="AiDestination" Content="{loc:Text Value='AI Chat'}" Tag="ai"
                     AutomationProperties.AutomationId="NavigationAi">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Message" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="GachaDestination" Content="数据 · 抽卡" Tag="gacha"
+                <NavigationViewItem x:Name="GachaDestination" Content="{loc:Text Value='Data · Gacha'}" Tag="gacha"
                     AutomationProperties.AutomationId="Ui1Navigation">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="List" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="CharactersDestination" Content="数据 · 角色与武器"
+                <NavigationViewItem x:Name="CharactersDestination" Content="{loc:Text Value='Data · Characters and weapons'}"
                     Tag="characters"
                     AutomationProperties.AutomationId="Ui4NavigationCharacters">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="People" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="ChallengesDestination" Content="数据 · 周期挑战"
+                <NavigationViewItem x:Name="ChallengesDestination" Content="{loc:Text Value='Data · Challenges'}"
                     Tag="challenges"
                     AutomationProperties.AutomationId="Ui4NavigationChallenges">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Flag" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="AchievementsDestination" Content="数据 · 成就记录" Tag="achievements"
+                <NavigationViewItem x:Name="AchievementsDestination" Content="{loc:Text Value='Data · Achievements'}" Tag="achievements"
                     AutomationProperties.AutomationId="NavigationAchievements">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE735;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="DiaryDestination" Content="数据 · 旅行者札记" Tag="travelers-diary"
+                <NavigationViewItem x:Name="DiaryDestination" Content="{loc:Text Value='Data · Travelers Diary'}" Tag="travelers-diary"
                     AutomationProperties.AutomationId="NavigationTravelersDiary">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Calendar" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="第三方导入" Tag="third-party" SelectsOnInvoked="False"
+                <NavigationViewItem Content="{loc:Text Value='Third-party import'}" Tag="third-party" SelectsOnInvoked="False"
                     AutomationProperties.AutomationId="ThirdPartyImport">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Import" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="ArchiveDestination" Content="档案与账号" Tag="archives"
+                <NavigationViewItem x:Name="ArchiveDestination" Content="{loc:Text Value='Archives and accounts'}" Tag="archives"
                     AutomationProperties.AutomationId="Ui4NavigationArchives">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Folder" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="HistoryDestination" Content="操作历史"
+                <NavigationViewItem x:Name="HistoryDestination" Content="{loc:Text Value='Action history'}"
                     Tag="history"
                     AutomationProperties.AutomationId="Ui4NavigationHistory">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Repair" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem x:Name="PassportDestination" Tag="passport"
-                    HorizontalContentAlignment="Stretch" AutomationProperties.Name="登录账号"
+                    HorizontalContentAlignment="Stretch" AutomationProperties.Name="{loc:Text Value='Accounts'}"
                     AutomationProperties.AutomationId="Ui4NavigationPassport">
                     <NavigationViewItem.Resources>
                         <!-- Place a 36 DIP portrait inside the compact rail, clear of the selection bar. -->
@@ -95,11 +96,11 @@
                         <Grid x:Name="PassportPortrait" Width="36" Height="36">
                             <SymbolIcon Symbol="Contact" />
                         </Grid>
-                        <TextBlock x:Name="PassportTitle" Grid.Column="1" Text="登录账号"
+                        <TextBlock x:Name="PassportTitle" Grid.Column="1" Text="{loc:Text Value='Accounts'}"
                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="SettingsDestination" Content="设置"
+                <NavigationViewItem x:Name="SettingsDestination" Content="{loc:Text Value='Settings'}"
                     Tag="settings"
                     AutomationProperties.AutomationId="Ui4NavigationSettings">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Setting" /></NavigationViewItem.Icon>

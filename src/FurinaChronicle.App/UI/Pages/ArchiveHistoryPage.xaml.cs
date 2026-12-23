@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.History;
@@ -58,20 +59,20 @@ public partial class ArchiveHistoryPage : ContentPage
             if (candidate is null)
             {
                 await DisplayAlertAsync(
-                    "没有可撤销操作",
-                    "当前档案没有仍满足撤销资格的操作。",
-                    "确定");
+                    AppLanguage.Text("No operation to undo"),
+                    AppLanguage.Text("This archive has no operations eligible for undo."),
+                    AppLanguage.Text("OK"));
                 return;
             }
 
             string scope = candidate.Item.ArchiveIds.Count > 1
-                ? $"此操作同时涉及 {candidate.Item.ArchiveIds.Count} 个档案，撤销会整体作用于这些档案。"
-                : "此操作仅涉及当前档案。";
+                ? AppLanguage.Format($"Undo will apply to all {candidate.Item.ArchiveIds.Count} archives involved in this operation.")
+                : AppLanguage.Text("This operation affects the current archive.");
             bool confirmed = await DisplayAlertAsync(
-                "撤销最新可撤销操作",
-                $"将撤销：{candidate.Operation} · {candidate.Summary}\n{scope}\n若任一事实已变化，整个撤销会安全失败且不写入。",
-                "撤销",
-                "取消");
+                AppLanguage.Text("Undo the latest eligible operation"),
+                AppLanguage.Format($"Undo {candidate.Operation} · {candidate.Summary}\n{scope}\nThe operation fails without writing if any record has changed."),
+                AppLanguage.Text("Undo"),
+                AppLanguage.Text("Cancel"));
             if (!confirmed)
             {
                 return;
@@ -126,24 +127,24 @@ public partial class ArchiveHistoryPage : ContentPage
     }
 
     private static Task ShowErrorAsync(Exception exception) =>
-        Shell.Current.DisplayAlertAsync("操作失败", exception.Message, "确定");
+        Shell.Current.DisplayAlertAsync(AppLanguage.Text("Operation failed"), exception.Message, AppLanguage.Text("OK"));
 
     private static Task ShowResultAsync(ArchiveOperationResult result)
     {
         string message = result.Status switch
         {
             ChangeExecutionStatus.Applied =>
-                $"操作已提交，影响 {result.AffectedRecordCount} 条记录。",
+                AppLanguage.Format($"Operation applied to {result.AffectedRecordCount} records."),
             ChangeExecutionStatus.AlreadyCommitted =>
                 "此操作此前已经提交，未重复写入。",
             ChangeExecutionStatus.NoOp =>
-                "保存结果与当前事实相同，未产生修订。",
+                AppLanguage.Text("No changes to save."),
             ChangeExecutionStatus.Conflict =>
-                result.ConflictReason ?? "当前事实已变化，请重新加载。",
+                result.ConflictReason ?? AppLanguage.Text("The current records have changed. Reload and try again."),
             ChangeExecutionStatus.Suppressed =>
-                result.ConflictReason ?? "此记录受永久删除标记抑制。",
+                result.ConflictReason ?? AppLanguage.Text("This record was marked as permanently deleted."),
             _ => result.ConflictReason ?? result.Status.ToString()
         };
-        return Shell.Current.DisplayAlertAsync("操作结果", message, "确定");
+        return Shell.Current.DisplayAlertAsync(AppLanguage.Text("Operation results"), message, AppLanguage.Text("OK"));
     }
 }

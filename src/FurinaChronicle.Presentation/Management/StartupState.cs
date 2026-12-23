@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public enum StartupFailureKind
@@ -45,13 +47,13 @@ public sealed record StartupSnapshot(
 
     public string FailureKindLabel => FailureKind switch
     {
-        StartupFailureKind.DirectoryNotWritable => "数据目录不可写",
-        StartupFailureKind.DatabaseOpenFailed => "隔离数据库无法打开",
-        StartupFailureKind.SchemaIncompatible => "数据库版本不兼容",
-        StartupFailureKind.Unknown => "未知启动错误",
-        StartupFailureKind.SessionBusy => "数据目录被占用",
-        StartupFailureKind.ProductionAdoptionRequired => "需要接管现有数据",
-        _ => "已就绪"
+        StartupFailureKind.DirectoryNotWritable => AppLanguage.Text("Data directory is not writable"),
+        StartupFailureKind.DatabaseOpenFailed => AppLanguage.Text("Couldn't open the isolated database"),
+        StartupFailureKind.SchemaIncompatible => AppLanguage.Text("Incompatible database version"),
+        StartupFailureKind.Unknown => AppLanguage.Text("Unknown startup error"),
+        StartupFailureKind.SessionBusy => AppLanguage.Text("Data directory is in use"),
+        StartupFailureKind.ProductionAdoptionRequired => AppLanguage.Text("Existing data needs to be adopted"),
+        _ => AppLanguage.Text("Ready")
     };
 }
 
@@ -60,7 +62,7 @@ public sealed record StartupSnapshot(
 public sealed class StartupState(IStartupProbe probe)
 {
     public StartupSnapshot Snapshot { get; private set; } =
-        new(false, false, StartupFailureKind.None, "正在准备隔离数据库…", null, false);
+        new(false, false, StartupFailureKind.None, AppLanguage.Text("Preparing the isolated database…"), null, false);
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -69,7 +71,7 @@ public sealed class StartupState(IStartupProbe probe)
             IsBusy = true,
             IsReady = false,
             FailureKind = StartupFailureKind.None,
-            Status = "正在检查数据目录并打开隔离数据库…",
+            Status = AppLanguage.Text("Checking the data directory and opening the isolated database…"),
             Detail = null,
             CanRetry = false
         };
@@ -97,8 +99,8 @@ public sealed class StartupState(IStartupProbe probe)
                 false,
                 false,
                 StartupFailureKind.Unknown,
-                "启动未完成；本地数据未被修改。",
-                "初始化过程出现未预期错误，请重试。",
+                AppLanguage.Text("Startup could not complete."),
+                AppLanguage.Text("Initialization failed. Try again."),
                 true);
         }
     }

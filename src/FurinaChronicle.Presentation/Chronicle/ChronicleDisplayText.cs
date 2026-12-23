@@ -5,6 +5,8 @@ using System.Globalization;
 using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
@@ -65,10 +67,7 @@ public static class ChronicleKeyCatalog
 }
 
 /// <summary>
-/// Chinese display wording shared by MAUI and future WinUI Chronicle pages.
-/// Every method has a safe fallback: unknown keys and enum values degrade to a
-/// generic description or "未知" and never leak a localization key or raw enum
-/// name to the user.
+/// Localized display wording shared by the MAUI and WinUI Chronicle pages.
 /// </summary>
 public static class ChronicleDisplayText
 {
@@ -92,7 +91,7 @@ public static class ChronicleDisplayText
             ChronicleKeyCatalog.InventoryObservationTitle => InventoryObservation(entry),
             ChronicleKeyCatalog.InventoryStateChangeTitle =>
                 InventoryStateChange(entry, context),
-            ChronicleKeyCatalog.AchievementUnlockedTitle => Achievement(entry),
+            ChronicleKeyCatalog.AchievementUnlockedTitle => Achievement(entry, context),
             _ => UnknownTitle(entry),
         };
         return title;
@@ -104,18 +103,18 @@ public static class ChronicleDisplayText
         string? milestone)
     {
         string item = ItemLabel(entry, context);
-        string type = IsWeaponEntry(entry) ? "武器" :
-            entry.Timelines.HasFlag(ChronicleTimeline.Character) ? "角色" : "物品";
+        string type = IsWeaponEntry(entry) ? AppLanguage.Text("Weapon") :
+            entry.Timelines.HasFlag(ChronicleTimeline.Character) ? AppLanguage.Text("Character") : AppLanguage.Text("Item");
         string rarity = entry.RankType switch
         {
-            5 => "五星", 4 => "四星", 3 => "三星",
-            int rank => $"{rank}星", _ => "",
+            5 => AppLanguage.Text("5-star"), 4 => AppLanguage.Text("4-star"), 3 => AppLanguage.Text("3-star"),
+            int rank => AppLanguage.Format($"{rank}-star"), _ => "",
         };
-        return AppendMilestone($"获取{rarity}{type}：{item}", milestone);
+        return AppendMilestone(AppLanguage.Format($"Acquired {rarity} {type}: {item}"), milestone);
     }
 
     private static string ItemLabel(ChronicleEntry entry, ChronicleDisplayContext context) =>
-        context.ResolveItemName(entry) ?? (entry.ItemId is { Length: > 0 } id ? $"编号 {id}" : "名称未记录");
+        context.ResolveItemName(entry) ?? (entry.ItemId is { Length: > 0 } id ? AppLanguage.Format($"ID {id}") : AppLanguage.Text("Name not recorded"));
 
     private static string ManualAcquisition(
         ChronicleEntry entry,
@@ -124,30 +123,30 @@ public static class ChronicleDisplayText
     {
         string item = ItemLabel(entry, context);
         string sentence = IsWeaponEntry(entry)
-            ? $"手工记录武器获取 · {item}"
-            : $"手工记录角色获取 · {item}";
+            ? AppLanguage.Format($"Manually recorded weapon acquisition · {item}")
+            : AppLanguage.Format($"Manually recorded character acquisition · {item}");
         return AppendMilestone(sentence, milestone);
     }
 
     private static string Observation(ChronicleEntry entry) =>
-        $"{ChallengeMode(entry)} · 第 {SeasonId(entry)} 期 · 挑战观察";
+        AppLanguage.Format($"{ChallengeMode(entry)} · Season {SeasonId(entry)} · Challenge snapshot");
 
     private static string Completed(ChronicleEntry entry) =>
-        $"完成{ChallengeMode(entry)} · 第 {SeasonId(entry)} 期";
+        AppLanguage.Format($"Completed {ChallengeMode(entry)} · Season {SeasonId(entry)}");
 
     private static string InventoryObservation(ChronicleEntry entry)
     {
         string kind = InventoryKind(entry) switch
         {
-            InventoryItemKind.Character => "角色",
-            InventoryItemKind.Weapon => "武器",
-            _ => "角色或武器",
+            InventoryItemKind.Character => AppLanguage.Text("Character"),
+            InventoryItemKind.Weapon => AppLanguage.Text("Weapon"),
+            _ => AppLanguage.Text("Character or weapon"),
         };
         string count = entry.SummaryArguments.TryGetValue("entry_count", out string? value) &&
             int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-                ? $" · {parsed} 条"
+                ? AppLanguage.Format($" · {parsed} entries")
                 : string.Empty;
-        return $"{kind}状态观察{count}";
+        return AppLanguage.Format($"{kind} snapshot{count}");
     }
 
     private static string InventoryStateChange(
@@ -156,58 +155,60 @@ public static class ChronicleDisplayText
     {
         string kind = InventoryKind(entry) switch
         {
-            InventoryItemKind.Character => "角色",
-            InventoryItemKind.Weapon => "武器",
-            _ => "角色或武器",
+            InventoryItemKind.Character => AppLanguage.Text("Character"),
+            InventoryItemKind.Weapon => AppLanguage.Text("Weapon"),
+            _ => AppLanguage.Text("Character or weapon"),
         };
         string change = entry.SummaryArguments.TryGetValue("change", out string? value)
             ? value switch
             {
-                "added" => "新增",
-                "removed" => "移除",
-                "changed" => "字段变化",
-                _ => "状态变化",
+                "added" => AppLanguage.Text("Added"),
+                "removed" => AppLanguage.Text("Removed"),
+                "changed" => AppLanguage.Text("Fields changed"),
+                _ => AppLanguage.Text("State changed"),
             }
-            : "状态变化";
+            : AppLanguage.Text("State changed");
         string? item = context.ResolveItemName(entry);
         return item is null
-            ? $"{kind}状态变化 · {change}"
-            : $"{kind}状态变化 · {change} · {item}";
+            ? AppLanguage.Format($"{kind} update · {change}")
+            : AppLanguage.Format($"{kind} update · {change} · {item}");
     }
 
-    private static string Achievement(ChronicleEntry entry)
+    private static string Achievement(ChronicleEntry entry, ChronicleDisplayContext context)
     {
-        if (entry.SummaryArguments.TryGetValue("achievement_name", out string? name) &&
-            !string.IsNullOrWhiteSpace(name)) return $"完成成就「{name}」";
-        string sentence = "解锁重要成就";
-        if (entry.SummaryArguments.TryGetValue("achievement_id", out string? id) &&
-            !string.IsNullOrWhiteSpace(id))
+        entry.SummaryArguments.TryGetValue("achievement_id", out string? id);
+        entry.SummaryArguments.TryGetValue("achievement_name", out string? name);
+        if (int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int achievementId) &&
+            context.Achievements?.Resolve(achievementId) is { IsKnown: true } definition)
+            name = AchievementRow.DisplayName(definition);
+        if (!string.IsNullOrWhiteSpace(name)) return AppLanguage.Format($"Achievement unlocked: {name}");
+        string sentence = AppLanguage.Text("Major achievement unlocked");
+        if (!string.IsNullOrWhiteSpace(id))
         {
-            sentence += $" · 编号 {id.Trim()}";
+            sentence += AppLanguage.Format($" · ID {id.Trim()}");
         }
         return sentence;
     }
 
     private static string UnknownTitle(ChronicleEntry entry)
     {
-        string kind = EntryKind(entry.Kind);
-        return kind == "未知"
-            ? "未能识别的历程节点"
-            : $"{kind} · 未能识别的历程描述";
+        return Enum.IsDefined(entry.Kind)
+            ? AppLanguage.Format($"{EntryKind(entry.Kind)} · Unrecognized timeline description")
+            : AppLanguage.Text("Unrecognized timeline entry");
     }
 
     private static string AppendMilestone(string sentence, string? milestone) =>
-        milestone is null ? sentence : $"{sentence}（{milestone}）";
+        milestone is null ? sentence : AppLanguage.Format($"{sentence} ({milestone})");
 
     public static string? Milestone(string? milestoneKey) => milestoneKey switch
     {
         null or "" => null,
-        ChronicleKeyCatalog.FirstAcquisitionMilestone => "首次获取",
-        ChronicleKeyCatalog.LocalFirstRecordMilestone => "本地首次记录",
-        ChronicleKeyCatalog.SeventhAcquisitionMilestone => "第七次获取（满命）",
-        ChronicleKeyCatalog.LocalSeventhRecordMilestone => "本地第七次记录（满命）",
-        ChronicleKeyCatalog.ChallengeCompletedMilestone => "完成节点",
-        ChronicleKeyCatalog.ImportantAchievementMilestone => "重要成就",
+        ChronicleKeyCatalog.FirstAcquisitionMilestone => AppLanguage.Text("First acquisition"),
+        ChronicleKeyCatalog.LocalFirstRecordMilestone => AppLanguage.Text("First local record"),
+        ChronicleKeyCatalog.SeventhAcquisitionMilestone => AppLanguage.Text("Seventh acquisition (C6)"),
+        ChronicleKeyCatalog.LocalSeventhRecordMilestone => AppLanguage.Text("Seventh local record (C6)"),
+        ChronicleKeyCatalog.ChallengeCompletedMilestone => AppLanguage.Text("Completion"),
+        ChronicleKeyCatalog.ImportantAchievementMilestone => AppLanguage.Text("Major achievement"),
         _ => null,
     };
 
@@ -215,80 +216,80 @@ public static class ChronicleDisplayText
 
     public static string Importance(ChronicleImportance importance) => importance switch
     {
-        ChronicleImportance.Minor => "次要",
-        ChronicleImportance.Normal => "一般",
-        ChronicleImportance.Major => "重要",
-        ChronicleImportance.Critical => "关键",
-        _ => "未知",
+        ChronicleImportance.Minor => AppLanguage.Text("Minor"),
+        ChronicleImportance.Normal => AppLanguage.Text("Normal"),
+        ChronicleImportance.Major => AppLanguage.Text("Major"),
+        ChronicleImportance.Critical => AppLanguage.Text("Critical"),
+        _ => AppLanguage.Text("Unknown"),
     };
 
     public static string Domain(ChronicleDomain domain) => domain switch
     {
-        ChronicleDomain.Gacha => "抽卡",
-        ChronicleDomain.Acquisition => "获取",
-        ChronicleDomain.Inventory => "角色与武器",
-        ChronicleDomain.Challenge => "挑战",
-        ChronicleDomain.Achievement => "成就",
-        _ => "未知领域",
+        ChronicleDomain.Gacha => AppLanguage.Text("Gacha"),
+        ChronicleDomain.Acquisition => AppLanguage.Text("Acquisition"),
+        ChronicleDomain.Inventory => AppLanguage.Text("Characters & Weapons"),
+        ChronicleDomain.Challenge => AppLanguage.Text("Challenge"),
+        ChronicleDomain.Achievement => AppLanguage.Text("Achievement"),
+        _ => AppLanguage.Text("Unknown category"),
     };
 
     public static string EntryKind(ChronicleEntryKind kind) => kind switch
     {
-        ChronicleEntryKind.GachaAcquisition => "抽卡获取",
-        ChronicleEntryKind.ManualAcquisition => "手工获取",
-        ChronicleEntryKind.StateObservation => "状态观察",
-        ChronicleEntryKind.StateChange => "状态变化",
-        ChronicleEntryKind.ChallengeObservation => "挑战观察",
-        ChronicleEntryKind.ChallengeCompleted => "挑战完成",
-        ChronicleEntryKind.AchievementUnlocked => "成就解锁",
-        _ => "未知",
+        ChronicleEntryKind.GachaAcquisition => AppLanguage.Text("Gacha acquisition"),
+        ChronicleEntryKind.ManualAcquisition => AppLanguage.Text("Manual acquisition"),
+        ChronicleEntryKind.StateObservation => AppLanguage.Text("State snapshot"),
+        ChronicleEntryKind.StateChange => AppLanguage.Text("State changed"),
+        ChronicleEntryKind.ChallengeObservation => AppLanguage.Text("Challenge snapshot"),
+        ChronicleEntryKind.ChallengeCompleted => AppLanguage.Text("Challenge completion"),
+        ChronicleEntryKind.AchievementUnlocked => AppLanguage.Text("Achievement unlocked"),
+        _ => AppLanguage.Text("Unknown"),
     };
 
     public static string Timeline(ChronicleTimeline timeline) => timeline switch
     {
-        ChronicleTimeline.Main => "主时间线",
-        ChronicleTimeline.Character => "角色时间线",
-        ChronicleTimeline.Weapon => "武器时间线",
-        ChronicleTimeline.Challenge => "挑战时间线",
-        ChronicleTimeline.None => "无时间线",
-        _ => "未知时间线",
+        ChronicleTimeline.Main => AppLanguage.Text("Main timeline"),
+        ChronicleTimeline.Character => AppLanguage.Text("Character timeline"),
+        ChronicleTimeline.Weapon => AppLanguage.Text("Weapon timeline"),
+        ChronicleTimeline.Challenge => AppLanguage.Text("Challenge timeline"),
+        ChronicleTimeline.None => AppLanguage.Text("No timeline"),
+        _ => AppLanguage.Text("Unknown timeline"),
     };
 
     public static string Granularity(ChronicleGranularity granularity) => granularity switch
     {
-        ChronicleGranularity.Default => "默认",
-        ChronicleGranularity.Detailed => "详细",
-        _ => "未知",
+        ChronicleGranularity.Default => AppLanguage.Text("Default"),
+        ChronicleGranularity.Detailed => AppLanguage.Text("Detailed"),
+        _ => AppLanguage.Text("Unknown"),
     };
 
     public static string SortBasis(ChronicleSortBasis basis) => basis switch
     {
-        ChronicleSortBasis.Occurred => "发生时间",
-        ChronicleSortBasis.Observed => "观察时间",
-        ChronicleSortBasis.Fetched => "采集时间",
-        ChronicleSortBasis.Unknown => "无排序锚点",
-        _ => "无排序锚点",
+        ChronicleSortBasis.Occurred => AppLanguage.Text("Event time"),
+        ChronicleSortBasis.Observed => AppLanguage.Text("Observation time"),
+        ChronicleSortBasis.Fetched => AppLanguage.Text("Collection time"),
+        ChronicleSortBasis.Unknown => AppLanguage.Text("No time for sorting"),
+        _ => AppLanguage.Text("No time for sorting"),
     };
 
     public static string ChallengeMode(string? mode) => mode switch
     {
-        "SpiralAbyss" => "深境螺旋",
-        "ImaginariumTheater" => "幻想真境剧诗",
-        "StygianOnslaught" => "幽境危战",
-        null or "" => "未知挑战模式",
-        _ => "未知挑战模式",
+        "SpiralAbyss" => AppLanguage.Text("Spiral Abyss"),
+        "ImaginariumTheater" => AppLanguage.Text("Imaginarium Theater"),
+        "StygianOnslaught" => AppLanguage.Text("Stygian Onslaught"),
+        null or "" => AppLanguage.Text("Unknown challenge mode"),
+        _ => AppLanguage.Text("Unknown challenge mode"),
     };
 
     private static string ChallengeMode(ChronicleEntry entry) =>
         entry.SummaryArguments.TryGetValue("mode", out string? mode)
             ? ChallengeMode(mode)
-            : "未知挑战模式";
+            : AppLanguage.Text("Unknown challenge mode");
 
     private static string SeasonId(ChronicleEntry entry) =>
         entry.SummaryArguments.TryGetValue("season_id", out string? season) &&
         !string.IsNullOrWhiteSpace(season)
             ? season.Trim()
-            : "未知期次";
+            : AppLanguage.Text("Unknown season");
 
     internal static InventoryItemKind? InventoryKind(ChronicleEntry entry)
     {
@@ -325,28 +326,28 @@ public static class ChronicleStatusText
     public static string DescribeLoadState(ChronicleLoadState state, int loadedCount) =>
         state switch
         {
-            ChronicleLoadState.Idle => "尚未载入游戏历程。",
-            ChronicleLoadState.LoadingFirstPage => "正在载入游戏历程…",
-            ChronicleLoadState.LoadingMore => "正在载入更早的历程…",
-            ChronicleLoadState.Loaded => $"已载入 {loadedCount} 条历程。",
-            ChronicleLoadState.Empty => "当前条件下没有可显示的历程记录。",
-            ChronicleLoadState.Error => "读取游戏历程时遇到问题。",
-            _ => "尚未载入游戏历程。",
+            ChronicleLoadState.Idle => AppLanguage.Text("Timeline has not loaded yet."),
+            ChronicleLoadState.LoadingFirstPage => AppLanguage.Text("Loading timeline…"),
+            ChronicleLoadState.LoadingMore => AppLanguage.Text("Loading earlier entries…"),
+            ChronicleLoadState.Loaded => AppLanguage.Format($"Loaded {loadedCount} timeline entries."),
+            ChronicleLoadState.Empty => AppLanguage.Text("No timeline entries match the current selection."),
+            ChronicleLoadState.Error => AppLanguage.Text("Couldn't load the timeline."),
+            _ => AppLanguage.Text("Timeline has not loaded yet."),
         };
 
     public static string DescribeStale(ChronicleStaleReason reason) => reason switch
     {
         ChronicleStaleReason.None => string.Empty,
         ChronicleStaleReason.CursorInvalidated =>
-            "时间线数据已被纠正、删除或撤销，当前浏览内容不再有效。请重新载入。",
+            AppLanguage.Text("Timeline records changed. Reload to continue."),
         ChronicleStaleReason.CursorExpired =>
-            "当前浏览快照已过期，新数据可能已生成。为避免混用不同快照，请重新载入。",
+            AppLanguage.Text("This timeline snapshot expired. Reload to see the latest entries."),
         ChronicleStaleReason.CursorInvalid =>
-            "分页游标无效或与当前筛选不匹配。请重新载入。",
+            AppLanguage.Text("Pagination has expired or the filters have changed. Reload to continue."),
         ChronicleStaleReason.CursorVersionMismatch =>
-            "分页游标版本不受支持。请重新载入。",
+            AppLanguage.Text("The pagination version is unsupported. Reload to continue."),
         ChronicleStaleReason.GenerationChanged =>
-            "时间线已切换到新数据快照。为避免混用不同快照，请重新载入。",
+            AppLanguage.Text("A new timeline snapshot is available. Reload to continue."),
         _ => string.Empty,
     };
 }
@@ -365,13 +366,13 @@ public static class ChronicleEmptyStateText
     public static string Describe(ChronicleEmptyReason reason) => reason switch
     {
         ChronicleEmptyReason.NoArchive =>
-            "还没有本地档案。请先在“档案与账号管理”中创建档案。",
+            AppLanguage.Text("Create a local archive in Archives & Accounts."),
         ChronicleEmptyReason.NoAccount =>
-            "当前档案还没有游戏账号。请先在“档案与账号管理”中添加账号。",
+            AppLanguage.Text("Add a game account in Archives & Accounts."),
         ChronicleEmptyReason.NoData =>
-            "当前档案还没有可显示的历程。导入或刷新抽卡、角色与武器、挑战或成就记录后再查看。",
+            AppLanguage.Text("Import or refresh gacha, character, weapon, challenge, or achievement records to populate the timeline."),
         ChronicleEmptyReason.FilteredOut =>
-            "当前筛选条件下没有历程记录。可以放宽时间范围、时间线或星级筛选后重试。",
-        _ => "当前条件下没有可显示的历程记录。",
+            AppLanguage.Text("No timeline entries match. Try adjusting the date range, timeline, or rarity filters."),
+        _ => AppLanguage.Text("No timeline entries match the current selection."),
     };
 }

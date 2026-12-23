@@ -38,7 +38,7 @@ public sealed class OverviewAndStartupStateTests
         Assert.False(state.Snapshot.IsBusy);
         Assert.NotNull(state.Snapshot.Error);
         Assert.DoesNotContain("storage unavailable", state.Snapshot.Error);
-        Assert.Contains("未改变本地数据", state.Snapshot.Status);
+        Assert.Contains("Couldn't load the overview", state.Snapshot.Status);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class OverviewAndStartupStateTests
 
         Assert.True(state.Snapshot.HasFailed);
         Assert.Equal(StartupFailureKind.DirectoryNotWritable, state.Snapshot.FailureKind);
-        Assert.Equal("数据目录不可写", state.Snapshot.FailureKindLabel);
+        Assert.Equal("Data directory is not writable", state.Snapshot.FailureKindLabel);
         Assert.True(state.Snapshot.CanRetry);
         Assert.Contains("FURINA_UI1_DIRECTORY", state.Snapshot.Detail);
 
@@ -106,7 +106,7 @@ public sealed class OverviewAndStartupStateTests
         await state.InitializeAsync();
 
         Assert.Equal(StartupFailureKind.SchemaIncompatible, state.Snapshot.FailureKind);
-        Assert.Contains("版本不兼容", state.Snapshot.FailureKindLabel);
+        Assert.Contains("Incompatible database version", state.Snapshot.FailureKindLabel);
         Assert.Contains("未被修改", state.Snapshot.Detail);
     }
 

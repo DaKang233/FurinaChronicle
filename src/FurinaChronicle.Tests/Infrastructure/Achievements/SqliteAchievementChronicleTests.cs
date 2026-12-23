@@ -45,7 +45,7 @@ public sealed class SqliteAchievementChronicleTests
         Assert.NotNull(first.NextCursor);
         Assert.Equal(ChronicleEntryKind.AchievementUnlocked, Assert.Single(first.Entries).Kind);
         var card = ChronicleEntryDisplay.FromEntry(first.Entries[0]);
-        Assert.Equal("完成成就「寄自彼岸的昨日」", card.Title);
+        Assert.Equal("Achievement unlocked: 寄自彼岸的昨日", card.Title);
         Assert.Equal(ChronicleDomain.Achievement, card.Card.Domain);
         Assert.False(string.IsNullOrWhiteSpace(card.Card.AchievementSeriesIcon));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000001), card.SortAtUtc);

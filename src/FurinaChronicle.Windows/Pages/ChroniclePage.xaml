@@ -7,6 +7,7 @@
     x:Class="FurinaChronicle.Windows.Pages.ChroniclePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     xmlns:pages="using:FurinaChronicle.Windows.Pages"
     AutomationProperties.AutomationId="Ui5ChroniclePage">
     <UserControl.Resources>
@@ -44,9 +45,9 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="2">
-            <TextBlock Text="游戏历程" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="{loc:Text Value='Chronicle'}" FontSize="28" FontWeight="SemiBold" />
             <TextBlock
-                Text="按时间回顾抽卡、成就、挑战与角色武器的重要节点。"
+                Text="{loc:Text Value='Review milestones in gacha, achievements, challenges, characters and weapons.'}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
         </StackPanel>
@@ -61,34 +62,34 @@
                 </Grid.ColumnDefinitions>
                 <ComboBox
                     x:Name="ArchivePicker"
-                    Header="档案"
+                    Header="{loc:Text Value='Archive'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="档案"
+                    AutomationProperties.Name="{loc:Text Value='Archive'}"
                     AutomationProperties.AutomationId="Ui5ChronicleArchivePicker" />
                 <ComboBox
                     x:Name="AccountPicker"
                     Grid.Column="1"
-                    Header="账号范围"
+                    Header="{loc:Text Value='Account scope'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="账号范围"
+                    AutomationProperties.Name="{loc:Text Value='Account scope'}"
                     AutomationProperties.AutomationId="Ui5ChronicleAccountPicker" />
                 <ComboBox
                     x:Name="TimelinePicker"
                     Grid.Column="2"
-                    Header="时间线"
+                    Header="{loc:Text Value='Timeline'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="时间线"
+                    AutomationProperties.Name="{loc:Text Value='Timeline'}"
                     AutomationProperties.AutomationId="Ui5ChronicleTimelinePicker" />
                 <ComboBox
                     x:Name="GranularityPicker"
                     Grid.Column="3"
-                    Header="颗粒度"
+                    Header="{loc:Text Value='Detail level'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="颗粒度"
+                    AutomationProperties.Name="{loc:Text Value='Detail level'}"
                     AutomationProperties.AutomationId="Ui5ChronicleGranularityPicker" />
             </Grid>
             <Grid ColumnSpacing="10">
@@ -99,26 +100,26 @@
                 </Grid.ColumnDefinitions>
                 <ComboBox
                     x:Name="TimeRangePicker"
-                    Header="时间范围"
+                    Header="{loc:Text Value='Time range'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="时间范围"
+                    AutomationProperties.Name="{loc:Text Value='Time range'}"
                     AutomationProperties.AutomationId="Ui5ChronicleTimeRangePicker" />
                 <ComboBox
                     x:Name="DomainPicker"
                     Grid.Column="1"
-                    Header="领域"
+                    Header="{loc:Text Value='Domain'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="领域"
+                    AutomationProperties.Name="{loc:Text Value='Domain'}"
                     AutomationProperties.AutomationId="Ui5ChronicleDomainPicker" />
                 <ComboBox
                     x:Name="RankPicker"
                     Grid.Column="2"
-                    Header="星级"
+                    Header="{loc:Text Value='Rarity'}"
                     DisplayMemberPath="Label"
                     HorizontalAlignment="Stretch"
-                    AutomationProperties.Name="星级"
+                    AutomationProperties.Name="{loc:Text Value='Rarity'}"
                     AutomationProperties.AutomationId="Ui5ChronicleRankPicker" />
             </Grid>
         </StackPanel>
@@ -134,16 +135,16 @@
             </Grid.ColumnDefinitions>
             <ToggleSwitch
                 x:Name="StateChangesSwitch"
-                OnContent="状态变化" OffContent="状态变化"
+                OnContent="{loc:Text Value='Changes'}" OffContent="{loc:Text Value='Changes'}"
                 IsOn="False"
-                AutomationProperties.Name="显示状态变化"
+                AutomationProperties.Name="{loc:Text Value='Show changes'}"
                 AutomationProperties.AutomationId="Ui5ChronicleStateChanges" />
             <ToggleSwitch
                 x:Name="UndatedSwitch"
                 Grid.Column="1"
-                OnContent="未注明时间" OffContent="未注明时间"
+                OnContent="{loc:Text Value='Undated'}" OffContent="{loc:Text Value='Undated'}"
                 IsOn="True"
-                AutomationProperties.Name="显示未注明时间的条目"
+                AutomationProperties.Name="{loc:Text Value='Show undated entries'}"
                 AutomationProperties.AutomationId="Ui5ChronicleUndated" />
             <TextBlock
                 x:Name="PageText"
@@ -164,16 +165,16 @@
             <Button
                 x:Name="ReloadButton"
                 Grid.Column="4"
-                Content="刷新"
+                Content="{loc:Text Value='Refresh'}"
                 Click="OnReload"
-                AutomationProperties.Name="刷新游戏历程"
+                AutomationProperties.Name="{loc:Text Value='Refresh milestones'}"
                 AutomationProperties.AutomationId="Ui5ChronicleReload" />
             <Button
                 x:Name="LoadMoreButton"
                 Grid.Column="5"
-                Content="加载更多"
+                Content="{loc:Text Value='Load more'}"
                 Click="OnLoadMore"
-                AutomationProperties.Name="加载更多历程"
+                AutomationProperties.Name="{loc:Text Value='Load more milestones'}"
                 AutomationProperties.AutomationId="Ui5ChronicleLoadMore" />
         </Grid>
 
@@ -196,9 +197,9 @@
                 <Button
                     x:Name="StaleReloadButton"
                     Grid.Column="1"
-                    Content="重新载入"
+                    Content="{loc:Text Value='Reload'}"
                     Click="OnReload"
-                    AutomationProperties.Name="重新载入游戏历程"
+                    AutomationProperties.Name="{loc:Text Value='Reload Chronicle'}"
                     AutomationProperties.AutomationId="Ui5ChronicleStaleReload" />
             </Grid>
             <TextBlock
@@ -218,7 +219,7 @@
                 x:Name="EntryList"
                 SelectionMode="Single"
                 ItemContainerStyle="{StaticResource ListItem}"
-                AutomationProperties.Name="游戏历程条目"
+                AutomationProperties.Name="{loc:Text Value='Chronicle entries'}"
                 AutomationProperties.AutomationId="Ui5ChronicleEntryList">
                 <ListView.ItemTemplate>
                     <DataTemplate>
@@ -271,24 +272,24 @@
                     Grid.Row="1"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
-                    AutomationProperties.Name="Markdown 报告（只读）"
+                    AutomationProperties.Name="{loc:Text Value='Markdown report (read-only)'}"
                     AutomationProperties.AutomationId="Ui5ChronicleReportExpander">
                     <Expander.Header>
-                        <TextBlock Text="Markdown 报告（只读）" />
+                        <TextBlock Text="{loc:Text Value='Markdown report (read-only)'}" />
                     </Expander.Header>
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button
                                 x:Name="GenerateReportButton"
-                                Content="生成报告"
+                                Content="{loc:Text Value='Create report'}"
                                 Click="OnGenerateReport"
-                                AutomationProperties.Name="生成 Markdown 报告"
+                                AutomationProperties.Name="{loc:Text Value='Create Markdown report'}"
                                 AutomationProperties.AutomationId="Ui5ChronicleGenerateReport" />
                             <Button
                                 x:Name="CopyReportButton"
-                                Content="复制报告"
+                                Content="{loc:Text Value='Copy report'}"
                                 Click="OnCopyReport"
-                                AutomationProperties.Name="复制 Markdown 报告"
+                                AutomationProperties.Name="{loc:Text Value='Copy Markdown report'}"
                                 AutomationProperties.AutomationId="Ui5ChronicleCopyReport" />
                         </StackPanel>
                         <TextBox
@@ -297,7 +298,7 @@
                             AcceptsReturn="True"
                             IsReadOnly="True"
                             TextWrapping="Wrap"
-                            AutomationProperties.Name="Markdown 报告内容"
+                            AutomationProperties.Name="{loc:Text Value='Markdown report'}"
                             AutomationProperties.AutomationId="Ui5ChronicleMarkdown" />
                     </StackPanel>
                 </Expander>

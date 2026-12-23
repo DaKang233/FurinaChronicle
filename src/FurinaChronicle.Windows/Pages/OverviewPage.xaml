@@ -7,6 +7,7 @@
     x:Class="FurinaChronicle.Windows.Pages.OverviewPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
     AutomationProperties.AutomationId="Ui4OverviewPage">
     <Grid Padding="24" RowSpacing="12">
         <Grid.RowDefinitions>
@@ -17,9 +18,9 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="4">
-            <TextBlock Text="概览" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="{loc:Text Value='Overview'}" FontSize="28" FontWeight="SemiBold" />
             <TextBlock
-                Text="查看本地档案、抽卡记录和最近活动。"
+                Text="{loc:Text Value='View local archives, gacha records and recent activity.'}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
         </StackPanel>
@@ -34,7 +35,7 @@
             <Border Padding="14" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="本地档案" FontSize="12"
+                    <TextBlock Text="{loc:Text Value='Local archives'}" FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="ArchiveCountText" FontSize="24" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="Ui4OverviewArchiveCount" />
@@ -43,7 +44,7 @@
             <Border Grid.Column="1" Padding="14" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="账号副本" FontSize="12"
+                    <TextBlock Text="{loc:Text Value='Account copy'}" FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="AccountCountText" FontSize="24" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="Ui4OverviewAccountCount" />
@@ -52,7 +53,7 @@
             <Border Grid.Column="2" Padding="14" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="抽卡记录" FontSize="12"
+                    <TextBlock Text="{loc:Text Value='Gacha records'}" FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="RecordCountText" FontSize="24" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="Ui4OverviewRecordCount" />
@@ -61,7 +62,7 @@
             <Border Grid.Column="3" Padding="14" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="身份待确认" FontSize="12"
+                    <TextBlock Text="{loc:Text Value='Unresolved identity'}" FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="UnresolvedCountText" FontSize="24" FontWeight="SemiBold"
                         AutomationProperties.AutomationId="Ui4OverviewUnresolvedCount" />
@@ -79,7 +80,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="本地档案" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='Local archives'}" FontSize="18" FontWeight="SemiBold" />
                 <ListView
                     x:Name="ArchiveList"
                     Grid.Row="1"
@@ -100,7 +101,7 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" VerticalAlignment="Center"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                    <Run Text="{Binding AccountCount}" /><Run Text=" 个账号" />
+                                    <Run Text="{Binding AccountCount}" /><Run Text="{loc:Text Value=' accounts'}" />
                                 </TextBlock>
                             </Grid>
                         </DataTemplate>
@@ -113,7 +114,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="最近活动" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='Recent activity'}" FontSize="18" FontWeight="SemiBold" />
                 <ListView
                     x:Name="RecentList"
                     Grid.Row="1"
@@ -140,18 +141,18 @@
         <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10">
             <Button
                 x:Name="ContinueButton"
-                Content="打开数据 · 抽卡"
+                Content="{loc:Text Value='Open Data · Gacha'}"
                 Click="OnContinue"
                 AutomationProperties.AutomationId="Ui4OverviewContinue"
-                AutomationProperties.Name="继续查看抽卡页" />
+                AutomationProperties.Name="{loc:Text Value='Return to gacha'}" />
             <Button
                 x:Name="ReloadButton"
-                Content="刷新概览"
+                Content="{loc:Text Value='Refresh overview'}"
                 Click="OnReload"
                 AutomationProperties.AutomationId="Ui4OverviewReload" />
             <Button
                 x:Name="BackupRestoreButton"
-                Content="备份与恢复"
+                Content="{loc:Text Value='Backup and restore'}"
                 Click="OnBackupRestore"
                 AutomationProperties.AutomationId="Ui4OverviewBackupRestore" />
         </StackPanel>

@@ -5,7 +5,11 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Metadata;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Abstractions;
+
+using static FurinaChronicle.Presentation.Localization.AppLanguage;
 
 namespace FurinaChronicle.Presentation.History;
 
@@ -31,17 +35,21 @@ public static class CharacterDetailPresentation
     public static string Name(InventoryStateEntry entry) =>
         First(entry.CharacterDetail?.Name, entry.CharacterDetail?.Roster?.Name) ?? entry.TypeId;
 
+    public static string DisplayName(InventoryStateEntry entry, IDomainMetadataService metadata, string? sourceLanguage) =>
+        GameText.ItemName(metadata.GetDisplayNames(DisplayNameKind.Character, entry.TypeId),
+            First(entry.CharacterDetail?.Name, entry.CharacterDetail?.Roster?.Name), sourceLanguage) ?? entry.TypeId;
+
     public static string? First(params string?[] values) => values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     public static string? Mechanics(string? description, CharacterEnhancement? enhancement)
     {
         if (enhancement?.Description is not { Length: > 0 } enhanced || enhanced == description)
             return description;
-        string label = enhancement.IsEnhanced == true ? "强化效果（已强化）" : "强化效果";
+        string label = enhancement.IsEnhanced == true ? Text("Enhancement (active)") : Text("Enhancement");
         return string.Join("\n\n", new[] { description, label + "\n" + enhanced }.Where(text => !string.IsNullOrWhiteSpace(text)));
     }
 
-    public static string Level(int? level) => level is int number ? $"Lv. {number}" : "等级未知";
+    public static string Level(int? level) => level is int number ? $"Lv. {number}" : Text("Unknown level");
 
     public static IEnumerable<CharacterTalent> VisibleTalents(CharacterDetail detail, bool developerMode) =>
         PreferLeveledTalents(detail.Talents ?? []).Where(item => developerMode || item.Level is not null);
@@ -51,7 +59,7 @@ public static class CharacterDetailPresentation
 
     public static string Ascension(int? stage) => stage is >= 0 and <= 6
         ? new string('✦', stage.Value) + new string('✧', 6 - stage.Value)
-        : stage is int number ? $"突破 {number} 阶" : "突破未知";
+        : stage is int number ? Format($"Ascension phase {number}") : Text("Unknown ascension");
 
     public static string Rarity(int? rarity) => rarity is > 0 and <= 5 ? new string('★', rarity.Value) : string.Empty;
 
@@ -59,17 +67,21 @@ public static class CharacterDetailPresentation
         StatLabel(propertyId, Lookup(propertyId, metadata));
 
     private static string StatLabel(int propertyId, CharacterPropertyMetadata? property) =>
-        !string.IsNullOrWhiteSpace(property?.Name) ? property.Name : propertyId switch
+        CharacterLabels.Stat(propertyId, property?.Name);
+
+    public static CharacterResponseMetadata? DisplayProperties(ItemStateObservation observation)
+    {
+        var metadata = observation.CharacterMetadata;
+        var language = GameText.RecordLanguage(observation.Provenance);
+        if (metadata?.Properties is null || GameText.PreferSource(language)) return metadata;
+        return metadata with
         {
-            1 => "基础生命值", 2 or 3 => "生命值", 2000 => "生命值上限",
-            4 => "基础攻击力", 5 or 6 or 2001 => "攻击力",
-            7 => "基础防御力", 8 or 9 or 2002 => "防御力",
-            20 => "暴击率", 22 => "暴击伤害", 23 => "元素充能效率",
-            26 => "治疗加成", 27 => "受治疗加成", 28 => "元素精通",
-            29 => "物理抗性", 30 => "物理伤害加成",
-            80 => "冷却缩减", 81 => "护盾强效",
-            _ => CharacterElement.PropertyName(propertyId) ?? $"属性 {propertyId}",
+            Properties = metadata.Properties.ToDictionary(pair => pair.Key, pair => pair.Value with
+            {
+                Name = CharacterLabels.Stat(pair.Value.PropertyId, pair.Value.Name, language),
+            }, StringComparer.Ordinal),
         };
+    }
 
     public static string? ElementIcon(string? element) => CharacterElement.FromName(element)?.IconKey;
 
@@ -96,15 +108,15 @@ public static class CharacterDetailPresentation
 
     public static IEnumerable<(string Name, IReadOnlyList<CharacterStat> Stats)> AllGroups(CharacterDetail detail)
     {
-        if (detail.BaseStats is { Count: > 0 } basic) yield return ("基础属性", basic);
-        if (detail.AdvancedStats is { Count: > 0 } advanced) yield return ("进阶属性", advanced);
-        if (detail.ElementalStats is { Count: > 0 } elemental) yield return ("元素属性", elemental);
+        if (detail.BaseStats is { Count: > 0 } basic) yield return (Text("Base Stats"), basic);
+        if (detail.AdvancedStats is { Count: > 0 } advanced) yield return (Text("Advanced Stats"), advanced);
+        if (detail.ElementalStats is { Count: > 0 } elemental) yield return (Text("Elemental Stats"), elemental);
         if (detail.SelectedStats is { Count: > 0 } selected)
         {
             var known = (detail.BaseStats ?? []).Concat(detail.AdvancedStats ?? [])
                 .Concat(detail.ElementalStats ?? []).Select(stat => stat.PropertyId).ToHashSet();
             var remaining = selected.Where(stat => !known.Contains(stat.PropertyId)).ToArray();
-            if (remaining.Length > 0) yield return ("其他属性", remaining);
+            if (remaining.Length > 0) yield return (Text("Other Stats"), remaining);
         }
     }
 
@@ -130,45 +142,81 @@ public static class CharacterDetailPresentation
             characters = character is null ? Characters(observation) : [character],
         }, ClipboardJson);
 
-    public static async Task<CharacterDetail?> WithMetadataAsync(InventoryStateEntry entry, IDomainMetadataService metadata,
-        CancellationToken cancellationToken = default)
+    public static CharacterDetail? DisplayDetail(InventoryStateEntry entry, IDomainMetadataService metadata,
+        string? sourceLanguage)
     {
         if (entry.CharacterDetail is not { } detail) return null;
+        string? LocalName(DisplayNameKind kind, int id, string? name) =>
+            GameText.ItemName(metadata.GetDisplayNames(kind, id.ToString(CultureInfo.InvariantCulture)), name, sourceLanguage);
+
+        return detail with
+        {
+            Name = GameText.ItemName(metadata.GetDisplayNames(DisplayNameKind.Character, entry.TypeId),
+                First(detail.Name, detail.Roster?.Name), sourceLanguage),
+            Weapon = detail.Weapon is { } weapon ? weapon with
+            {
+                Name = LocalName(DisplayNameKind.Weapon, weapon.Id, weapon.Name),
+                TypeName = CharacterLabels.WeaponType(weapon.Type, weapon.TypeName, sourceLanguage),
+            } : null,
+            Artifacts = detail.Artifacts?.Select(artifact => artifact with
+            {
+                Name = LocalName(DisplayNameKind.Artifact, artifact.Id, artifact.Name),
+                SlotName = CharacterLabels.ArtifactSlot(artifact.Slot, artifact.SlotName, sourceLanguage),
+                Set = artifact.Set is { } set ? set with
+                {
+                    Name = LocalName(DisplayNameKind.ArtifactSet, set.Id, set.Name),
+                } : null,
+            }).ToArray(),
+        };
+    }
+
+    public static async Task<CharacterDetail?> WithMetadataAsync(InventoryStateEntry entry, IDomainMetadataService metadata,
+        CancellationToken cancellationToken = default, string? sourceLanguage = null)
+    {
+        if (DisplayDetail(entry, metadata, sourceLanguage) is not { } detail) return null;
         string? name = First(detail.Name, detail.Roster?.Name);
         string? icon = First(detail.Icon, detail.Roster?.Icon);
         int? rarity = detail.Rarity ?? detail.Roster?.Rarity;
-        if (name is null || icon is null || rarity is null)
+        if (name is null || icon is null || rarity is null || !GameText.PreferSource(sourceLanguage) &&
+            metadata.GetDisplayNames(DisplayNameKind.Character, entry.TypeId) is null)
         {
             var avatar = await metadata.ResolveItemAsync(InventoryItemKind.Character, entry.TypeId, cancellationToken);
-            name ??= avatar?.Name;
+            name = GameText.Select(name, sourceLanguage, avatar?.Name, avatar?.Language);
             icon ??= avatar?.IconUrl;
             rarity ??= avatar?.Rarity;
         }
 
         var weapon = detail.Weapon;
-        if (weapon is { } equipped && (First(equipped.Name) is null || First(equipped.Icon) is null || equipped.Rarity is null))
+        if (weapon is { } equipped && (First(equipped.Name) is null || First(equipped.Icon) is null || equipped.Rarity is null ||
+            !GameText.PreferSource(sourceLanguage) &&
+            metadata.GetDisplayNames(DisplayNameKind.Weapon, equipped.Id.ToString(CultureInfo.InvariantCulture)) is null))
         {
             var item = await metadata.ResolveItemAsync(InventoryItemKind.Weapon,
                 equipped.Id.ToString(CultureInfo.InvariantCulture), cancellationToken);
-            weapon = equipped with { Name = First(equipped.Name, item?.Name), Icon = First(equipped.Icon, item?.IconUrl),
+            weapon = equipped with { Name = GameText.Select(equipped.Name, sourceLanguage, item?.Name, item?.Language),
+                Icon = First(equipped.Icon, item?.IconUrl),
                 Rarity = equipped.Rarity ?? item?.Rarity };
         }
         var talents = PreferLeveledTalents(detail.Talents ?? []).ToArray();
         var constellations = detail.Constellations ?? [];
-        var fallback = await metadata.ResolveCharacterMechanicsAsync(entry.TypeId, talents, cancellationToken);
-        if (fallback is not null)
+        var mechanics = await metadata.ResolveCharacterMechanicsAsync(entry.TypeId, talents, cancellationToken);
+        for (var fallback = mechanics; fallback is not null; fallback = fallback.Fallback)
         {
             var metadataTalents = PreferLeveledTalents(fallback.Talents).ToDictionary(item => item.Id);
             var observedIds = talents.Select(item => item.Id).ToHashSet();
             talents = talents.Select(item => metadataTalents.TryGetValue(item.Id, out var meta)
-                ? item with { Name = First(item.Name, meta.Name), Icon = First(item.Icon, meta.Icon),
+                ? item with { Name = GameText.Select(item.Name, sourceLanguage, meta.Name, fallback.Language),
+                    Icon = First(item.Icon, meta.Icon),
                     Type = item.Type ?? meta.Type,
-                    Description = First(item.Description, meta.Description), Attributes = item.Attributes is { Count: > 0 } ? item.Attributes : meta.Attributes }
+                    Description = GameText.Select(item.Description, sourceLanguage, meta.Description, fallback.Language),
+                    Attributes = TalentText.Attributes(item.Attributes, meta.Attributes, sourceLanguage, fallback.Language) }
                 : item).Concat(metadataTalents.Values.Where(item => !observedIds.Contains(item.Id))).ToArray();
             var metadataConstellations = fallback.Constellations.DistinctBy(item => item.Id).ToDictionary(item => item.Id);
             constellations = constellations.Select(item => metadataConstellations.TryGetValue(item.Id, out var meta)
-                ? item with { Name = First(item.Name, meta.Name), Icon = First(item.Icon, meta.Icon),
-                    Description = First(item.Description, meta.Description), Position = item.Position ?? meta.Position }
+                ? item with { Name = GameText.Select(item.Name, sourceLanguage, meta.Name, fallback.Language),
+                    Icon = First(item.Icon, meta.Icon),
+                    Description = GameText.Select(item.Description, sourceLanguage, meta.Description, fallback.Language),
+                    Position = item.Position ?? meta.Position }
                 : item).Concat(fallback.Constellations.Where(item => !constellations.Any(observed => observed.Id == item.Id ||
                     observed.Position is not null && observed.Position == item.Position))).ToArray();
         }

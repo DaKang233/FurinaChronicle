@@ -32,7 +32,7 @@ public sealed class GachaHistoryPresentationTests
             var filter = GachaReadOnlyFilter.FromIndices(0, i + 1, 0, system);
             Assert.Equal(groups[i], filter.Pool);
             Assert.Equal(i + 1, filter.PoolIndex);
-            Assert.Equal(GachaPoolGroupResolver.GetDisplayName(groups[i]), filter.AvailablePools[i + 1]);
+            Assert.Equal(GachaPoolLabels.DisplayName(groups[i]), filter.AvailablePools[i + 1]);
         }
         Assert.Null(GachaReadOnlyFilter.FromIndices(0, count + 1, 0, system).Pool);
     }
@@ -76,11 +76,11 @@ public sealed class GachaHistoryPresentationTests
 
         Assert.Equal(2, page.TotalCount);
         var firstCard = Assert.Single(page.Rows, row => row.History?.Id == "first").History!;
-        Assert.Equal("2 抽", firstCard.Total);
+        Assert.Equal("2 pulls", firstCard.Total);
         Assert.Equal("1", Assert.Single(firstCard.FeaturedItems).CountText);
         Assert.Equal(2, firstCard.VisibleItems.Count);
         var secondCard = Assert.Single(page.Rows, row => row.History?.Id == "second").History!;
-        Assert.Equal("0 抽", secondCard.Total);
+        Assert.Equal("0 pulls", secondCard.Total);
         Assert.Equal("0", Assert.Single(secondCard.FeaturedItems).CountText);
         Assert.Empty(secondCard.VisibleItems);
         var unpaged = await source.GetAnalysisAsync(

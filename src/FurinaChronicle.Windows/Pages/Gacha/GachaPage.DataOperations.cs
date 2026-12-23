@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using System.Globalization;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
@@ -91,8 +92,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 taskKey,
                 taskKey,
-                operationTitle + "失败",
-                "操作未完成；未确认任何记录被修改，请重新载入后重试。",
+                operationTitle + AppLanguage.Text(" failed"),
+                AppLanguage.Text("The operation did not complete. Reload to verify what was saved before retrying."),
                 exception);
         }
         finally
@@ -110,54 +111,54 @@ public sealed partial class GachaPage
             case "portable-import":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaImportPortable,
-                    "Portable 导入",
+                    AppLanguage.Text("Portable import"),
                     ImportPortableAsync);
                 break;
             case "portable-export":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaExportPortable,
-                    "Portable 导出",
+                    AppLanguage.Text("Portable export"),
                     ExportPortableAsync);
                 break;
             case "manual-refresh":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaRefreshManual,
-                    "手动链接刷新",
+                    AppLanguage.Text("Refresh with a link"),
                     ManualRefreshAsync);
                 break;
             case "stoken-refresh":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaRefreshSToken,
-                    "登录账号刷新",
+                    AppLanguage.Text("Refresh using an account"),
                     RefreshFromLoginAccountAsync);
                 break;
             case "windows-cache-refresh":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaRefreshWindowsCache,
-                    "网页缓存刷新",
+                    AppLanguage.Text("Refresh from web cache"),
                     RefreshFromWindowsCacheAsync);
                 break;
             case "teyvat-import":
                 if (state?.Snapshot.System == GachaSystem.Ode)
                 {
-                    ShowInlineValidation("提瓦特小助手仅支持祈愿。颂愿可通过通行证、抽卡链接、网页缓存或 UIGF 导入。");
+                    ShowInlineValidation(AppLanguage.Text("Teyvat Helper supports Wishes. For Odes, use an account, gacha link, web cache or UIGF import."));
                     return;
                 }
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaImportTeyvat,
-                    "提瓦特小助手导入",
+                    AppLanguage.Text("Teyvat Helper import"),
                     ImportFromTeyvatHelperAsync);
                 break;
             case "clear-icon-cache":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaIconCache,
-                    "图标缓存清理",
+                    AppLanguage.Text("Clear icon cache"),
                     ClearIconCacheAsync);
                 break;
             case "undo-record":
                 await RunDataOperationAsync(
                     NotificationTaskKeys.GachaRecordUndo,
-                    "撤销抽卡变更",
+                    AppLanguage.Text("Undo gacha change"),
                     UndoLatestRecordAsync);
                 break;
         }
@@ -168,7 +169,7 @@ public sealed partial class GachaPage
         if (portableImporter is null || filePicker is null || importMode is null ||
             state?.Snapshot is not { IsBusy: false, ArchiveId: Guid archiveId } snapshot)
         {
-            ShowInlineValidation("请先选择档案并等待当前读取结束。");
+            ShowInlineValidation(AppLanguage.Text("Select an archive and wait for the current load to finish."));
             return;
         }
 
@@ -184,8 +185,8 @@ public sealed partial class GachaPage
 
         PublishProgress(
             NotificationTaskKeys.GachaImportPortable,
-            "Portable 导入",
-            "正在读取并索引 Portable 包…");
+            AppLanguage.Text("Portable import"),
+            AppLanguage.Text("Reading and indexing the portable package…"));
         GachaPortableImportPrepareResult prepared = await portableImporter.PrepareAsync(
             CreateImportSource(file),
             target,
@@ -196,8 +197,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaImportPortable,
                 "gacha.import.portable",
-                "Portable 导入失败",
-                prepared.FailureMessage ?? "Portable 文件无法读取，未写入任何数据。");
+                AppLanguage.Text("Could not import portable data"),
+                prepared.FailureMessage ?? AppLanguage.Text("The portable file could not be read. No changes were saved."));
             return;
         }
 
@@ -224,8 +225,8 @@ public sealed partial class GachaPage
                     ReportFailure(
                         NotificationTaskKeys.GachaImportPortable,
                         "gacha.import.portable",
-                        "Portable 预览失败",
-                        replanned.FailureMessage ?? "Portable 预览重建失败，未写入任何数据。");
+                        AppLanguage.Text("Could not preview portable import"),
+                        replanned.FailureMessage ?? AppLanguage.Text("The preview could not be rebuilt. No changes were saved."));
                     return;
                 }
 
@@ -237,7 +238,7 @@ public sealed partial class GachaPage
                 ReportFailure(
                     NotificationTaskKeys.GachaImportPortable,
                     "gacha.import.portable",
-                    "Portable 导入被阻止",
+                    AppLanguage.Text("Portable import was blocked"),
                     session.BlockingMessage);
                 return;
             }
@@ -265,16 +266,16 @@ public sealed partial class GachaPage
                 ReportFailure(
                     NotificationTaskKeys.GachaImportPortable,
                     "gacha.import.portable",
-                    "Portable 预览失败",
-                    changedPlan.FailureMessage ?? "Portable 预览重建失败，未写入任何数据。");
+                    AppLanguage.Text("Could not preview portable import"),
+                    changedPlan.FailureMessage ?? AppLanguage.Text("The preview could not be rebuilt. No changes were saved."));
                 return;
             }
         }
 
         string targetName = session.Plan.Archive.ProposedName;
         string modeLabel = session.Mode == GachaImportMode.Full
-            ? "全量导入：覆盖同记录"
-            : "仅补充";
+            ? AppLanguage.Text("Full import: replace matching records")
+            : AppLanguage.Text("Add only");
         IReadOnlyList<TombstoneReintroductionConfirmation>? reintroductions = null;
         Guid? cleanupConfirmationId = null;
         GachaPortableApplyOutcome? outcome = null;
@@ -282,8 +283,8 @@ public sealed partial class GachaPage
         {
             PublishProgress(
                 NotificationTaskKeys.GachaImportPortable,
-                "Portable 导入",
-                "正在以单一原子事务保存 Portable 导入…");
+                AppLanguage.Text("Portable import"),
+                AppLanguage.Text("Saving the portable import in a single transaction…"));
             outcome = reintroductions is null && cleanupConfirmationId is null
                 ? await portableImporter.ApplyAsync(session)
                 : await portableImporter.ApplyAsync(
@@ -314,7 +315,7 @@ public sealed partial class GachaPage
                 cleanupConfirmationId is null &&
                 outcome.CleanupPlan is not null)
             {
-                if (!await ConfirmCleanupAsync(outcome.CleanupPlan, "清理并继续"))
+                if (!await ConfirmCleanupAsync(outcome.CleanupPlan, AppLanguage.Text("Clean up and continue")))
                 {
                     ClearProgress(NotificationTaskKeys.GachaImportPortable);
                     return;
@@ -332,19 +333,19 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaImportPortable,
                 "gacha.import.portable",
-                "Portable 导入失败",
-                outcome?.Message ?? "Portable 导入未完成，未写入任何数据。");
+                AppLanguage.Text("Could not import portable data"),
+                outcome?.Message ?? AppLanguage.Text("The portable import did not complete. No changes were saved."));
             return;
         }
 
         string counts = outcome.Result is { } applied
-            ? $"新增 {applied.InsertedRecordCount} 条、更新 {applied.UpdatedRecordCount} 条、" +
-                $"跳过 {applied.SkippedRecordCount} 条。"
+            ? AppLanguage.Format($"Added {applied.InsertedRecordCount}, updated {applied.UpdatedRecordCount}, ") +
+                AppLanguage.Format($"skipped {applied.SkippedRecordCount}.")
             : string.Empty;
         await PublishCommittedResultAsync(
             NotificationTaskKeys.GachaImportPortable,
-            "Portable 导入完成",
-            $"已导入 Portable 数据（{modeLabel}）；目标：{targetName}。{counts}");
+            AppLanguage.Text("Portable import complete"),
+            AppLanguage.Format($"Imported portable data ({modeLabel}) into {targetName}. {counts}"));
     }
 
     private async Task ExportPortableAsync()
@@ -357,7 +358,7 @@ public sealed partial class GachaPage
                 Accounts.Count: > 0
             } snapshot)
         {
-            ShowInlineValidation("请先选择档案并等待当前读取结束。");
+            ShowInlineValidation(AppLanguage.Text("Select an archive and wait for the current load to finish."));
             return;
         }
 
@@ -370,23 +371,23 @@ public sealed partial class GachaPage
         {
             string label = current.Length == 1
                 ? snapshot.Accounts.First(account => account.Id == current[0]).Label
-                : $"{current.Length} 个账号";
-            scopes.Add(($"当前选择 · {label}", current));
+                : AppLanguage.Format($"{current.Length} accounts");
+            scopes.Add((AppLanguage.Format($"Current selection · {label}"), current));
         }
 
-        scopes.Add(($"档案所有账号（{all.Length} 个）", all));
+        scopes.Add((AppLanguage.Format($"All archive accounts ({all.Length})"), all));
         var scope = new ComboBox
         {
-            Header = "导出范围",
+            Header = AppLanguage.Text("Export scope"),
             ItemsSource = scopes.Select(item => item.Label).ToArray(),
             SelectedIndex = 0
         };
         var scopeDialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "导出 Furina 抽卡数据集",
-            PrimaryButtonText = "继续",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Export Furina gacha dataset"),
+            PrimaryButtonText = AppLanguage.Text("Continue"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -395,8 +396,8 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "Furina Gacha Portable 是抽卡数据集，不是完整应用备份；" +
-                            "不包含凭据、档案设置或其他领域数据。",
+                        Text = AppLanguage.Text("Furina Gacha Portable contains gacha records. ") +
+                            AppLanguage.Text("Credentials, archive settings and other domains are excluded."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     scope
@@ -414,8 +415,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaExportPortable,
                 "gacha.export.portable",
-                "Portable 导出失败",
-                planned.FailureMessage ?? "无法生成 Portable 导出范围。");
+                AppLanguage.Text("Could not export portable data"),
+                planned.FailureMessage ?? AppLanguage.Text("The portable export scope could not be prepared."));
             return;
         }
 
@@ -423,9 +424,9 @@ public sealed partial class GachaPage
         var confirmDialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "确认导出 Furina 抽卡数据集",
-            PrimaryButtonText = "生成并保存",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Confirm Furina gacha dataset export"),
+            PrimaryButtonText = AppLanguage.Text("Create and save"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer
             {
@@ -448,8 +449,8 @@ public sealed partial class GachaPage
         {
             PublishProgress(
                 NotificationTaskKeys.GachaExportPortable,
-                "Portable 导出",
-                "正在私有临时目录生成并校验 Portable 抽卡数据集…");
+                AppLanguage.Text("Portable export"),
+                AppLanguage.Text("Creating and validating the portable gacha dataset…"));
             GachaPortableWriteResult result = await environment.PortableExport.ExportAsync(
                 temporaryPath,
                 archiveId,
@@ -457,7 +458,7 @@ public sealed partial class GachaPage
 
             StorageFile? destination = await filePicker.PickSaveFileAsync(
                 $"FurinaChronicle-Gacha-Portable-{DateTime.Today:yyyyMMdd}",
-                "Furina Gacha Portable（抽卡数据集）",
+                AppLanguage.Text("Furina Gacha Portable (gacha dataset)"),
                 ".zip");
             if (destination is null)
             {
@@ -480,11 +481,11 @@ public sealed partial class GachaPage
             Action? openFolder = CreateOpenFolderAction(destination.Path);
             PublishSuccess(
                 NotificationTaskKeys.GachaExportPortable,
-                "Portable 导出完成",
-                $"已保存到 {location}：{result.AccountCount} 个账号、" +
-                $"{result.RecordCount} 条记录。这是 Furina 抽卡数据集（Portable），" +
-                "不是完整应用备份。",
-                openFolder is null ? null : "打开文件夹",
+                AppLanguage.Text("Portable export complete"),
+                AppLanguage.Format($"Saved to {location} with {result.AccountCount} accounts and ") +
+                AppLanguage.Format($"{result.RecordCount} records. This is a Furina Portable gacha dataset. ") +
+                AppLanguage.Text("Use an archive backup for complete app data."),
+                openFolder is null ? null : AppLanguage.Text("Open folder"),
                 openFolder);
         }
         catch (Exception exception)
@@ -492,8 +493,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaExportPortable,
                 "gacha.export.portable",
-                "Portable 导出失败",
-                "Portable 导出未完成，未写出文件。",
+                AppLanguage.Text("Could not export portable data"),
+                AppLanguage.Text("The portable export did not complete. No file was written."),
                 exception);
         }
         finally
@@ -510,23 +511,23 @@ public sealed partial class GachaPage
         if (manualRefresher is null || importMode is null ||
             state?.Snapshot is not { IsBusy: false } snapshot)
         {
-            ShowInlineValidation("请等待当前读取结束。");
+            ShowInlineValidation(AppLanguage.Text("Wait for the current load to finish."));
             return;
         }
 
         ClearInlineValidation();
         var urlBox = new PasswordBox
         {
-            Header = "抽卡链接（含 authkey，仅本次请求使用）",
+            Header = AppLanguage.Text("Gacha link (contains an authkey used for this request only)"),
             PlaceholderText = "https://...authkey=...",
             PasswordRevealMode = PasswordRevealMode.Hidden
         };
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "手动链接刷新",
-            PrimaryButtonText = "开始刷新",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Refresh with a link"),
+            PrimaryButtonText = AppLanguage.Text("Start refresh"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -535,8 +536,8 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "链接仅在本次请求中使用；不显示、不保存、不写入日志。" +
-                            "成功刷新需要有效 authkey。",
+                        Text = AppLanguage.Text("The link is used for this request only. It stays hidden and is excluded from saved data and logs. ") +
+                            AppLanguage.Text("Refresh requires a valid authkey."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     urlBox
@@ -563,19 +564,19 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshManual,
                 "gacha.refresh.manual",
-                "手动链接刷新失败",
-                planned.FailureMessage ?? "抽卡链接无效，未写入任何数据。");
+                AppLanguage.Text("Could not refresh with a link"),
+                planned.FailureMessage ?? AppLanguage.Text("The gacha link is invalid. No changes were saved."));
             return;
         }
 
         PublishProgress(
             NotificationTaskKeys.GachaRefreshManual,
-            "手动链接刷新",
-            "正在请求抽卡接口并以原子变更集提交…");
+            AppLanguage.Text("Refresh with a link"),
+            AppLanguage.Text("Fetching gacha records and committing them atomically…"));
         GachaManualRefreshOutcome outcome;
         try
         {
-            outcome = await WithRefreshProgressAsync("手动链接刷新", progress =>
+            outcome = await WithRefreshProgressAsync(AppLanguage.Text("Refresh with a link"), progress =>
                 manualRefresher.ExecuteAsync(planned.Plan, manualUrl, progress: progress, system: snapshot.System),
                 result => (result.Succeeded, result.Result));
         }
@@ -584,8 +585,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshManual,
                 "gacha.refresh.manual",
-                "手动链接刷新失败",
-                "刷新未完成，未写入任何数据。",
+                AppLanguage.Text("Could not refresh with a link"),
+                AppLanguage.Text("Refresh did not complete. No changes were saved."),
                 exception);
             return;
         }
@@ -595,15 +596,15 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshManual,
                 "gacha.refresh.manual",
-                "手动链接刷新失败",
+                AppLanguage.Text("Could not refresh with a link"),
                 outcome.Message);
             return;
         }
 
         await PublishCommittedResultAsync(
             NotificationTaskKeys.GachaRefreshManual,
-            "手动链接刷新完成",
-            $"刷新完成：{DescribeRefresh(outcome.Result)}");
+            AppLanguage.Text("Link refresh complete"),
+            AppLanguage.Format($"Refresh complete: {DescribeRefresh(outcome.Result)}"));
     }
 
     private async Task RefreshFromLoginAccountAsync()
@@ -611,12 +612,12 @@ public sealed partial class GachaPage
         if (stokenRefresh is null || importMode is null ||
             state?.Snapshot is not { IsBusy: false } snapshot)
         {
-            ShowInlineValidation("请等待当前读取结束。");
+            ShowInlineValidation(AppLanguage.Text("Wait for the current load to finish."));
             return;
         }
         // The archive selects the destination. The browsing filter never selects a credential or role.
         GachaImportMode mode = importMode.Snapshot();
-        var role = await ChooseGachaRoleAsync(await stokenRefresh.GetRoleChoicesAsync(), "刷新抽卡记录");
+        var role = await ChooseGachaRoleAsync(await stokenRefresh.GetRoleChoicesAsync(), AppLanguage.Text("Refresh gacha records"));
         if (role is null) return;
         var planned = await stokenRefresh.PlanRoleAsync(role.PassportAccountId, role.Uid, snapshot.ArchiveId, mode);
         if (!entered) return;
@@ -625,8 +626,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshSToken,
                 "gacha.refresh.stoken",
-                "登录账号刷新失败",
-                planned.FailureMessage ?? "无法通过登录账号刷新，未写入任何数据。");
+                AppLanguage.Text("Could not refresh using an account"),
+                planned.FailureMessage ?? AppLanguage.Text("Account refresh did not complete. No changes were saved."));
             return;
         }
 
@@ -635,9 +636,9 @@ public sealed partial class GachaPage
             var confirmDialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = "通过登录账号刷新",
-                PrimaryButtonText = "开始刷新",
-                CloseButtonText = "取消",
+                Title = AppLanguage.Text("Refresh using an account"),
+                PrimaryButtonText = AppLanguage.Text("Start refresh"),
+                CloseButtonText = AppLanguage.Text("Cancel"),
                 Content = new ScrollViewer
                 {
                     MaxHeight = 420,
@@ -655,12 +656,12 @@ public sealed partial class GachaPage
 
         PublishProgress(
             NotificationTaskKeys.GachaRefreshSToken,
-            "登录账号刷新",
-            "正在使用本机凭据请求抽卡接口并以原子变更集提交…");
+            AppLanguage.Text("Refresh using an account"),
+            AppLanguage.Text("Using local credentials to fetch gacha records and commit them atomically…"));
         GachaSTokenRefreshOutcome outcome;
         try
         {
-            outcome = await WithRefreshProgressAsync("登录账号刷新", progress => stokenRefresh.ExecuteAsync(plan, progress, snapshot.System),
+            outcome = await WithRefreshProgressAsync(AppLanguage.Text("Refresh using an account"), progress => stokenRefresh.ExecuteAsync(plan, progress, snapshot.System),
                 result => (result.Succeeded, result.Result));
         }
         catch (Exception exception)
@@ -668,8 +669,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshSToken,
                 "gacha.refresh.stoken",
-                "登录账号刷新失败",
-                "刷新未完成，未写入任何数据。",
+                AppLanguage.Text("Could not refresh using an account"),
+                AppLanguage.Text("Refresh did not complete. No changes were saved."),
                 exception);
             return;
         }
@@ -679,13 +680,13 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRefreshSToken,
                 "gacha.refresh.stoken",
-                "登录账号刷新失败",
+                AppLanguage.Text("Could not refresh using an account"),
                 outcome.Message);
             return;
         }
 
         await PublishTargetRefreshResultAsync(NotificationTaskKeys.GachaRefreshSToken,
-            "登录账号刷新", outcome.Result, target, outcome.Message);
+            AppLanguage.Text("Refresh using an account"), outcome.Result, target, outcome.Message);
     }
 
     private async Task ClearIconCacheAsync()
@@ -694,13 +695,13 @@ public sealed partial class GachaPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "清除图标缓存",
-            PrimaryButtonText = "清除缓存",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Clear icon cache"),
+            PrimaryButtonText = AppLanguage.Text("Clear cache"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new TextBlock
             {
-                Text = "只清除本机图标缓存文件；不会删除抽卡事实、档案、账号或元数据。",
+                Text = AppLanguage.Text("This clears the local icon cache. Gacha records, archives, accounts and metadata are preserved."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -709,23 +710,23 @@ public sealed partial class GachaPage
 
         PublishProgress(
             NotificationTaskKeys.GachaIconCache,
-            "清除图标缓存",
-            "正在清除本机图标缓存…");
+            AppLanguage.Text("Clear icon cache"),
+            AppLanguage.Text("Clearing the local icon cache…"));
         try
         {
             await environment.GachaIconCache.ClearAsync();
             PublishSuccess(
                 NotificationTaskKeys.GachaIconCache,
-                "图标缓存已清除",
-                "本机图标缓存已清除；抽卡事实、档案、账号和元数据未改变。");
+                AppLanguage.Text("Icon cache cleared"),
+                AppLanguage.Text("Cleared cached icons. Records, archives, accounts and metadata were preserved."));
         }
         catch (Exception exception)
         {
             ReportFailure(
                 NotificationTaskKeys.GachaIconCache,
                 "gacha.cache.icons",
-                "清除图标缓存失败",
-                "图标缓存未清除，可重试；业务数据未改变。",
+                AppLanguage.Text("Could not clear the icon cache"),
+                AppLanguage.Text("The icon cache could not be cleared. Your records are unchanged. Try again."),
                 exception);
         }
     }
@@ -735,7 +736,7 @@ public sealed partial class GachaPage
         if (environment is null ||
             state?.Snapshot is not { IsBusy: false, ArchiveId: Guid archiveId })
         {
-            ShowInlineValidation("请先选择档案并等待当前读取结束。");
+            ShowInlineValidation(AppLanguage.Text("Select an archive and wait for the current load to finish."));
             return;
         }
 
@@ -743,13 +744,13 @@ public sealed partial class GachaPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "撤销最近一次抽卡变更",
-            PrimaryButtonText = "撤销最近一次变更",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Undo most recent gacha change"),
+            PrimaryButtonText = AppLanguage.Text("Undo latest change"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = "只撤销当前档案最近一次仍可撤销的抽卡写入；不可逆删除、已被后续操作替代或撤销材料已淘汰的变更不能撤销。撤销前会再次校验事实版本。",
+                Text = AppLanguage.Text("Undo the latest eligible gacha change in this archive. Permanent deletions, superseded changes and changes whose undo data was cleared are ineligible. Record versions are checked before undo."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -758,8 +759,8 @@ public sealed partial class GachaPage
 
         PublishProgress(
             NotificationTaskKeys.GachaRecordUndo,
-            "撤销抽卡变更",
-            "正在校验并撤销最近一次变更…");
+            AppLanguage.Text("Undo gacha change"),
+            AppLanguage.Text("Validating and undoing the latest change…"));
         GachaAtomicChangeResult result;
         try
         {
@@ -772,8 +773,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordUndo,
                 "gacha.record.undo",
-                "撤销失败",
-                "撤销未完成，未写入任何数据。",
+                AppLanguage.Text("Undo failed"),
+                AppLanguage.Text("Undo did not complete. No changes were saved."),
                 exception);
             return;
         }
@@ -784,17 +785,17 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordUndo,
                 "gacha.record.undo",
-                "撤销失败",
+                AppLanguage.Text("Undo failed"),
                 result.ConflictReason ??
-                    "没有可撤销的变更，或撤销材料已失效；未写入任何数据。");
+                    AppLanguage.Text("No eligible change was found, or the undo data expired. No changes were saved."));
             return;
         }
 
         selectedRow = null;
         await PublishCommittedResultAsync(
             NotificationTaskKeys.GachaRecordUndo,
-            "撤销完成",
-            $"已撤销最近一次抽卡变更（影响 {result.AffectedRecordCount} 条记录）。");
+            AppLanguage.Text("Undo complete"),
+            AppLanguage.Format($"Undid the latest gacha change ({result.AffectedRecordCount} affected records)."));
     }
 
     private async void OnCorrectRecordCommand(object sender, RoutedEventArgs e)
@@ -803,7 +804,7 @@ public sealed partial class GachaPage
         {
             await RunDataOperationAsync(
                 NotificationTaskKeys.GachaRecordCorrect,
-                "纠正记录",
+                AppLanguage.Text("Correct record"),
                 () => CorrectRecordAsync(row));
         }
     }
@@ -814,7 +815,7 @@ public sealed partial class GachaPage
         {
             await RunDataOperationAsync(
                 NotificationTaskKeys.GachaRecordDelete,
-                "删除记录",
+                AppLanguage.Text("Delete record"),
                 () => DeleteRecordAsync(row));
         }
     }
@@ -825,7 +826,7 @@ public sealed partial class GachaPage
         {
             await RunDataOperationAsync(
                 NotificationTaskKeys.GachaRecordPurge,
-                "永久删除记录",
+                AppLanguage.Text("Permanently delete record"),
                 () => IrreversibleDeleteRecordAsync(row));
         }
     }
@@ -838,8 +839,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordCorrect,
                 "gacha.record.correct",
-                "纠正失败",
-                "所选记录缺少稳定引用，请重新载入。");
+                AppLanguage.Text("Correction failed"),
+                AppLanguage.Text("The selected record lacks a stable reference. Reload and try again."));
             return;
         }
 
@@ -849,33 +850,33 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordCorrect,
                 "gacha.record.correct",
-                "纠正失败",
-                "所选记录已不存在，未写入任何数据。请重新载入。");
+                AppLanguage.Text("Correction failed"),
+                AppLanguage.Text("The selected record no longer exists. No changes were saved. Reload the page."));
             return;
         }
 
         GachaRecord record = current.Record;
-        var name = new TextBox { Header = "物品名称", Text = record.ItemName ?? "" };
+        var name = new TextBox { Header = AppLanguage.Text("Item name"), Text = record.ItemName ?? "" };
         bool ode = record.System == GachaSystem.Ode;
-        var itemId = new TextBox { Header = ode ? "物品 ID" : "物品 ID（可留空）", Text = record.ItemId ?? "" };
+        var itemId = new TextBox { Header = ode ? AppLanguage.Text("Item ID") : AppLanguage.Text("Item ID (optional)"), Text = record.ItemId ?? "" };
         int?[] ranks = ode ? record.GachaType == "1000" ? [2, 3, 4] : [3, 4, 5] : [null, 3, 4, 5];
         var rank = new ComboBox
         {
-            Header = "星级",
-            ItemsSource = ranks.Select(value => value.HasValue ? $"{value} 星" : "未知").ToArray(),
+            Header = AppLanguage.Text("Rarity"),
+            ItemsSource = ranks.Select(value => value.HasValue ? AppLanguage.Format($"{value} stars") : AppLanguage.Text("Unknown")).ToArray(),
             SelectedIndex = Array.IndexOf(ranks, record.RankType)
         };
         var time = new TextBox
         {
-            Header = "记录时间（yyyy-MM-dd HH:mm:ss zzz）",
+            Header = AppLanguage.Text("Record time (yyyy-MM-dd HH:mm:ss zzz)"),
             Text = record.Time.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)
         };
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "纠正抽卡记录",
-            PrimaryButtonText = "继续",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Correct gacha record"),
+            PrimaryButtonText = AppLanguage.Text("Continue"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -884,8 +885,8 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "仅修改本页选中的 1 条记录；保留稳定记录 ID 与账号归属，" +
-                            "来源记为“用户输入”，并保留变更前事实。",
+                        Text = AppLanguage.Text("This updates one record and preserves its ID and account. ") +
+                            AppLanguage.Text("The source is marked as user input and the previous record is retained."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     name,
@@ -904,13 +905,13 @@ public sealed partial class GachaPage
             DateTimeStyles.None,
             out DateTimeOffset occurredAt))
         {
-            ShowInlineValidation("记录时间格式无效，未写入任何数据。");
+            ShowInlineValidation(AppLanguage.Text("The time format is invalid. No changes were saved."));
             return;
         }
 
         if (rank.SelectedIndex < 0 || ode && !GachaSystems.IsNumber(itemId.Text.Trim()))
         {
-            ShowInlineValidation("请检查星级和物品 ID。颂愿必须保留数字物品 ID。");
+            ShowInlineValidation(AppLanguage.Text("Check the rarity and item ID. Ode records require a numeric item ID."));
             return;
         }
         int? rankValue = ranks[rank.SelectedIndex];
@@ -923,12 +924,12 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordCorrect,
                 "gacha.record.correct",
-                "纠正失败",
-                planned.FailureMessage ?? "无法生成纠正预览，未写入任何数据。");
+                AppLanguage.Text("Correction failed"),
+                planned.FailureMessage ?? AppLanguage.Text("Could not preview the correction. No changes were saved."));
             return;
         }
 
-        if (!await ConfirmRecordOperationAsync(planned.Plan, "保存纠正", requireExplicit: false))
+        if (!await ConfirmRecordOperationAsync(planned.Plan, AppLanguage.Text("Save correction"), requireExplicit: false))
         {
             return;
         }
@@ -936,7 +937,7 @@ public sealed partial class GachaPage
         await ExecuteRecordOperationAsync(
             planned.Plan,
             NotificationTaskKeys.GachaRecordCorrect,
-            "纠正记录");
+            AppLanguage.Text("Correct record"));
     }
 
     private async Task DeleteRecordAsync(GachaReadOnlyRow row)
@@ -946,8 +947,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordDelete,
                 "gacha.record.delete",
-                "删除失败",
-                "所选记录缺少稳定引用，请重新载入。");
+                AppLanguage.Text("Deletion failed"),
+                AppLanguage.Text("The selected record lacks a stable reference. Reload and try again."));
             return;
         }
 
@@ -959,14 +960,14 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordDelete,
                 "gacha.record.delete",
-                "删除失败",
-                planned.FailureMessage ?? "无法生成删除预览，未写入任何数据。");
+                AppLanguage.Text("Deletion failed"),
+                planned.FailureMessage ?? AppLanguage.Text("Could not preview deletion. No changes were saved."));
             return;
         }
 
         if (!await ConfirmRecordOperationAsync(
             planned.Plan,
-            "删除记录（可撤销）",
+            AppLanguage.Text("Delete record (undo available)"),
             requireExplicit: false))
         {
             return;
@@ -975,7 +976,7 @@ public sealed partial class GachaPage
         await ExecuteRecordOperationAsync(
             planned.Plan,
             NotificationTaskKeys.GachaRecordDelete,
-            "删除记录");
+            AppLanguage.Text("Delete record"));
     }
 
     private async Task IrreversibleDeleteRecordAsync(GachaReadOnlyRow row)
@@ -985,8 +986,8 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordPurge,
                 "gacha.record.purge",
-                "永久删除失败",
-                "所选记录缺少稳定引用，请重新载入。");
+                AppLanguage.Text("Permanent deletion failed"),
+                AppLanguage.Text("The selected record lacks a stable reference. Reload and try again."));
             return;
         }
 
@@ -998,14 +999,14 @@ public sealed partial class GachaPage
             ReportFailure(
                 NotificationTaskKeys.GachaRecordPurge,
                 "gacha.record.purge",
-                "永久删除失败",
-                planned.FailureMessage ?? "无法生成永久删除预览，未写入任何数据。");
+                AppLanguage.Text("Permanent deletion failed"),
+                planned.FailureMessage ?? AppLanguage.Text("Could not preview permanent deletion. No changes were saved."));
             return;
         }
 
         if (!await ConfirmRecordOperationAsync(
             planned.Plan,
-            "永久删除",
+            AppLanguage.Text("Delete permanently"),
             requireExplicit: true))
         {
             return;
@@ -1014,7 +1015,7 @@ public sealed partial class GachaPage
         await ExecuteRecordOperationAsync(
             planned.Plan,
             NotificationTaskKeys.GachaRecordPurge,
-            "永久删除记录");
+            AppLanguage.Text("Permanently delete record"));
     }
 
     private async Task ExecuteRecordOperationAsync(
@@ -1023,7 +1024,7 @@ public sealed partial class GachaPage
         string operationTitle)
     {
         if (recordOperations is null) return;
-        PublishProgress(taskKey, operationTitle, "正在以单一原子变更集保存…");
+        PublishProgress(taskKey, operationTitle, AppLanguage.Text("Saving changes in a single transaction…"));
         GachaRecordOperationOutcome outcome;
         try
         {
@@ -1034,15 +1035,15 @@ public sealed partial class GachaPage
             ReportFailure(
                 taskKey,
                 taskKey,
-                operationTitle + "失败",
-                "操作未完成，未写入任何数据。",
+                operationTitle + AppLanguage.Text(" failed"),
+                AppLanguage.Text("The operation did not complete. No changes were saved."),
                 exception);
             return;
         }
 
         if (outcome.RequiresUserConfirmation && outcome.CleanupPlan is not null)
         {
-            if (!await ConfirmCleanupAsync(outcome.CleanupPlan, "清理并继续"))
+            if (!await ConfirmCleanupAsync(outcome.CleanupPlan, AppLanguage.Text("Clean up and continue")))
             {
                 ClearProgress(taskKey);
                 return;
@@ -1058,13 +1059,13 @@ public sealed partial class GachaPage
             ReportFailure(
                 taskKey,
                 taskKey,
-                operationTitle + "失败",
+                operationTitle + AppLanguage.Text(" failed"),
                 outcome.Message);
             return;
         }
 
         selectedRow = null;
-        await PublishCommittedResultAsync(taskKey, operationTitle + "完成", outcome.Message);
+        await PublishCommittedResultAsync(taskKey, operationTitle + AppLanguage.Text(" complete"), outcome.Message);
     }
 
     private async Task<bool> ConfirmRecordOperationAsync(
@@ -1089,7 +1090,7 @@ public sealed partial class GachaPage
         {
             acknowledgement = new CheckBox
             {
-                Content = "我理解此操作不可撤销，并会清除可恢复快照与撤销材料。"
+                Content = AppLanguage.Text("I understand this permanently removes the record, recoverable snapshots and undo data.")
             };
             content.Children.Add(acknowledgement);
         }
@@ -1099,7 +1100,7 @@ public sealed partial class GachaPage
             XamlRoot = XamlRoot,
             Title = plan.KindLabel,
             PrimaryButtonText = primaryText,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             IsPrimaryButtonEnabled = !requireExplicit,
             Content = new ScrollViewer { MaxHeight = 420, Content = content }
@@ -1119,33 +1120,33 @@ public sealed partial class GachaPage
         Guid archiveId)
     {
         string archiveLabel = snapshot.Archives.FirstOrDefault(archive => archive.Id == archiveId)?.Label
-            ?? "当前档案";
+            ?? AppLanguage.Text("Current archive");
         var automatic = new RadioButton
         {
             GroupName = "PortableTarget",
-            Content = "按来源名称自动匹配（推荐）",
+            Content = AppLanguage.Text("Match by source name (recommended)"),
             IsChecked = true
         };
         AutomationProperties.SetAutomationId(automatic, "GachaPortableTargetAutomatic");
         var current = new RadioButton
         {
             GroupName = "PortableTarget",
-            Content = $"导入到当前所选档案：{archiveLabel}"
+            Content = AppLanguage.Format($"Import into the selected archive: {archiveLabel}")
         };
         AutomationProperties.SetAutomationId(current, "GachaPortableTargetCurrent");
         var create = new RadioButton
         {
             GroupName = "PortableTarget",
-            Content = "按来源名称新建档案"
+            Content = AppLanguage.Text("Create an archive using the source name")
         };
         AutomationProperties.SetAutomationId(create, "GachaPortableTargetNew");
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "选择 Portable 导入目标",
-            PrimaryButtonText = "使用此目标并生成预览",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Select portable import target"),
+            PrimaryButtonText = AppLanguage.Text("Use this target and create preview"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -1154,8 +1155,8 @@ public sealed partial class GachaPage
                 {
                     new TextBlock
                     {
-                        Text = "目标在流程开始时固定；确认页会再次展示。版本、索引与包指纹随会话固定，" +
-                            "预览后目标或本地事实变化会拒绝旧预览。",
+                        Text = AppLanguage.Text("The confirmation shows your selected target. The version, index and package fingerprint stay fixed for this session. ") +
+                            AppLanguage.Text("Generate a new preview if the target or local records change."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     automatic,
@@ -1183,33 +1184,33 @@ public sealed partial class GachaPage
         Guid archiveId)
     {
         string archiveLabel = snapshot.Archives.FirstOrDefault(archive => archive.Id == archiveId)?.Label
-            ?? "当前档案";
+            ?? AppLanguage.Text("Current archive");
         string candidates = session.Plan.Archive.Candidates.Count == 0
-            ? "没有精确或相似名称的候选档案。"
+            ? AppLanguage.Text("No archives have an identical or similar name.")
             : string.Join(
                 Environment.NewLine,
                 session.Plan.Archive.Candidates.Take(8).Select(candidate =>
-                    $"· {candidate.Name}" + (candidate.IsExactMatch ? "（精确同名）" : "（名称相似）")));
+                    $"· {candidate.Name}" + (candidate.IsExactMatch ? AppLanguage.Text(" (exact match)") : AppLanguage.Text(" (similar name)"))));
         var current = new RadioButton
         {
             GroupName = "PortableMapping",
-            Content = $"导入到当前所选档案：{archiveLabel}",
+            Content = AppLanguage.Format($"Import into the selected archive: {archiveLabel}"),
             IsChecked = true
         };
         AutomationProperties.SetAutomationId(current, "GachaPortableTargetCurrent");
         var create = new RadioButton
         {
             GroupName = "PortableMapping",
-            Content = "按来源名称新建档案"
+            Content = AppLanguage.Text("Create an archive using the source name")
         };
         AutomationProperties.SetAutomationId(create, "GachaPortableTargetNew");
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "需要确认档案映射",
-            PrimaryButtonText = "按此映射重新预览",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Confirm archive mapping"),
+            PrimaryButtonText = AppLanguage.Text("Rebuild the preview with this mapping"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer
             {
@@ -1221,7 +1222,7 @@ public sealed partial class GachaPage
                     {
                         new TextBlock
                         {
-                            Text = $"来源档案：{session.Package.SourceArchive.Name}" +
+                            Text = AppLanguage.Format($"Source archive: {session.Package.SourceArchive.Name}") +
                                 Environment.NewLine + candidates,
                             TextWrapping = TextWrapping.Wrap
                         },
@@ -1245,10 +1246,10 @@ public sealed partial class GachaPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Portable 导入预览与确认",
-            PrimaryButtonText = "应用导入",
-            SecondaryButtonText = "更改目标",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Preview and confirm portable import"),
+            PrimaryButtonText = AppLanguage.Text("Apply import"),
+            SecondaryButtonText = AppLanguage.Text("Change target"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new ScrollViewer
             {
@@ -1270,18 +1271,18 @@ public sealed partial class GachaPage
     {
         string records = string.Join(
             Environment.NewLine,
-            warnings.Take(10).Select(warning => $"· 记录 {warning.Reference.ExternalRecordId}"));
+            warnings.Take(10).Select(warning => AppLanguage.Format($"· Record {warning.Reference.ExternalRecordId}")));
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "将重新引入永久删除的记录",
-            PrimaryButtonText = "明确重新引入",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Restore permanently deleted records"),
+            PrimaryButtonText = AppLanguage.Text("Restore deleted records"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = $"此包命中 {warnings.Count} 条当前档案的本地永久删除标记。" +
-                    "只有本次明确确认才会重新引入；取消不会改变数据库。" +
+                Text = AppLanguage.Format($"This package contains {warnings.Count} records marked as permanently deleted in this archive. ") +
+                    AppLanguage.Text("Confirm to restore them for this import. Cancel leaves the database unchanged.") +
                     Environment.NewLine + records,
                 TextWrapping = TextWrapping.Wrap
             }
@@ -1295,14 +1296,14 @@ public sealed partial class GachaPage
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "需要清理较早撤销材料",
+            Title = AppLanguage.Text("Older undo data needs cleanup"),
             PrimaryButtonText = primaryText,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = $"继续需要清理 {plan.Candidates.Count} 份较早撤销材料" +
-                    $"（约 {plan.ReclaimableBytes} 字节）；不会删除 Revision 或业务事实。",
+                Text = AppLanguage.Format($"Continuing requires clearing {plan.Candidates.Count} older undo entries ") +
+                    AppLanguage.Format($"(about {plan.ReclaimableBytes} bytes). Revisions and current records are preserved."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
@@ -1322,22 +1323,22 @@ public sealed partial class GachaPage
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         panel.Children.Add(OperationButton(
-            "纠正",
+            AppLanguage.Text("Correct"),
             "GachaRecordCorrect",
             NotificationTaskKeys.GachaRecordCorrect,
-            "纠正记录",
+            AppLanguage.Text("Correct record"),
             () => CorrectRecordAsync(row)));
         panel.Children.Add(OperationButton(
-            "删除",
+            AppLanguage.Text("Delete"),
             "GachaRecordDelete",
             NotificationTaskKeys.GachaRecordDelete,
-            "删除记录",
+            AppLanguage.Text("Delete record"),
             () => DeleteRecordAsync(row)));
         panel.Children.Add(OperationButton(
-            "永久删除",
+            AppLanguage.Text("Delete permanently"),
             "GachaRecordIrreversibleDelete",
             NotificationTaskKeys.GachaRecordPurge,
-            "永久删除记录",
+            AppLanguage.Text("Permanently delete record"),
             () => IrreversibleDeleteRecordAsync(row)));
         return panel;
 

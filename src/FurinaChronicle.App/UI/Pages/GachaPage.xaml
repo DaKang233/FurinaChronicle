@@ -8,11 +8,12 @@
     x:Class="FurinaChronicle.App.UI.Pages.GachaPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaPageViewModel"
-    Title="抽卡记录">
+    Title="{lang:Translate English='Gacha records'}">
 
     <ContentPage.Resources>
         <viewModels:GachaAccountLabelConverter x:Key="AccountLabel" />
@@ -34,14 +35,14 @@
                 <VerticalStackLayout Spacing="8">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="2">
-                            <Label FontAttributes="Bold" FontSize="24" Text="抽卡记录" />
+                            <Label FontAttributes="Bold" FontSize="24" Text="{lang:Translate English='Gacha records'}" />
                             <Label FontSize="12" Text="{Binding StatusMessage}" />
                         </VerticalStackLayout>
                         <Button
                             Grid.Column="1"
                             Command="{Binding ReloadArchivesCommand}"
                             IsEnabled="{Binding IsNotBusy}"
-                            Text="重新加载" />
+                            Text="{lang:Translate English='Reload'}" />
                     </Grid>
 
                     <Grid
@@ -49,7 +50,7 @@
                         ColumnDefinitions="*,*"
                         ColumnSpacing="10">
                         <Picker
-                            Title="选择档案"
+                            Title="{lang:Translate English='Select an archive'}"
                             IsEnabled="{Binding IsNotBusy}"
                             ItemsSource="{Binding Archives}"
                             ItemDisplayBinding="{Binding Name}"
@@ -57,21 +58,17 @@
                             SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" />
                         <Grid Grid.Column="1" IsEnabled="{Binding IsNotBusy}">
                             <Picker
-                                Title="抽卡系统"
+                                x:Name="SystemPicker"
+                                Title="{lang:Translate English='Gacha system'}"
                                 AutomationId="GachaSystemPicker"
                                 IsEnabled="{Binding Analysis.IsNotBusy}"
                                 SelectedIndex="{Binding Analysis.SystemIndex, Mode=OneWay}"
-                                SelectedIndexChanged="OnSystemSelectionChanged">
-                                <Picker.Items>
-                                    <x:String>原神·祈愿</x:String>
-                                    <x:String>原神·颂愿</x:String>
-                                </Picker.Items>
-                            </Picker>
+                                SelectedIndexChanged="OnSystemSelectionChanged" />
                         </Grid>
                         <Picker
                             Grid.Row="1"
                             Grid.ColumnSpan="2"
-                            Title="选择档案中的游戏账号"
+                            Title="{lang:Translate English='Select a game account in the archive'}"
                             IsEnabled="{Binding IsNotBusy}"
                             ItemsSource="{Binding Accounts}"
                             ItemDisplayBinding="{Binding ., Converter={StaticResource AccountLabel}}"
@@ -102,7 +99,7 @@
                         BackgroundColor="Transparent"
                         Command="{Binding Analysis.ShowAccountScopeCommand}"
                         IsEnabled="{Binding Analysis.IsNotBusy}"
-                        Text="账号"
+                        Text="{lang:Translate English='Account'}"
                         TextColor="{AppThemeBinding Light=#B69DF8, Dark=#512BD4}" />
                     <BoxView
                         Grid.Row="1"
@@ -116,7 +113,7 @@
                         BackgroundColor="Transparent"
                         Command="{Binding Analysis.ShowArchiveScopeCommand}"
                         IsEnabled="{Binding Analysis.IsNotBusy}"
-                        Text="档案"
+                        Text="{lang:Translate English='Archives'}"
                         TextColor="{AppThemeBinding Light=#B69DF8, Dark=#512BD4}" />
                     <BoxView
                         Grid.Row="1"
@@ -129,15 +126,15 @@
             <Border Grid.Row="2" Padding="10">
                 <VerticalStackLayout Spacing="6">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Button Text="数据操作" AutomationId="GachaDataActions"
+                        <Button Text="{lang:Translate English='Data actions'}" AutomationId="GachaDataActions"
                                 IsEnabled="{Binding IsNotBusy}" Clicked="OnDataActionsClicked"
                                 HorizontalOptions="Start" />
                         <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
                     </Grid>
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
                         <CheckBox IsChecked="{Binding IsFullImportMode}" IsEnabled="{Binding IsNotBusy}"
-                                  SemanticProperties.Description="全量导入模式" />
-                        <Label Grid.Column="1" Text="全量导入模式（覆盖相同记录）" VerticalTextAlignment="Center" />
+                                  SemanticProperties.Description="{lang:Translate English='Overwrite matching records'}" />
+                        <Label Grid.Column="1" Text="{lang:Translate English='Overwrite matching records'}" VerticalTextAlignment="Center" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
@@ -219,7 +216,7 @@
                         <Label
                             FontSize="11"
                             Opacity="0.72"
-                            Text="导入期间已暂停本页其他操作。请勿关闭应用。" />
+                            Text="{lang:Translate English='Import in progress. Keep the app open.'}" />
                     </VerticalStackLayout>
                 </Grid>
             </Border>

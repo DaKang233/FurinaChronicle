@@ -24,22 +24,22 @@ public sealed class GachaImportPlanningTests
 
         Assert.Equal(GachaImportMode.Incremental, mode.Snapshot());
         Assert.False(mode.IsFull);
-        Assert.Equal("仅补充", mode.Label);
-        Assert.Contains("不删除来源缺失的本地记录", mode.Description);
+        Assert.Equal("Add only", mode.Label);
+        Assert.Contains("records absent from the source", mode.Description);
         Assert.Equal(0, changed);
 
         mode.Toggle();
 
         Assert.Equal(GachaImportMode.Full, mode.Snapshot());
         Assert.True(mode.IsFull);
-        Assert.Equal("全量导入：覆盖同记录", mode.Label);
+        Assert.Equal("Replace matching records", mode.Label);
         Assert.Equal(
-            "只覆盖来源明确包含的同记录并保留修订；不删除来源缺失的本地记录。",
+            "Replace matching records from the source and keep their revisions. Keep local records absent from the source.",
             mode.Description);
         Assert.Equal(1, changed);
 
         mode.SetMode(GachaImportMode.Incremental);
-        Assert.Equal("仅补充", mode.Label);
+        Assert.Equal("Add only", mode.Label);
         Assert.Throws<ArgumentOutOfRangeException>(() => mode.SetMode((GachaImportMode)9));
     }
 
@@ -66,7 +66,7 @@ public sealed class GachaImportPlanningTests
         GachaImportPlan plan = planned.Plan!;
         Assert.True(plan.CanExecute);
         Assert.Equal(GachaImportMode.Full, plan.Mode);
-        Assert.Contains("全量导入：覆盖同记录", plan.ConfirmationText);
+        Assert.Contains("Replace matching records", plan.ConfirmationText);
 
         // A later page toggle must not rewrite the captured mode or the confirmed plan.
         mode.Toggle();
@@ -105,7 +105,7 @@ public sealed class GachaImportPlanningTests
         Assert.Contains("UID", plan.BlockMessage);
         Assert.Contains("100000002", plan.BlockMessage);
         Assert.Contains("100000001", plan.BlockMessage);
-        Assert.Contains("未写入任何数据", plan.BlockMessage);
+        Assert.Contains("No data was written", plan.BlockMessage);
 
         GachaImportExecution execution = await coordinator.ExecuteAsync(plan);
         Assert.Equal(GachaImportExecutionStatus.Rejected, execution.Status);
@@ -133,18 +133,18 @@ public sealed class GachaImportPlanningTests
         Assert.True(plan.CanExecute);
         Assert.Equal(2, plan.ImportableRecordCount);
         Assert.Equal(3, plan.IgnoredRecordCount);
-        Assert.Contains("将忽略 3 条", plan.ConfirmationText);
-        Assert.Contains("与目标账号身份一致", plan.ConfirmationText);
+        Assert.Contains("Skipping 3 records for other UIDs", plan.ConfirmationText);
+        Assert.Contains("matches the destination identity", plan.ConfirmationText);
         Assert.Contains("A 账号", plan.Target.AccountIdentity);
         Assert.Contains("UID 100000001", plan.Target.AccountIdentity);
-        Assert.Contains("官服", plan.Target.AccountIdentity);
+        Assert.Contains("Official mainland China server", plan.Target.AccountIdentity);
 
         importer.Result = new GachaImportResult(5, 2, 0, 0, 3, 0);
         GachaImportExecution execution = await coordinator.ExecuteAsync(plan);
 
         Assert.True(execution.IsSuccess);
         Assert.Equal(target.Id, Assert.Single(importer.Calls).AccountId);
-        Assert.Contains("忽略 3", execution.Message);
+        Assert.Contains("Skipped: 3", execution.Message);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class GachaImportPlanningTests
             plan.Accounts,
             account => account.Uid == "100000002");
         Assert.True(missing.WillCreateAccount);
-        Assert.Contains("将新建", plan.ConfirmationText);
+        Assert.Contains("the import will create an account copy", plan.ConfirmationText);
         Assert.Contains("档案 A", plan.ConfirmationText);
 
         importer.Result = new GachaImportResult(3, 3, 0, 0, 0, 1);
@@ -217,21 +217,21 @@ public sealed class GachaImportPlanningTests
 
         GachaImportPlan plan = planned.Plan!;
         Assert.Equal("v3.0", plan.Source.FormatVersion);
-        Assert.Equal("UIGF 3.0（兼容读取）", plan.Source.FormatLabel);
+        Assert.Equal("UIGF 3.0 (backward-compatible import)", plan.Source.FormatLabel);
         string text = plan.ConfirmationText;
         Assert.Contains("fixture-v3.json", text);
-        Assert.Contains("UIGF 3.0（兼容读取）", text);
+        Assert.Contains("UIGF 3.0 (backward-compatible import)", text);
         Assert.Contains("档案 A", text);
-        Assert.Contains("当前档案全部账号", text);
+        Assert.Contains("All accounts in this archive", text);
         Assert.Contains("UID 100000001", text);
         Assert.Contains("UID 100000002", text);
-        Assert.Contains("可提交 2 条", text);
-        Assert.Contains("可提交 1 条", text);
-        Assert.Contains("其中可提交 3 条", text);
-        Assert.Contains("模式：仅补充", text);
-        Assert.Contains("不删除来源缺失的本地记录", text);
-        Assert.Contains("撤销说明", text);
-        Assert.DoesNotContain("全量导入：覆盖同记录", text);
+        Assert.Contains("Ready to import: 2", text);
+        Assert.Contains("Ready to import: 1", text);
+        Assert.Contains("Ready to import: 3", text);
+        Assert.Contains("Mode: Add only", text);
+        Assert.Contains("records absent from the source", text);
+        Assert.Contains("Operation History", text);
+        Assert.DoesNotContain("Replace matching records", text);
     }
 
     [Fact]
@@ -239,10 +239,10 @@ public sealed class GachaImportPlanningTests
     {
         foreach ((string header, string expected) in new[]
         {
-            ("""{"info": {"version": "v4.2" """, "有效的 JSON"),
+            ("""{"info": {"version": "v4.2" """, "invalid JSON"),
             ("""{"info":{"srgf_version":"v1.0"}}""", "SRGF"),
-            ("""{"info":{"version":"v9.9"}}""", "不支持的 UIGF 版本"),
-            ("""{"info":{}}""", "无法识别 UIGF 版本")
+            ("""{"info":{"version":"v9.9"}}""", "Unsupported UIGF version"),
+            ("""{"info":{}}""", "Unknown UIGF version")
         })
         {
             (GachaImportCoordinator coordinator, FakeReader reader, FakeImporter importer, FakePlanningSource _) = Create();
@@ -299,12 +299,12 @@ public sealed class GachaImportPlanningTests
         GachaImportExecution execution = await coordinator.ExecuteAsync(plan);
 
         Assert.Equal(GachaImportExecutionStatus.Rejected, execution.Status);
-        Assert.Contains("未写入任何数据", execution.Message);
+        Assert.Contains("No data was written", execution.Message);
         Assert.Empty(importer.Calls);
     }
 
     [Fact]
-    public async Task RemovedArchiveBlocksPlanningWithChineseExplanation()
+    public async Task RemovedArchiveBlocksPlanningWithExplicitExplanation()
     {
         (GachaImportCoordinator coordinator, FakeReader reader, FakeImporter importer, FakePlanningSource planning) = Create();
         planning.SetArchives(Archive(ArchiveAId, "档案 A"));
@@ -321,8 +321,8 @@ public sealed class GachaImportPlanningTests
             GachaImportMode.Incremental);
 
         Assert.False(planned.Succeeded);
-        Assert.Contains("档案已不存在", planned.FailureMessage);
-        Assert.Contains("未写入任何数据", planned.FailureMessage);
+        Assert.Contains("archive no longer exists", planned.FailureMessage);
+        Assert.Contains("No data was written", planned.FailureMessage);
         Assert.Empty(importer.Calls);
     }
 
@@ -350,7 +350,7 @@ public sealed class GachaImportPlanningTests
             archivePlan.Plan.Accounts,
             account => account.Uid == "100000002");
         Assert.True(skipped.Skipped);
-        Assert.Contains("整账号跳过", archivePlan.Plan.ConfirmationText);
+        Assert.Contains("because this account has 1 parse errors", archivePlan.Plan.ConfirmationText);
 
         importer.Result = new GachaImportResult(4, 2, 0, 2, 0, 0);
         Assert.True((await coordinator.ExecuteAsync(archivePlan.Plan)).IsSuccess);
@@ -362,7 +362,7 @@ public sealed class GachaImportPlanningTests
             new(GachaImportTargetScope.CurrentAccount, ArchiveAId) { GameAccountId = blockedTarget.Id },
             GachaImportMode.Incremental);
         Assert.False(accountPlan.Plan!.CanExecute);
-        Assert.Contains("解析问题", accountPlan.Plan.BlockMessage);
+        Assert.Contains("parse errors", accountPlan.Plan.BlockMessage);
     }
 
     [Fact]
@@ -386,15 +386,15 @@ public sealed class GachaImportPlanningTests
         Assert.True(execution.IsSuccess);
         Assert.False(execution.WasRejected);
         Assert.NotNull(execution.Result);
-        Assert.StartsWith("已保存的事实：", execution.Message);
-        Assert.Contains("总数 2 条", execution.Message);
-        Assert.Contains("新增 1", execution.Message);
-        Assert.Contains("重复 1", execution.Message);
-        Assert.Contains("无效 0", execution.Message);
-        Assert.Contains("忽略 0", execution.Message);
-        Assert.Contains("新建账号 0", execution.Message);
-        Assert.Contains("覆盖修订 1", execution.Message);
-        Assert.Contains("模式：仅补充", execution.Message);
+        Assert.StartsWith("Import result", execution.Message);
+        Assert.Contains("Total: 2", execution.Message);
+        Assert.Contains("New: 1", execution.Message);
+        Assert.Contains("Duplicate: 1", execution.Message);
+        Assert.Contains("Invalid: 0", execution.Message);
+        Assert.Contains("Skipped: 0", execution.Message);
+        Assert.Contains("New accounts: 0", execution.Message);
+        Assert.Contains("Revisions: 1", execution.Message);
+        Assert.Contains("Mode: Add only", execution.Message);
     }
 
     private static (

@@ -8,6 +8,8 @@ using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.HistoryDomains;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // Read/undo port for the operation history page. It intentionally exposes only the production
@@ -54,13 +56,13 @@ public sealed record ArchiveHistoryEntry(
     bool IsUndoEligible,
     UndoIneligibilityReason IneligibilityReason)
 {
-    public bool IsCrossArchive => Scope.StartsWith("跨", StringComparison.Ordinal);
+    public bool IsCrossArchive { get; init; }
 
     public bool IsIrreversible =>
         OperationKind == DataChangeOperationKind.IrreversibleDelete ||
         IneligibilityReason == UndoIneligibilityReason.IrreversibleDeletion;
 
-    public string Reversibility => IsIrreversible ? "不可逆" : "可逆";
+    public string Reversibility => IsIrreversible ? AppLanguage.Text("Irreversible") : AppLanguage.Text("Reversible");
 }
 
 public sealed record ArchiveHistoryRevision(
@@ -82,8 +84,8 @@ public sealed record ArchiveHistorySnapshot
     public IReadOnlyList<ArchiveHistoryRevision> Revisions { get; init; } = [];
     public int UndoLimit { get; init; } = 3;
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入操作历史";
-    public string RevisionStatus { get; init; } = "选择一项操作查看修订。";
+    public string Status { get; init; } = AppLanguage.Text("Operation history is ready to load");
+    public string RevisionStatus { get; init; } = AppLanguage.Text("Select an operation to view its revisions.");
     public string? Error { get; init; }
 
     public PlayerArchive? SelectedArchive =>
@@ -126,8 +128,8 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             SelectedChangeSetId = changeSetId,
             Revisions = [],
             RevisionStatus = changeSetId is null
-                ? "选择一项操作查看修订。"
-                : "正在读取修订…",
+                ? AppLanguage.Text("Select an operation to view its revisions.")
+                : AppLanguage.Text("Loading revisions…"),
             Error = null
         });
         if (changeSetId is not Guid id)
@@ -148,9 +150,9 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             ];
 
             string status = revisions.Count == 0
-                ? "此操作没有保留可显示的事实修订内容。"
-                : $"已加载 {revisions.Count} 条修订" +
-                    (revisions.Any(item => item.IsDomainSummary) ? "（含领域摘要）" : "") + "。";
+                ? AppLanguage.Text("This operation has no saved revisions to display.")
+                : AppLanguage.Format($"Loaded {revisions.Count} revisions") +
+                    (revisions.Any(item => item.IsDomainSummary) ? AppLanguage.Text(" (with domain summaries)") : "") + "。";
             Set(Snapshot with
             {
                 Revisions = revisions,
@@ -166,7 +168,7 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             Set(Snapshot with
             {
                 Revisions = [],
-                RevisionStatus = "修订读取失败。",
+                RevisionStatus = AppLanguage.Text("Could not load revisions."),
                 Error = ManagementTexts.DescribeOperationFailure(exception)
             });
         }
@@ -177,13 +179,13 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            return new(false, "请先选择档案。");
+            return new(false, AppLanguage.Text("Choose an archive first."));
         }
 
         ArchiveHistoryEntry? candidate = Snapshot.LatestUndoCandidate;
         if (candidate is null)
         {
-            return new(false, "当前档案没有仍满足撤销资格的操作。");
+            return new(false, AppLanguage.Text("This archive has no operations you can undo."));
         }
 
         try
@@ -221,12 +223,12 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
-            return new(false, "请先选择档案。");
+            return new(false, AppLanguage.Text("Choose an archive first."));
         }
 
         if (limit is < 0 or > 1000)
         {
-            string message = "撤销保留次数必须为 0～1000 的整数。";
+            string message = AppLanguage.Text("The undo history limit must be a whole number between 0 and 1,000.");
             Set(Snapshot with { Error = message });
             return new(false, message);
         }
@@ -239,9 +241,9 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
                 cancellationToken);
             await LoadAsync(cancellationToken, keepStatus: true);
             string message = result.EvictedChangeSetIds.Count == 0
-                ? $"撤销保留次数已设为 {result.CurrentLimit}。"
-                : $"撤销保留次数已设为 {result.CurrentLimit}，" +
-                    $"并清理了 {result.EvictedChangeSetIds.Count} 份较早撤销材料。";
+                ? AppLanguage.Format($"Set the undo history limit to {result.CurrentLimit}.")
+                : AppLanguage.Format($"Set the undo history limit to {result.CurrentLimit} ") +
+                    AppLanguage.Format($"and removed {result.EvictedChangeSetIds.Count} older undo entries.");
             Set(Snapshot with { Status = message, Error = null });
             return new(true, message);
         }
@@ -260,14 +262,14 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
     public string BuildUndoConfirmationText()
     {
         ArchiveHistoryEntry? candidate = Snapshot.LatestUndoCandidate;
-        if (candidate is null) return "当前档案没有仍满足撤销资格的操作。";
+        if (candidate is null) return AppLanguage.Text("This archive has no operations you can undo.");
         string scope = candidate.IsCrossArchive
-            ? $"此操作同时涉及多个档案（{candidate.Scope}）；撤销会整体作用于这些档案，" +
-                "任一事实变化都会使整个撤销安全失败且不写入。"
-            : "此操作仅涉及当前档案。";
-        return $"将撤销：{candidate.Operation} · {candidate.Summary}" + Environment.NewLine +
+            ? AppLanguage.Format($"This operation affects multiple archives ({candidate.Scope}). Undo applies to all of them. ") +
+                AppLanguage.Text("If any affected record has changed, the entire undo will be canceled.")
+            : AppLanguage.Text("This operation affects only the current archive.");
+        return AppLanguage.Format($"Undo {candidate.Operation} · {candidate.Summary}") + Environment.NewLine +
             scope + Environment.NewLine +
-            "撤销只作用于最新可撤销项；本页不提供热回切（不提供 Redo 或撤销撤销）。";
+            AppLanguage.Text("You can undo the most recent eligible operation. There is no redo.");
     }
 
     private async Task LoadAsync(
@@ -278,7 +280,7 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
         {
             IsBusy = true,
             Error = null,
-            Status = keepStatus ? Snapshot.Status : "正在读取操作历史…"
+            Status = keepStatus ? Snapshot.Status : AppLanguage.Text("Loading operation history…")
         });
         try
         {
@@ -291,8 +293,8 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             if (preferredArchiveId is not null && archiveId != preferredArchiveId)
             {
                 notes.Add(archives.Count == 0
-                    ? "原选择档案已不存在，请创建档案。"
-                    : "原选择档案已不存在，已回退到第一个可用档案。");
+                    ? AppLanguage.Text("The previous archive no longer exists. Create an archive to continue.")
+                    : AppLanguage.Text("The previous archive no longer exists. Selected the first available archive."));
             }
 
             IReadOnlyList<ArchiveHistoryEntry> entries = [];
@@ -307,14 +309,14 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
 
             preferredArchiveId = archiveId;
             string archiveName = archives.FirstOrDefault(
-                archive => archive.Id == archiveId)?.Name ?? "所选档案";
+                archive => archive.Id == archiveId)?.Name ?? AppLanguage.Text("Selected archive");
             string status = notes.Count > 0
                 ? string.Join(Environment.NewLine, notes)
                 : archiveId is null
-                    ? "当前没有可选择的档案。"
+                    ? AppLanguage.Text("No archives are available.")
                     : entries.Count == 0
-                        ? $"档案“{archiveName}”尚无可显示的操作。"
-                        : $"最近 {entries.Count} 项操作；撤销仅作用于最新可撤销项。";
+                        ? AppLanguage.Format($"Archive '{archiveName}' has no operations to display.")
+                        : AppLanguage.Format($"Showing {entries.Count} recent operations. You can undo the most recent eligible operation.");
             Set(new ArchiveHistorySnapshot
             {
                 Archives = archives,
@@ -324,7 +326,7 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
                 Revisions = [],
                 UndoLimit = undoLimit,
                 Status = status,
-                RevisionStatus = "选择一项操作查看修订。"
+                RevisionStatus = AppLanguage.Text("Select an operation to view its revisions.")
             });
         }
         catch (OperationCanceledException)
@@ -336,7 +338,7 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             Set(Snapshot with
             {
                 IsBusy = false,
-                Status = "操作历史读取失败；本地数据未改变。",
+                Status = AppLanguage.Text("Could not load operation history."),
                 Error = ManagementTexts.DescribeOperationFailure(exception)
             });
         }
@@ -349,66 +351,69 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
             OperationLabel(item.OperationKind),
             item.CommittedAt.ToString("yyyy-MM-dd HH:mm:ss zzz"),
             item.Summary,
-            $"{item.AffectedRecordCount} 条",
+            AppLanguage.Format($"{item.AffectedRecordCount} records"),
             UndoLabel(item),
-            item.ArchiveIds.Count <= 1 ? "当前档案" : $"跨 {item.ArchiveIds.Count} 个档案",
+            item.ArchiveIds.Count <= 1 ? AppLanguage.Text("Current archive") : AppLanguage.Format($"Across {item.ArchiveIds.Count} archives"),
             item.IsUndoEligible,
-            item.IneligibilityReason);
+            item.IneligibilityReason)
+        {
+            IsCrossArchive = item.ArchiveIds.Count > 1
+        };
 
     private static string OperationLabel(DataChangeOperationKind kind) => kind switch
     {
-        DataChangeOperationKind.Import => "导入",
-        DataChangeOperationKind.Refresh => "刷新",
-        DataChangeOperationKind.Correction => "人工纠正",
-        DataChangeOperationKind.Delete => "普通删除",
-        DataChangeOperationKind.Undo => "撤销",
-        DataChangeOperationKind.IrreversibleDelete => "永久删除",
+        DataChangeOperationKind.Import => AppLanguage.Text("Import"),
+        DataChangeOperationKind.Refresh => AppLanguage.Text("Refresh"),
+        DataChangeOperationKind.Correction => AppLanguage.Text("Manual correction"),
+        DataChangeOperationKind.Delete => AppLanguage.Text("Delete"),
+        DataChangeOperationKind.Undo => AppLanguage.Text("Undo"),
+        DataChangeOperationKind.IrreversibleDelete => AppLanguage.Text("Permanent deletion"),
         _ => kind.ToString()
     };
 
     private static string UndoLabel(OperationHistoryItem item) =>
         item.IsUndoEligible
-            ? "可撤销"
+            ? AppLanguage.Text("Can be undone")
             : item.IneligibilityReason switch
             {
-                UndoIneligibilityReason.Disabled => "未保留撤销材料",
-                UndoIneligibilityReason.CapacityEvicted => "撤销材料已清理",
-                UndoIneligibilityReason.AlreadyUndone => "已撤销",
-                UndoIneligibilityReason.Conflict => "当前事实已变化",
-                UndoIneligibilityReason.IrreversibleDeletion => "永久删除，不可撤销",
-                UndoIneligibilityReason.MissingMaterial => "撤销材料缺失",
-                UndoIneligibilityReason.InverseOperation => "撤销操作不可再撤销",
-                UndoIneligibilityReason.SupersededByArchiveReplace => "已由档案替换取代",
-                _ => "不可撤销"
+                UndoIneligibilityReason.Disabled => AppLanguage.Text("Undo data was not retained"),
+                UndoIneligibilityReason.CapacityEvicted => AppLanguage.Text("Undo data was removed"),
+                UndoIneligibilityReason.AlreadyUndone => AppLanguage.Text("Already undone"),
+                UndoIneligibilityReason.Conflict => AppLanguage.Text("Matching records have changed"),
+                UndoIneligibilityReason.IrreversibleDeletion => AppLanguage.Text("Permanently deleted"),
+                UndoIneligibilityReason.MissingMaterial => AppLanguage.Text("Missing undo data"),
+                UndoIneligibilityReason.InverseOperation => AppLanguage.Text("Undo operations cannot be undone"),
+                UndoIneligibilityReason.SupersededByArchiveReplace => AppLanguage.Text("Superseded by archive replacement"),
+                _ => AppLanguage.Text("Cannot be undone")
             };
 
     private static string DescribeUndoResult(ArchiveOperationResult result) =>
         result.Status switch
         {
             ChangeExecutionStatus.Applied =>
-                $"操作已提交，影响 {result.AffectedRecordCount} 条记录。",
+                AppLanguage.Format($"Committed successfully. Affected records: {result.AffectedRecordCount}."),
             ChangeExecutionStatus.AlreadyCommitted =>
-                "此操作此前已经撤销，未重复写入。",
+                AppLanguage.Text("This operation was already undone."),
             ChangeExecutionStatus.NoOp =>
-                "没有产生可撤销的变化。",
+                AppLanguage.Text("The operation made no changes that can be undone."),
             ChangeExecutionStatus.Conflict =>
-                "当前事实已变化，整个撤销安全失败且未写入。请重新载入。",
+                AppLanguage.Text("The affected records have changed. Reload the page before trying again."),
             ChangeExecutionStatus.Suppressed =>
-                "命中永久删除抑制，未写入任何数据。",
+                AppLanguage.Text("Skipped because the record was permanently deleted."),
             ChangeExecutionStatus.NeedsConfirmation =>
-                "撤销需要清理较早撤销材料的确认；本页暂不提供该确认，未写入任何数据。",
-            _ => "撤销未完成，未写入任何数据。"
+                AppLanguage.Text("Undo requires confirmation to remove older undo history. Use the workflow with the confirmation step."),
+            _ => AppLanguage.Text("Could not undo the operation.")
         };
 
     private static ArchiveHistoryRevision ToRevision(GachaRevisionItem item) =>
         new(
-            "抽卡记录",
+            AppLanguage.Text("Gacha record"),
             item.Reference.ExternalRecordId,
             item.ChangeKind switch
             {
-                EntityChangeKind.Insert => "新增",
-                EntityChangeKind.Update => "修改",
-                EntityChangeKind.Delete => "删除",
+                EntityChangeKind.Insert => AppLanguage.Text("Added"),
+                EntityChangeKind.Update => AppLanguage.Text("Updated"),
+                EntityChangeKind.Delete => AppLanguage.Text("Deleted"),
                 _ => item.ChangeKind.ToString()
             },
             FormatBefore(item.Before, item.BeforeVersion),
@@ -419,45 +424,45 @@ public sealed class ArchiveHistoryState(IArchiveHistorySource source)
 
     private static ArchiveHistoryRevision ToRevision(DomainRevisionItem item) =>
         new(
-            "领域修订",
+            AppLanguage.Text("Domain revision"),
             $"{item.EntityKind} · {item.EntityReference}",
             item.ChangeKind switch
             {
-                EntityChangeKind.Insert => "新增",
-                EntityChangeKind.Update => "修改",
-                EntityChangeKind.Delete => "删除",
+                EntityChangeKind.Insert => AppLanguage.Text("Added"),
+                EntityChangeKind.Update => AppLanguage.Text("Updated"),
+                EntityChangeKind.Delete => AppLanguage.Text("Deleted"),
                 _ => item.ChangeKind.ToString()
             },
             SnapshotLabel(item.BeforeVersion, item.BeforeSnapshotJson),
             SnapshotLabel(item.AfterVersion, item.AfterSnapshotJson),
             item.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss zzz"),
             IsDomainSummary: true,
-            Note: "领域修订仅展示服务提供的实体、版本与快照摘要；本页不伪造字段级差异。");
+            Note: AppLanguage.Text("Domain revisions show the entity, version, and available snapshot summary."));
 
     private static string FormatBefore(GachaRecord? record, FactVersion? version) =>
-        GachaSnapshot(record, version, "无");
+        GachaSnapshot(record, version, AppLanguage.Text("None"));
 
     private static string FormatAfter(GachaRecord? record, FactVersion? version) =>
-        GachaSnapshot(record, version, "无（已删除）");
+        GachaSnapshot(record, version, AppLanguage.Text("None (deleted)"));
 
     private static string GachaSnapshot(GachaRecord? record, FactVersion? version, string empty) =>
         record is null
             ? empty
-            : $"v{version?.Value}: {record.ItemName ?? record.ItemId ?? "未知物品"}" +
-                $" / {record.RankType?.ToString() ?? "?"} 星" +
+            : AppLanguage.Format($"v{version?.Value}: {record.ItemName ?? record.ItemId ?? AppLanguage.Text("Unknown item")}") +
+                AppLanguage.Format($" / {record.RankType?.ToString() ?? "?"} stars") +
                 $" / {record.Time:yyyy-MM-dd HH:mm:ss zzz}" +
-                $" / 来源 {record.Provenance.Origin}";
+                AppLanguage.Format($" / Source: {record.Provenance.Origin}");
 
     private static string SnapshotLabel(FactVersion? version, string? snapshot)
     {
-        string versionLabel = version is null ? "版本未知" : $"v{version.Value.Value}";
+        string versionLabel = version is null ? AppLanguage.Text("Unknown version") : $"v{version.Value.Value}";
         if (string.IsNullOrWhiteSpace(snapshot))
         {
-            return $"{versionLabel}；服务未提供快照";
+            return AppLanguage.Format($"{versionLabel} · Snapshot unavailable");
         }
 
         string text = snapshot.Length <= 400 ? snapshot : snapshot[..400] + "…";
-        return $"{versionLabel}；快照原文：{text}";
+        return AppLanguage.Format($"{versionLabel} · Raw snapshot: {text}");
     }
 
     private void Set(ArchiveHistorySnapshot snapshot) => Snapshot = snapshot;

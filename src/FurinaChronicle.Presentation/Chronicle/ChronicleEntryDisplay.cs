@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Chronicle;
-using FurinaChronicle.Services.Chronicle;
+using FurinaChronicle.Presentation.Localization;
 
 namespace FurinaChronicle.Presentation.Chronicle;
 
@@ -55,10 +55,10 @@ public sealed record ChronicleEntryDisplay
           "undated";
 
     public string MonthHeading => Time.IsUndated
-        ? "未注明时间"
+        ? AppLanguage.Text("Time unavailable")
         : Time.LocalSortAt is { } local
-            ? $"{local:yyyy 年 MM 月}"
-            : "未注明时间";
+            ? local.ToString("Y", AppLanguage.Culture)
+            : AppLanguage.Text("Time unavailable");
 
     public string SummaryLine => string.Join(
         " · ",
@@ -92,26 +92,26 @@ public sealed record ChronicleEntryDisplay
         ChronicleDisplayContext effective = context ?? ChronicleDisplayContext.Empty;
         string? itemName = effective.ResolveItemName(entry);
         var time = ChronicleTimeDisplay.From(entry.Time, effective.DisplayTimeZone);
-        string? evidenceScope = ChronicleEvidenceText.DescribeScope(entry.Evidence.Scope);
+        string? evidenceScope = ChronicleEvidenceDisplay.DescribeScope(entry.Evidence.Scope);
         return new ChronicleEntryDisplay
         {
             EntryId = entry.EntryId.Value,
             Title = ChronicleDisplayText.Title(entry, effective),
             Time = time,
             Card = ChronicleCard.From(entry, effective, time.PrimaryText),
-            AccountText = $"账号：{effective.AccountLabel(entry.GameAccountId)}",
-            SourceText = $"来源：{ChronicleDisplayText.Origin(entry.BaseOrigin)}",
+            AccountText = AppLanguage.Format($"Account: {effective.AccountLabel(entry.GameAccountId)}"),
+            SourceText = AppLanguage.Format($"Source: {ChronicleDisplayText.Origin(entry.BaseOrigin)}"),
             AnnotationText = entry.AnnotationOrigin == entry.BaseOrigin
                 ? null
-                : $"派生注释：{ChronicleDisplayText.Origin(entry.AnnotationOrigin)}",
-            EvidenceText = $"依据：{ChronicleEvidenceText.DescribeReason(entry.Evidence.ReasonKey)}",
-            EvidenceScopeText = evidenceScope is null ? null : $"依据范围：{evidenceScope}",
+                : AppLanguage.Format($"Annotation source: {ChronicleDisplayText.Origin(entry.AnnotationOrigin)}"),
+            EvidenceText = AppLanguage.Format($"Evidence: {ChronicleEvidenceDisplay.DescribeReason(entry.Evidence.ReasonKey)}"),
+            EvidenceScopeText = evidenceScope is null ? null : AppLanguage.Format($"Evidence scope: {evidenceScope}"),
             PityText = Pity(entry),
             MilestoneText = ChronicleDisplayText.Milestone(entry.Milestone),
             ItemText = itemName,
-            DomainText = $"领域：{ChronicleDisplayText.Domain(entry.Domain)}",
-            KindText = $"类型：{ChronicleDisplayText.EntryKind(entry.Kind)}",
-            ImportanceText = $"重要级别：{ChronicleDisplayText.Importance(entry.Importance)}",
+            DomainText = AppLanguage.Format($"Category: {ChronicleDisplayText.Domain(entry.Domain)}"),
+            KindText = AppLanguage.Format($"Type: {ChronicleDisplayText.EntryKind(entry.Kind)}"),
+            ImportanceText = AppLanguage.Format($"Importance: {ChronicleDisplayText.Importance(entry.Importance)}"),
             CoverageNoticeText = CoverageNotice(entry),
         };
     }
@@ -120,11 +120,11 @@ public sealed record ChronicleEntryDisplay
     {
         if (entry.ExactPity is int exact)
         {
-            return $"保底：距上一个五星 {exact} 抽（含本次五星）";
+            return AppLanguage.Format($"Pity: {exact} pulls since the previous 5-star, including this pull");
         }
         if (entry.LocalRecordedPulls is int local)
         {
-            return $"本地间隔 {local} 抽（首段从首条记录起算）";
+            return AppLanguage.Format($"Local interval: {local} pulls from the first record");
         }
         return null;
     }
@@ -132,17 +132,17 @@ public sealed record ChronicleEntryDisplay
     private static string? CoverageNotice(ChronicleEntry entry) => entry.Kind switch
     {
         ChronicleEntryKind.GachaAcquisition =>
-            "数据说明：来源于本地抽卡记录，不包括活动赠送、自选、邮件、商店或其他非抽卡途径。",
+            AppLanguage.Text("This entry comes from local gacha records. Event rewards, mail, shop purchases, and other sources are excluded."),
         ChronicleEntryKind.ManualAcquisition =>
-            "数据说明：用户手工录入的获取事实，来源为用户输入。",
+            AppLanguage.Text("This acquisition was entered manually."),
         ChronicleEntryKind.ChallengeObservation =>
-            "数据说明：本地已保存的挑战观察，不代表之后的状态。",
+            AppLanguage.Text("This challenge entry represents a saved snapshot."),
         ChronicleEntryKind.ChallengeCompleted =>
-            "数据说明：完成判断由本地挑战观察派生。",
+            AppLanguage.Text("Completion is derived from the local challenge snapshot."),
         ChronicleEntryKind.StateObservation or ChronicleEntryKind.StateChange =>
-            "数据说明：本地已保存的角色或武器状态观察。",
+            AppLanguage.Text("This entry represents a local character or weapon snapshot."),
         ChronicleEntryKind.AchievementUnlocked =>
-            "数据说明：依据版本化重要成就目录。",
+            AppLanguage.Text("This entry uses the versioned catalog of major achievements."),
         _ => null,
     };
 }

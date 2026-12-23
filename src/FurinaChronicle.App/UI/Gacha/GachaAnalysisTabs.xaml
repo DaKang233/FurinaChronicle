@@ -8,6 +8,7 @@
     x:Class="FurinaChronicle.App.UI.Gacha.GachaAnalysisTabs"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
     <ContentView.Resources>
@@ -23,15 +24,15 @@
         </Style>
     </ContentView.Resources>
     <Grid ColumnDefinitions="*,*,*,*,*" RowDefinitions="Auto,2" IsEnabled="{Binding IsNotBusy}">
-        <Button Grid.Column="0" Command="{Binding ShowOverviewCommand}" Text="总览" />
+        <Button Grid.Column="0" Command="{Binding ShowOverviewCommand}" Text="{lang:Translate English='Overview'}" />
         <BoxView Grid.Column="0" Grid.Row="1" IsVisible="{Binding IsOverviewVisible}" />
-        <Button Grid.Column="1" Command="{Binding ShowDetailsCommand}" Text="明细" />
+        <Button Grid.Column="1" Command="{Binding ShowDetailsCommand}" Text="{lang:Translate English='Details'}" />
         <BoxView Grid.Column="1" Grid.Row="1" IsVisible="{Binding IsDetailsVisible}" />
-        <Button Grid.Column="2" Command="{Binding ShowHistoryCommand}" Text="历史" />
+        <Button Grid.Column="2" Command="{Binding ShowHistoryCommand}" Text="{lang:Translate English='History'}" />
         <BoxView Grid.Column="2" Grid.Row="1" IsVisible="{Binding IsHistoryVisible}" />
-        <Button Grid.Column="3" Command="{Binding ShowCalendarCommand}" Text="日历" />
+        <Button Grid.Column="3" Command="{Binding ShowCalendarCommand}" Text="{lang:Translate English='Calendar'}" />
         <BoxView Grid.Column="3" Grid.Row="1" IsVisible="{Binding IsCalendarVisible}" />
-        <Button Grid.Column="4" Command="{Binding ShowItemsCommand}" Text="物品" />
+        <Button Grid.Column="4" Command="{Binding ShowItemsCommand}" Text="{lang:Translate English='Items'}" />
         <BoxView Grid.Column="4" Grid.Row="1" IsVisible="{Binding IsItemsVisible}" />
     </Grid>
 </ContentView>

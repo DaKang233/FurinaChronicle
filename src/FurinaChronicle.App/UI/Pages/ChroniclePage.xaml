@@ -8,23 +8,24 @@
     x:Class="FurinaChronicle.App.UI.Pages.ChroniclePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:chronicle="clr-namespace:FurinaChronicle.Presentation.Chronicle;assembly=FurinaChronicle.Presentation"
     xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:ChroniclePageViewModel"
     SafeAreaEdges="All"
-    Title="游戏历程">
+    Title="{lang:Translate English='Chronicle'}">
     <Grid Padding="16,4,16,8" RowDefinitions="Auto,*" RowSpacing="6">
         <VerticalStackLayout Spacing="6">
             <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10">
                 <Picker
-                    Title="档案"
+                    Title="{lang:Translate English='Archives'}"
                     AutomationId="ChronicleArchivePicker"
                     ItemsSource="{Binding ArchiveNames}"
                     SelectedIndex="{Binding SelectedArchiveIndex, Mode=TwoWay}" />
                 <Picker
                     Grid.Column="1"
-                    Title="账号范围"
+                    Title="{lang:Translate English='Account scope'}"
                     AutomationId="ChronicleAccountPicker"
                     ItemsSource="{Binding AccountNames}"
                     SelectedIndex="{Binding SelectedAccountIndex, Mode=TwoWay}" />
@@ -35,20 +36,20 @@
                     x:Name="ToggleFiltersButton"
                     Clicked="OnToggleFiltersClicked"
                     Padding="4,8"
-                    Text="筛选"
+                    Text="{lang:Translate English='Filters'}"
                     AutomationId="ChronicleToggleFilters" />
                 <Button
                     Grid.Column="1"
                     Command="{Binding ReloadCommand}"
                     Padding="4,8"
-                    Text="重新载入"
+                    Text="{lang:Translate English='Reload'}"
                     AutomationId="ChronicleReloadButton" />
                 <Button
                     Grid.Column="2"
                     Command="{Binding LoadMoreCommand}"
                     IsEnabled="{Binding CanLoadMore}"
                     Padding="4,8"
-                    Text="加载更多"
+                    Text="{lang:Translate English='Load more'}"
                     AutomationId="ChronicleLoadMoreButton" />
             </Grid>
 
@@ -56,32 +57,32 @@
                 <VerticalStackLayout Spacing="4">
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Picker
-                            Title="时间线"
+                            Title="{lang:Translate English='Timeline'}"
                             AutomationId="ChronicleTimelinePicker"
                             ItemsSource="{Binding TimelineNames}"
                             SelectedIndex="{Binding SelectedTimelineIndex, Mode=TwoWay}" />
                         <Picker
                             Grid.Column="1"
-                            Title="时间范围"
+                            Title="{lang:Translate English='Date range'}"
                             AutomationId="ChronicleTimeRangePicker"
                             ItemsSource="{Binding TimeRangeNames}"
                             SelectedIndex="{Binding SelectedTimeRangeIndex, Mode=TwoWay}" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Picker
-                            Title="颗粒度"
+                            Title="{lang:Translate English='Level of detail'}"
                             AutomationId="ChronicleGranularityPicker"
                             ItemsSource="{Binding GranularityNames}"
                             SelectedIndex="{Binding SelectedGranularityIndex, Mode=TwoWay}" />
                         <Picker
                             Grid.Column="1"
-                            Title="星级"
+                            Title="{lang:Translate English='Rarity'}"
                             AutomationId="ChronicleRankPicker"
                             ItemsSource="{Binding RankNames}"
                             SelectedIndex="{Binding SelectedRankIndex, Mode=TwoWay}" />
                     </Grid>
                     <Picker
-                        Title="领域"
+                        Title="{lang:Translate English='Category'}"
                         AutomationId="ChronicleDomainPicker"
                         ItemsSource="{Binding DomainNames}"
                         SelectedIndex="{Binding SelectedDomainIndex, Mode=TwoWay}" />
@@ -91,7 +92,7 @@
                                 IsToggled="{Binding IncludeStateChanges, Mode=TwoWay}"
                                 AutomationId="ChronicleStateChangesSwitch" />
                             <Label
-                                Text="状态变化"
+                                Text="{lang:Translate English='State changes'}"
                                 VerticalTextAlignment="Center" />
                         </HorizontalStackLayout>
                         <HorizontalStackLayout Spacing="4">
@@ -99,7 +100,7 @@
                                 IsToggled="{Binding IncludeUndated, Mode=TwoWay}"
                                 AutomationId="ChronicleUndatedSwitch" />
                             <Label
-                                Text="未注明时间"
+                                Text="{lang:Translate English='Undated'}"
                                 VerticalTextAlignment="Center" />
                         </HorizontalStackLayout>
                     </HorizontalStackLayout>
@@ -110,7 +111,7 @@
                 <ActivityIndicator IsVisible="{Binding IsBusy}" IsRunning="{Binding IsBusy}" HeightRequest="16" WidthRequest="16" />
                 <Label Grid.Column="1" AutomationId="ChronicleStatus" FontSize="12" Opacity="0.8"
                        Text="{Binding StatusMessage}" />
-                <Label Grid.Column="2" FontSize="12" Opacity="0.7" Text="点按节点查看详情" />
+                <Label Grid.Column="2" FontSize="12" Opacity="0.7" Text="{lang:Translate English='Select an event to see details'}" />
             </Grid>
 
             <Border
@@ -128,7 +129,7 @@
                     <Button
                         Command="{Binding ReloadCommand}"
                         MinimumHeightRequest="40"
-                        Text="重新载入"
+                        Text="{lang:Translate English='Reload'}"
                         AutomationId="ChronicleStaleReloadButton" />
                 </VerticalStackLayout>
             </Border>

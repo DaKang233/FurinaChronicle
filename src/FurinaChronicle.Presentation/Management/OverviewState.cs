@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 public sealed record OverviewArchiveSummary(
@@ -33,9 +35,9 @@ public sealed record OverviewSnapshot
     public int UnresolvedCount { get; init; }
     public int TotalGachaRecords { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入";
+    public string Status { get; init; } = AppLanguage.Text("Not loaded");
     public string? Error { get; init; }
-    public string ContinueTargetLabel { get; init; } = "打开数据 · 抽卡";
+    public string ContinueTargetLabel { get; init; } = AppLanguage.Text("Open Data · Gacha");
 }
 
 public interface IOverviewSource
@@ -67,7 +69,7 @@ public sealed class ServiceOverviewSource(
                 await getAccounts.ExecuteAsync(archive.Id, cancellationToken);
             accountCount += accounts.Count;
             int recordCount = 0;
-            string lastActivity = accounts.Count == 0 ? "暂无游戏账号" : "暂无本地抽卡记录";
+            string lastActivity = accounts.Count == 0 ? AppLanguage.Text("No game accounts") : AppLanguage.Text("No local gacha records");
             if (accounts.Count > 0)
             {
                 var labels = accounts.ToDictionary(
@@ -83,13 +85,13 @@ public sealed class ServiceOverviewSource(
                 if (page.Records.Count > 0)
                 {
                     GachaRecord latest = page.Records[0];
-                    lastActivity = $"{latest.ItemName ?? "物品未知"} · " +
+                    lastActivity = $"{latest.ItemName ?? AppLanguage.Text("Unknown item")} · " +
                         $"{latest.Time:yyyy-MM-dd HH:mm}";
                     activities.AddRange(page.Records.Select(record => new OverviewRecentActivity(
                         archive.Name,
-                        labels.GetValueOrDefault(record.GameAccountId, "游戏账号"),
-                        record.ItemName ?? "物品未知",
-                        record.RankType is int rank ? $"{rank} 星" : "星级未知",
+                        labels.GetValueOrDefault(record.GameAccountId, AppLanguage.Text("Game account")),
+                        record.ItemName ?? AppLanguage.Text("Unknown item"),
+                        record.RankType is int rank ? AppLanguage.Format($"{rank}-star") : AppLanguage.Text("Unknown rarity"),
                         record.Time.ToString("yyyy-MM-dd HH:mm"),
                         record.Time)));
                 }
@@ -109,17 +111,17 @@ public sealed class ServiceOverviewSource(
             .ToArray();
         var notes = new List<string>
         {
-            $"抽卡记录：{totalRecords} 条（隔离合成库）",
-            $"档案与账号：{archives.Count} 个档案 / {accountCount} 个账号副本",
+            AppLanguage.Format($"Gacha records: {totalRecords} (isolated test data)"),
+            AppLanguage.Format($"Archives and accounts: {archives.Count} archives and {accountCount} account copies"),
             unresolved.Count == 0
-                ? "身份待确认账号：无"
-                : $"身份待确认账号：{unresolved.Count} 个（前往档案与账号页处理）",
-            "游戏历程、角色与武器、周期挑战：已交付；隔离种子仅含抽卡事实，" +
-                "角色/武器与挑战页为空态"
+                ? AppLanguage.Text("All game account identities are confirmed")
+                : AppLanguage.Format($"{unresolved.Count} account identities need review in Archives & Accounts"),
+            AppLanguage.Text("Chronicle, Characters & Weapons, and Challenges are available. " +
+                "The isolated sample only contains gacha records.")
         };
         string status = archives.Count == 0
-            ? "本地隔离库尚未创建档案。请前往档案与账号页创建。"
-            : "已载入本地聚合；只使用隔离库查询，不重建 Chronicle 投影。";
+            ? AppLanguage.Text("Create an archive under Archives & Accounts.")
+            : AppLanguage.Text("Local summary loaded.");
         return new OverviewSnapshot
         {
             Archives = archiveSummaries,
@@ -131,8 +133,8 @@ public sealed class ServiceOverviewSource(
             TotalGachaRecords = totalRecords,
             Status = status,
             ContinueTargetLabel = recent.Count > 0
-                ? $"继续查看：{recent[0].ArchiveName} · {recent[0].AccountLabel}"
-                : "打开数据 · 抽卡"
+                ? AppLanguage.Format($"Continue viewing: {recent[0].ArchiveName} · {recent[0].AccountLabel}")
+                : AppLanguage.Text("Open Data · Gacha")
         };
     }
 }
@@ -143,7 +145,7 @@ public sealed class OverviewState(IOverviewSource source)
 
     public async Task EnterAsync(CancellationToken cancellationToken = default)
     {
-        Snapshot = Snapshot with { IsBusy = true, Status = "正在汇总本地隔离库…", Error = null };
+        Snapshot = Snapshot with { IsBusy = true, Status = AppLanguage.Text("Loading the local summary…"), Error = null };
         try
         {
             Snapshot = await source.LoadAsync(cancellationToken);
@@ -157,8 +159,8 @@ public sealed class OverviewState(IOverviewSource source)
             Snapshot = Snapshot with
             {
                 IsBusy = false,
-                Status = "概览读取失败；未改变本地数据。",
-                Error = "无法读取本地聚合，请重试。"
+                Status = AppLanguage.Text("Couldn't load the overview."),
+                Error = AppLanguage.Text("Couldn't load the local summary. Try again.")
             };
         }
     }

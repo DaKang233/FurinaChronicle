@@ -11,6 +11,8 @@ using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Analytics;
 using FurinaChronicle.Services.Gacha.History;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Gacha;
 
 public sealed class ServiceGachaReadOnlySource(
@@ -21,8 +23,11 @@ public sealed class ServiceGachaReadOnlySource(
     Func<string?, string?> cachedIconPath,
     BuildGachaAnalytics? analytics = null,
     Func<GachaFactReference, CancellationToken, Task<IReadOnlyList<GachaRevisionItem>>>? readRevisions = null,
-    IGachaEventCatalog? eventCatalog = null) : IGachaScopedReadOnlySource
+    IGachaEventCatalog? eventCatalog = null,
+    GachaDisplayNames? displayNames = null) : IGachaScopedReadOnlySource
 {
+    public GachaDisplayNames? DisplayNames { get; } = displayNames;
+
     public async Task<IReadOnlyList<GachaScopeOption>> GetArchivesAsync(CancellationToken cancellationToken)
     {
         await initialize(cancellationToken).ConfigureAwait(false);
@@ -41,6 +46,7 @@ public sealed class ServiceGachaReadOnlySource(
     public async Task<GachaReadOnlyPage> GetPageAsync(Guid accountId, int pageNumber, int pageSize, CancellationToken cancellationToken)
     {
         GachaRecordPage page = await pages.ExecuteAsync(accountId, pageNumber, pageSize, cancellationToken).ConfigureAwait(false);
+        await PrepareNamesAsync(page, cancellationToken).ConfigureAwait(false);
         return new(page.Records.Select(ToRow).ToArray(), page.TotalCount, page.PageNumber, page.TotalPages);
     }
 
@@ -48,10 +54,18 @@ public sealed class ServiceGachaReadOnlySource(
         IReadOnlyDictionary<Guid, string> accountLabels, CancellationToken cancellationToken)
     {
         GachaRecordPage page = await pages.ExecuteAsync(query, pageNumber, pageSize, cancellationToken).ConfigureAwait(false);
+        await PrepareNamesAsync(page, cancellationToken).ConfigureAwait(false);
         return new(page.Records.Select(record => ToRow(record) with
         {
             AccountLabel = accountLabels.GetValueOrDefault(record.GameAccountId)
         }).ToArray(), page.TotalCount, page.PageNumber, page.TotalPages);
+    }
+
+    private async ValueTask PrepareNamesAsync(GachaRecordPage page, CancellationToken cancellationToken)
+    {
+        if (DisplayNames is null) return;
+        foreach (GachaGame game in page.Records.Select(record => record.MetadataGame).Distinct())
+            await DisplayNames.PrepareAsync(game, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<GachaReadOnlyPage> GetAnalysisAsync(GachaRecordQuery query, GachaReadOnlyView view,
@@ -80,7 +94,7 @@ public sealed class ServiceGachaReadOnlySource(
             int maximum = visibleDays.Select(day => day.TotalPulls).DefaultIfEmpty(0).Max();
             GachaReadOnlyRow[] days = visibleDays
                 .Select(day => AnalysisRow($"{day.Date:yyyy-MM-dd}",
-                    $"{day.TotalPulls} 抽 · 五星 {day.FiveStarCount} · 四星 {day.FourStarCount}", "查看该日抽卡记录。")
+                    AppLanguage.Format($"{day.TotalPulls} pulls · 5-star: {day.FiveStarCount} · 4-star: {day.FourStarCount}"), AppLanguage.Text("View this day's gacha records."))
                     with
                     {
                         CalendarDay = day.Date, CalendarPulls = day.TotalPulls,
@@ -89,12 +103,14 @@ public sealed class ServiceGachaReadOnlySource(
                     }).ToArray();
             return new(days, days.Length, 1, 1) { VisibleMonth = visibleMonth };
         }
+        var game = (query.System ?? GachaSystem.Prayer).GetMetadataGame();
+        if (DisplayNames is not null)
+            await DisplayNames.PrepareAsync(game, cancellationToken).ConfigureAwait(false);
         if (view == GachaReadOnlyView.History)
         {
             return await GetHistoryPageAsync(report, query, accounts, cancellationToken).ConfigureAwait(false);
         }
 
-        var game = (query.System ?? GachaSystem.Prayer).GetMetadataGame();
         Func<string?, string?> cache = game == GachaGame.GenshinBeyond ? _ => null : cachedIconPath;
         var labels = accounts.ToDictionary(account => account.Id, account => account.Label);
         int count = view switch
@@ -109,28 +125,28 @@ public sealed class ServiceGachaReadOnlySource(
         {
             GachaReadOnlyView.Overview => report.Pools.Skip(offset).Take(pageSize).Select(pool =>
                 pool.Ode is { } ode
-                ? AnalysisRow(pool.PoolName, $"本地 {pool.TotalPulls} 抽 · {ode.TopRank} 星 {ode.History.Count} 次",
+                ? AnalysisRow(GachaPoolLabels.DisplayName(pool.PoolGroup), AppLanguage.Format($"{pool.TotalPulls} recorded pulls · {ode.TopRank}-star: {ode.History.Count}"),
                     GachaOverviewCard.OdeStatisticsText(pool, ode, archiveScope))
-                    with { Overview = new GachaOverviewCard(pool, archiveScope, cache) }
-                : AnalysisRow(pool.PoolName, $"本地 {pool.TotalPulls} 抽 · 五星 {pool.FiveStarCount} 次",
-                    $"记录范围：{FormatTime(pool.StartTime)} ～ {FormatTime(pool.EndTime)}\n" +
-                    $"星级分布：五星 {pool.FiveStarCount} · 四星 {pool.FourStarCount} · 三星 {pool.ThreeStarCount}\n" +
-                    $"平均五星抽数：{FormatAverage(pool.AverageFiveStarPulls)} · UP 平均：{FormatAverage(pool.AverageUpFiveStarPulls)}\n" +
-                    $"五星间隔：{pool.MinimumFiveStarPulls?.ToString() ?? "未知"} ～ {pool.MaximumFiveStarPulls?.ToString() ?? "未知"}\n" +
+                    with { Overview = new GachaOverviewCard(pool, archiveScope, cache, DisplayNames) }
+                : AnalysisRow(GachaPoolLabels.DisplayName(pool.PoolGroup), AppLanguage.Format($"{pool.TotalPulls} recorded pulls · 5-star: {pool.FiveStarCount}"),
+                    AppLanguage.Format($"Record range: {FormatTime(pool.StartTime)} – {FormatTime(pool.EndTime)}\n") +
+                    AppLanguage.Format($"Rarity: 5-star {pool.FiveStarCount} · 4-star {pool.FourStarCount} · 3-star {pool.ThreeStarCount}\n") +
+                    AppLanguage.Format($"Average 5-star interval: {FormatAverage(pool.AverageFiveStarPulls)} · Featured average: {FormatAverage(pool.AverageUpFiveStarPulls)}\n") +
+                    AppLanguage.Format($"5-star intervals: {pool.MinimumFiveStarPulls?.ToString() ?? AppLanguage.Text("Unknown")} – {pool.MaximumFiveStarPulls?.ToString() ?? AppLanguage.Text("Unknown")}\n") +
                     (query.GameAccountIds.Count == 1 && pool.FiveStarCount > 0
-                        ? $"最近一次五星后有 {pool.PullsSinceLastFiveStar} 条本地抽取。\n" : "") +
-                    "平均值采用现有统计服务认可的同账号间隔。\n最近五星：\n" +
+                        ? AppLanguage.Format($"{pool.PullsSinceLastFiveStar} recorded pulls since the last 5-star.\n") : "") +
+                    AppLanguage.Text("Averages use eligible intervals from the same account.\nLatest 5-star pulls:\n") +
                     string.Join("\n", pool.FiveStarHistory.Take(10).Select(item =>
-                        $"{item.ItemName} · {FormatTime(item.Time)} · {labels.GetValueOrDefault(item.GameAccountId)}")))
-                with { Overview = new GachaOverviewCard(pool, archiveScope, cachedIconPath) }),
+                        $"{DisplayNames?.Resolve(game, item.ItemId, item.ItemName) ?? item.ItemName} · {FormatTime(item.Time)} · {labels.GetValueOrDefault(item.GameAccountId)}")))
+                with { Overview = new GachaOverviewCard(pool, archiveScope, cachedIconPath, DisplayNames) }),
             _ => report.Items.Skip(offset).Take(pageSize).Select(item =>
             {
-                var card = new GachaItemCard(item, archiveScope, cache, game);
+                var card = new GachaItemCard(item, archiveScope, cache, game, DisplayNames);
                 return card.Icon with
                 {
                     Item = card,
-                    DetailText = "抽取次数仅来自抽卡记录。" + (archiveScope || item.RankType is not (4 or 5) ? "" :
-                        "\n点击物品，在右侧查看获取信息。"),
+                    DetailText = AppLanguage.Text("Counts come from recorded gacha pulls.") + (archiveScope || item.RankType is not (4 or 5) ? "" :
+                        AppLanguage.Text("\nSelect an item to see how it was obtained.")),
                 };
             })
         };
@@ -162,12 +178,12 @@ public sealed class ServiceGachaReadOnlySource(
             .Select(period =>
             {
                 history.TryGetValue(period.Id, out GachaHistoryPeriod? obtained);
-                var card = new GachaHistoryCard(period, obtained, cache);
+                var card = new GachaHistoryCard(period, obtained, cache, DisplayNames);
                 return AnalysisRow(card.Title, $"{card.Version} · {card.Total}", card.ItemsText)
                     with { History = card, Banners = card.Banners };
             }).Concat(report.History.Where(item => item.ScheduleId is not null).Select(item =>
             {
-                var card = new GachaHistoryCard(item, cache);
+                var card = new GachaHistoryCard(item, cache, DisplayNames);
                 return AnalysisRow(card.Title, $"{card.Version} · {card.Total}", card.ItemsText)
                     with { History = card };
             })).ToArray();
@@ -175,15 +191,15 @@ public sealed class ServiceGachaReadOnlySource(
     }
 
     private GachaReadOnlyRow AnalysisRow(string name, string summary, string detail, string? itemId = null, int? rank = null, string? iconUrl = null) =>
-        new("", name, rank is int stars ? $"{stars} 星" : "", "", "", "", new(itemId, cachedIconPath(itemId), iconUrl))
+        new("", name, rank is int stars ? AppLanguage.Format($"{stars}-star") : "", "", "", "", new(itemId, cachedIconPath(itemId), iconUrl))
         {
             Subtitle = summary,
             DetailText = detail,
             Rarity = rank,
         };
 
-    private static string FormatTime(DateTimeOffset? time) => time?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "未知";
-    private static string FormatAverage(double? value) => value?.ToString("0.0") ?? "未知";
+    private static string FormatTime(DateTimeOffset? time) => time?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? AppLanguage.Text("Unknown");
+    private static string FormatAverage(double? value) => value?.ToString("0.0") ?? AppLanguage.Text("Unknown");
 
     public async Task<string> GetDetailAsync(GachaReadOnlyRow row, CancellationToken cancellationToken)
     {
@@ -191,36 +207,35 @@ public sealed class ServiceGachaReadOnlySource(
         if (row.Reference is not GachaFactReference reference || readRevisions is null) return detail;
         IReadOnlyList<GachaRevisionItem> revisions = await readRevisions(reference, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        if (revisions.Count == 0) return detail + "\n\n无本地修订。";
-        return detail + "\n\n本地修订\n" + string.Join("\n\n", revisions.Reverse().Select(revision =>
+        if (revisions.Count == 0) return detail + AppLanguage.Text("\n\nNo local revisions.");
+        return detail + AppLanguage.Text("\n\nLocal revisions\n") + string.Join("\n\n", revisions.Reverse().Select(revision =>
             $"{FormatTime(revision.CreatedAt)} · {revision.ChangeKind switch
             {
-                EntityChangeKind.Insert => "新增", EntityChangeKind.Update => "更新",
-                EntityChangeKind.Delete => "删除", _ => "未知"
+                EntityChangeKind.Insert => AppLanguage.Text("Added"), EntityChangeKind.Update => AppLanguage.Text("Updated"),
+                EntityChangeKind.Delete => AppLanguage.Text("Deleted"), _ => AppLanguage.Text("Unknown")
             }}\n变更前：{RevisionRecord(revision.Before)}\n变更后：{RevisionRecord(revision.After)}"));
     }
 
-    private static string RevisionRecord(GachaRecord? record) => record is null ? "无" :
-        $"{record.ItemName ?? "物品未知"}（{record.ItemId ?? "ID 未知"}） · {record.ItemType ?? "类型未知"} · " +
-        $"{record.RankType?.ToString() ?? "未知"} 星 · {FormatPool(record)} · {FormatTime(record.Time)} · {FormatOrigin(record.Provenance.Origin)}";
+    private static string RevisionRecord(GachaRecord? record) => record is null ? AppLanguage.Text("None") :
+        AppLanguage.Format($"{record.ItemName ?? AppLanguage.Text("Unknown item")} ({record.ItemId ?? AppLanguage.Text("Unknown ID")}) · {record.ItemType ?? AppLanguage.Text("Unknown type")} · {record.RankType?.ToString() ?? AppLanguage.Text("Unknown")}-star · {FormatPool(record)} · {FormatTime(record.Time)} · {FormatOrigin(record.Provenance.Origin)}");
 
     private GachaReadOnlyRow ToRow(GachaRecord record) => new(
         record.SourceRecordId,
-        string.IsNullOrWhiteSpace(record.ItemName) ? $"物品 {record.ItemId ?? "未知"}" : record.ItemName,
-        record.RankType is int rank ? $"{rank} 星" : "星级未知",
+        GachaDisplayNames.RecordName(record, DisplayNames),
+        record.RankType is int rank ? AppLanguage.Format($"{rank}-star") : AppLanguage.Text("Unknown rarity"),
         record.Time.ToString("yyyy-MM-dd HH:mm:ss zzz"),
         FormatPool(record),
         FormatOrigin(record.Provenance.Origin),
         new(record.ItemId, record.System == GachaSystem.Ode ? null : cachedIconPath(record.ItemId)) { Game = record.MetadataGame })
         {
             Reference = new(record.GameAccountId, record.ExternalRecordId),
-            ItemType = record.ItemType,
+            ItemType = GachaDisplayNames.ItemType(record.ItemType),
             Rarity = record.RankType,
-            DetailText = $"记录 ID：{record.SourceRecordId}\n物品 ID：{record.ItemId ?? "未知"}\n物品类型：{record.ItemType ?? "未知"}" +
-                (record.ScheduleId is null ? "" : $"\n期次：{record.ScheduleId}\n卡池编号：{record.GachaType}")
+            DetailText = AppLanguage.Format($"Record ID: {record.SourceRecordId}\nItem ID: {record.ItemId ?? AppLanguage.Text("Unknown")}\nItem type: {GachaDisplayNames.ItemType(record.ItemType) ?? AppLanguage.Text("Unknown")}") +
+                (record.ScheduleId is null ? "" : AppLanguage.Format($"\nSchedule: {record.ScheduleId}\nBanner ID: {record.GachaType}"))
         };
 
-    private static string FormatPool(GachaRecord record) => GachaPoolGroupResolver.GetDisplayName(GachaPoolGroupResolver.Resolve(record));
+    private static string FormatPool(GachaRecord record) => GachaPoolLabels.DisplayName(GachaPoolGroupResolver.Resolve(record));
 
     private static string FormatOrigin(DataOrigin origin) => DataOriginLabels.Format(origin, forGacha: true);
 }

@@ -7,6 +7,8 @@ using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.HistoryDomains;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 public sealed record CharacterWeaponHistorySnapshot
@@ -22,7 +24,7 @@ public sealed record CharacterWeaponHistorySnapshot
     public int PageSize { get; init; } = CharacterWeaponHistoryState.DefaultPageSize;
     public int TotalCount { get; init; }
     public bool IsBusy { get; init; }
-    public string Status { get; init; } = "尚未载入角色与武器观察。";
+    public string Status { get; init; } = AppLanguage.Text("Character and weapon snapshots have not loaded yet.");
     public string? Error { get; init; }
     public string EmptyMessage { get; init; } = string.Empty;
 
@@ -34,9 +36,12 @@ public sealed record CharacterWeaponHistorySnapshot
         Observations.FirstOrDefault(item =>
             item.ObservationId == SelectedObservationId);
 
-    public string PageText => TotalCount == 0
-        ? "0 次观察"
-        : $"{Offset + 1}–{Math.Min(Offset + PageSize, TotalCount)} / {TotalCount} 次观察";
+    public string PageText => TotalCount switch
+    {
+        0 => AppLanguage.Text("0 snapshots"),
+        1 => AppLanguage.Text("1 snapshot"),
+        _ => AppLanguage.Format($"{Offset + 1}–{Math.Min(Offset + PageSize, TotalCount)} of {TotalCount} snapshots"),
+    };
 }
 
 /// <summary>
@@ -165,7 +170,7 @@ public sealed class CharacterWeaponHistoryState
         {
             IsBusy = true,
             Error = null,
-            Status = "正在读取角色与武器观察…",
+            Status = AppLanguage.Text("Loading character and weapon snapshots…"),
         });
         try
         {
@@ -236,7 +241,7 @@ public sealed class CharacterWeaponHistoryState
             GameAccount? selectedAccountEntity = accountList.FirstOrDefault(
                 item => item.Id == accountId);
             string accountLabel = selectedAccountEntity is null
-                ? "未知账号"
+                ? AppLanguage.Text("Unknown account")
                 : HistoryLabels.AccountLabel(selectedAccountEntity);
             var views = new List<CharacterWeaponObservationView>(items.Count);
             foreach (ItemStateObservation item in items)
@@ -254,11 +259,11 @@ public sealed class CharacterWeaponHistoryState
 
             string kindLabel = HistoryLabels.Kind(kind);
             string empty = archiveChoices.Count == 0
-                ? "还没有本地档案。请先在“档案与账号管理”中创建档案。"
+                ? AppLanguage.Text("Create a local archive in Archives & Accounts.")
                 : accountChoices.Count == 0
-                    ? "当前档案还没有游戏账号。请先在“档案与账号管理”中添加账号。"
+                    ? AppLanguage.Text("Add a game account in Archives & Accounts.")
                     : views.Count == 0
-                        ? $"该账号还没有{kindLabel}状态观察。"
+                        ? AppLanguage.Format($"This account has no {kindLabel} snapshots.")
                         : string.Empty;
             Guid? selectedObservation = views.Any(item =>
                     item.ObservationId == preferredObservationId)
@@ -282,7 +287,7 @@ public sealed class CharacterWeaponHistoryState
                 IsBusy = false,
                 Status = empty.Length > 0
                     ? empty
-                    : $"共 {total} 次{kindLabel}观察；默认显示最新观察，可切换历史观察。",
+                    : AppLanguage.Format($"{total} {kindLabel} snapshots. Select a snapshot to see older records."),
                 Error = null,
                 EmptyMessage = empty,
             });
@@ -301,8 +306,8 @@ public sealed class CharacterWeaponHistoryState
                 Set(Snapshot with
                 {
                     IsBusy = false,
-                    Status = "读取角色与武器观察失败；本地数据未改变。",
-                    Error = "读取角色与武器观察失败，请稍后重试。",
+                    Status = AppLanguage.Text("Couldn't load character and weapon snapshots."),
+                    Error = AppLanguage.Text("Couldn't load character and weapon snapshots. Try again later."),
                 });
             }
         }

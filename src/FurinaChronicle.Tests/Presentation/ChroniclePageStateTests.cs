@@ -71,7 +71,7 @@ public sealed class ChroniclePageStateTests
         Assert.True(state.RequiresReload);
         Assert.False(state.HasMore);
         Assert.Equal(ChronicleLoadState.Error, state.LoadState);
-        Assert.Contains("纠正、删除或撤销", state.ErrorMessage);
+        Assert.Contains("Timeline records changed", state.ErrorMessage);
         Assert.False(state.BeginLoadMore());
     }
 
@@ -94,7 +94,7 @@ public sealed class ChroniclePageStateTests
         Assert.True(state.RequiresReload);
         Assert.False(state.HasMore);
         Assert.Null(state.NextCursor);
-        Assert.Contains("快照已过期", state.ErrorMessage);
+        Assert.Contains("snapshot expired", state.ErrorMessage);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class ChroniclePageStateTests
         Assert.Equal(ChronicleStaleReason.GenerationChanged, state.StaleReason);
         Assert.True(state.RequiresReload);
         Assert.Null(state.NextCursor);
-        Assert.Contains("新数据快照", state.ErrorMessage);
+        Assert.Contains("new timeline snapshot", state.ErrorMessage);
     }
 
     [Fact]
@@ -130,10 +130,10 @@ public sealed class ChroniclePageStateTests
         Assert.Empty(state.Entries);
         Assert.False(state.HasMore);
         Assert.Contains(
-            "还没有可显示的历程",
+            "Import or refresh",
             ChronicleEmptyStateText.Describe(ChronicleEmptyReason.NoData));
         Assert.Contains(
-            "放宽时间范围",
+            "adjusting the date range",
             ChronicleEmptyStateText.Describe(ChronicleEmptyReason.FilteredOut));
     }
 
@@ -148,7 +148,7 @@ public sealed class ChroniclePageStateTests
         Assert.Equal(ChronicleLoadState.Error, state.LoadState);
         Assert.False(state.RequiresReload);
         Assert.Equal(ChronicleStaleReason.None, state.StaleReason);
-        Assert.Contains("筛选条件", state.ErrorMessage);
+        Assert.Contains("filters", state.ErrorMessage);
         Assert.Equal("technical", state.DiagnosticMessage);
     }
 
@@ -169,7 +169,7 @@ public sealed class ChroniclePageStateTests
         Assert.False(state.RequiresReload);
         Assert.True(state.HasMore);
         Assert.Equal("network down", state.DiagnosticMessage);
-        Assert.Contains("读取游戏历程失败", state.ErrorMessage);
+        Assert.Contains("Could not load the timeline", state.ErrorMessage);
         Assert.True(state.BeginLoadMore());
     }
 

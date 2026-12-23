@@ -102,7 +102,7 @@ public sealed class Ui1GachaImportIntegrationTests
                 new(GachaImportTargetScope.ArchiveAccounts, archive.Id),
                 GachaImportMode.Full);
             Assert.True(fullPlan.Plan!.CanExecute);
-            Assert.Contains("全量导入：覆盖同记录", fullPlan.Plan.ConfirmationText);
+            Assert.Contains("Replace matching records", fullPlan.Plan.ConfirmationText);
 
             GachaImportExecution overwrite = await coordinator.ExecuteAsync(fullPlan.Plan!);
 
@@ -161,7 +161,7 @@ public sealed class Ui1GachaImportIntegrationTests
             {
                 ("""{ "info": { "version": "v4.2", "export_timestamp": """, "JSON"),
                 ("""{"info":{"srgf_version":"v1.0","export_timestamp":1762500000},"list":[]}""", "SRGF"),
-                ("""{"info":{"version":"v9.9"}}""", "不支持的 UIGF 版本")
+                ("""{"info":{"version":"v9.9"}}""", "Unsupported UIGF version")
             })
             {
                 GachaImportSourceReadResult failed = await coordinator.ReadSourceAsync(
@@ -183,14 +183,14 @@ public sealed class Ui1GachaImportIntegrationTests
                 GachaImportSource.FromFile(legacyPath));
             Assert.True(legacyRead.Succeeded, legacyRead.FailureMessage);
             Assert.Equal("v3.0", legacyRead.Summary!.FormatVersion);
-            Assert.Equal("UIGF 3.0（兼容读取）", legacyRead.Summary.FormatLabel);
+            Assert.Equal("UIGF 3.0 (backward-compatible import)", legacyRead.Summary.FormatLabel);
 
             GachaImportPlanResult legacyPlan = await coordinator.PlanAsync(
                 legacyRead.Summary,
                 new(GachaImportTargetScope.CurrentAccount, archive.Id) { GameAccountId = empty.Id },
                 GachaImportMode.Incremental);
             Assert.True(legacyPlan.Plan!.CanExecute, legacyPlan.Plan.BlockMessage);
-            Assert.Contains("与目标账号身份一致", legacyPlan.Plan.ConfirmationText);
+            Assert.Contains("matches the destination identity", legacyPlan.Plan.ConfirmationText);
 
             GachaImportExecution legacy = await coordinator.ExecuteAsync(legacyPlan.Plan!);
 
@@ -212,7 +212,7 @@ public sealed class Ui1GachaImportIntegrationTests
 
             Assert.False(mismatch.Plan!.CanExecute);
             Assert.Contains("UID", mismatch.Plan.BlockMessage);
-            Assert.Contains("未写入任何数据", mismatch.Plan.BlockMessage);
+            Assert.Contains("No data was written", mismatch.Plan.BlockMessage);
             Assert.Equal(61, (await environment.Records.GetRecentAsync(target.Id, 100)).Count);
             Assert.Equal(2, (await environment.Records.GetRecentAsync(empty.Id, 100)).Count);
         }

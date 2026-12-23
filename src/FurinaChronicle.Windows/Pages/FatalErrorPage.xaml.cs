@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -27,18 +28,18 @@ public sealed partial class FatalErrorPage : UserControl
     }
 
     public string MessageText =>
-        $"{report.Title}。应用无法继续运行；本地数据未被修改。";
+        AppLanguage.Format($"{report.Title}. The app could not continue. Your local records are unchanged.");
 
-    public string DiagnosticIdText => $"诊断编号：{report.DiagnosticId}";
+    public string DiagnosticIdText => AppLanguage.Format($"Diagnostic ID: {report.DiagnosticId}");
 
     public string DetailsText
     {
         get
         {
-            string details = $"时间：{report.OccurredAt:O}{Environment.NewLine}" +
-                $"操作：{report.Operation}{Environment.NewLine}" +
-                $"级别：{report.Severity}{Environment.NewLine}" +
-                $"异常类型：{report.ExceptionType ?? "(none)"}{Environment.NewLine}" +
+            string details = AppLanguage.Format($"Time: {report.OccurredAt:O}{Environment.NewLine}") +
+                AppLanguage.Format($"Operation: {report.Operation}{Environment.NewLine}") +
+                AppLanguage.Format($"Severity: {report.Severity}{Environment.NewLine}") +
+                AppLanguage.Format($"Exception type: {report.ExceptionType ?? "(none)"}{Environment.NewLine}") +
                 $"{report.StackTrace ?? string.Empty}";
             return details;
         }
@@ -51,11 +52,11 @@ public sealed partial class FatalErrorPage : UserControl
             var package = new DataPackage();
             package.SetText($"{DiagnosticIdText}{Environment.NewLine}{DetailsText}");
             Clipboard.SetContent(package);
-            StatusText.Text = "详情已复制。";
+            StatusText.Text = AppLanguage.Text("Details copied.");
         }
         catch (Exception)
         {
-            StatusText.Text = "复制失败。";
+            StatusText.Text = AppLanguage.Text("Could not copy details.");
         }
     }
 
@@ -69,11 +70,11 @@ public sealed partial class FatalErrorPage : UserControl
         try
         {
             string? path = await exporter.ExportAsync();
-            StatusText.Text = path is null ? string.Empty : $"诊断报告已保存：{path}";
+            StatusText.Text = path is null ? string.Empty : AppLanguage.Format($"Diagnostic report saved to {path}");
         }
         catch (Exception)
         {
-            StatusText.Text = "诊断报告保存失败；可重试。";
+            StatusText.Text = AppLanguage.Text("Could not save the diagnostic report. Try again.");
         }
         finally
         {

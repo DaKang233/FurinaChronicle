@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Achievements;
 
@@ -11,12 +12,12 @@ public partial class AchievementPage
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         if (busy || !active || sender is not Button { BindingContext: AchievementRow row }) return;
-        await RunAsync("正在编辑成就…", "保存未完成，请重新载入后核对。", async () =>
+        await RunAsync(AppLanguage.Text("Editing achievement…"), AppLanguage.Text("Save did not complete. Reload to check the record."), async () =>
         {
             var editor = new AchievementEditor(state, row);
             await Navigation.PushModalAsync(editor);
             if (await editor.Result is not { } plan) return null;
-            StatusLabel.Text = "正在保存手动记录…";
+            StatusLabel.Text = AppLanguage.Text("Saving manual record…");
             try { return await state.ApplyAsync(plan); }
             catch (InvalidOperationException error) { return error.Message; }
         });
@@ -33,7 +34,7 @@ public partial class AchievementPage
 
         public AchievementEditor(AchievementState state, AchievementRow row)
         {
-            Title = "编辑成就";
+            Title = AppLanguage.Text("Edit achievement");
             SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All;
             var status = new Picker
             {
@@ -44,7 +45,7 @@ public partial class AchievementPage
             var current = new Entry
             {
                 AutomationId = "AchievementEditCurrent", Text = row.EditCurrent,
-                Keyboard = Keyboard.Numeric, Placeholder = "输入当前进度"
+                Keyboard = Keyboard.Numeric, Placeholder = AppLanguage.Text("Enter current progress")
             };
             var completedAt = new Entry
             {
@@ -56,15 +57,15 @@ public partial class AchievementPage
             {
                 completedAt.IsVisible = AchievementOptions.CanEditTime(status.SelectedIndex);
                 timeHint.Text = completedAt.IsVisible
-                    ? "完成时间（UTC+8），留空表示未知。"
-                    : "保存为未完成时会清除完成时间。";
+                    ? AppLanguage.Text("Completion time (UTC+8). Leave blank if unknown.")
+                    : AppLanguage.Text("Saving an unfinished achievement clears its completion time.");
             }
             status.SelectedIndexChanged += (_, _) => ShowTime();
             ShowTime();
 
             var message = new Label { AutomationId = "AchievementEditMessage", IsVisible = false };
-            var save = new Button { AutomationId = "AchievementEditSave", Text = "保存手动记录" };
-            var cancel = new Button { AutomationId = "AchievementEditCancel", Text = "取消" };
+            var save = new Button { AutomationId = "AchievementEditSave", Text = AppLanguage.Text("Save manual record") };
+            var cancel = new Button { AutomationId = "AchievementEditCancel", Text = AppLanguage.Text("Cancel") };
             cancel.Clicked += async (_, _) => await FinishAsync(null);
             save.Clicked += async (_, _) =>
             {
@@ -77,7 +78,7 @@ public partial class AchievementPage
                         await FinishAsync(plan);
                         return;
                     }
-                    message.Text = "记录未变化，原有来源保持不变。";
+                    message.Text = AppLanguage.Text("The record and its source are unchanged.");
                 }
                 catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
                 {
@@ -102,10 +103,10 @@ public partial class AchievementPage
                         new Border
                         {
                             Padding = 12,
-                            Content = new Label { Text = $"原记录\n{original}", AutomationId = "AchievementEditOriginal" }
+                            Content = new Label { Text = AppLanguage.Format($"Previous record\n{original}"), AutomationId = "AchievementEditOriginal" }
                         },
-                        new Label { Text = "完成状态" }, status,
-                        new Label { Text = "当前进度" }, current,
+                        new Label { Text = AppLanguage.Text("Completion status") }, status,
+                        new Label { Text = AppLanguage.Text("Current progress") }, current,
                         timeHint, completedAt, message, save, cancel
                     }
                 }

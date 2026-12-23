@@ -36,7 +36,7 @@ public sealed class SessionLockTests
             SessionLockResult rejected = await second.AcquireAsync(path, "1.0", "WinUI");
             Assert.False(rejected.Acquired);
             Assert.Equal(SessionLockState.HeldByOther, rejected.State);
-            Assert.Contains("占用", rejected.Message);
+            Assert.Contains("using the data folder", rejected.Message);
 
             await second.DisposeAsync();
             await first.DisposeAsync();
@@ -68,7 +68,7 @@ public sealed class SessionLockTests
             SessionLockResult result = await manager.AcquireAsync(path, "1.0", "WinUI");
 
             Assert.Equal(SessionLockState.RecoveredStale, result.State);
-            Assert.Contains("陈旧", result.Message);
+            Assert.Contains("stale session.lock", result.Message);
             Assert.Equal(100, manager.Held!.ProcessId);
             await manager.DisposeAsync();
             Assert.False(File.Exists(path));

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
@@ -92,7 +93,7 @@ public partial class QrLoginPage : ContentPage
         {
             BusyIndicator.IsRunning = true;
             StatusLabel.TextColor = Colors.Gray;
-            StatusLabel.Text = "正在创建二维码…";
+            StatusLabel.Text = AppLanguage.Text("Creating QR code…");
             PassportQrSession session =
                 await passportLoginService.BeginQrLoginAsync(token);
             using var generator = new QRCodeGenerator();
@@ -102,7 +103,7 @@ public partial class QrLoginPage : ContentPage
             var qrCode = new PngByteQRCode(data);
             byte[] png = qrCode.GetGraphic(12);
             QrImage.Source = ImageSource.FromStream(() => new MemoryStream(png));
-            StatusLabel.Text = "请使用米游社 APP 扫描并确认登录。";
+            StatusLabel.Text = AppLanguage.Text("Scan with the Miyoushe app and approve sign-in.");
 
             while (!token.IsCancellationRequested)
             {
@@ -116,7 +117,7 @@ public partial class QrLoginPage : ContentPage
 
                 if (status == PassportQrStatus.Confirmed && account is not null)
                 {
-                    StatusLabel.Text = "登录成功。";
+                    StatusLabel.Text = AppLanguage.Text("Signed in.");
                     await LoginNavigation.CompleteAsync(
                         this,
                         userPageViewModel,
@@ -126,13 +127,13 @@ public partial class QrLoginPage : ContentPage
 
                 if (status == PassportQrStatus.Expired)
                 {
-                    StatusLabel.Text = "二维码已过期，请重新生成。";
+                    StatusLabel.Text = AppLanguage.Text("The QR code expired. Generate a new one.");
                     return;
                 }
 
                 StatusLabel.Text = status == PassportQrStatus.Scanned
-                    ? "已扫码，请在手机上确认。"
-                    : "等待扫码…";
+                    ? AppLanguage.Text("QR code scanned. Approve sign-in on your phone.")
+                    : AppLanguage.Text("Waiting for the QR code to be scanned…");
                 await Task.Delay(TimeSpan.FromSeconds(2), token);
             }
         }
@@ -140,7 +141,7 @@ public partial class QrLoginPage : ContentPage
         {
             if (!dismissed)
             {
-                StatusLabel.Text = "扫码已取消或超时。";
+                StatusLabel.Text = AppLanguage.Text("QR code sign-in was canceled or timed out.");
             }
         }
         catch (Exception exception)

@@ -6,6 +6,8 @@ using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Services.Abstractions;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.History;
 
 public sealed partial record ChallengeObservationCard
@@ -21,13 +23,13 @@ public sealed partial record ChallengeObservationCard
         var lower = floor.Details?.LeyLineDisorderLower is { Count: > 0 } savedLower
             ? savedLower : layout?.LowerEffects ?? [];
         var lines = effects.Select(HoYoDescriptionText.Plain).ToList();
-        if (layout is null) lines.Add("该期该层的敌方配置缺失；不从其他期次推断。");
+        if (layout is null) lines.Add(AppLanguage.Text("Enemy configuration for this floor is unavailable for this season."));
         else
         {
-            lines.Add("敌方、异常与机关为期次配置，不表示实际出战或击破。");
+            lines.Add(AppLanguage.Text("Season configuration only. Enemies, disorders, and devices do not show battles fought or enemies defeated."));
         }
-        lines.AddRange(upper.Select(effect => "上半异常：" + HoYoDescriptionText.Plain(effect)));
-        lines.AddRange(lower.Select(effect => "下半异常：" + HoYoDescriptionText.Plain(effect)));
+        lines.AddRange(upper.Select(effect => AppLanguage.Text("First-half disorder: ") + HoYoDescriptionText.Plain(effect)));
+        lines.AddRange(lower.Select(effect => AppLanguage.Text("Second-half disorder: ") + HoYoDescriptionText.Plain(effect)));
         var rounds = new List<ChallengeCombatDetail>();
         var chamberDetails = new List<AbyssChamberDetail>();
         int[] chambers = floor.Chambers.Select(chamber => chamber.Chamber)
@@ -38,8 +40,8 @@ public sealed partial record ChallengeObservationCard
             cancellationToken.ThrowIfCancellationRequested();
             SpiralAbyssChamberResult? chamber = floor.Chambers.FirstOrDefault(item => item.Chamber == index);
             AbyssChamberMetadata? chamberLayout = layout?.Chambers.FirstOrDefault(item => item.Chamber == index);
-            string title = chamber is null ? $"第 {index} 间 · 未保存该间战斗记录"
-                : WithCompletion($"第 {index} 间 · {chamber.Stars} 星", chamber.CompletedAt);
+            string title = chamber is null ? AppLanguage.Format($"Chamber {index} · No battle record saved")
+                : WithCompletion(AppLanguage.Format($"Chamber {index} · {chamber.Stars} stars"), chamber.CompletedAt);
             if (chamber?.Battles.Count is not > 0 && chamberLayout is null)
             {
                 rounds.Add(new(title, [], []));
@@ -52,31 +54,31 @@ public sealed partial record ChallengeObservationCard
                 SpiralAbyssBattleResult? battle = chamber?.Battles.FirstOrDefault(item => item.Half == half);
                 AbyssHalfMetadata? halfLayout = half == 1 ? chamberLayout?.Upper : chamberLayout?.Lower;
                 if (battle is null && halfLayout is null) continue;
-                string halfName = half == 1 ? "上半" : "下半";
+                string halfName = half == 1 ? AppLanguage.Text("First half") : AppLanguage.Text("Second half");
                 var battleLines = new List<string>();
                 var richBattleLines = new List<string>();
                 if (half == 1) { battleLines.Add(title); richBattleLines.Add(title); }
                 if (battle?.SettleDateTime is { } localTime && battle.CompletedAt.Kind == OccurrenceTimeKind.Unknown)
                 {
-                    battleLines.Add($"结算时刻（当地时间） {localTime}");
+                    battleLines.Add(AppLanguage.Format($"Result time (local) {localTime}"));
                     richBattleLines.Add(battleLines[^1]);
                 }
-                if (battle is null) { battleLines.Add("未保存该半场战斗记录。"); richBattleLines.Add("未保存该半场战斗记录。"); }
+                if (battle is null) { battleLines.Add(AppLanguage.Text("No battle record saved for this half.")); richBattleLines.Add(AppLanguage.Text("No battle record saved for this half.")); }
                 if (halfLayout?.Gadget is { } gadget)
                 {
-                    richBattleLines.Add("机关（期次配置）：" + (gadget.Name ?? "名称未知"));
+                    richBattleLines.Add(AppLanguage.Text("Device (season configuration): ") + (gadget.Name ?? AppLanguage.Text("Unknown name")));
                     if (gadget.Description is { } rawDescription) richBattleLines.Add(rawDescription);
-                    battleLines.Add("机关（期次配置）：" + HoYoDescriptionText.Plain(gadget.Name ?? "名称未知"));
+                    battleLines.Add(AppLanguage.Text("Device (season configuration): ") + HoYoDescriptionText.Plain(gadget.Name ?? AppLanguage.Text("Unknown name")));
                     if (gadget.Description is { } description) battleLines.Add(HoYoDescriptionText.Plain(description));
                 }
-                if (halfLayout is { HasEnemyData: false }) { battleLines.Add("该半场敌方配置缺失。"); richBattleLines.Add("该半场敌方配置缺失。"); }
+                if (halfLayout is { HasEnemyData: false }) { battleLines.Add(AppLanguage.Text("Enemy configuration unavailable for this half.")); richBattleLines.Add(AppLanguage.Text("Enemy configuration unavailable for this half.")); }
                 if (halfLayout is { HasEnemyData: true, Waves.Count: 0 })
-                { battleLines.Add("该半场期次配置未列出敌人。"); richBattleLines.Add("该半场期次配置未列出敌人。"); }
+                { battleLines.Add(AppLanguage.Text("This season configuration does not list enemies for this half.")); richBattleLines.Add(AppLanguage.Text("This season configuration does not list enemies for this half.")); }
                 IReadOnlyList<ChallengePortraitGroup> groups = battle is null ? []
                     : await BuildPortraitGroupsAsync(battle.Participants, battle.Enemies, metadata, names, cancellationToken);
                 var halfBattle = new ChallengeCombatDetail(
-                    battle is null ? $"第 {index} 间 · {halfName}（期次配置）"
-                        : WithCompletion($"第 {index} 间 · {halfName}", battle.CompletedAt),
+                    battle is null ? AppLanguage.Format($"Chamber {index} · {halfName} (season configuration)")
+                        : WithCompletion(AppLanguage.Format($"Chamber {index} · {halfName}"), battle.CompletedAt),
                     battleLines, groups) { RichLines = richBattleLines };
                 rounds.Add(halfBattle);
                 halfDetails[half - 1].Add(halfBattle);
@@ -88,49 +90,49 @@ public sealed partial record ChallengeObservationCard
                     var portraits = new List<ChallengePortrait>();
                     foreach (AbyssMonsterMetadata monster in wave.Monsters)
                     {
-                        string name = HoYoDescriptionText.Plain(monster.Name ?? $"敌人 #{monster.DescribeId}");
+                        string name = HoYoDescriptionText.Plain(monster.Name ?? AppLanguage.Format($"Enemy #{monster.DescribeId}"));
                         string label = DescribeCombatant(name, chamberLayout?.MonsterLevel) +
-                            (monster.Count is long count ? $" ×{count}" : " · 数量未知");
-                        if (monster.AttackMonolith == true) { details.Add(name + "：会攻击地脉镇石"); richDetails.Add(name + "：会攻击地脉镇石"); }
+                            (monster.Count is long count ? $" ×{count}" : AppLanguage.Text(" · Unknown count"));
+                        if (monster.AttackMonolith == true) { details.Add(name + AppLanguage.Text(" · Attacks the Ley Line Monolith")); richDetails.Add(name + AppLanguage.Text(" · Attacks the Ley Line Monolith")); }
                         foreach (ChallengeDescriptionMetadata affix in monster.Affixes)
                         {
-                            richDetails.Add(name + " · 词缀：" + string.Join(" · ", new[] { affix.Name, affix.Description }.OfType<string>()));
-                            details.Add(name + " · 词缀：" + string.Join(" · ",
+                            richDetails.Add(name + AppLanguage.Text(" · Affix: ") + string.Join(" · ", new[] { affix.Name, affix.Description }.OfType<string>()));
+                            details.Add(name + AppLanguage.Text(" · Affix: ") + string.Join(" · ",
                                 new[] { affix.Name, affix.Description }.OfType<string>().Select(HoYoDescriptionText.Plain)));
                         }
                         portraits.Add(new(label, ReadArtworkUri(monster.IconUrl)));
                     }
-                    var waveBattle = new ChallengeCombatDetail($"第 {index} 间 · {halfName} · {WaveName(wave)}（期次配置）",
-                        details, [new("敌人（期次配置）", portraits)]) { RichLines = richDetails };
+                    var waveBattle = new ChallengeCombatDetail(AppLanguage.Format($"Chamber {index} · {halfName} · {WaveName(wave)} (season configuration)"),
+                        details, [new(AppLanguage.Text("Enemies (season configuration)"), portraits)]) { RichLines = richDetails };
                     rounds.Add(waveBattle);
                     halfDetails[half - 1].Add(waveBattle);
                 }
             }
             chamberDetails.Add(new(title, halfDetails[0], halfDetails[1]));
         }
-        return new($"第 {floor.Floor} 层 · {floor.Stars} 星", lines, rounds)
+        return new(AppLanguage.Format($"Floor {floor.Floor} · {floor.Stars} stars"), lines, rounds)
         {
             Kind = ChallengeSectionKind.AbyssFloor, Number = floor.Floor, Chambers = chamberDetails,
             UpperEffects = upper, LowerEffects = lower,
-            RichLines = effects.Concat([layout is null ? "该期该层的敌方配置缺失；不从其他期次推断。" : "敌方、异常与机关为期次配置，不表示实际出战或击破。"]).ToArray(),
+            RichLines = effects.Concat([layout is null ? AppLanguage.Text("Enemy configuration for this floor is unavailable for this season.") : AppLanguage.Text("Season configuration only. Enemies, disorders, and devices do not show battles fought or enemies defeated.")]).ToArray(),
         };
     }
 
     private static string WaveName(AbyssWaveMetadata wave)
     {
-        if (wave.IsLegacy) return "敌人列表（旧版，波次未知）";
+        if (wave.IsLegacy) return AppLanguage.Text("Enemies (legacy data, unknown wave)");
         int? type = wave.Type;
-        if (type is 0 or 114514) return "独立刷新";
-        if (type is >= 1 and <= 4) return $"第 {type} 波";
-        if (type == 99) return "暂缺分波信息";
-        if (type == 999) return "增援怪物";
-        if (type == 1999) return "第 1 波增援";
-        if (type == 99999) return "维持 4 名盗宝团在场，击败后补充（总计 12 名）";
+        if (type is 0 or 114514) return AppLanguage.Text("Independent spawn");
+        if (type is >= 1 and <= 4) return AppLanguage.Format($"Wave {type}");
+        if (type == 99) return AppLanguage.Text("Wave information unavailable");
+        if (type == 999) return AppLanguage.Text("Reinforcement enemies");
+        if (type == 1999) return AppLanguage.Text("Reinforcement wave 1");
+        if (type == 99999) return AppLanguage.Text("Four Treasure Hoarders are active at once. Defeated enemies are replaced until all 12 have spawned.");
         if (type is >= 10 and <= 43 && type % 10 is >= 0 and <= 3)
         {
             char group = (char)('A' + type.Value / 10 - 1);
-            return type % 10 == 0 ? $"{group} 组" : $"{group} 组第 {type % 10} 波";
+            return type % 10 == 0 ? AppLanguage.Format($"Group {group}") : AppLanguage.Format($"Group {group}, wave {type % 10}");
         }
-        return type.HasValue ? $"其他刷新规则（类型 {type}）" : "波次未知";
+        return type.HasValue ? AppLanguage.Format($"Other spawn rule (type {type})") : AppLanguage.Text("Unknown wave");
     }
 }

@@ -25,11 +25,11 @@ public sealed class ChronicleMarkdownReportTests
         Assert.Equal(confidence, entry.Confidence);
         foreach (string output in new[] { display.DetailsText, markdown })
         {
-            Assert.DoesNotContain("可信度", output, StringComparison.Ordinal);
-            Assert.DoesNotContain("完整度", output, StringComparison.Ordinal);
-            Assert.Contains("官方 API", output, StringComparison.Ordinal);
-            Assert.Contains("本地档案记录", output, StringComparison.Ordinal);
-            Assert.Contains("依据本地已保存的领域观察", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("Confidence", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("Completeness", output, StringComparison.Ordinal);
+            Assert.Contains("Official API", output, StringComparison.Ordinal);
+            Assert.Contains("Local archive records", output, StringComparison.Ordinal);
+            Assert.Contains("Based on a locally saved snapshot", output, StringComparison.Ordinal);
         }
     }
 
@@ -61,22 +61,22 @@ public sealed class ChronicleMarkdownReportTests
             "测试档案",
             new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.FromHours(8)));
 
-        Assert.Contains("# 游戏历程", markdown, StringComparison.Ordinal);
-        Assert.Contains("- 数据范围：测试档案", markdown, StringComparison.Ordinal);
+        Assert.Contains("# Chronicle", markdown, StringComparison.Ordinal);
+        Assert.Contains("- Scope: 测试档案", markdown, StringComparison.Ordinal);
         Assert.Contains(
-            "- 生成时间：2026-03-01 12:00:00 +08:00",
+            "- Generated: 2026-03-01 12:00:00 +08:00",
             markdown,
             StringComparison.Ordinal);
         Assert.Contains(ChronicleMarkdownReport.NotImportableNotice, markdown, StringComparison.Ordinal);
         Assert.Contains(ChronicleMarkdownReport.TimeSemanticsNotice, markdown, StringComparison.Ordinal);
-        Assert.Contains("## 2026 年 02 月", markdown, StringComparison.Ordinal);
-        Assert.Contains("## 2026 年 01 月", markdown, StringComparison.Ordinal);
-        Assert.Contains("## 未注明时间", markdown, StringComparison.Ordinal);
-        Assert.Contains("获取五星角色：芙宁娜", markdown, StringComparison.Ordinal);
+        Assert.Contains("## February 2026", markdown, StringComparison.Ordinal);
+        Assert.Contains("## January 2026", markdown, StringComparison.Ordinal);
+        Assert.Contains("## Time unavailable", markdown, StringComparison.Ordinal);
+        Assert.Contains("Acquired 5-star Character: 芙宁娜", markdown, StringComparison.Ordinal);
 
-        int februaryIndex = markdown.IndexOf("## 2026 年 02 月", StringComparison.Ordinal);
-        int januaryIndex = markdown.IndexOf("## 2026 年 01 月", StringComparison.Ordinal);
-        int undatedIndex = markdown.IndexOf("## 未注明时间", StringComparison.Ordinal);
+        int februaryIndex = markdown.IndexOf("## February 2026", StringComparison.Ordinal);
+        int januaryIndex = markdown.IndexOf("## January 2026", StringComparison.Ordinal);
+        int undatedIndex = markdown.IndexOf("## Time unavailable", StringComparison.Ordinal);
         Assert.True(februaryIndex < januaryIndex);
         Assert.True(januaryIndex < undatedIndex);
     }
@@ -103,8 +103,8 @@ public sealed class ChronicleMarkdownReportTests
     {
         string markdown = ChronicleMarkdownReport.Write([]);
 
-        Assert.Contains("# 游戏历程", markdown, StringComparison.Ordinal);
-        Assert.Contains("- 数据范围：当前页面选择", markdown, StringComparison.Ordinal);
+        Assert.Contains("# Chronicle", markdown, StringComparison.Ordinal);
+        Assert.Contains("- Scope: Current selection", markdown, StringComparison.Ordinal);
         Assert.DoesNotContain("##", markdown, StringComparison.Ordinal);
     }
 

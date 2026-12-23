@@ -33,6 +33,7 @@ flowchart TD
 - `FurinaChronicle.Windows`：独立 WinUI 3 业务宿主，默认直接使用与旧 MAUI Windows 相同的生产数据库；首次接管经校验、备份与确认，显式 `FURINA_UI1_DIRECTORY` 使用隔离测试库。接管与单写者规则见 UI-6 发布文档。
 - `FurinaChronicle.Presentation` 提供抽卡、角色与武器、挑战、札记、成就、档案管理和 AI 等页面的展示状态与交互端口。该项目不依赖 MAUI、WinUI、SQLite 或 Infrastructure。平台导航、图片对象和窗口生命周期由各宿主负责。
 - [共享注册](../../src/Shared/Composition/SharedServiceCollectionExtensions.cs)由两个宿主分别编译。服务生命周期、实例归属和构造方式一致时才共用注册。平台存储、凭据和运行模式仍由各宿主决定，详见[源码生成与共享注册评估](SOURCE_GENERATION.md)。
+- [应用本地化](APP_LOCALIZATION.md)由 Presentation 提供共享语言解析和资源查找。两个宿主在初始化界面前读取语言偏好。
 
 Core 不得引用 MAUI、SQLite、平台存储、HTTP 客户端或具体外部 DTO。
 

@@ -109,7 +109,7 @@ public sealed class GachaSelectionPersistenceTests : IDisposable
         Assert.Equal(source.A, state.Snapshot.AccountId);
         Assert.Single(state.Snapshot.Rows);
         Assert.False(state.Snapshot.IsBusy);
-        Assert.Contains("无法保存", state.SelectionWarning);
+        Assert.Contains("Couldn't save the selection", state.SelectionWarning);
         Assert.DoesNotContain("private-path", state.SelectionWarning);
         await state.SelectAccountAsync(source.B);
         Assert.Equal(source.B, state.Snapshot.AccountId);

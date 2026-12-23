@@ -3,6 +3,8 @@
 
 using FurinaChronicle.Services.Archives.Portable;
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Presentation.Management;
 
 // UI-side mirror of the service's Replace scope shape/overlap rules. It is advisory: the formal
@@ -23,12 +25,12 @@ public static class ArchiveReplaceScopeValidator
         ArgumentNullException.ThrowIfNull(selections);
         if (selections.Count == 0)
         {
-            return "Replace 需要至少选择一个范围（Archive / Account / Domain）。";
+            return AppLanguage.Text("Choose at least one archive, account, or domain to replace.");
         }
 
         if (selections.Distinct().Count() != selections.Count)
         {
-            return "Replace 范围不能重复；请调整后重试，未写入任何数据。";
+            return AppLanguage.Text("The replacement scope contains duplicates. Adjust the selection and try again. No data was written.");
         }
 
         IReadOnlyDictionary<Guid, ArchiveCatalogArchive> archives =
@@ -41,7 +43,7 @@ public static class ArchiveReplaceScopeValidator
                     selection.SourceArchiveReference,
                     out ArchiveCatalogArchive? archive))
             {
-                return "Replace 范围引用了不存在的来源档案；未写入任何数据。";
+                return AppLanguage.Text("The replacement scope refers to a source archive that does not exist. No data was written.");
             }
 
             Guid[] accountIds;
@@ -61,7 +63,7 @@ public static class ArchiveReplaceScopeValidator
                          selection.Domain is null:
                     if (archive.Accounts.All(item => item.AccountReference != accountId))
                     {
-                        return "Replace 范围引用了该档案中不存在的账号；未写入任何数据。";
+                        return AppLanguage.Text("The replacement scope refers to an account missing from the archive. No data was written.");
                     }
 
                     accountIds = [accountId];
@@ -81,14 +83,14 @@ public static class ArchiveReplaceScopeValidator
                     }
                     if (archive.Accounts.All(item => item.AccountReference != accountId))
                     {
-                        return "Replace 范围引用了该档案中不存在的账号；未写入任何数据。";
+                        return AppLanguage.Text("The replacement scope refers to an account missing from the archive. No data was written.");
                     }
 
                     accountIds = [accountId];
                     domains = new HashSet<ArchiveReplaceDomain> { domain };
                     break;
                 default:
-                    return "Replace 范围形状无效；未写入任何数据。";
+                    return AppLanguage.Text("The replacement scope is invalid. No data was written.");
             }
 
             foreach (Guid accountId in accountIds)
@@ -96,8 +98,8 @@ public static class ArchiveReplaceScopeValidator
             {
                 if (!covered.Add((selection.SourceArchiveReference, accountId, domain)))
                 {
-                    return "Replace 范围重叠（同一档案/账号/领域被多个范围覆盖）；" +
-                        "请调整范围后重试，未写入任何数据。";
+                    return AppLanguage.Text("The replacement scopes overlap. ") +
+                        AppLanguage.Text("Adjust the selection and try again. No data was written.");
                 }
             }
         }
@@ -114,7 +116,7 @@ public static class ArchiveReplaceScopeValidator
             ?.Name ?? selection.SourceArchiveReference.ToString("N")[..8];
         if (selection.Kind == ArchiveReplaceScopeKind.Archive)
         {
-            return $"整个档案：{archiveName}";
+            return AppLanguage.Format($"Entire archive: {archiveName}");
         }
 
         string account = selection.SourceAccountReference is Guid accountId
@@ -122,20 +124,20 @@ public static class ArchiveReplaceScopeValidator
                 .SelectMany(item => item.Accounts)
                 .FirstOrDefault(item => item.AccountReference == accountId)
                 ?.LegacyUid ?? accountId.ToString("N")[..8]
-            : "未指定账号";
+            : AppLanguage.Text("No account selected");
         return selection.Kind == ArchiveReplaceScopeKind.Account
-            ? $"档案 {archiveName} / 账号 {account}（备份覆盖的领域）"
-            : $"档案 {archiveName} / 账号 {account} / 领域 {DomainLabel(selection.Domain)}";
+            ? AppLanguage.Format($"Archive {archiveName} / Account {account} (domains included in the backup)")
+            : AppLanguage.Format($"Archive {archiveName} / Account {account} / Domain {DomainLabel(selection.Domain)}");
     }
 
     public static string DomainLabel(ArchiveReplaceDomain? domain) => domain switch
     {
-        ArchiveReplaceDomain.Gacha => "抽卡",
-        ArchiveReplaceDomain.ItemObservation => "角色/武器观察",
-        ArchiveReplaceDomain.ManualAcquisition => "手工获取",
-        ArchiveReplaceDomain.ChallengeObservation => "挑战观察",
-        ArchiveReplaceDomain.TravelersDiary => "旅行者札记",
-        ArchiveReplaceDomain.Achievements => "成就记录",
-        _ => "未指定"
+        ArchiveReplaceDomain.Gacha => AppLanguage.Text("Gacha"),
+        ArchiveReplaceDomain.ItemObservation => AppLanguage.Text("Character and weapon observations"),
+        ArchiveReplaceDomain.ManualAcquisition => AppLanguage.Text("Manual acquisitions"),
+        ArchiveReplaceDomain.ChallengeObservation => AppLanguage.Text("Challenge observations"),
+        ArchiveReplaceDomain.TravelersDiary => AppLanguage.Text("Traveler's Diary"),
+        ArchiveReplaceDomain.Achievements => AppLanguage.Text("Achievements"),
+        _ => AppLanguage.Text("Unspecified")
     };
 }

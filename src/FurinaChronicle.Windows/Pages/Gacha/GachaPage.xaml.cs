@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Infrastructure.Diagnostics;
 using FurinaChronicle.Presentation.Gacha;
 using FurinaChronicle.Windows.Composition;
@@ -71,8 +72,8 @@ public sealed partial class GachaPage : UserControl
                     ReportFailure(
                         "gacha.page",
                         "gacha-page-enter",
-                        "抽卡页不可用",
-                        "数据环境尚未初始化；请重新启动应用。");
+                        AppLanguage.Text("Gacha page unavailable"),
+                        AppLanguage.Text("The data environment has not initialized. Restart the app."));
                     return;
                 }
 
@@ -92,8 +93,8 @@ public sealed partial class GachaPage : UserControl
             ReportFailure(
                 "gacha.page",
                 "gacha-page-enter",
-                "无法打开抽卡数据",
-                "无法打开抽卡数据，请检查目录访问权限并重试。",
+                AppLanguage.Text("Could not open gacha data"),
+                AppLanguage.Text("Could not open gacha data. Check folder permissions and try again."),
                 exception);
         }
     }
@@ -148,13 +149,13 @@ public sealed partial class GachaPage : UserControl
             AnalysisTabs.SelectedItem = AnalysisTabs.Items[GachaReadOnlyViewOption.Options.ToList().FindIndex(option => option.View == s.View)];
             RangeButton.IsEnabled = s.Accounts.Count > 0 && !s.IsBusy;
             UpdateExportAvailability();
-            RangeButton.Content = s.ArchiveAccountIds is { } ids ? $"档案范围（{ids.Count}）" : "档案多选";
+            RangeButton.Content = s.ArchiveAccountIds is { } ids ? AppLanguage.Format($"Archive scope ({ids.Count})") : AppLanguage.Text("Select multiple archives");
             FilterButton.Visibility = s.View is GachaReadOnlyView.Records or GachaReadOnlyView.Calendar ? Visibility.Visible : Visibility.Collapsed;
-            FilterButton.Content = s.View == GachaReadOnlyView.Calendar ? "年份与时区" :
-                s.Filter.Day is DateOnly day ? $"筛选 · {day:MM-dd}" : s.Filter == new GachaReadOnlyFilter(System: s.System) ? "筛选" : "筛选 · 已应用";
+            FilterButton.Content = s.View == GachaReadOnlyView.Calendar ? AppLanguage.Text("Year and time zone") :
+                s.Filter.Day is DateOnly day ? AppLanguage.Format($"Filter · {day:MM-dd}") : s.Filter == new GachaReadOnlyFilter(System: s.System) ? AppLanguage.Text("Filter") : AppLanguage.Text("Filter · applied");
             detailLoad?.Cancel();
             selectedRow = null;
-            DetailTitle.Text = "请选择条目";
+            DetailTitle.Text = AppLanguage.Text("Select an entry");
             DetailBody.Text = "";
             DetailBody.Visibility = Visibility.Visible;
             bool calendar = s.View == GachaReadOnlyView.Calendar;
@@ -168,13 +169,13 @@ public sealed partial class GachaPage : UserControl
             RecordsList.ItemsSource = calendar || items || overview || history ? null : s.Rows;
             RecordsList.Visibility = calendar || items || overview || history ? Visibility.Collapsed : Visibility.Visible;
             RenderItems(s);
-            if (items) DetailTitle.Text = "点击物品查看获取信息";
+            if (items) DetailTitle.Text = AppLanguage.Text("Select an item to see acquisition details");
             CalendarScroll.Visibility = calendar ? Visibility.Visible : Visibility.Collapsed;
             if (calendar) RenderCalendar(s);
             else CalendarGrid.Children.Clear();
             UpdateLayoutMode();
-            string summary = !s.IsBusy && history ? $"卡池历史 {s.TotalCount} 个"
-                : !s.IsBusy && overview ? $"{s.TotalCount} 个卡池分组" : s.Summary;
+            string summary = !s.IsBusy && history ? AppLanguage.Format($"Banner history · {s.TotalCount}")
+                : !s.IsBusy && overview ? AppLanguage.Format($"{s.TotalCount} banner groups") : s.Summary;
             SummaryText.Text = summary + (state.SelectionWarning is string warning ? " · " + warning : "");
             PageSizePicker.SelectedItem = s.PageSize;
             PageSizePicker.Visibility = s.View == GachaReadOnlyView.Records ? Visibility.Visible : Visibility.Collapsed;
@@ -183,8 +184,8 @@ public sealed partial class GachaPage : UserControl
             CancelButton.IsEnabled = s.IsBusy;
             bool paged = s.View is GachaReadOnlyView.Records or GachaReadOnlyView.Items or GachaReadOnlyView.Calendar;
             PreviousButton.Visibility = NextButton.Visibility = paged ? Visibility.Visible : Visibility.Collapsed;
-            PreviousButton.Content = calendar ? "上一年" : "上一页";
-            NextButton.Content = calendar ? "下一年" : "下一页";
+            PreviousButton.Content = calendar ? AppLanguage.Text("Previous year") : AppLanguage.Text("Previous page");
+            NextButton.Content = calendar ? AppLanguage.Text("Next year") : AppLanguage.Text("Next page");
             PreviousButton.IsEnabled = calendar ? !s.IsBusy && s.VisibleMonth.HasValue : s.CanPrevious;
             NextButton.IsEnabled = calendar ? !s.IsBusy && s.VisibleMonth.HasValue : s.CanNext;
             RenderImportState();
@@ -247,14 +248,14 @@ public sealed partial class GachaPage : UserControl
             Content = new TextBlock { Text = account.Label, TextWrapping = TextWrapping.Wrap },
             IsChecked = snapshot.ArchiveAccountIds?.Contains(account.Id) ?? account.Id == snapshot.AccountId
         }).ToArray();
-        var selectAll = new Button { Content = "全选" };
+        var selectAll = new Button { Content = AppLanguage.Text("Select all") };
         selectAll.Click += (_, _) => { foreach (CheckBox option in options) option.IsChecked = true; };
         panel.Children.Add(selectAll);
         foreach (CheckBox option in options) panel.Children.Add(option);
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "选择档案范围", PrimaryButtonText = "应用档案范围",
-            SecondaryButtonText = "恢复单账号", CloseButtonText = "取消",
+            XamlRoot = XamlRoot, Title = AppLanguage.Text("Choose accounts from the archive"), PrimaryButtonText = AppLanguage.Text("Apply archive scope"),
+            SecondaryButtonText = AppLanguage.Text("Return to single account"), CloseButtonText = AppLanguage.Text("Cancel"),
             Content = new ScrollViewer { Content = panel, MaxHeight = 320 }
         };
         ContentDialogResult result = await dialog.ShowAsync();
@@ -275,11 +276,11 @@ public sealed partial class GachaPage : UserControl
             return;
         }
         var filter = state.Snapshot.Filter;
-        var rank = new ComboBox { Header = "星级", ItemsSource = filter.AvailableRanks, SelectedIndex = filter.RankIndex };
-        var pool = new ComboBox { Header = "卡池", ItemsSource = filter.AvailablePools, SelectedIndex = filter.PoolIndex };
-        var sort = new ComboBox { Header = "排序", ItemsSource = GachaReadOnlyFilter.SortOrders, SelectedIndex = (int)filter.SortOrder };
-        var startDate = new CalendarDatePicker { Header = "开始日期" };
-        var endDate = new CalendarDatePicker { Header = "结束日期" };
+        var rank = new ComboBox { Header = AppLanguage.Text("Rarity"), ItemsSource = filter.AvailableRanks, SelectedIndex = filter.RankIndex };
+        var pool = new ComboBox { Header = AppLanguage.Text("Banner"), ItemsSource = filter.AvailablePools, SelectedIndex = filter.PoolIndex };
+        var sort = new ComboBox { Header = AppLanguage.Text("Sort"), ItemsSource = GachaReadOnlyFilter.SortOrders, SelectedIndex = (int)filter.SortOrder };
+        var startDate = new CalendarDatePicker { Header = AppLanguage.Text("Start date") };
+        var endDate = new CalendarDatePicker { Header = AppLanguage.Text("End date") };
         if ((filter.Day ?? filter.StartDay) is DateOnly from)
             startDate.Date = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue));
         if ((filter.Day ?? filter.EndDay) is DateOnly to)
@@ -287,8 +288,8 @@ public sealed partial class GachaPage : UserControl
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
         TimeSpan? offset = filter.Day.HasValue ? filter.DayOffset : filter.RangeOffset;
         string zone = offset is TimeSpan known
-            ? $"日期按 UTC{(known < TimeSpan.Zero ? "-" : "+")}{known.Duration():hh\\:mm} 筛选。"
-            : "日期按本机时区筛选。";
+            ? AppLanguage.Format($"Date filters use UTC{(known < TimeSpan.Zero ? "-" : "+")}{known.Duration():hh\\:mm}.")
+            : AppLanguage.Text("Date filters use the local time zone.");
         AutomationProperties.SetAutomationId(startDate, "GachaFilterStart");
         AutomationProperties.SetAutomationId(endDate, "GachaFilterEnd");
         AutomationProperties.SetAutomationId(rank, "GachaFilterRank");
@@ -296,7 +297,7 @@ public sealed partial class GachaPage : UserControl
         AutomationProperties.SetAutomationId(sort, "GachaFilterSort");
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "明细筛选", PrimaryButtonText = "应用", SecondaryButtonText = "重置", CloseButtonText = "取消",
+            XamlRoot = XamlRoot, Title = AppLanguage.Text("Detail filters"), PrimaryButtonText = AppLanguage.Text("Apply"), SecondaryButtonText = AppLanguage.Text("Reset"), CloseButtonText = AppLanguage.Text("Cancel"),
             Content = new ScrollViewer
             {
                 MaxHeight = 420,
@@ -312,7 +313,7 @@ public sealed partial class GachaPage : UserControl
         {
             if (startDate.Date?.Date > endDate.Date?.Date)
             {
-                error.Text = "结束日期不能早于开始日期。";
+                error.Text = AppLanguage.Text("The end date must be on or after the start date.");
                 args.Cancel = true;
             }
         };
@@ -341,24 +342,24 @@ public sealed partial class GachaPage : UserControl
         GachaCalendarFilter calendar = current.Snapshot.Calendar;
         var year = new NumberBox
         {
-            Header = "年份", Minimum = 1, Maximum = 9998, SmallChange = 1, LargeChange = 1,
+            Header = AppLanguage.Text("Year"), Minimum = 1, Maximum = 9998, SmallChange = 1, LargeChange = 1,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
             Value = current.Snapshot.VisibleMonth?.Year ?? DateTime.Today.Year,
         };
-        var zone = new ComboBox { Header = "显示时区", ItemsSource = new[] { "UTC+08:00", "UTC" }, SelectedIndex = calendar.UseChinaTime ? 0 : 1 };
+        var zone = new ComboBox { Header = AppLanguage.Text("Display time zone"), ItemsSource = new[] { "UTC+08:00", "UTC" }, SelectedIndex = calendar.UseChinaTime ? 0 : 1 };
         AutomationProperties.SetAutomationId(year, "GachaCalendarYear");
         AutomationProperties.SetAutomationId(zone, "GachaCalendarZone");
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "日历范围", PrimaryButtonText = "应用", SecondaryButtonText = "最近有记录年份", CloseButtonText = "取消",
+            XamlRoot = XamlRoot, Title = AppLanguage.Text("Calendar scope"), PrimaryButtonText = AppLanguage.Text("Apply"), SecondaryButtonText = AppLanguage.Text("Most recent year with records"), CloseButtonText = AppLanguage.Text("Cancel"),
             Content = new StackPanel { Spacing = 8, Children = { year, zone, error } }
         };
         dialog.PrimaryButtonClick += (_, args) =>
         {
             if (!double.IsFinite(year.Value) || year.Value < 1 || year.Value > 9998 || year.Value != Math.Truncate(year.Value))
             {
-                error.Text = "请输入 1～9998 之间的整数年份。";
+                error.Text = AppLanguage.Text("Enter a whole year between 1 and 9998.");
                 args.Cancel = true;
             }
         };
@@ -381,7 +382,7 @@ public sealed partial class GachaPage : UserControl
         detailLoad = load;
         bool side = DetailPane.Visibility == Visibility.Visible;
         var text = side ? DetailBody : new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-        text.Text = "正在读取详情…";
+        text.Text = AppLanguage.Text("Loading details…");
         if (side) DetailTitle.Text = row.Name;
         else
         {
@@ -392,7 +393,7 @@ public sealed partial class GachaPage : UserControl
             {
                 panel.Children.Add(new TextBlock
                 {
-                    Text = "记录操作会先关闭详情，再打开独立的确认框。",
+                    Text = AppLanguage.Text("Choosing a record action closes these details and opens a confirmation dialog."),
                     FontSize = 12,
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -402,7 +403,7 @@ public sealed partial class GachaPage : UserControl
             {
                 XamlRoot = XamlRoot,
                 Title = row.Name,
-                CloseButtonText = "关闭",
+                CloseButtonText = AppLanguage.Text("Close"),
                 Content = new ScrollViewer { MaxHeight = 520, Content = panel }
             };
             if (row.Reference is not null)
@@ -424,7 +425,7 @@ public sealed partial class GachaPage : UserControl
                 if (!load.IsCancellationRequested) text.Text = detail;
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) { }
-            catch (Exception) { if (!load.IsCancellationRequested) text.Text = row.Detail + "\n详情读取失败。"; }
+            catch (Exception) { if (!load.IsCancellationRequested) text.Text = row.Detail + AppLanguage.Text("\nCould not load details."); }
         }
     }
 

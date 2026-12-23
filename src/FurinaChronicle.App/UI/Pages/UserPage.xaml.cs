@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Services.Passport;
 
@@ -64,10 +65,10 @@ public partial class UserPage : ContentPage
         }
 
         bool confirmed = await DisplayAlertAsync(
-            "删除通行证账号",
-            $"确定删除 {ViewModel.SelectedAccount.DisplayName}？不会删除本地抽卡档案。",
-            "删除",
-            "取消");
+            AppLanguage.Text("Delete HoYoverse account"),
+            AppLanguage.Format($"Delete {ViewModel.SelectedAccount.DisplayName}? This keeps your local gacha archives."),
+            AppLanguage.Text("Delete"),
+            AppLanguage.Text("Cancel"));
         if (confirmed)
         {
             await ViewModel.DeleteSelectedAsync();

@@ -6,6 +6,7 @@ using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Infrastructure.Achievements;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Chronicle;
 using FurinaChronicle.Services.HistoryDomains;
@@ -76,12 +77,12 @@ public sealed class ChronicleDisplayTextTests
     [Fact]
     public void KnownMilestones_UseProductWording()
     {
-        Assert.Equal("首次获取", ChronicleDisplayText.Milestone("first-acquisition"));
-        Assert.Equal("本地首次记录", ChronicleDisplayText.Milestone("local-first-record"));
-        Assert.Equal("第七次获取（满命）", ChronicleDisplayText.Milestone("seventh-acquisition"));
-        Assert.Equal("本地第七次记录（满命）", ChronicleDisplayText.Milestone("local-seventh-record"));
-        Assert.Equal("完成节点", ChronicleDisplayText.Milestone("challenge-completed"));
-        Assert.Equal("重要成就", ChronicleDisplayText.Milestone("important-achievement"));
+        Assert.Equal("First acquisition", ChronicleDisplayText.Milestone("first-acquisition"));
+        Assert.Equal("First local record", ChronicleDisplayText.Milestone("local-first-record"));
+        Assert.Equal("Seventh acquisition (C6)", ChronicleDisplayText.Milestone("seventh-acquisition"));
+        Assert.Equal("Seventh local record (C6)", ChronicleDisplayText.Milestone("local-seventh-record"));
+        Assert.Equal("Completion", ChronicleDisplayText.Milestone("challenge-completed"));
+        Assert.Equal("Major achievement", ChronicleDisplayText.Milestone("important-achievement"));
         Assert.Null(ChronicleDisplayText.Milestone("unknown-milestone"));
     }
 
@@ -93,7 +94,7 @@ public sealed class ChronicleDisplayTextTests
         ChronicleEntryDisplay display = ChronicleEntryDisplay.FromEntry(entry);
 
         Assert.DoesNotContain("chronicle", display.Title, StringComparison.Ordinal);
-        Assert.Contains("未能识别", display.Title);
+        Assert.Contains("Unrecognized", display.Title);
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public sealed class ChronicleDisplayTextTests
         ChronicleEntryDisplay display = ChronicleEntryDisplay.FromEntry(entry);
 
         Assert.DoesNotContain("chronicle", display.EvidenceText, StringComparison.Ordinal);
-        Assert.Contains("依据说明不可用", display.EvidenceText);
+        Assert.Contains("Unknown evidence type", display.EvidenceText);
     }
 
     [Fact]
@@ -141,8 +142,8 @@ public sealed class ChronicleDisplayTextTests
                 DisplayTimeZone = TimeZoneInfo.Utc,
             });
 
-        Assert.Equal("获取五星角色：芙宁娜", display.Title);
-        Assert.Contains("五星角色", display.Title);
+        Assert.Equal("Acquired 5-star Character: 芙宁娜", display.Title);
+        Assert.Contains("5-star Character", display.Title);
         Assert.Equal("芙宁娜", display.ItemText);
     }
 
@@ -156,7 +157,7 @@ public sealed class ChronicleDisplayTextTests
             timelines: ChronicleTimeline.Main | ChronicleTimeline.Character);
 
         Assert.Equal(
-            "获取五星角色：编号 10000089（首次获取）",
+            "Acquired 5-star Character: ID 10000089 (First acquisition)",
             ChronicleEntryDisplay.FromEntry(entry).Title);
     }
 
@@ -171,7 +172,7 @@ public sealed class ChronicleDisplayTextTests
                 ("source_scope", "local-gacha-records")));
 
         Assert.Equal(
-            "获取五星武器：编号 11514",
+            "Acquired 5-star Weapon: ID 11514",
             ChronicleEntryDisplay.FromEntry(entry).Title);
     }
 
@@ -202,10 +203,10 @@ public sealed class ChronicleDisplayTextTests
             seed: "2");
 
         Assert.Equal(
-            "幻想真境剧诗 · 第 31 期 · 挑战观察",
+            "Imaginarium Theater · Season 31 · Challenge snapshot",
             ChronicleEntryDisplay.FromEntry(observation).Title);
         Assert.Equal(
-            "完成深境螺旋 · 第 12 期",
+            "Completed Spiral Abyss · Season 12",
             ChronicleEntryDisplay.FromEntry(completed).Title);
     }
 
@@ -245,11 +246,29 @@ public sealed class ChronicleDisplayTextTests
             },
         };
         Assert.Equal(
-            "角色状态观察 · 3 条",
+            "Character snapshot · 3 entries",
             ChronicleEntryDisplay.FromEntry(observation).Title);
         Assert.Equal(
-            "角色状态变化 · 新增 · 班尼特",
+            "Character update · Added · 班尼特",
             ChronicleEntryDisplay.FromEntry(change, context).Title);
+    }
+
+    [Fact]
+    public void AchievementTitle_UsesCurrentDisplayLanguageWithoutRewritingTheCachedName()
+    {
+        ChronicleEntry entry = ChronicleTestEntries.Create(
+            titleKey: ChronicleKeyCatalog.AchievementUnlockedTitle,
+            kind: ChronicleEntryKind.AchievementUnlocked,
+            domain: ChronicleDomain.Achievement,
+            milestone: "important-achievement",
+            arguments: ChronicleTestEntries.Arguments(("achievement_id", "80001"), ("achievement_name", "风与异乡人")),
+            time: ChronicleTestEntries.Instant(ChronicleTestEntries.SampleTime));
+        var context = new ChronicleDisplayContext { Achievements = EmbeddedAchievementCatalog.Instance };
+
+        Assert.Equal("Achievement unlocked: The Wind and The Star Traveler",
+            ChronicleEntryDisplay.FromEntry(entry, context).Title);
+        Assert.Equal("Achievement unlocked: 风与异乡人", ChronicleEntryDisplay.FromEntry(entry).Title);
+        Assert.Equal("风与异乡人", entry.SummaryArguments["achievement_name"]);
     }
 
     [Fact]
@@ -265,19 +284,19 @@ public sealed class ChronicleDisplayTextTests
             time: ChronicleTestEntries.Instant(ChronicleTestEntries.SampleTime));
 
         Assert.Equal(
-            "解锁重要成就 · 编号 80001",
+            "Major achievement unlocked · ID 80001",
             ChronicleEntryDisplay.FromEntry(entry).Title);
     }
 
     [Fact]
     public void UnknownEnums_RenderAsUnknownInsteadOfRawNames()
     {
-        Assert.Equal("未知来源", ChronicleDisplayText.Origin((DataOrigin)99));
-        Assert.Equal("未知领域", ChronicleDisplayText.Domain((ChronicleDomain)99));
-        Assert.Equal("未知", ChronicleDisplayText.EntryKind((ChronicleEntryKind)99));
-        Assert.Equal("未知时间线", ChronicleDisplayText.Timeline((ChronicleTimeline)99));
-        Assert.Equal("无排序锚点", ChronicleDisplayText.SortBasis((ChronicleSortBasis)99));
-        Assert.Equal("未知挑战模式", ChronicleDisplayText.ChallengeMode("FutureMode"));
+        Assert.Equal("Unknown source", ChronicleDisplayText.Origin((DataOrigin)99));
+        Assert.Equal("Unknown category", ChronicleDisplayText.Domain((ChronicleDomain)99));
+        Assert.Equal("Unknown", ChronicleDisplayText.EntryKind((ChronicleEntryKind)99));
+        Assert.Equal("Unknown timeline", ChronicleDisplayText.Timeline((ChronicleTimeline)99));
+        Assert.Equal("No time for sorting", ChronicleDisplayText.SortBasis((ChronicleSortBasis)99));
+        Assert.Equal("Unknown challenge mode", ChronicleDisplayText.ChallengeMode("FutureMode"));
     }
 
     [Fact]
@@ -288,6 +307,12 @@ public sealed class ChronicleDisplayTextTests
             string text = ChronicleEvidenceText.DescribeReason(key);
             Assert.False(string.IsNullOrWhiteSpace(text));
             Assert.DoesNotContain("不可用", text, StringComparison.Ordinal);
+            ChronicleEntry entry = ChronicleTestEntries.Create(evidence: new(
+                ChronicleEvidenceStatus.Known, ChronicleEvidenceScope.LocalArchiveRecords, key, []));
+            string localized = ChronicleEntryDisplay.FromEntry(entry).EvidenceText;
+            Assert.StartsWith("Evidence: ", localized);
+            Assert.DoesNotContain("Unknown evidence type", localized);
+            Assert.DoesNotContain("chronicle.", localized);
         }
     }
 

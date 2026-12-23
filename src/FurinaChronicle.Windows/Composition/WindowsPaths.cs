@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation.Localization;
+
 namespace FurinaChronicle.Windows.Composition;
 
 // Resolves the one data root the Windows host may open. There are exactly two modes:
@@ -32,8 +34,8 @@ public sealed class WindowsPaths
         {
             BaseDirectory = Path.GetFullPath(fallback);
             ConfigurationError = IsIsolated
-                ? $"{PreviewDirectoryVariable} 不是有效路径；请指定一个绝对可写目录。"
-                : $"{ProductionDirectoryVariable} 不是有效路径；请指定一个绝对目录。";
+                ? AppLanguage.Format($"{PreviewDirectoryVariable} must point to a writable absolute directory.")
+                : AppLanguage.Format($"{ProductionDirectoryVariable} must point to an absolute directory.");
         }
 
         if (IsIsolated)
