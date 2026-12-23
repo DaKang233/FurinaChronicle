@@ -107,12 +107,8 @@ public sealed class ThirdPartyBuffer(SQLiteConnection db, ThirdPartySource sourc
     }
 
     internal static DateTimeOffset GachaServerTime(string uid, DateTime localTime) =>
-        new(localTime, TimeSpan.FromHours(GameServerRegionResolver.Resolve(uid) switch
-        {
-            GameServerRegion.America => -5,
-            GameServerRegion.Europe => 1,
-            _ => 8
-        }));
+        new(localTime, TimeSpan.FromHours(
+            GenshinServer.UtcOffsetHours(GameServerRegionResolver.Resolve(uid)) ?? 8));
 
     internal void Ode(string uid, GachaRecord raw, string? isUp)
     {

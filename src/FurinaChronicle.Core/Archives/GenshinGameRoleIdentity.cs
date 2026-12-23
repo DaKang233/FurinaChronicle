@@ -23,21 +23,11 @@ public static class GenshinGameRoleIdentity
 
         GameServerRegion resolvedRegion = ResolveServerRegion(uid, serverRegion);
 
-        (string gameBiz, string server) = resolvedRegion switch
-        {
-            GameServerRegion.ChinaOfficial => (MainlandGameBiz, "cn_gf01"),
-            GameServerRegion.ChinaBilibili => (MainlandGameBiz, "cn_qd01"),
-            GameServerRegion.America => (GlobalGameBiz, "os_usa"),
-            GameServerRegion.Europe => (GlobalGameBiz, "os_euro"),
-            GameServerRegion.Asia => (GlobalGameBiz, "os_asia"),
-            GameServerRegion.TaiwanHongKongMacao =>
-                (GlobalGameBiz, "os_cht"),
-            _ => throw new ArgumentException(
+        var server = GenshinServer.FromRegion(resolvedRegion)
+            ?? throw new ArgumentException(
                 "The server region cannot be mapped to a canonical Genshin server.",
-                nameof(serverRegion)),
-        };
-
-        return new GameRoleNaturalIdentity(gameBiz, server, uid);
+                nameof(serverRegion));
+        return new GameRoleNaturalIdentity(server.GameBiz, server.Code, uid);
     }
 
     public static bool TryCreate(

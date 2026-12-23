@@ -7,6 +7,7 @@ using System.Text.Json.Serialization.Metadata;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.TravelersDiary;
+using FurinaChronicle.Infrastructure.MiHoYo;
 using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Services.TravelersDiary;
 
@@ -42,12 +43,7 @@ public sealed class HoYoTravelersDiarySource : ITravelersDiarySource, IDisposabl
         ArgumentNullException.ThrowIfNull(role);
         cancellationToken.ThrowIfCancellationRequested();
         bool overseas = passport.Realm == PassportRealm.Oversea;
-        bool supported = overseas
-            ? role.GameBiz == GenshinGameRoleIdentity.GlobalGameBiz &&
-              role.Server is "os_usa" or "os_euro" or "os_asia" or "os_cht"
-            : role.GameBiz == GenshinGameRoleIdentity.MainlandGameBiz &&
-              role.Server is "cn_gf01" or "cn_qd01";
-        if (!supported)
+        if (!GenshinRecordServers.Supports(role, overseas))
             return new(DiaryStatus.UnsupportedRealm);
 
         string cookie;

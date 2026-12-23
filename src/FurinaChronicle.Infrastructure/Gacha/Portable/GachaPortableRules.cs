@@ -40,30 +40,22 @@ internal static class GachaPortableRules
     {
         ArgumentNullException.ThrowIfNull(identity);
 
-        GameServerRegion region = (identity.GameBiz, identity.Server) switch
+        var server = GenshinServer.FromCode(identity.Server);
+        if (server is null || server.GameBiz != identity.GameBiz ||
+            server.Region is not (GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili or
+                GameServerRegion.America or GameServerRegion.Europe or GameServerRegion.Asia or
+                GameServerRegion.TaiwanHongKongMacao))
         {
-            (GenshinGameRoleIdentity.MainlandGameBiz, "cn_gf01") =>
-                GameServerRegion.ChinaOfficial,
-            (GenshinGameRoleIdentity.MainlandGameBiz, "cn_qd01") =>
-                GameServerRegion.ChinaBilibili,
-            (GenshinGameRoleIdentity.GlobalGameBiz, "os_usa") =>
-                GameServerRegion.America,
-            (GenshinGameRoleIdentity.GlobalGameBiz, "os_euro") =>
-                GameServerRegion.Europe,
-            (GenshinGameRoleIdentity.GlobalGameBiz, "os_asia") =>
-                GameServerRegion.Asia,
-            (GenshinGameRoleIdentity.GlobalGameBiz, "os_cht") =>
-                GameServerRegion.TaiwanHongKongMacao,
-            _ => throw Error(
+            throw Error(
                 GachaPortableErrorCode.UnsupportedAccount,
                 "The natural identity is not a supported Genshin account.",
-                path),
-        };
+                path);
+        }
 
         try
         {
             GameRoleNaturalIdentity canonical =
-                GenshinGameRoleIdentity.Create(identity.Uid, region);
+                GenshinGameRoleIdentity.Create(identity.Uid, server.Region);
             if (canonical != identity)
             {
                 throw Error(

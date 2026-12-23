@@ -5,6 +5,7 @@ using System.Net;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Passport;
+using FurinaChronicle.Infrastructure.MiHoYo;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Passport;
 
@@ -51,12 +52,7 @@ public sealed class HoYoGameRecordChallengeModeSource
         ArgumentNullException.ThrowIfNull(passport);
         cancellationToken.ThrowIfCancellationRequested();
         bool isOversea = passport.Realm == PassportRealm.Oversea;
-        bool supported = isOversea
-            ? role.GameBiz == GenshinGameRoleIdentity.GlobalGameBiz &&
-                role.Server is "os_usa" or "os_euro" or "os_asia" or "os_cht"
-            : role.GameBiz == GenshinGameRoleIdentity.MainlandGameBiz &&
-                role.Server is "cn_gf01" or "cn_qd01";
-        if (!supported)
+        if (!GenshinRecordServers.Supports(role, isOversea))
         {
             return new(SpiralAbyssCollectionStatus.UnsupportedRealm);
         }

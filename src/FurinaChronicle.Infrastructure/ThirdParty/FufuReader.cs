@@ -106,15 +106,9 @@ public static class FufuReader
             }
 
             // Fufu stores server wall time. Neither the PC timezone nor daylight saving applies.
-            int offset = GameServerRegionResolver.Resolve(row.Uid) switch
-            {
-                GameServerRegion.America => -5,
-                GameServerRegion.Europe => 1,
-                _ => 8
-            };
             output.Gacha(row.Uid, new GachaRecord(Guid.Empty, row.Id,
                 string.IsNullOrWhiteSpace(row.Name) ? null : row.Name, rank,
-                new DateTimeOffset(time, TimeSpan.FromHours(offset)))
+                ThirdPartyBuffer.GachaServerTime(row.Uid, time))
             {
                 ItemId = row.ItemId,
                 ItemType = string.IsNullOrWhiteSpace(row.ItemType) ? null : row.ItemType,

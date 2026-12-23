@@ -185,12 +185,8 @@ public sealed partial class MiHoYoGachaLogClient : IGachaLogClient, IDisposable
             throw new InvalidDataException("Unsupported gacha record time.");
         }
 
-        TimeSpan offset = GameServerRegionResolver.Resolve(uid) switch
-        {
-            GameServerRegion.America => TimeSpan.FromHours(-5),
-            GameServerRegion.Europe => TimeSpan.FromHours(1),
-            _ => TimeSpan.FromHours(8)
-        };
+        TimeSpan offset = TimeSpan.FromHours(
+            GenshinServer.UtcOffsetHours(GameServerRegionResolver.Resolve(uid)) ?? 8);
         long utcTicks = localTime.Ticks - offset.Ticks;
         if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks)
             throw new InvalidDataException("Gacha record time is outside the supported range.");

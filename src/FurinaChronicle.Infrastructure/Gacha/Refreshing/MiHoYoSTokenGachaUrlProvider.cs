@@ -120,16 +120,12 @@ public sealed class MiHoYoSTokenGachaUrlProvider : ISTokenGachaUrlProvider, IDis
             $"&game_biz=hk4e_cn&region={region}&lang=zh-cn");
     }
 
-    private static string GetChineseRegion(GameServerRegion region)
-    {
-        return region switch
-        {
-            GameServerRegion.ChinaOfficial => "cn_gf01",
-            GameServerRegion.ChinaBilibili => "cn_qd01",
-            _ => throw new NotSupportedException(
-                "SToken gacha refresh currently supports mainland China Genshin accounts only.")
-        };
-    }
+    private static string GetChineseRegion(GameServerRegion region) =>
+        GenshinServer.FromRegion(region) is
+            { Region: GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili } server
+            ? server.Code
+            : throw new NotSupportedException(
+                "SToken gacha refresh currently supports mainland China Genshin accounts only.");
 
     private static int GetOptionalInt(
         JsonElement element,

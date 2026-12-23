@@ -135,15 +135,6 @@ public sealed class LoadGachaExportData(
             .Select(group => (int?)group.Key)
             .FirstOrDefault();
 
-        return recordTimezone ?? account.ServerRegion switch
-        {
-            GameServerRegion.America => -5,
-            GameServerRegion.Europe => 1,
-            GameServerRegion.ChinaOfficial or
-            GameServerRegion.ChinaBilibili or
-            GameServerRegion.Asia or
-            GameServerRegion.TaiwanHongKongMacao => 8,
-            _ => 0
-        };
+        return recordTimezone ?? GenshinServer.UtcOffsetHours(account.ServerRegion) ?? 0;
     }
 }

@@ -152,8 +152,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 accountPlan.TargetAccountId,
                 request.Plan.TargetArchiveId,
                 source.RoleIdentity.NaturalIdentity.Uid,
-                ResolvePortableServerRegion(
-                    source.RoleIdentity.NaturalIdentity.Server),
+                GenshinServer.FromCode(source.RoleIdentity.NaturalIdentity.Server)?.Region
+                    ?? GameServerRegion.Unknown,
                 DisplayName: null,
                 IsPlaceholder: false,
                 now,
@@ -1715,18 +1715,6 @@ public sealed partial class SqliteGachaAtomicChangeStore
             source.Reason,
             source.ReasonDetail,
             source.Provenance);
-
-    private static GameServerRegion ResolvePortableServerRegion(
-        string server) => server switch
-        {
-            "cn_gf01" => GameServerRegion.ChinaOfficial,
-            "cn_qd01" => GameServerRegion.ChinaBilibili,
-            "os_usa" => GameServerRegion.America,
-            "os_euro" => GameServerRegion.Europe,
-            "os_asia" => GameServerRegion.Asia,
-            "os_cht" => GameServerRegion.TaiwanHongKongMacao,
-            _ => GameServerRegion.Unknown,
-        };
 
     private static ArchiveDomainFactRow? ReadDomainCurrent(
         SQLiteConnection connection,

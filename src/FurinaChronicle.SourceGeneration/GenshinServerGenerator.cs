@@ -1,0 +1,147 @@
+// Copyright (c) 2026 DaKang233.
+// SPDX-License-Identifier: MIT
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+
+namespace FurinaChronicle.SourceGeneration;
+
+[Generator(LanguageNames.CSharp)]
+public sealed class GenshinServerGenerator : IIncrementalGenerator
+{
+    private const string Domain = "FurinaChronicle.Core.Archives";
+    private static readonly DiagnosticDescriptor Missing = new(
+        "FCG005", "Missing server declaration", "Declare [GenshinServerCode] on '{0}'",
+        "Archives", DiagnosticSeverity.Error, isEnabledByDefault: true);
+    private static readonly DiagnosticDescriptor Invalid = new(
+        "FCG006", "Invalid server declaration",
+        "Region '{0}' requires a canonical cn_ or os_ server code matching its game business",
+        "Archives", DiagnosticSeverity.Error, isEnabledByDefault: true);
+    private static readonly DiagnosticDescriptor Duplicate = new(
+        "FCG007", "Duplicate server code", "Server code '{0}' on '{1}' is already declared on '{2}'",
+        "Archives", DiagnosticSeverity.Error, isEnabledByDefault: true);
+    private static readonly DiagnosticDescriptor Ambiguous = new(
+        "FCG008", "Invalid server region",
+        "Region '{0}' requires a unique value, with zero reserved for an unannotated Unknown member",
+        "Archives", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        var regions = context.SyntaxProvider.CreateSyntaxProvider(
+            static (node, _) => node is EnumDeclarationSyntax { Identifier.ValueText: "GameServerRegion" },
+            static (syntax, token) => syntax.SemanticModel.GetDeclaredSymbol((EnumDeclarationSyntax)syntax.Node, token))
+            .Where(static symbol => symbol?.ToDisplayString() == Domain + ".GameServerRegion");
+        context.RegisterSourceOutput(regions, static (output, symbol) => Generate(output, symbol!));
+    }
+
+    private static void Generate(SourceProductionContext output, INamedTypeSymbol regions)
+    {
+        var identity = regions.ContainingNamespace.GetTypeMembers("GenshinGameRoleIdentity").FirstOrDefault();
+        string? mainland = Constant(identity, "MainlandGameBiz");
+        string? global = Constant(identity, "GlobalGameBiz");
+        var values = new HashSet<object>();
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        var servers = new List<(string Name, string Biz, string Code)>();
+        bool failed = false;
+        if (regions.GetMembers("Unknown").IsEmpty)
+        {
+            output.ReportDiagnostic(Diagnostic.Create(Ambiguous, regions.Locations.FirstOrDefault(), "Unknown"));
+            failed = true;
+        }
+
+        foreach (var member in regions.GetMembers().OfType<IFieldSymbol>()
+            .Where(field => field.HasConstantValue).OrderBy(field => field.Name, StringComparer.Ordinal))
+        {
+            output.CancellationToken.ThrowIfCancellationRequested();
+            var attribute = member.GetAttributes().FirstOrDefault(
+                data => data.AttributeClass?.ToDisplayString() == Domain + ".GenshinServerCodeAttribute");
+            var location = member.Locations.FirstOrDefault();
+            bool unknown = member.Name == "Unknown";
+            bool zero = Convert.ToDecimal(member.ConstantValue, CultureInfo.InvariantCulture) == 0;
+            if (!values.Add(member.ConstantValue!) || zero != unknown ||
+                (unknown && attribute is not null))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Ambiguous, location, member.Name));
+                failed = true;
+                continue;
+            }
+            if (unknown) continue;
+            if (attribute is null)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Missing, location, member.Name));
+                failed = true;
+                continue;
+            }
+
+            var args = attribute.ConstructorArguments;
+            if (args.Length != 2 || args[0].Value is not string biz || args[1].Value is not string code ||
+                !IsCanonical(biz, code, mainland, global))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Invalid, location, member.Name));
+                failed = true;
+                continue;
+            }
+            if (owners.TryGetValue(code, out string owner))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Duplicate, location, code, member.Name, owner));
+                failed = true;
+                continue;
+            }
+            owners.Add(code, member.Name);
+            servers.Add((member.Name, biz, code));
+        }
+        if (failed) return;
+
+        var source = new StringBuilder("""
+            // <auto-generated/>
+            // Copyright (c) 2026 DaKang233.
+            // SPDX-License-Identifier: MIT
+
+            #nullable enable
+            namespace FurinaChronicle.Core.Archives;
+
+            public sealed partial class GenshinServer
+            {
+                public static GenshinServer? FromRegion(GameServerRegion region) => region switch
+                {
+            """).AppendLine();
+        foreach (var server in servers)
+            source.AppendLine($"        GameServerRegion.@{server.Name} => Server_{server.Name},");
+        source.AppendLine("""
+                    _ => null
+                };
+
+                public static GenshinServer? FromCode(string? code) => code switch
+                {
+            """);
+        foreach (var server in servers)
+            source.AppendLine($"        {Quote(server.Code)} => Server_{server.Name},");
+        source.AppendLine("""
+                    _ => null
+                };
+            """);
+        foreach (var server in servers)
+            source.AppendLine($"    private static readonly GenshinServer Server_{server.Name} = " +
+                $"new(GameServerRegion.@{server.Name}, {Quote(server.Biz)}, {Quote(server.Code)});");
+        source.AppendLine("}");
+        output.AddSource("GenshinServer.g.cs", SourceText.From(source.ToString().Replace("\r\n", "\n"), Encoding.UTF8));
+    }
+
+    private static string? Constant(INamedTypeSymbol? type, string name) =>
+        (type?.GetMembers(name).FirstOrDefault() as IFieldSymbol)?.ConstantValue as string;
+
+    private static bool IsCanonical(string biz, string code, string? mainland, string? global) =>
+        !string.IsNullOrEmpty(biz) && mainland != global && code.Length > 3 &&
+        ((biz == mainland && code.StartsWith("cn_", StringComparison.Ordinal)) ||
+         (biz == global && code.StartsWith("os_", StringComparison.Ordinal))) &&
+        code.Skip(3).All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9');
+
+    private static string Quote(string value) => SymbolDisplay.FormatLiteral(value, quote: true);
+}

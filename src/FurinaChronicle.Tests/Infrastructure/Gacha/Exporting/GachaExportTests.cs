@@ -425,6 +425,34 @@ public sealed class GachaExportTests
             StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(GameServerRegion.Unknown, 0)]
+    [InlineData(GameServerRegion.America, -5)]
+    [InlineData(GameServerRegion.Europe, 1)]
+    [InlineData(GameServerRegion.Asia, 8)]
+    public async Task LoadData_UsesServerOffsetOnlyWhenRecordsCannotSupplyIt(
+        GameServerRegion region, int expected)
+    {
+        var archives = new InMemoryPlayerArchiveRepository();
+        var accounts = new InMemoryGameAccountRepository();
+        var archive = ArchiveTestData.Archive();
+        var account = ArchiveTestData.Account(archive.Id, uid: "400000001", region: region);
+        await archives.AddAsync(archive);
+        await accounts.AddAsync(account);
+
+        async Task<int> Timezone(params GachaRecord[] records)
+        {
+            var loader = new LoadGachaExportData(archives, accounts,
+                new InMemoryGachaRecordRepository(records), TimeProvider.System);
+            return Assert.Single((await loader.ExecuteAsync(archive.Id, [account.Id])).Accounts).Timezone;
+        }
+
+        Assert.Equal(expected, await Timezone());
+        var observed = new GachaRecord(account.Id, "1", "测试", 3,
+            DateTimeOffset.UnixEpoch.ToOffset(TimeSpan.FromHours(9)));
+        Assert.Equal(9, await Timezone(observed));
+    }
+
     [Fact]
     public async Task LoadData_AccountFromAnotherArchive_Throws()
     {

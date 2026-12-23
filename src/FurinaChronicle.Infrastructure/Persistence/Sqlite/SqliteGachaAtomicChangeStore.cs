@@ -4632,21 +4632,9 @@ public sealed partial class SqliteGachaAtomicChangeStore
             source.Time.UtcDateTime.Ticks &&
         target.Time.Offset == source.Time.Offset;
 
-    private static GameServerRegion MapServerRegion(
-        GameRoleNaturalIdentity identity)
-    {
-        return identity.Server switch
-        {
-            "cn_gf01" => GameServerRegion.ChinaOfficial,
-            "cn_qd01" => GameServerRegion.ChinaBilibili,
-            "os_usa" => GameServerRegion.America,
-            "os_euro" => GameServerRegion.Europe,
-            "os_asia" => GameServerRegion.Asia,
-            "os_cht" => GameServerRegion.TaiwanHongKongMacao,
-            _ => throw new PortableApplyConflictException(
-                $"Unsupported Genshin server {identity.Server}.")
-        };
-    }
+    private static GameServerRegion MapServerRegion(GameRoleNaturalIdentity identity) =>
+        GenshinServer.FromCode(identity.Server)?.Region
+        ?? throw new PortableApplyConflictException($"Unsupported Genshin server {identity.Server}.");
 
     private static Guid ReadArchiveId(
         SQLiteConnection connection,

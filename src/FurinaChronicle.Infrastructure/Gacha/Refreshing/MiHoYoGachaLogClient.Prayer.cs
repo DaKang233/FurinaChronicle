@@ -31,19 +31,11 @@ public sealed partial class MiHoYoGachaLogClient
 
         var query = GachaRefreshUrl.ParseQuery(requestUrl.Query);
         string region = ReadPrayerText(data, "region");
-        GameServerRegion server = region switch
-        {
-            "cn_gf01" => GameServerRegion.ChinaOfficial,
-            "cn_qd01" => GameServerRegion.ChinaBilibili,
-            "os_usa" => GameServerRegion.America,
-            "os_euro" => GameServerRegion.Europe,
-            "os_asia" => GameServerRegion.Asia,
-            "os_cht" => GameServerRegion.TaiwanHongKongMacao,
-            _ => GameServerRegion.Unknown
-        };
+        GameServerRegion server = GenshinServer.FromCode(region)?.Region ?? GameServerRegion.Unknown;
         bool regionMatchesHost = requestUrl.Host == "public-operation-hk4e.mihoyo.com"
-            ? region is "cn_gf01" or "cn_qd01"
-            : server is not (GameServerRegion.Unknown or GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili);
+            ? server is GameServerRegion.ChinaOfficial or GameServerRegion.ChinaBilibili
+            : server is GameServerRegion.America or GameServerRegion.Europe or
+                GameServerRegion.Asia or GameServerRegion.TaiwanHongKongMacao;
         if (!regionMatchesHost ||
             (query.TryGetValue("region", out string? requestedRegion) &&
              requestedRegion.Length != 0 && !region.Equals(requestedRegion, StringComparison.OrdinalIgnoreCase)))
