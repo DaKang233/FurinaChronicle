@@ -30,6 +30,8 @@ public sealed class ChronicleCardTests
         Assert.Equal(["最多击破数", "承受最多伤害", "元素战技释放次数", "最强一击", "元素爆发释放次数"],
             display.Card.Rankings.Select(row => row.Label));
         Assert.Equal("3000000000", display.Card.Rankings[3].Value);
+        Assert.Contains(display.Time.PrimaryText, display.DetailsText);
+        Assert.Contains("最强一击  角色 10000089  3000000000", ChronicleMarkdownReport.Write([display]));
         Assert.All(display.Card.Rankings, row =>
         {
             Assert.True(row.Portrait!.IsSidePortrait);
@@ -65,7 +67,8 @@ public sealed class ChronicleCardTests
             ],
         };
         var display = Display(summary);
-        Assert.Equal("幽境危战·绝境·180s", display.Title);
+        Assert.Equal("幽境危战·单人·绝境·180s", display.Title);
+        Assert.Equal("险恶·225s", Assert.Single(display.Card.Metrics).Value);
         Assert.Equal(Medal, display.Card.Artwork!.ResourceKey);
         Assert.Equal(["最强一击", "最高总伤害"], display.Card.Groups[0].Rows.Select(row => row.Label));
         Assert.StartsWith("联机", display.Card.Groups[1].Title);

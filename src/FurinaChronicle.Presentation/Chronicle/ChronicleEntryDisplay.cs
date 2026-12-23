@@ -85,9 +85,10 @@ public sealed record ChronicleEntryDisplay
         }
         .Where(value => !string.IsNullOrWhiteSpace(value))
         .Select(value => value!)
+        .Concat(Card.DescribeStatistics())
         .ToArray();
 
-    public string DetailsText => string.Join("\n", Details);
+    public string DetailsText => string.Join("\n", Details.Prepend(Time.PrimaryText));
 
     public static ChronicleEntryDisplay FromEntry(
         ChronicleEntry entry,

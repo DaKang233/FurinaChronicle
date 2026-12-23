@@ -16,7 +16,9 @@ public sealed record ChronicleMetricGroup(string Title, string? Value, IReadOnly
 
 public sealed record ChronicleCard
 {
+    public ChronicleDomain Domain { get; init; }
     public string Subtitle { get; init; } = "";
+    private bool HasPeriod { get; init; }
     public string? AchievementSeriesIcon { get; init; }
     public ChallengeMode? Mode { get; init; }
     public int? Difficulty { get; init; }
@@ -25,6 +27,23 @@ public sealed record ChronicleCard
     public IReadOnlyList<ChronicleMetric> Appearances { get; init; } = [];
     public IReadOnlyList<ChronicleMetric> Rankings { get; init; } = [];
     public IReadOnlyList<ChronicleMetricGroup> Groups { get; init; } = [];
+
+    internal IEnumerable<string> DescribeStatistics()
+    {
+        if (Mode is null) yield break;
+        if (HasPeriod) yield return Subtitle;
+        foreach (var metric in Metrics.Concat(Appearances).Concat(Rankings))
+            yield return Describe(metric);
+        foreach (var group in Groups)
+        {
+            string heading = string.IsNullOrEmpty(group.Value) ? group.Title : $"{group.Title} {group.Value}";
+            yield return string.Join(" · ", group.Rows.Select(Describe).Prepend(heading));
+        }
+
+        static string Describe(ChronicleMetric metric) => metric.Portrait is { } portrait
+            ? $"{metric.Label}  {portrait.Label}  {metric.Value}"
+            : $"{metric.Label}  {metric.Value}";
+    }
 
     internal static ChronicleCard From(ChronicleEntry entry, ChronicleDisplayContext context, string time)
     {
@@ -37,7 +56,13 @@ public sealed record ChronicleCard
                 (null, { } end) => $"统计周期至 {end:yyyy.MM.dd}",
                 _ => time,
             };
-            var card = new ChronicleCard { Subtitle = subtitle, Mode = challenge.Mode };
+            var card = new ChronicleCard
+            {
+                Domain = entry.Domain,
+                Subtitle = subtitle,
+                HasPeriod = challenge.PeriodStart.HasValue || challenge.PeriodEnd.HasValue,
+                Mode = challenge.Mode,
+            };
             return challenge.Mode switch
             {
                 ChallengeMode.SpiralAbyss when challenge.Abyss is { } abyss => card.WithAbyss(abyss),
@@ -58,6 +83,7 @@ public sealed record ChronicleCard
         }
         return new ChronicleCard
         {
+            Domain = entry.Domain,
             Subtitle = time,
             AchievementSeriesIcon = entry.AchievementSeriesIcon,
             Artwork = artwork,
@@ -76,8 +102,8 @@ public sealed record ChronicleCard
                 return $"幻想真境剧诗{round}{tarot}";
             default:
                 var run = BestRun(summary);
-                string mode = run is not null && run == summary.Multiplayer && summary.SinglePlayer is not { HasData: true }
-                    ? "幽境危战·联机" : "幽境危战";
+                string mode = summary.Multiplayer is not { HasData: true } ? "幽境危战"
+                    : summary.SinglePlayer is { HasData: true } ? "幽境危战·单人" : "幽境危战·联机";
                 return RunTitle(mode, run, summary.Difficulty);
         }
     }
@@ -156,8 +182,7 @@ public sealed record ChronicleCard
         {
             Artwork = StygianDifficultyArtwork.FromSource(run?.IconUrl, Title(summary)),
             Difficulty = run?.Difficulty ?? summary.Difficulty,
-            Metrics = both ? [new("单人战绩", RunTitle("单人", summary.SinglePlayer, null)),
-                new("联机战绩", RunTitle("联机", summary.Multiplayer, null))] : [],
+            Metrics = both ? [new("联机战绩", RunTitle("", summary.Multiplayer, null).TrimStart('·'))] : [],
             Groups = summary.Stages.Select(stage => new ChronicleMetricGroup(
                 (both ? stage.IsMultiplayer ? "联机 · " : "单人 · " : "") + stage.Name,
                 stage.Seconds is int seconds ? $"{seconds}s" : null,
