@@ -1,6 +1,6 @@
 # 源码生成与共享注册评估
 
-评估基线为 `935e858`，三个 P0 项目在 `761145c` 已全部实现。[ADR 0039](../decisions/0039-compile-time-source-generation.md) 规定生成器边界。下表的重复点来自改造前，P1 和 P2 仍为建议。
+评估基线为 `935e858`，三个 P0 项目在 `761145c` 已全部实现。2026-12-23 完成两项 P1 和两项 P2。[ADR 0039](../decisions/0039-compile-time-source-generation.md) 规定生成器边界。下表的重复点来自改造前。
 
 ## 优先级
 
@@ -9,9 +9,18 @@
 | P0 | 两个生产宿主有 39 个等价服务注册，其中 4 个只适合启用线上元数据时使用 | 将强类型扩展方法链接到两个宿主和测试项目。测试服务类型、生命周期、同一实例和延迟构造。 |
 | P0 | 四处维护活动池名单，目录选择也散落在采集、导入、历史和图片显示中 | 扩展已有的 GachaPoolGenerator，要求每个已知池声明是否按期展示。系统到物品目录的一对一对应关系只需一个共享方法。 |
 | P0 | Snap.Metadata 与提瓦特小助手公开元数据使用泛型 JSON 反序列化 | 使用 System.Text.Json 的源码生成上下文和强类型 JsonTypeInfo。保留大小写、数字字符串、深度限制、缓存和失败回退。 |
-| P1 | 6 个离线 JSON 文件分散使用资源名常量和后缀扫描 | 建议先用 EmbeddedResource 的 LogicalName 与统一打开方法固定资源名。若后续增加多个语言或版本的选择规则，再从构建项生成目录索引并检查重名和缺项。避免将数 MB 物品和本地化内容转为 C# 代码。 |
-| P1 | 6 个服区在身份、导出、采集及第三方时间解释中反复出现 | 先为旧数据、手动选择、未知区服和各协议版本建立对照样本。可生成服区与服务器代码的双向静态映射，UID 推断、协议白名单和 UTC 回退仍逐处明确处理。 |
-| P2 | 角色属性图标和多种服区文案、来源文案 | 同一文案提取共享方法，确有不同的展示场景保留单独格式。运行时目录、头像和多语言名称继续按稳定 ID 查找。 |
+| P1 | 6 个离线 JSON 文件分散使用资源名常量和后缀扫描 | 在 Infrastructure 项目中显式列出 OfflineMetadata，固定 LogicalName，由 [EmbeddedMetadata](../../src/FurinaChronicle.Infrastructure/Metadata/EmbeddedMetadata.cs) 统一按完整名称读取。 |
+| P1 | 6 个服区的官方代码在身份、采集和导入中反复出现 | [GameServerRegion](../../src/FurinaChronicle.Core/Archives/GameServerRegion.cs) 保留原整数值。由 [GenshinServerGenerator](../../src/FurinaChronicle.SourceGeneration/GenshinServerGenerator.cs) 生成服区与服务器代码的双向映射。 |
+| P2 | 角色属性、元素别名、剧诗元素编号与图标选择分散 | [CharacterElement](../../src/FurinaChronicle.Presentation/History/CharacterElement.cs) 集中七元素对应关系。双端共享武器属性投影、图标文件名与图片地址校验。 |
+| P2 | 成就筛选、编辑状态与来源文案重复 | [AchievementOptions](../../src/FurinaChronicle.Presentation/History/AchievementOptions.cs) 将十项筛选标签和条件放在一起。编辑器按明确的枚举值取三种状态。[DataOriginLabels](../../src/FurinaChronicle.Presentation/DataOriginLabels.cs) 保留抽卡专用措辞和成就采集器版本。 |
+
+## 离线资源与服区
+
+六个文件覆盖成就目录、祈愿和颂愿活动、物品以及本地化。程序集资源名为 `FurinaChronicle.Metadata.<文件名>`，禁用区域性推断。构建时文件必须存在，清单测试比对所有名称并逐个打开资源。运行时不按后缀搜索，不将 JSON 正文编入 C#。若以后同一目录需要按语言或版本选择多个文件，再从构建项生成选择索引并诊断冲突和缺项。
+
+服区正向和反向查询返回同一份定义。原始服务器代码按序数精确匹配，未识别时返回空。自然身份的规范化、UID 推断与手工补全仍遵循 [ADR 0002](../decisions/0002-archive-account-copy-identity.md)。抽卡备份、官方祈愿和战绩接口各自限制可接受的服区。新增声明不会自动扩充这些接口的接收范围。
+
+已知服区的固定时差由普通方法返回。导出优先使用记录自身可用的时差，服区也无法提供时回退到 UTC。祈愿和第三方本地时间解析保留原有的 UTC+8 回退。以上改动不改变旧库身份、时间表示、UIGF、UIAF 或备份格式。
 
 ## 双端服务注册的边界
 

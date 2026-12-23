@@ -225,7 +225,14 @@ dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~SourceGenerat
 dotnet build src/FurinaChronicle.Core -t:Rebuild -p:EmitCompilerGeneratedFiles=true
 ~~~
 
-在 Core 的 `obj` 目录下查看 `GachaPoolGroupResolver.g.cs`。修改池号声明时还需验证真实消费方的查询、导出、筛选和共享计数。发布包不得包含自定义生成器或其编译器依赖。
+在 Core 的 `obj` 目录下查看 `GachaPoolGroupResolver.g.cs` 和 `GenshinServer.g.cs`。修改池号声明时还需验证真实消费方的查询、导出、筛选和共享计数。发布包不得包含自定义生成器或其编译器依赖。
+
+服区变更需要覆盖六个旧库整数值、手动选择、未知值、错误的 GameBiz、协议限制和时差回退。离线清单必须逐项可读，错误大小写、后缀和未知版本均不得命中。两端展示规则还应覆盖七元素、无图标属性、成就筛选和不同来源的文案。
+
+~~~powershell
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~GenshinServer|FullyQualifiedName~GameRoleNaturalIdentity|FullyQualifiedName~ManualRegionRoundTrips|FullyQualifiedName~ServerIdentityValidation|FullyQualifiedName~ServerWallTimeKeeps|FullyQualifiedName~LoadData_UsesServerOffset|FullyQualifiedName~PrayerGachaRefresh|FullyQualifiedName~FurinaDatabaseMigration"
+dotnet test src/FurinaChronicle.Tests --filter "FullyQualifiedName~EmbeddedMetadataTests|FullyQualifiedName~CharacterDetailPresentationTests|FullyQualifiedName~TheaterObservationViewTests|FullyQualifiedName~AchievementStateTests|FullyQualifiedName~DataOriginLabelsTests"
+~~~
 
 双端的公共注册、例外和后续候选详见[源码生成与共享注册评估](../architecture/SOURCE_GENERATION.md)。运行专项测试时可使用以下命令。
 

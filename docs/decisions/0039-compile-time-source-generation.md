@@ -31,4 +31,11 @@
 
 所有已知卡池显式声明 `HasEventPeriods`，遗漏由 `FCG004` 报告。该字段只控制活动元数据适用范围。卡池保底计算、期次匹配、服区判断和协议接收范围仍由原有规则控制。
 
+原神服区在 `GameServerRegion` 上声明 `GenshinServerCode(GameBiz, Code)`，生成 `GenshinServer.FromRegion` 和 `FromCode`。两种查询在未知输入下均返回空。保留 [ADR 0002](0002-archive-account-copy-identity.md) 的自然身份和旧库枚举值，协议接收范围、UID 推断、已知时差和未知时差的回退由业务代码决定。
+
+- `FCG005` 提示补充遗漏的服务器声明。
+- `FCG006` 指出非法代码或与 GameBiz 不匹配的前缀。
+- `FCG007` 指出重复使用的服务器代码。
+- `FCG008` 指出重复的枚举值或无效的 `Unknown`。零值只留给不带声明的 `Unknown`。
+
 有平台内置生成器时优先复用。公开元数据的 JSON 类型信息交给 System.Text.Json 生成。两个宿主完全等价的 DI 注册用共享扩展方法承载，声明中保留实际类型、生命周期与工厂。平台启动条件由各自组合根决定。选择依据和后续优先级见[源码生成与共享注册评估](../architecture/SOURCE_GENERATION.md)。

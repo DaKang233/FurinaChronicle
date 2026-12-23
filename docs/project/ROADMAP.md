@@ -57,7 +57,7 @@
 | [挑战整期证据](../development/CHALLENGE_SEASON_ACCEPTANCE.md) | 三模式单期校验、按模式提交双期、历史详情、离线重开和交换。第三方同一期差异按 [ADR 0037](../decisions/0037-windows-third-party-import.md) 处理 | 国际服及危战联机等未覆盖分支。剧诗与危战尚无主时间线完成节点 |
 | [祈愿与颂愿](../decisions/0038-genshin-odes.md) | 双系统采集、分析、元数据、UIGF 4.2、抽卡分类包 2.0 和全备份 1.3。普通祈愿已实现[已知响应字段及分页校验](../development/OFFICIAL_API_FIELD_COVERAGE.md#原神普通祈愿) | 普通祈愿新版读取器、颂愿活动池非空响应的真实接口复验，以及新版文件的跨端实机验证 |
 | 平台与导入 | Windows 已接入通行证和角色默认选择、第三方数据库导入、托盘、自启动、游戏路径及签名安装程序 | Android 采集入口仍有不同前置条件，见[平台说明](../architecture/DATA_ACQUISITION.md) |
-| [源码生成与共享注册](../architecture/SOURCE_GENERATION.md) | P0 完成。统一卡池静态映射、公开元数据 JSON 类型信息及 39 项等价服务注册 | P1 建议先处理离线资源入口，再评估服区映射 |
+| [源码生成与共享注册](../architecture/SOURCE_GENERATION.md) | P0 至 P2 已完成。统一卡池和服区映射、公开元数据 JSON 类型信息、离线资源入口、39 项等价服务注册及双端角色与成就展示规则 | 同一离线目录出现多语言或多版本选择需求时再生成资源索引 |
 
 ## Phase 12：背包与经济数据
 
