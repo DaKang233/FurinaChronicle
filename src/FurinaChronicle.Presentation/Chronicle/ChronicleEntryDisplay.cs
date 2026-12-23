@@ -17,6 +17,8 @@ public sealed record ChronicleEntryDisplay
 
     public required string Title { get; init; }
 
+    public ChronicleCard Card { get; init; } = new();
+
     public required ChronicleTimeDisplay Time { get; init; }
 
     public required string AccountText { get; init; }
@@ -94,11 +96,13 @@ public sealed record ChronicleEntryDisplay
         ArgumentNullException.ThrowIfNull(entry);
         ChronicleDisplayContext effective = context ?? ChronicleDisplayContext.Empty;
         string? itemName = effective.ResolveItemName(entry);
+        var time = ChronicleTimeDisplay.From(entry.Time, effective.DisplayTimeZone);
         return new ChronicleEntryDisplay
         {
             EntryId = entry.EntryId.Value,
             Title = ChronicleDisplayText.Title(entry, effective),
-            Time = ChronicleTimeDisplay.From(entry.Time, effective.DisplayTimeZone),
+            Time = time,
+            Card = ChronicleCard.From(entry, effective, time.PrimaryText),
             AccountText = $"账号：{effective.AccountLabel(entry.GameAccountId)}",
             SourceText = $"来源：{ChronicleDisplayText.Origin(entry.BaseOrigin)}",
             AnnotationText = entry.AnnotationOrigin == entry.BaseOrigin

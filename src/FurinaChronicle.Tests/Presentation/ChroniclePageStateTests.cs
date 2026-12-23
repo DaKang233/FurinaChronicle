@@ -130,7 +130,7 @@ public sealed class ChroniclePageStateTests
         Assert.Empty(state.Entries);
         Assert.False(state.HasMore);
         Assert.Contains(
-            "还没有足够的领域数据",
+            "还没有可显示的历程",
             ChronicleEmptyStateText.Describe(ChronicleEmptyReason.NoData));
         Assert.Contains(
             "放宽时间范围",

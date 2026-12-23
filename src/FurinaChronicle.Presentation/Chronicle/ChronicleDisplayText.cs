@@ -118,6 +118,8 @@ public static class ChronicleDisplayText
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(context);
 
+        if (entry.Challenge is { } challenge) return ChronicleCard.Title(challenge);
+
         string? milestone = Milestone(entry.Milestone);
         string title = entry.TitleKey switch
         {
@@ -142,27 +144,26 @@ public static class ChronicleDisplayText
         ChronicleDisplayContext context,
         string? milestone)
     {
-        string item = context.ResolveItemName(entry) ?? "未知物品";
-        bool weapon = IsWeaponEntry(entry);
-        string sentence = entry.RankType switch
+        string item = ItemLabel(entry, context);
+        string type = IsWeaponEntry(entry) ? "武器" :
+            entry.Timelines.HasFlag(ChronicleTimeline.Character) ? "角色" : "物品";
+        string rarity = entry.RankType switch
         {
-            5 when weapon => $"获得五星武器 · {item}",
-            5 => $"获得五星角色 · {item}",
-            4 when !weapon => $"获得四星角色 · {item}",
-            int rank when weapon => $"获得{rank}星武器 · {item}",
-            int rank => $"获得{rank}星角色 · {item}",
-            _ when weapon => $"获得未知星级武器 · {item}",
-            _ => $"获得未知星级物品 · {item}",
+            5 => "五星", 4 => "四星", 3 => "三星",
+            int rank => $"{rank}星", _ => "",
         };
-        return AppendMilestone(sentence, milestone);
+        return AppendMilestone($"获取{rarity}{type}：{item}", milestone);
     }
+
+    private static string ItemLabel(ChronicleEntry entry, ChronicleDisplayContext context) =>
+        context.ResolveItemName(entry) ?? (entry.ItemId is { Length: > 0 } id ? $"编号 {id}" : "名称未记录");
 
     private static string ManualAcquisition(
         ChronicleEntry entry,
         ChronicleDisplayContext context,
         string? milestone)
     {
-        string item = context.ResolveItemName(entry) ?? "未知物品";
+        string item = ItemLabel(entry, context);
         string sentence = IsWeaponEntry(entry)
             ? $"手工记录武器获取 · {item}"
             : $"手工记录角色获取 · {item}";
@@ -217,6 +218,8 @@ public static class ChronicleDisplayText
 
     private static string Achievement(ChronicleEntry entry)
     {
+        if (entry.SummaryArguments.TryGetValue("achievement_name", out string? name) &&
+            !string.IsNullOrWhiteSpace(name)) return $"完成成就「{name}」";
         string sentence = "解锁重要成就";
         if (entry.SummaryArguments.TryGetValue("achievement_id", out string? id) &&
             !string.IsNullOrWhiteSpace(id))
@@ -401,7 +404,7 @@ public static class ChronicleDisplayText
             ? season.Trim()
             : "未知期次";
 
-    private static InventoryItemKind? InventoryKind(ChronicleEntry entry)
+    internal static InventoryItemKind? InventoryKind(ChronicleEntry entry)
     {
         if (entry.SummaryArguments.TryGetValue("item_kind", out string? kind))
         {
@@ -480,7 +483,7 @@ public static class ChronicleEmptyStateText
         ChronicleEmptyReason.NoAccount =>
             "当前档案还没有游戏账号。请先在“档案与账号管理”中添加账号。",
         ChronicleEmptyReason.NoData =>
-            "当前档案还没有足够的领域数据来生成游戏历程。导入或刷新抽卡、角色与武器或挑战记录后再查看。",
+            "当前档案还没有可显示的历程。导入或刷新抽卡、角色与武器、挑战或成就记录后再查看。",
         ChronicleEmptyReason.FilteredOut =>
             "当前筛选条件下没有历程记录。可以放宽时间范围、时间线或星级筛选后重试。",
         _ => "当前条件下没有可显示的历程记录。",

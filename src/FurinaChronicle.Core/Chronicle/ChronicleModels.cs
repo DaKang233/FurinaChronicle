@@ -222,6 +222,11 @@ public sealed record ChronicleEvidence(
 
 public sealed record ChronicleEntry
 {
+    public string? ItemName { get; init; }
+    public string? ItemIconUrl { get; init; }
+    public string? AchievementSeriesIcon { get; init; }
+    public ChronicleChallengeSummary? Challenge { get; init; }
+
     public ChronicleEntry(
         ChronicleEntryId entryId,
         string? portableEntityKey,

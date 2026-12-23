@@ -4,6 +4,7 @@
 using System.Globalization;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Achievements;
+using FurinaChronicle.Infrastructure.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using SQLite;
 using AchievementRow = FurinaChronicle.Infrastructure.Achievements.SqliteAchievementStore.RecordRow;
@@ -139,6 +140,12 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 INSERT INTO EntityChanges (ChangeSetId, EntityKind, EntityReference, ChangeKind)
                 VALUES (?, 'achievement', ?, ?);
                 """, changeSetId.ToString("D"), FormattableString.Invariant($"{account}/{achievementId}"), (int)kind);
+        }
+
+        foreach (var group in mutations.GroupBy(mutation => mutation.AccountId))
+        {
+            SqliteAchievementStore.AdvanceChronicleScopes(connection, group.Key,
+                destructive: group.Any(mutation => mutation.After is null || mutation.BeforeBytes != 0));
         }
     }
 }

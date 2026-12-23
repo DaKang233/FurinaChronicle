@@ -109,7 +109,9 @@ public sealed class GachaAcquisitionChronicleContributor
                 record.Provenance.Timestamps.FetchedAt),
             record.Provenance.Origin,
             IsGacha: true,
-            pityResult);
+            pityResult,
+            Normalize(descriptor?.Name) ?? Normalize(record.ItemName),
+            descriptor?.IconUrl);
     }
 
     private static AcquisitionCandidate FromManual(
@@ -131,7 +133,9 @@ public sealed class GachaAcquisitionChronicleContributor
                 acquisition.Provenance.Timestamps.FetchedAt),
             acquisition.Provenance.Origin,
             IsGacha: false,
-            Pity: null);
+            Pity: null,
+            descriptor?.Name,
+            descriptor?.IconUrl);
     }
 
     private static ChronicleEntry? BuildEntry(
@@ -247,7 +251,11 @@ public sealed class GachaAcquisitionChronicleContributor
             candidate.ItemId,
             candidate.RankType,
             localRecordedPulls: candidate.Pity?.LocalRecordedPulls,
-            exactPity: candidate.Pity?.ExactPity);
+            exactPity: candidate.Pity?.ExactPity)
+        {
+            ItemName = candidate.ItemName,
+            ItemIconUrl = candidate.IconUrl,
+        };
     }
 
     private static void AssignOrdinals(
@@ -384,11 +392,11 @@ public sealed class GachaAcquisitionChronicleContributor
         return results;
     }
 
-    private static InventoryItemKind? ParseStableItemKind(string? value) =>
+    public static InventoryItemKind? ParseStableItemKind(string? value) =>
         value?.Trim() switch
         {
-            "Character" or "CHARACTER" => InventoryItemKind.Character,
-            "Weapon" or "WEAPON" => InventoryItemKind.Weapon,
+            "Avatar" or "Character" or "CHARACTER" or "角色" => InventoryItemKind.Character,
+            "Weapon" or "WEAPON" or "武器" => InventoryItemKind.Weapon,
             _ => null,
         };
 
@@ -406,7 +414,9 @@ public sealed class GachaAcquisitionChronicleContributor
         ChronicleTime Time,
         DataOrigin BaseOrigin,
         bool IsGacha,
-        PityEvidence? Pity);
+        PityEvidence? Pity,
+        string? ItemName,
+        string? IconUrl);
 
     private sealed record OrdinalEvidence(
         int? Ordinal,

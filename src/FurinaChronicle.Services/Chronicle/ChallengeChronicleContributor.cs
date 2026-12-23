@@ -20,33 +20,42 @@ public sealed class ChallengeChronicleContributor
             throw new ArgumentException("Challenge observations must belong to the projected account.");
         }
 
-        ChallengeObservation[] eligible = observations.Where(ChallengeSeasonCoverage.IsComplete).ToArray();
-        var result = eligible.Select(ObservationEntry).ToList();
-        foreach (IGrouping<string, ChallengeObservation> season in eligible
-                     .Where(item => item.Mode == ChallengeMode.SpiralAbyss)
-                     .GroupBy(item => item.SeasonId, StringComparer.Ordinal))
+        var result = new List<ChronicleEntry>();
+        foreach (var season in observations.Where(ChallengeSeasonCoverage.IsComplete)
+                     .GroupBy(item => (item.Mode, item.SeasonId)))
         {
-            var candidates = season.Select(item => (Item: item, Target: Target(item)))
+            var completion = season.Where(item => item.Mode == ChallengeMode.SpiralAbyss)
+                .Select(item => (Item: item, Target: Target(item)))
                 .Where(item => item.Target is not null)
                 .OrderBy(item => item.Target!.CompletedAt.UtcStart is null)
                 .ThenBy(item => item.Target!.CompletedAt.UtcStart)
                 .ThenBy(item => item.Item.Provenance.Timestamps.ObservedAt ??
                     item.Item.Provenance.Timestamps.FetchedAt ?? DateTimeOffset.MaxValue)
                 .ThenBy(item => item.Item.ObservationId.Value)
-                .ToArray();
-            if (candidates.Length > 0)
+                .FirstOrDefault();
+            if (completion.Target is not null)
             {
-                result.Add(CompletionEntry(candidates[0].Item, candidates[0].Target!));
+                result.Add(CompletionEntry(completion.Item, completion.Target));
+            }
+            ChallengeObservation? recap = completion.Target is null
+                ? season.OrderByDescending(item => item.Provenance.Timestamps.ObservedAt ??
+                        item.Provenance.Timestamps.FetchedAt)
+                    .ThenBy(item => item.ObservationId.Value).First()
+                : null;
+            foreach (var observation in season)
+            {
+                result.Add(ObservationEntry(observation, ReferenceEquals(observation, recap)));
             }
         }
         return result;
     }
 
-    private static ChronicleEntry ObservationEntry(ChallengeObservation value)
+    private static ChronicleEntry ObservationEntry(ChallengeObservation value, bool recap)
     {
         string id = value.ObservationId.ToString();
         return Entry(value, ChronicleEntryKind.ChallengeObservation, id,
-            ChronicleTimeline.Challenge, ChronicleGranularity.Detailed, null,
+            recap ? ChronicleTimeline.Main | ChronicleTimeline.Challenge : ChronicleTimeline.Challenge,
+            recap ? ChronicleGranularity.Default : ChronicleGranularity.Detailed, null,
             new ChronicleTime(null, value.Provenance.Timestamps.ObservedAt,
                 value.Provenance.Timestamps.FetchedAt),
             "chronicle.challenge.observation",
@@ -104,5 +113,19 @@ public sealed class ChallengeChronicleContributor
                 ["season_id"] = value.SeasonId,
             },
             importance, evidence,
-            correlationId: $"challenge:{(int)value.Mode}:{value.SeasonId}");
+            correlationId: $"challenge:{(int)value.Mode}:{value.SeasonId}")
+        {
+            Challenge = new ChronicleChallengeSummary(
+                value.Mode, value.PeriodStart, value.PeriodEnd, value.Difficulty, value.MedalCount,
+                value.SpiralAbyssStatistics, value.TheaterStatistics,
+                value.StygianStatistics?.SinglePlayer, value.StygianStatistics?.Multiplayer,
+                value.Mode == ChallengeMode.StygianOnslaught
+                    ? [.. value.Stages.Select(stage => Stage(stage, false)),
+                       .. value.MultiplayerStages.Select(stage => Stage(stage, true))]
+                    : []),
+        };
+
+    private static ChronicleStygianStage Stage(ChallengeStageResult stage, bool multiplayer) =>
+        new(stage.StygianDetails?.StageName ?? stage.Enemies.FirstOrDefault()?.Name ?? stage.StageId,
+            stage.Score, multiplayer, stage.StygianDetails?.BestAvatars ?? []);
 }

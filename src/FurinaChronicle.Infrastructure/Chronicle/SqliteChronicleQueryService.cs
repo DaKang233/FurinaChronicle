@@ -8,6 +8,8 @@ using FurinaChronicle.Core.Chronicle;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
+using FurinaChronicle.Infrastructure.Achievements;
+using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Services.Abstractions;
@@ -30,10 +32,16 @@ public sealed class SqliteChronicleQueryService(
     private const int MaximumGenerationsPerScope = 2;
     private static readonly TimeSpan GenerationLifetime = TimeSpan.FromHours(24);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly Lazy<Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>>> Localizations =
+        new(() => new EmbeddedGachaLocalizationSource().LoadAsync(GachaGame.GenshinImpact));
 
-    public async Task<ChroniclePage> QueryAsync(
+    public Task<ChroniclePage> QueryAsync(
         ChronicleQuery query,
         CancellationToken cancellationToken = default)
+        => QueryPageAsync(query, true, cancellationToken);
+
+    private async Task<ChroniclePage> QueryPageAsync(
+        ChronicleQuery query, bool allowRecovery, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         query.Validate();
@@ -62,8 +70,8 @@ public sealed class SqliteChronicleQueryService(
 
         GenerationRow? generation = cursor is null
             ? await FindCurrentGenerationAsync(query.Scope, cancellationToken)
-            : await FindGenerationAsync(cursor.GenerationId, cancellationToken);
-        if (generation is null && cursor is null)
+            : await FindGenerationAsync(query.Scope, cursor.GenerationId, cancellationToken);
+        if (cursor is null && (generation is null || !await HasCurrentMetadataAsync(generation, cancellationToken)))
         {
             await RebuildAsync(query.Scope, EmptyChronicleItemCatalogSnapshot.Instance, cancellationToken);
             generation = await FindCurrentGenerationAsync(query.Scope, cancellationToken);
@@ -98,8 +106,20 @@ public sealed class SqliteChronicleQueryService(
             [.. args, query.PageSize + 1]);
         bool hasMore = rows.Count > query.PageSize;
         CacheEntryRow[] pageRows = rows.Take(query.PageSize).ToArray();
-        ChronicleEntry[] entries = pageRows.Select(row =>
-            JsonSerializer.Deserialize<EntryWire>(row.PayloadJson, JsonOptions)!.ToDomain()).ToArray();
+        ChronicleEntry[] entries;
+        try
+        {
+            entries = pageRows.Select(row =>
+                (JsonSerializer.Deserialize<EntryWire>(row.PayloadJson, JsonOptions)
+                    ?? throw new JsonException("Empty Chronicle entry.")).ToDomain()).ToArray();
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
+        {
+            await database.Connection.ExecuteAsync(
+                "DELETE FROM ChronicleGenerations WHERE GenerationId = ?;", generation.GenerationId);
+            if (cursor is null && allowRecovery) return await QueryPageAsync(query, false, cancellationToken);
+            return Error(ChronicleQueryError.CursorExpired, "The cached Chronicle generation is unreadable.");
+        }
         string? next = hasMore && pageRows.Length > 0
             ? EncodeCursor(new CursorWire(
                 ChronicleVersions.Cursor,
@@ -150,11 +170,14 @@ public sealed class SqliteChronicleQueryService(
                     await ReadItemsAsync(accountId, cancellationToken);
                 IReadOnlyList<Core.Challenges.ChallengeObservation> challengeObservations =
                     await ReadChallengesAsync(accountId, cancellationToken);
+                int firstIndex = entries.Count;
                 entries.AddRange(new GachaAcquisitionChronicleContributor().Project(
                     accountId, gacha, manual, effectiveCatalog,
                     new ChronicleProjectionEvidence()));
                 entries.AddRange(new InventoryChronicleContributor().Project(accountId, itemObservations));
+                await CompleteItemLabelsAsync(entries, firstIndex, itemObservations, effectiveCatalog, cancellationToken);
                 entries.AddRange(new ChallengeChronicleContributor().Project(accountId, challengeObservations));
+                entries.AddRange(await ReadAchievementsAsync(accountId, cancellationToken));
                 if (entries.Count > MaximumProjectedEntriesPerScope)
                 {
                     throw new InvalidOperationException(
@@ -168,7 +191,8 @@ public sealed class SqliteChronicleQueryService(
             {
                 continue;
             }
-            await PublishAsync(scope, after, effectiveCatalog.Version, entries, cancellationToken);
+            await PublishAsync(scope, after, $"{effectiveCatalog.Version}|{ArchonQuestAchievements.Version}",
+                entries, cancellationToken);
             return;
         }
         throw new InvalidOperationException("Chronicle source facts changed repeatedly while building a generation.");
@@ -313,10 +337,71 @@ public sealed class SqliteChronicleQueryService(
         {
             return requested;
         }
-        (string version, IReadOnlyList<GachaMetadataItemRow> items) =
-            await metadataDatabase.ReadLocalSnapshotAsync(
-                GachaGame.GenshinImpact, cancellationToken);
-        return new LocalCatalogSnapshot(version, items);
+        try
+        {
+            var snapshot = await metadataDatabase.ReadLocalSnapshotAsync(GachaGame.GenshinImpact, cancellationToken);
+            return new LocalCatalogSnapshot(snapshot.Version, snapshot.Items);
+        }
+        catch (Exception error) when (IsMetadataUnavailable(error))
+        {
+            return requested;
+        }
+    }
+
+    private static bool IsMetadataUnavailable(Exception error) =>
+        error is SQLiteException or IOException or NotSupportedException or UnauthorizedAccessException;
+
+    private static async Task CompleteItemLabelsAsync(
+        List<ChronicleEntry> entries, int firstIndex, IReadOnlyList<ItemStateObservation> observations,
+        IChronicleItemCatalogSnapshot catalog, CancellationToken cancellationToken)
+    {
+        if (entries.Count == firstIndex) return;
+        var names = await Localizations.Value.WaitAsync(cancellationToken);
+        var equipment = new Dictionary<string, (string? Name, string? Icon)>(StringComparer.Ordinal);
+        foreach (var observation in observations.OrderByDescending(item =>
+                     item.Provenance.Timestamps.ObservedAt ?? item.Provenance.Timestamps.FetchedAt))
+        {
+            foreach (var item in observation.Entries)
+            {
+                if (item.CharacterDetail is not { } detail) continue;
+                equipment.TryAdd(item.TypeId, (detail.Name, detail.Icon));
+                if (detail.Weapon is { } weapon)
+                    equipment.TryAdd(weapon.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        (weapon.Name, weapon.Icon));
+            }
+        }
+        for (int index = firstIndex; index < entries.Count; index++)
+        {
+            ChronicleEntry entry = entries[index];
+            if (entry.ItemId is not { } id) continue;
+            var descriptor = catalog.Find(id);
+            equipment.TryGetValue(id, out var item);
+            string? name = descriptor?.Name ?? names.GetValueOrDefault(id)?.GetValueOrDefault("chs")
+                ?? item.Name ?? entry.ItemName;
+            string? icon = ChallengeArtworkUri.Parse(descriptor?.IconUrl)?.AbsoluteUri
+                ?? ChallengeArtworkUri.Parse(item.Icon)?.AbsoluteUri;
+            if (entry.ItemName != name || entry.ItemIconUrl != icon)
+                entries[index] = entry with { ItemName = name, ItemIconUrl = icon };
+        }
+    }
+
+    private async Task<IReadOnlyList<ChronicleEntry>> ReadAchievementsAsync(
+        Guid accountId, CancellationToken cancellationToken)
+    {
+        var records = await new SqliteAchievementStore(database).ReadAsync(accountId, cancellationToken);
+        var facts = new List<ChronicleAchievementFact>();
+        var catalog = new Dictionary<string, ChronicleAchievementDescriptor>(StringComparer.Ordinal);
+        foreach (var record in records)
+        {
+            if (!record.IsCompleted || !ArchonQuestAchievements.Contains(record.Id)) continue;
+            string id = record.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var definition = EmbeddedAchievementCatalog.Instance.Resolve(record.Id);
+            catalog.Add(id, new(id, true, definition.Name, definition.Series?.Icon));
+            facts.Add(new(accountId, id, record.CompletedAt is { } time
+                ? OccurrenceTime.At(time, TimePrecision.Second) : null,
+                new RecordProvenance(record.Origin)));
+        }
+        return new AchievementChronicleContributor().Project(accountId, facts, catalog);
     }
 
     private async Task<IReadOnlyList<ItemStateObservation>> ReadItemsAsync(
@@ -394,6 +479,24 @@ public sealed class SqliteChronicleQueryService(
             (int)scope.Kind, scope.Id.ToString("D"))).Single();
     }
 
+    private async Task<bool> HasCurrentMetadataAsync(GenerationRow generation, CancellationToken cancellationToken)
+    {
+        if (metadataDatabase is null) return true;
+        if (!generation.CatalogVersion.StartsWith(LocalCatalogSnapshot.Prefix, StringComparison.Ordinal) &&
+            !generation.CatalogVersion.StartsWith(EmptyChronicleItemCatalogSnapshot.Instance.Version + "|", StringComparison.Ordinal))
+            return true;
+        try
+        {
+            var metadata = await metadataDatabase.GetStateAsync(GachaGame.GenshinImpact, cancellationToken);
+            string version = LocalCatalogSnapshot.VersionFor(metadata?.ContentSha256 ?? "local-empty-v1");
+            return generation.CatalogVersion == $"{version}|{ArchonQuestAchievements.Version}";
+        }
+        catch (Exception error) when (IsMetadataUnavailable(error))
+        {
+            return true;
+        }
+    }
+
     private async Task<GenerationRow?> FindCurrentGenerationAsync(
         ChronicleScope scope,
         CancellationToken cancellationToken)
@@ -406,21 +509,30 @@ public sealed class SqliteChronicleQueryService(
               AND SourceEpoch = ?
               AND DestructiveEpoch = ? AND IsInvalidated = 0
               AND ProjectionVersion = ? AND ProfileVersion = ?
+              AND ExpiresAtUtcTicks > ?
+              AND CatalogVersion LIKE ?
             ORDER BY CreatedAtUtcTicks DESC LIMIT 1;
             """,
             (int)scope.Kind, scope.Id.ToString("D"), ScopeSelectionHash(scope),
             state.SourceEpoch,
             state.DestructiveEpoch, ChronicleVersions.Projection,
-            ChronicleVersions.Profile)).SingleOrDefault();
+            ChronicleVersions.Profile, DateTimeOffset.UtcNow.UtcTicks,
+            $"%|{ArchonQuestAchievements.Version}")).SingleOrDefault();
     }
 
     private async Task<GenerationRow?> FindGenerationAsync(
+        ChronicleScope scope,
         string id,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return (await database.Connection.QueryAsync<GenerationRow>(
-            "SELECT * FROM ChronicleGenerations WHERE GenerationId = ?;", id))
+            """
+            SELECT * FROM ChronicleGenerations
+            WHERE GenerationId = ? AND ScopeKind = ? AND ScopeId = ? AND ScopeSelectionHash = ?
+              AND ProjectionVersion = ? AND ProfileVersion = ? AND CatalogVersion LIKE ?;
+            """, id, (int)scope.Kind, scope.Id.ToString("D"), ScopeSelectionHash(scope),
+            ChronicleVersions.Projection, ChronicleVersions.Profile, $"%|{ArchonQuestAchievements.Version}"))
             .SingleOrDefault();
     }
 
@@ -540,6 +652,7 @@ public sealed class SqliteChronicleQueryService(
     private sealed class GenerationRow
     {
         public string GenerationId { get; set; } = string.Empty;
+        public string CatalogVersion { get; set; } = string.Empty;
         public long SourceEpoch { get; set; }
         public long DestructiveEpoch { get; set; }
         public long ExpiresAtUtcTicks { get; set; }
@@ -564,26 +677,24 @@ public sealed class SqliteChronicleQueryService(
             string version,
             IEnumerable<GachaMetadataItemRow> source)
         {
-            Version = $"gacha-metadata:{version}";
+            Version = VersionFor(version);
             items = new Dictionary<string, ChronicleItemDescriptor>(
                 StringComparer.Ordinal);
             foreach (GachaMetadataItemRow item in source)
             {
-                InventoryItemKind? kind = item.ItemType switch
-                {
-                    "Character" => InventoryItemKind.Character,
-                    "Weapon" => InventoryItemKind.Weapon,
-                    _ => null,
-                };
+                var kind = GachaAcquisitionChronicleContributor.ParseStableItemKind(item.ItemType);
                 if (kind is not null)
                 {
                     items[item.ItemId] = new ChronicleItemDescriptor(
-                        item.ItemId, kind.Value, item.RankType);
+                        item.ItemId, kind.Value, item.RankType, item.Name, item.IconUrl);
                 }
             }
         }
 
         public string Version { get; }
+
+        public const string Prefix = "gacha-metadata:";
+        public static string VersionFor(string version) => Prefix + version;
 
         public ChronicleItemDescriptor? Find(string itemId) =>
             items.GetValueOrDefault(itemId);
@@ -626,7 +737,9 @@ public sealed class SqliteChronicleQueryService(
         Dictionary<string, string> SummaryArguments, int Importance,
         int EvidenceStatus, int EvidenceScope, string EvidenceReason,
         string[] EvidenceInputs, string? ItemId, int? RankType,
-        string? CorrelationId, int? LocalRecordedPulls, int? ExactPity)
+        string? CorrelationId, int? LocalRecordedPulls, int? ExactPity,
+        string? ItemName, string? ItemIconUrl, string? AchievementSeriesIcon,
+        ChronicleChallengeSummary? Challenge)
     {
         public static EntryWire FromDomain(ChronicleEntry value) => new(
             value.EntryId.Value, value.PortableEntityKey, value.ProjectionVersion,
@@ -640,7 +753,8 @@ public sealed class SqliteChronicleQueryService(
             (int)value.Importance, (int)value.Evidence.Status,
             (int)value.Evidence.Scope, value.Evidence.ReasonKey,
             value.Evidence.InputReferences.ToArray(), value.ItemId, value.RankType,
-            value.CorrelationId, value.LocalRecordedPulls, value.ExactPity);
+            value.CorrelationId, value.LocalRecordedPulls, value.ExactPity,
+            value.ItemName, value.ItemIconUrl, value.AchievementSeriesIcon, value.Challenge);
 
         public ChronicleEntry ToDomain() => new(
             new ChronicleEntryId(EntryId), PortableEntityKey, ProjectionVersion,
@@ -653,6 +767,12 @@ public sealed class SqliteChronicleQueryService(
             (ChronicleImportance)Importance,
             new ChronicleEvidence((ChronicleEvidenceStatus)EvidenceStatus,
                 (ChronicleEvidenceScope)EvidenceScope, EvidenceReason, EvidenceInputs),
-            ItemId, RankType, CorrelationId, LocalRecordedPulls, ExactPity);
+            ItemId, RankType, CorrelationId, LocalRecordedPulls, ExactPity)
+        {
+            ItemName = ItemName,
+            ItemIconUrl = ItemIconUrl,
+            AchievementSeriesIcon = AchievementSeriesIcon,
+            Challenge = Challenge,
+        };
     }
 }

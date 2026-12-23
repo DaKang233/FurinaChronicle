@@ -110,8 +110,31 @@ public sealed class SqliteAchievementStore(FurinaDatabase database) : IAchieveme
                     """, changeSet, FormattableString.Invariant($"{account}/{row.AchievementId}"),
                     (int)(change.Before is null ? EntityChangeKind.Insert : EntityChangeKind.Update));
             }
+            AdvanceChronicleScopes(connection, plan.AccountId, destructive: plan.Updated != 0);
             cancellationToken.ThrowIfCancellationRequested();
         });
+    }
+
+    // Match the Chronicle fact triggers once per affected account, in the same transaction as the write.
+    internal static void AdvanceChronicleScopes(SQLiteConnection connection, Guid accountId, bool destructive)
+    {
+        string account = accountId.ToString("D");
+        const string affected = """
+            (ScopeKind = 1 AND ScopeId = ?)
+            OR (ScopeKind = 2 AND ScopeId = (SELECT PlayerArchiveId FROM GameAccounts WHERE Id = ?))
+            """;
+        connection.Execute($"""
+            UPDATE ChronicleScopeStates
+            SET SourceEpoch = SourceEpoch + 1, DestructiveEpoch = DestructiveEpoch + ?
+            WHERE {affected};
+            """, destructive ? 1 : 0, account, account);
+        if (!destructive) return;
+
+        connection.Execute($"UPDATE ChronicleGenerations SET IsInvalidated = 1 WHERE {affected};", account, account);
+        connection.Execute($"""
+            DELETE FROM ChronicleEntries WHERE GenerationId IN
+                (SELECT GenerationId FROM ChronicleGenerations WHERE {affected});
+            """, account, account);
     }
 
     // DateTimeOffset equality compares instants. A restore may also change the recorded offsets.

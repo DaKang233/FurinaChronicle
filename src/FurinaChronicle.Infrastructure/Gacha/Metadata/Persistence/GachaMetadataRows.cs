@@ -14,6 +14,8 @@ internal sealed class GachaMetadataItemRow
     public int? RankType { get; set; }
 
     public string? IconUrl { get; set; }
+
+    public string? Name { get; set; }
 }
 
 internal sealed class GachaMetadataNameRow

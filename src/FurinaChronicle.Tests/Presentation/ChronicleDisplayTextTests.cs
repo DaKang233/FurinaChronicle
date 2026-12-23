@@ -144,7 +144,7 @@ public sealed class ChronicleDisplayTextTests
                 DisplayTimeZone = TimeZoneInfo.Utc,
             });
 
-        Assert.Equal("获得五星角色 · 芙宁娜", display.Title);
+        Assert.Equal("获取五星角色：芙宁娜", display.Title);
         Assert.Contains("五星角色", display.Title);
         Assert.Equal("芙宁娜", display.ItemText);
     }
@@ -159,7 +159,7 @@ public sealed class ChronicleDisplayTextTests
             timelines: ChronicleTimeline.Main | ChronicleTimeline.Character);
 
         Assert.Equal(
-            "获得五星角色 · 未知物品（首次获取）",
+            "获取五星角色：编号 10000089（首次获取）",
             ChronicleEntryDisplay.FromEntry(entry).Title);
     }
 
@@ -174,7 +174,7 @@ public sealed class ChronicleDisplayTextTests
                 ("source_scope", "local-gacha-records")));
 
         Assert.Equal(
-            "获得五星武器 · 未知物品",
+            "获取五星武器：编号 11514",
             ChronicleEntryDisplay.FromEntry(entry).Title);
     }
 

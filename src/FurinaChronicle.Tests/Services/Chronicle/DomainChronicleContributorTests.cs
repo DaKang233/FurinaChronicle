@@ -147,7 +147,8 @@ public sealed class DomainChronicleContributorTests
         Assert.DoesNotContain(result, item =>
             item.Kind == ChronicleEntryKind.ChallengeCompleted);
         Assert.All(result, item =>
-            Assert.False(item.Timelines.HasFlag(ChronicleTimeline.Main)));
+            Assert.True(ChronicleProfileRules.IsVisible(item,
+                new ChronicleProfileRequest(ChronicleTimeline.Main))));
         Assert.Contains(result, item =>
             item.SummaryArguments["mode"] == "ImaginariumTheater");
         Assert.Contains(result, item =>

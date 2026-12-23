@@ -9,7 +9,7 @@ namespace FurinaChronicle.Services.Chronicle;
 
 public static class ChronicleVersions
 {
-    public const int Projection = 3;
+    public const int Projection = 4;
     public const int Profile = 1;
     public const int Cursor = 1;
     public const string SpiralAbyssCompletionRule =
@@ -19,7 +19,9 @@ public static class ChronicleVersions
 public sealed record ChronicleItemDescriptor(
     string ItemId,
     InventoryItemKind Kind,
-    int? RankType);
+    int? RankType,
+    string? Name = null,
+    string? IconUrl = null);
 
 public interface IChronicleItemCatalogSnapshot
 {

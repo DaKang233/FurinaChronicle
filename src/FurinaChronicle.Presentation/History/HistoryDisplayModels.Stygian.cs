@@ -104,7 +104,7 @@ public sealed partial record ChallengeObservationCard
         }
     }
 
-    private static string StygianPerformanceLabel(int? type) => type switch
+    internal static string StygianPerformanceLabel(int? type) => type switch
     {
         1 => "最强一击", 2 => "最高总伤害", null or 0 => "未知指标", _ => $"未知指标（{type}）",
     };
@@ -121,10 +121,12 @@ public sealed partial record ChallengeObservationCard
     private static string RunSeconds(StygianRunSummary? run) => run is { HasData: false } ? "无记录" :
         run?.Seconds is int seconds ? $"{seconds} 秒" : "未知";
 
-    private static string StygianDifficultyName(int? difficulty) => difficulty switch
+    private static string StygianDifficultyName(int? difficulty) => difficulty is int level
+        ? $"{StygianDifficultyLabel(level)}（{level}）" : "未知";
+
+    internal static string StygianDifficultyLabel(int difficulty) => difficulty switch
     {
-        1 => "普通（1）", 2 => "进阶（2）", 3 => "困难（3）", 4 => "险恶（4）",
-        5 => "无畏（5）", 6 => "绝境（6）", 0 => "未定级（0）",
-        null => "未知", _ => $"未知难度（{difficulty}）",
+        1 => "普通", 2 => "进阶", 3 => "困难", 4 => "险恶",
+        5 => "无畏", 6 => "绝境", 0 => "未定级", _ => "未知难度",
     };
 }

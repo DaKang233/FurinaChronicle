@@ -14,7 +14,9 @@ public sealed record ChronicleAchievementFact(
 
 public sealed record ChronicleAchievementDescriptor(
     string AchievementId,
-    bool IsImportant);
+    bool IsImportant,
+    string? Name = null,
+    string? SeriesIcon = null);
 
 public sealed class AchievementChronicleContributor
 {
@@ -47,15 +49,25 @@ public sealed class AchievementChronicleContributor
                 DataConfidence.Unknown, DataCompleteness.Unknown,
                 "achievement", item.AchievementId,
                 "chronicle.achievement.unlocked",
-                new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["achievement_id"] = item.AchievementId,
-                },
+                Arguments(catalog[item.AchievementId]),
                 ChronicleImportance.Major,
                 new ChronicleEvidence(ChronicleEvidenceStatus.Known,
                     ChronicleEvidenceScope.LocalArchiveRecords,
                     "chronicle.evidence.important-achievement-catalog",
-                    [$"achievement:{item.AchievementId}"])))
+                    [$"achievement:{item.AchievementId}"]))
+            {
+                AchievementSeriesIcon = catalog[item.AchievementId].SeriesIcon,
+            })
             .ToArray();
+    }
+
+    private static Dictionary<string, string> Arguments(ChronicleAchievementDescriptor descriptor)
+    {
+        var arguments = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["achievement_id"] = descriptor.AchievementId,
+        };
+        if (!string.IsNullOrWhiteSpace(descriptor.Name)) arguments["achievement_name"] = descriptor.Name;
+        return arguments;
     }
 }

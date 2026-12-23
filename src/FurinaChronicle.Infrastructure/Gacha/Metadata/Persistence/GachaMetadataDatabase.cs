@@ -123,10 +123,12 @@ public sealed class GachaMetadataDatabase : IAsyncDisposable
         List<GachaMetadataItemRow> items =
             await Connection.QueryAsync<GachaMetadataItemRow>(
                 """
-                SELECT GameId, ItemId, ItemType, RankType, IconUrl
-                FROM GachaMetadataItems
-                WHERE GameId = ?
-                ORDER BY ItemId;
+                SELECT i.GameId, i.ItemId, i.ItemType, i.RankType, i.IconUrl, n.Name
+                FROM GachaMetadataItems i
+                LEFT JOIN GachaMetadataNames n
+                    ON n.GameId = i.GameId AND n.ItemId = i.ItemId AND n.Language = 'chs'
+                WHERE i.GameId = ?
+                ORDER BY i.ItemId;
                 """,
                 (int)game);
         GachaMetadataStateRow? state = await GetStateAsync(game, cancellationToken);

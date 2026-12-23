@@ -11,6 +11,8 @@ using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
+using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Services.Chronicle;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -21,6 +23,95 @@ namespace FurinaChronicle.Tests.Infrastructure.Chronicle;
 
 public sealed class SqliteChronicleQueryServiceTests
 {
+    [Theory]
+    [InlineData("ExpiresAtUtcTicks = 1")]
+    [InlineData("CatalogVersion = 'obsolete'")]
+    public async Task ExpiredGenerationBlocksContinuationButDoesNotTrapRefresh(string change)
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await Commit(context, account.Id, "1", Time(10));
+        await Commit(context, account.Id, "2", Time(20));
+        var service = Service(context);
+        ChronicleQuery query = Query(new(ChronicleScopeKind.Account, account.Id), 1);
+        var first = await service.QueryAsync(query);
+        Assert.NotNull(first.NextCursor);
+        using (var raw = context.OpenRawConnection())
+            raw.Execute($"UPDATE ChronicleGenerations SET {change} WHERE GenerationId = ?", first.GenerationId);
+
+        var expired = await service.QueryAsync(query with { Cursor = first.NextCursor });
+        Assert.Equal(ChronicleQueryError.CursorExpired, expired.Error);
+        var refreshed = await service.QueryAsync(query);
+        Assert.Equal(ChronicleQueryError.None, refreshed.Error);
+        Assert.NotEqual(first.GenerationId, refreshed.GenerationId);
+        Assert.Equal("Synthetic", Assert.Single(refreshed.Entries).ItemName);
+        var continued = await service.QueryAsync(query with { Cursor = refreshed.NextCursor });
+        Assert.Equal("1", Assert.Single(continued.Entries).SourceEntityId);
+        Assert.Equal(refreshed.GenerationId, continued.GenerationId);
+    }
+
+    [Fact]
+    public async Task UnreadableProjectionIsRebuiltFromFactsWithEmbeddedItemNames()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await Commit(context, account.Id, "1", Time(10), itemType: "角色", itemId: "10000089", itemName: null);
+        await Commit(context, account.Id, "2", Time(20), itemType: "武器", itemId: "11513", itemName: null);
+        var service = Service(context);
+        ChronicleQuery query = Query(new(ChronicleScopeKind.Account, account.Id), 50);
+        var first = await service.QueryAsync(query);
+        using (var raw = context.OpenRawConnection())
+            raw.Execute("UPDATE ChronicleEntries SET PayloadJson = '{' WHERE GenerationId = ?", first.GenerationId);
+        var refreshed = await service.QueryAsync(query);
+        Assert.Equal(ChronicleQueryError.None, refreshed.Error);
+        Assert.NotEqual(first.GenerationId, refreshed.GenerationId);
+        Assert.Collection(refreshed.Entries,
+            weapon => Assert.StartsWith("获取五星武器：静水流涌之辉", ChronicleEntryDisplay.FromEntry(weapon).Title),
+            avatar => Assert.StartsWith("获取五星角色：芙宁娜", ChronicleEntryDisplay.FromEntry(avatar).Title));
+    }
+
+    [Fact]
+    public async Task SeasonCardsRemainReadableAfterReopenAndCacheRebuild()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        var provenance = new RecordProvenance(DataOrigin.OfficialApi, new RecordTimestamps(ObservedAt: Time(41)));
+        ChallengeObservation[] challenges = [
+            CompletedAbyssFixture.Create(account.Id, "901", Time(40), provenance),
+            CompleteChallengeFixture.Observation(ChallengeMode.ImaginariumTheater, account.Id, "37", provenance),
+            CompleteChallengeFixture.Observation(ChallengeMode.StygianOnslaught, account.Id, "5269007", provenance),
+        ];
+        Assert.Equal(ChangeExecutionStatus.Applied,
+            (await context.AtomicGacha.CommitChallengeObservationsAsync(
+                new ChallengeObservationCommitRequest(OperationId.New(), DataChangeOperationKind.Refresh,
+                    DataOrigin.OfficialApi, "synthetic seasons", Time(41), Time(41), challenges))).Status);
+        ChronicleQuery query = Query(new(ChronicleScopeKind.Account, account.Id), 50);
+        var first = await Service(context).QueryAsync(query);
+        Check(first);
+        await context.Database.DisposeAsync();
+        await using var db = new FurinaDatabase(new SqliteDatabaseOptions(context.DatabasePath));
+        var reopened = new SqliteChronicleQueryService(db, new SqliteGachaRecordRepository(db),
+            new SqliteGameAccountRepository(db), new SqliteGachaAtomicChangeStore(db));
+        var cached = await reopened.QueryAsync(query);
+        Assert.Equal(first.GenerationId, cached.GenerationId);
+        Check(cached);
+        await reopened.ClearCacheAsync(query.Scope);
+        var rebuilt = await reopened.QueryAsync(query);
+        Assert.NotEqual(cached.GenerationId, rebuilt.GenerationId);
+        Check(rebuilt);
+
+        static void Check(ChroniclePage page)
+        {
+            Assert.Equal(3, page.Entries.Count);
+            var cards = page.Entries.Select(item => ChronicleEntryDisplay.FromEntry(item))
+                .ToDictionary(item => item.Title, item => item.Card);
+            Assert.All(cards.Values, card => Assert.StartsWith("统计周期", card.Subtitle));
+            Assert.Contains(cards["深境螺旋·最深抵达12-3"].Metrics, row => row.IsStar && row.Value == "33");
+            Assert.Contains(cards["幻想真境剧诗·第1幕"].Metrics, row => row.IsStar && row.Value == "1");
+            Assert.Equal(["50s", "60s", "70s"], cards["幽境危战·绝境·180s"].Groups.Select(group => group.Value));
+        }
+    }
+
     [Fact]
     [Trait("Category", "Stress")]
     public async Task SyntheticHundredThousandGacha_RebuildsAndPages()
@@ -370,9 +461,12 @@ public sealed class SqliteChronicleQueryServiceTests
                 """
                 INSERT INTO GachaMetadataItems
                     (GameId, ItemId, ItemType, RankType, IconUrl)
-                VALUES (?, ?, ?, ?, NULL);
+                VALUES (?, ?, ?, ?, 'https://act-webstatic.mihoyo.com/character.png');
                 """,
-                (int)GachaGame.GenshinImpact, "synthetic-five", "Character", 5);
+                (int)GachaGame.GenshinImpact, "synthetic-five", "Avatar", 5);
+            await metadata.Connection.ExecuteAsync(
+                "INSERT INTO GachaMetadataNames (GameId, ItemId, Language, Name) VALUES (?, ?, 'chs', '本地角色');",
+                (int)GachaGame.GenshinImpact, "synthetic-five");
             var service = new SqliteChronicleQueryService(
                 context.Database, context.Gacha, context.Accounts,
                 context.AtomicGacha, metadata);
@@ -384,7 +478,19 @@ public sealed class SqliteChronicleQueryServiceTests
 
             ChronicleEntry entry = Assert.Single(page.Entries);
             Assert.Equal("synthetic-five", entry.ItemId);
+            Assert.Equal("本地角色", entry.ItemName);
+            Assert.Equal("https://act-webstatic.mihoyo.com/character.png",
+                ChronicleEntryDisplay.FromEntry(entry).Card.Artwork?.Icon?.AbsoluteUri);
             Assert.True(entry.Timelines.HasFlag(ChronicleTimeline.Character));
+            await metadata.Connection.ExecuteAsync(
+                "UPDATE GachaMetadataNames SET Name = '新名称' WHERE ItemId = 'synthetic-five'");
+            await metadata.Connection.ExecuteAsync(
+                "INSERT INTO GachaMetadataState (GameId, LastCheckUtcTicks, LastSuccessUtcTicks, ContentSha256) VALUES (?, 1, 1, 'v2')",
+                (int)GachaGame.GenshinImpact);
+            var refreshed = await service.QueryAsync(Query(scope, 50));
+            Assert.NotEqual(page.GenerationId, refreshed.GenerationId);
+            Assert.Equal("新名称", Assert.Single(refreshed.Entries).ItemName);
+            Assert.Equal(refreshed.GenerationId, (await service.QueryAsync(Query(scope, 50))).GenerationId);
         }
         finally
         {
@@ -420,11 +526,13 @@ public sealed class SqliteChronicleQueryServiceTests
         DateTimeOffset time,
         DataChangeOperationKind kind = DataChangeOperationKind.Import,
         long? expectedVersion = null,
-        string itemType = "Character")
+        string itemType = "Character",
+        string itemId = "synthetic-five",
+        string? itemName = "Synthetic")
     {
-        var record = new GachaRecord(accountId, externalId, "Synthetic", 5, time)
+        var record = new GachaRecord(accountId, externalId, itemName, 5, time)
         {
-            ItemId = "synthetic-five",
+            ItemId = itemId,
             ItemType = itemType,
             UigfGachaType = "301",
             Provenance = new RecordProvenance(DataOrigin.StandardImport),

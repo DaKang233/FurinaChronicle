@@ -27,6 +27,7 @@ public sealed record ChronicleDisplayContext
     /// stable item key such as <c>1:10000002</c>. Names are display data only.
     /// </summary>
     public IReadOnlyDictionary<string, string> ItemNames { get; init; } = NoItems;
+    public IReadOnlyDictionary<string, string> ItemIcons { get; init; } = NoItems;
 
     /// <summary>Archive-scoped account labels keyed by game account copy ID.</summary>
     public IReadOnlyDictionary<Guid, string> AccountLabels { get; init; } = NoAccounts;
@@ -38,16 +39,22 @@ public sealed record ChronicleDisplayContext
     public TimeZoneInfo DisplayTimeZone { get; init; } = TimeZoneInfo.Local;
 
     public string? ResolveItemName(ChronicleEntry entry)
+        => entry.ItemName ?? ResolveItem(entry, ItemNames);
+
+    public string? ResolveItemIcon(ChronicleEntry entry)
+        => entry.ItemIconUrl ?? ResolveItem(entry, ItemIcons);
+
+    private static string? ResolveItem(ChronicleEntry entry, IReadOnlyDictionary<string, string> items)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.SummaryArguments.TryGetValue("item_key", out string? stableKey) &&
             !string.IsNullOrWhiteSpace(stableKey) &&
-            ItemNames.TryGetValue(stableKey.Trim(), out string? keyed))
+            items.TryGetValue(stableKey.Trim(), out string? keyed))
         {
             return keyed;
         }
         if (entry.ItemId is { Length: > 0 } itemId &&
-            ItemNames.TryGetValue(itemId, out string? named))
+            items.TryGetValue(itemId, out string? named))
         {
             return named;
         }

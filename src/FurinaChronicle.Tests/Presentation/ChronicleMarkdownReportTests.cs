@@ -47,7 +47,7 @@ public sealed class ChronicleMarkdownReportTests
         Assert.Contains("## 2026 年 02 月", markdown, StringComparison.Ordinal);
         Assert.Contains("## 2026 年 01 月", markdown, StringComparison.Ordinal);
         Assert.Contains("## 未注明时间", markdown, StringComparison.Ordinal);
-        Assert.Contains("获得五星角色 · 芙宁娜", markdown, StringComparison.Ordinal);
+        Assert.Contains("获取五星角色：芙宁娜", markdown, StringComparison.Ordinal);
 
         int februaryIndex = markdown.IndexOf("## 2026 年 02 月", StringComparison.Ordinal);
         int januaryIndex = markdown.IndexOf("## 2026 年 01 月", StringComparison.Ordinal);
