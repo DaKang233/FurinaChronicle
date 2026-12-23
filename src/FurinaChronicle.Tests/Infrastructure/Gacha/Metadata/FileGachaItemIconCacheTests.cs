@@ -135,6 +135,52 @@ public sealed class FileGachaItemIconCacheTests
         }
     }
 
+    [Fact]
+    public async Task OverlappingClearsCompleteAfterActiveDownloads()
+    {
+        string directory = CreateTemporaryDirectory();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var handler = new BlockingHandler(expectedRequests: 4);
+        using var client = new HttpClient(handler);
+        using var cache = new FileGachaItemIconCache(
+            new GachaItemIconCacheOptions(directory),
+            TimeProvider.System,
+            client);
+        var operations = new List<Task>();
+        try
+        {
+            for (int itemId = 1; itemId <= 4; itemId++)
+            {
+                operations.Add(cache.GetOrRefreshAsync(
+                    GachaGame.GenshinImpact, itemId.ToString(),
+                    "https://example.test/icon.png", timeout.Token));
+            }
+            await handler.AllStarted.WaitAsync(timeout.Token);
+            operations.Add(cache.ClearAsync(timeout.Token));
+            operations.Add(cache.ClearAsync(timeout.Token));
+            handler.CompleteDownloads();
+
+            await Task.WhenAll(operations);
+            Assert.Empty(Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories));
+            string? reloaded = await cache.GetOrRefreshAsync(
+                GachaGame.GenshinImpact, "1", "https://example.test/icon.png", timeout.Token);
+            Assert.NotNull(reloaded);
+            Assert.Equal(OnePixelPng, await File.ReadAllBytesAsync(reloaded, timeout.Token));
+        }
+        finally
+        {
+            await timeout.CancelAsync();
+            try
+            {
+                await Task.WhenAll(operations);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+            }
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static HttpResponseMessage ImageResponse()
     {
         var content = new ByteArrayContent(OnePixelPng);
@@ -165,6 +211,29 @@ public sealed class FileGachaItemIconCacheTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(handler(request));
+        }
+    }
+
+    private sealed class BlockingHandler(int expectedRequests) : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource allStarted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource completeDownloads =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int startedRequests;
+
+        public Task AllStarted => allStarted.Task;
+
+        public void CompleteDownloads() => completeDownloads.SetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref startedRequests) == expectedRequests)
+                allStarted.SetResult();
+
+            await completeDownloads.Task.WaitAsync(cancellationToken);
+            return ImageResponse();
         }
     }
 

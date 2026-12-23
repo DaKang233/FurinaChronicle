@@ -19,6 +19,7 @@ public sealed class FileGachaItemIconCache : IGachaItemIconCache, IDisposable
     private readonly bool ownsHttpClient;
     private readonly SemaphoreSlim downloadGate =
         new(MaximumConcurrentDownloads, MaximumConcurrentDownloads);
+    private readonly SemaphoreSlim clearGate = new(1, 1);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> itemGates =
         new(StringComparer.Ordinal);
 
@@ -132,6 +133,8 @@ public sealed class FileGachaItemIconCache : IGachaItemIconCache, IDisposable
     public async Task ClearAsync(
         CancellationToken cancellationToken = default)
     {
+        // Only one clear may drain the download permits at a time.
+        await clearGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         int acquiredPermits = 0;
         try
         {
@@ -161,6 +164,7 @@ public sealed class FileGachaItemIconCache : IGachaItemIconCache, IDisposable
             {
                 downloadGate.Release(acquiredPermits);
             }
+            clearGate.Release();
         }
     }
 
@@ -171,6 +175,7 @@ public sealed class FileGachaItemIconCache : IGachaItemIconCache, IDisposable
             httpClient.Dispose();
         }
         downloadGate.Dispose();
+        clearGate.Dispose();
         foreach (SemaphoreSlim gate in itemGates.Values)
         {
             gate.Dispose();
