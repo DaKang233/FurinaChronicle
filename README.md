@@ -2,9 +2,9 @@
 
 FurinaChronicle 是一个以本地数据为核心的原神个人历史档案应用。它用于持续保存、交换和分析官方服务不会长期保留的个人游戏数据，而不是替代游戏启动器、安装器或修复工具。
 
-当前处于 **Phase 11 · 0.11.0**。Windows 使用 WinUI 3，Android 使用 .NET MAUI。本地档案、查询和文件交换可离线使用，在线采集需要相应的官方服务。详见[开发进度与验收范围](docs/project/DEVELOPMENT_STATUS.md)和[路线图](docs/project/ROADMAP.md)。
+当前处于 **Phase 11 · 0.11.1**。Windows 使用 WinUI 3，Android 使用 .NET MAUI。本地档案、查询和文件交换可离线使用，在线采集需要相应的官方服务。详见[开发进度与验收范围](docs/project/DEVELOPMENT_STATUS.md)和[路线图](docs/project/ROADMAP.md)。
 
-[下载开发版](https://docs.dakang233.com/furinachronicle/download/) · [Android APK 发布记录](https://github.com/DaKang233/FurinaChronicle/releases/tag/android-dev)
+[GitHub 版本发布](https://github.com/DaKang233/FurinaChronicle/releases) · [下载 Android 开发版](https://docs.dakang233.com/furinachronicle/download/)
 
 ## 记录与迁移
 
