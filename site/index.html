@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="下载 FurinaChronicle 的 Android 开发版，查看发布记录和 Windows 构建。">
+  <meta name="theme-color" content="#0e1c32">
+  <title>开发版下载 · FurinaChronicle</title>
+  <link rel="icon" href="icon.webp" type="image/webp">
+  <link rel="stylesheet" href="style.css">
+  <link rel="alternate" href="en/" hreflang="en">
+</head>
+<body>
+  <header class="site-header frame">
+    <a class="wordmark" href="./">
+      <img src="icon.webp" alt="" width="34" height="34">
+      <span>FurinaChronicle</span>
+    </a>
+    <nav aria-label="页面导航">
+      <a href="en/" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/DaKang233/FurinaChronicle">GitHub</a>
+    </nav>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <p class="eyebrow">原神个人历史档案</p>
+      <h1>开发版下载</h1>
+      <p>用 FurinaChronicle 保存抽卡、成就、角色养成和挑战记录。档案存储在你的设备上，也可以通过备份跨设备迁移。</p>
+    </div>
+    <section class="android" aria-labelledby="android-title">
+      <div class="android-details">
+        <p class="eyebrow">Android · ARM64</p>
+        <h2 id="android-title">FurinaChronicle Dev</h2>
+        <p>适用于 ARM64 Android 设备。可以与常规版同时安装，两套档案分别存储。需要迁移时可使用应用内的备份和恢复。</p>
+        <a class="download" href="https://github.com/DaKang233/FurinaChronicle/releases/download/android-dev/FurinaChronicle-Android-Dev.apk">下载 Android APK <span aria-hidden="true">↓</span></a>
+        <ul class="links">
+          <li><a href="https://github.com/DaKang233/FurinaChronicle/releases/tag/android-dev">发布记录</a></li>
+          <li><a href="https://github.com/DaKang233/FurinaChronicle/releases/download/android-dev/BUILD-INFO.json">构建信息</a></li>
+          <li><a href="https://github.com/DaKang233/FurinaChronicle/releases/download/android-dev/SHA256SUMS.txt">SHA-256</a></li>
+        </ul>
+      </div>
+      <div class="art" aria-hidden="true">
+        <img src="icon.webp" alt="" width="192" height="192" fetchpriority="high">
+      </div>
+    </section>
+    <div class="details-grid">
+      <section class="detail" aria-labelledby="install-title">
+        <h2 id="install-title">安装与更新</h2>
+        <p>在 Android 设备上打开下载的 APK。若系统询问，按提示允许浏览器或文件管理器安装应用。更新开发版时直接安装新的 APK，便可保留原有档案。</p>
+        <p>开发版会随项目更新。使用重要档案前，请先导出一份备份。</p>
+      </section>
+      <section class="detail" aria-labelledby="windows-title">
+        <h2 id="windows-title">Windows</h2>
+        <p>打开最近一次成功的构建，下载名为 <code>FurinaChronicle-windows-win-x64-…</code> 的产物。下载 CI 产物需要登录 GitHub。</p>
+        <a href="https://github.com/DaKang233/FurinaChronicle/actions/workflows/build-and-test.yml?query=branch%3Amaster+event%3Apush+is%3Asuccess">查看 Windows x64 构建 <span aria-hidden="true">↗</span></a>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer frame">
+    <span>FurinaChronicle</span>
+    <a href="https://github.com/DaKang233/FurinaChronicle/issues">反馈问题 <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

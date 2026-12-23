@@ -4,6 +4,8 @@ FurinaChronicle 是一个以本地数据为核心的原神个人历史档案应�
 
 当前处于 **Phase 11 · 0.11.0**。Windows 使用 WinUI 3，Android 使用 .NET MAUI。本地档案、查询和文件交换可离线使用，在线采集需要相应的官方服务。详见[开发进度与验收范围](docs/project/DEVELOPMENT_STATUS.md)和[路线图](docs/project/ROADMAP.md)。
 
+[下载开发版](https://docs.dakang233.com/furinachronicle/download/) · [Android APK 发布记录](https://github.com/DaKang233/FurinaChronicle/releases/tag/android-dev)
+
 ## 记录与迁移
 
 - **抽卡分析** 支持在「原神·祈愿」和「原神·颂愿」之间切换，再查看总览、明细、历史、日历和物品。首个稀有物品从第一条可见记录起含首尾计数，间隔统计排除首段。见[计数与保底规则](docs/decisions/0038-genshin-odes.md)。
