@@ -48,7 +48,7 @@ Furina 专用格式处于内部使用阶段，尚未作为稳定格式公开发�
 
 ## 建议的后续顺序
 
-1. **补齐数据证据。** 按[字段缺口](../development/OFFICIAL_API_FIELD_COVERAGE.md#已核对的入口)补齐祈愿响应校验，核对非空活动颂愿、联机危战和海外分支。按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 清理 AI 资料里仍输出的通用置信等级。
+1. **补齐数据证据。** 普通祈愿已完成已知响应字段及分页校验，Chronicle 界面、报告和 AI 资料已停用通用置信评级。按[字段核查](../development/OFFICIAL_API_FIELD_COVERAGE.md#已核对的入口)补做新版祈愿真实响应验证，并核对非空活动颂愿、联机危战和海外分支。
 2. **验证新格式互通。** 用包含祈愿与颂愿同号记录、手动成就、札记重复明细及完整挑战的样本，做 Windows 与 Android 真机双向文件往返。核对重开、再次导出、重复导入和旧包替换保护。[Phase 8C](PHASE_8C_EXIT_REVIEW.md) 的实机结果只覆盖当时的版本。
 3. **继续减少重复代码。** 按[源码生成 P1](../architecture/SOURCE_GENERATION.md#优先级)先统一离线资源名和读取入口，再建立服区映射兼容样本。保留各协议独立的身份与校验规则。
 4. **推进后续领域。** 补齐成就更正历史查询，随游戏版本维护魔神任务成就清单。背包快照与差异、便签和游玩会话尚未交付，范围见[路线图](ROADMAP.md)。可选 AI 协议的人工补测见[验收记录](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md#人工补测)。
