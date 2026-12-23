@@ -811,7 +811,7 @@ public partial class GachaPageViewModel(
 
 		var item = new GachaRefreshItemDisplayItem(
 			key,
-			displayNames.Resolve(record.System.GetMetadataGame(), record.ItemId, record.ItemName) ?? itemName,
+			displayNames.Resolve(record.System.GetMetadataGame(), record.ItemId, record.ItemName, record.ReportedLanguage) ?? itemName,
 			record.RankType,
 			count);
 		refreshItemsByKey.Add(key, item);

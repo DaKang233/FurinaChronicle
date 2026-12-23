@@ -87,7 +87,7 @@ public sealed partial class MiHoYoGachaLogClient
 
             records.Add(new(uid, id, ReadPrayerText(item, "name"), itemId.Length == 0 ? null : itemId,
                 ReadPrayerText(item, "item_type"), (int)rank, type,
-                ParseTime(ReadPrayerText(item, "time"), uid), (int)count));
+                ParseTime(ReadPrayerText(item, "time"), uid), (int)count, ReportedLanguage: language));
         }
 
         return new(records, records.Count == PrayerPageSize ? records[^1].ExternalRecordId : null, server);

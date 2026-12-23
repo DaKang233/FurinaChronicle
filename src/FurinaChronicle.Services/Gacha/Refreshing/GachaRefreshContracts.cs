@@ -56,7 +56,8 @@ public sealed record GachaRemoteRecord(
     DateTimeOffset Time,
     int Count = 1,
     string? ScheduleId = null,
-    int? IsUp = null)
+    int? IsUp = null,
+    string? ReportedLanguage = null)
 {
     public GachaSystem System => GachaSystems.SystemFor(GachaType);
 

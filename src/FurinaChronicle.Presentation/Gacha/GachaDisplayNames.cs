@@ -22,7 +22,7 @@ public sealed class GachaDisplayNames(Func<GachaGame, CancellationToken, Task<Na
     }
 
     [return: NotNullIfNotNull(nameof(source))]
-    public string? Resolve(GachaGame game, string? id, string? source)
+    public string? Resolve(GachaGame game, string? id, string? source, string? sourceLanguage = null)
     {
         if (string.IsNullOrWhiteSpace(id) || Catalog(game) is not { IsValueCreated: true } catalog ||
             !catalog.Value.IsCompletedSuccessfully || catalog.Value.Result is not { } items ||
@@ -30,8 +30,8 @@ public sealed class GachaDisplayNames(Func<GachaGame, CancellationToken, Task<Na
             return source;
 
         // Analytics and unpulled featured items use the ID as a placeholder when no name is recorded.
-        string? text = source == id || source == $"物品 {id}" ? null : source;
-        return GameText.ItemName(names, text) ?? source;
+        string? text = sourceLanguage is null && (source == id || source == $"物品 {id}") ? null : source;
+        return GameText.ItemName(names, text, sourceLanguage) ?? source;
     }
 
     public static string RecordName(GachaRecord record, GachaDisplayNames? names, string? fallback = null)

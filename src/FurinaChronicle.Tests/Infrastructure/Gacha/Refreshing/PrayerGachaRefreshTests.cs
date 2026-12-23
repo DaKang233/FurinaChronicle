@@ -60,6 +60,7 @@ public sealed class PrayerGachaRefreshTests
             Assert.Equal(TimeSpan.FromHours(offset), oldRecord.Time.Offset);
             Assert.Null(oldRecord.ItemId);
             Assert.Equal("合成武器", oldRecord.ItemName);
+            Assert.Equal(mainland ? "zh-cn" : "en-us", oldRecord.ReportedLanguage);
             Assert.Equal("武器", oldRecord.ItemType);
             Assert.Equal(3, oldRecord.RankType);
             Assert.Equal(1, oldRecord.Count);

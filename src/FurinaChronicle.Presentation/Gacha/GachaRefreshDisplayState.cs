@@ -94,7 +94,8 @@ public sealed class GachaRefreshDisplayState : INotifyPropertyChanged
             return;
         }
         var game = record.System.GetMetadataGame();
-        var item = new GachaRefreshDisplayItem(names?.Resolve(game, itemId, record.ItemName) ?? record.ItemName,
+        var item = new GachaRefreshDisplayItem(
+            names?.Resolve(game, itemId, record.ItemName, record.ReportedLanguage) ?? record.ItemName,
             record.RankType, new(itemId, cachedIconPath(itemId)) { Game = game }, count);
         byItem.Add(key, item);
         items.Add(item);

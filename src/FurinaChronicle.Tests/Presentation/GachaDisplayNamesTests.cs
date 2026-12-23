@@ -126,6 +126,25 @@ public sealed class GachaDisplayNamesTests
     }
 
     [Fact]
+    public async Task ValidatedResponseLanguageControlsTheRefreshPreview()
+    {
+        var names = new GachaDisplayNames(new EmbeddedGachaLocalizationSource().LoadDisplayAsync);
+        await names.PrepareAsync(GachaGame.GenshinImpact);
+        var remote = new GachaRemoteRecord("100000001", "1", "特殊显示名", "10000089", null, 5, "301",
+            DateTimeOffset.UnixEpoch);
+        Assert.Equal("Furina", Preview(remote with { ReportedLanguage = "zh-cn" }));
+        Assert.Equal("特殊显示名", Preview(remote with { ReportedLanguage = "en-us" }));
+        Assert.Equal("特殊显示名", Preview(remote));
+
+        string Preview(GachaRemoteRecord record)
+        {
+            var display = new GachaRefreshDisplayState("fixture", names: names);
+            display.Apply(new("301", 1, 1, GachaRefreshProgressStage.PageReceived, [record]));
+            return Assert.Single(display.Items).Name;
+        }
+    }
+
+    [Fact]
     public async Task CancellationDoesNotPoisonOtherReadersAndMissingResourcesKeepOriginalName()
     {
         var loading = new TaskCompletionSource<NameCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
