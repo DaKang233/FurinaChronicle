@@ -6,6 +6,7 @@ using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
+using FurinaChronicle.Infrastructure.Metadata;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Metadata;
 
@@ -61,9 +62,7 @@ internal static class OdeGachaItems
 
     private static Snapshot ReadBaseline()
     {
-        using var stream = typeof(OdeGachaItems).Assembly.GetManifestResourceStream(
-            "FurinaChronicle.Infrastructure.Gacha.Metadata.Assets.genshin-ode-items.v1.json")
-            ?? throw new InvalidDataException("The Miliastra item catalog is missing.");
+        using Stream stream = EmbeddedMetadata.Open(EmbeddedMetadata.OdeItems);
         using var document = JsonDocument.Parse(stream);
         var root = document.RootElement;
         var rows = root.GetProperty("Items");

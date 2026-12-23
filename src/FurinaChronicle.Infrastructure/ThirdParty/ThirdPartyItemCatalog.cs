@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
+using FurinaChronicle.Infrastructure.Metadata;
 
 namespace FurinaChronicle.Infrastructure.ThirdParty;
 
@@ -41,9 +42,7 @@ public static class ThirdPartyItemCatalog
     // Weapon entries by RankLevel (3–5). Existing chs names were checked by item ID.
     private static Dictionary<string, Item> Load()
     {
-        const string asset = "FurinaChronicle.Infrastructure.ThirdParty.Assets.genshin-gacha-items.json";
-        using Stream stream = typeof(ThirdPartyItemCatalog).Assembly.GetManifestResourceStream(asset)
-            ?? throw new InvalidDataException("缺少第三方抽卡物品目录。");
+        using Stream stream = EmbeddedMetadata.Open(EmbeddedMetadata.GachaItems);
         using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var items = new Dictionary<string, Item>(StringComparer.Ordinal);
         foreach (string type in new[] { "角色", "武器" })

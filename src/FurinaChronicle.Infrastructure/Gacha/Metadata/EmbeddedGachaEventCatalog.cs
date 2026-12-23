@@ -4,9 +4,9 @@
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
+using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Services.Gacha.Abstractions;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -43,16 +43,8 @@ public sealed partial class EmbeddedGachaEventCatalog : IGachaEventCatalog
     private static async Task<IReadOnlyList<GachaEventPeriod>> LoadAsync(GachaGame game)
     {
         bool ode = game == GachaGame.GenshinBeyond;
-        string suffix = ode ? "Gacha.Metadata.Assets.genshin-ode-events.v1.json"
-            : "Gacha.Metadata.Assets.genshin-gacha-events.v1.json";
-        Assembly assembly = typeof(EmbeddedGachaEventCatalog).Assembly;
-        string resourceName = assembly.GetManifestResourceNames()
-            .Single(name => name.EndsWith(
-                suffix,
-                StringComparison.Ordinal));
-        await using Stream stream = assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidDataException(
-                "The embedded gacha event dataset is missing.");
+        await using Stream stream = EmbeddedMetadata.Open(
+            ode ? EmbeddedMetadata.OdeEvents : EmbeddedMetadata.GachaEvents);
         EmbeddedDataset? dataset = await JsonSerializer.DeserializeAsync(
             stream, EventCatalogJson.Default.EmbeddedDataset);
         if (dataset is null)

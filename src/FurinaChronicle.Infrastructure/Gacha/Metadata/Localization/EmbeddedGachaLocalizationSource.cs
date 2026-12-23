@@ -2,30 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
+using FurinaChronicle.Infrastructure.Metadata;
 
 namespace FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 
 public sealed class EmbeddedGachaLocalizationSource : IGachaLocalizationSource
 {
-    private const string ResourceSuffix =
-        "Gacha.Metadata.Assets.genshin-localizations.json";
-
-    private readonly Assembly assembly;
-
-    public EmbeddedGachaLocalizationSource()
-        : this(typeof(EmbeddedGachaLocalizationSource).Assembly)
-    {
-    }
-
-    internal EmbeddedGachaLocalizationSource(Assembly assembly)
-    {
-        this.assembly = assembly;
-    }
-
     public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadAsync(
         GachaGame game,
         CancellationToken cancellationToken = default)
@@ -41,21 +26,7 @@ public sealed class EmbeddedGachaLocalizationSource : IGachaLocalizationSource
                 $"Localization source does not support game {game}.");
         }
 
-        string? resourceName = assembly
-            .GetManifestResourceNames()
-            .SingleOrDefault(name =>
-                name.EndsWith(ResourceSuffix, StringComparison.Ordinal));
-
-        if (resourceName is null)
-        {
-            throw new InvalidDataException(
-                "The embedded Genshin localization resource is missing.");
-        }
-
-        await using Stream stream =
-            assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidDataException(
-                "The embedded Genshin localization resource cannot be opened.");
+        await using Stream stream = EmbeddedMetadata.Open(EmbeddedMetadata.GachaLocalizations);
 
         using JsonDocument document =
             await JsonDocument.ParseAsync(

@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Services.Achievements;
 
 namespace FurinaChronicle.Infrastructure.Achievements;
@@ -13,10 +14,7 @@ public static class EmbeddedAchievementCatalog
 
     private static AchievementCatalog Load()
     {
-        const string resourceName =
-            "FurinaChronicle.Infrastructure.Achievements.Assets.achievement-catalog.json";
-        using Stream stream = typeof(EmbeddedAchievementCatalog).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidDataException("Missing achievement catalog.");
+        using Stream stream = EmbeddedMetadata.Open(EmbeddedMetadata.Achievements);
         Dataset data = JsonSerializer.Deserialize(stream, AchievementCatalogJson.Default.Dataset)
             ?? throw new InvalidDataException("Empty achievement catalog.");
 
