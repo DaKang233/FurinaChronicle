@@ -17,6 +17,37 @@ namespace FurinaChronicle.Tests.Infrastructure.Gacha.Portable;
 
 public sealed class GachaPortablePackageCodecTests
 {
+    [Theory]
+    [InlineData("1.0")]
+    [InlineData("2.0")]
+    public async Task ServerIdentityValidationStaysStrictAcrossPortableVersions(string version)
+    {
+        using var source = new MemoryStream(await File.ReadAllBytesAsync(Path.Combine(
+            AppContext.BaseDirectory, "Fixtures", "GachaPortable", $"gacha-portable-{version}.fcgp")));
+        var original = await new GachaPortablePackageReader().ReadAsync(source);
+        Assert.Equal(version, original.FormatVersion);
+
+        foreach (var (gameBiz, server) in new[]
+        {
+            ("hk4e_global", "cn_gf01"), ("hk4e_cn", "os_asia"), ("hk4e_cn", "cn_future"),
+            ("hk4e_cn", "CN_GF01"), ("hk4e_cn", "cn_gf01 "), ("hk4e_cn", "cn_qd01")
+        })
+        {
+            using var invalid = RewriteArchive(source, entries =>
+            {
+                var manifest = JsonNode.Parse(entries["manifest.json"])!;
+                var identity = manifest["accounts"]![0]!["natural_identity"]!;
+                identity["uid"] = "100000001";
+                identity["game_biz"] = gameBiz;
+                identity["server"] = server;
+                entries["manifest.json"] = Encoding.UTF8.GetBytes(manifest.ToJsonString());
+            });
+            var error = await Assert.ThrowsAsync<GachaPortableException>(() =>
+                new GachaPortablePackageReader().ReadAsync(invalid));
+            Assert.Equal(GachaPortableErrorCode.UnsupportedAccount, error.Code);
+        }
+    }
+
     [Fact]
     public async Task MixedPortablePayloadIsStandaloneUigfAndKeepsRawIdsInBothEntries()
     {

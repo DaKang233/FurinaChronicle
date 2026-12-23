@@ -23,6 +23,23 @@ public sealed class ThirdPartyImporterTests
     private const string Uid = "800000001";
     private const string PullId = "900000000000000001";
 
+    [Theory]
+    [InlineData("100000001", 8)]
+    [InlineData("500000001", 8)]
+    [InlineData("600000001", -5)]
+    [InlineData("700000001", 1)]
+    [InlineData("800000001", 8)]
+    [InlineData("1800000001", 8)]
+    [InlineData("900000001", 8)]
+    [InlineData("400000001", 8)]
+    public void ServerWallTimeKeepsThirdPartyFallback(string uid, int offset)
+    {
+        var local = new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        var time = ThirdPartyBuffer.GachaServerTime(uid, local);
+        Assert.Equal(local, time.DateTime);
+        Assert.Equal(TimeSpan.FromHours(offset), time.Offset);
+    }
+
     [Fact]
     public async Task ScanIncludesCommittedWalAndPreservesAllSourceFiles()
     {

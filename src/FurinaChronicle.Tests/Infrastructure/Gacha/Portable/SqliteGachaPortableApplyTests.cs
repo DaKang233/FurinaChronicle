@@ -19,6 +19,34 @@ public sealed class SqliteGachaPortableApplyTests
     private static readonly DateTimeOffset ReceivedAt =
         new(2026, 10, 6, 19, 0, 0, TimeSpan.FromHours(8));
 
+    [Theory]
+    [InlineData(1, "hk4e_cn", "cn_gf01")]
+    [InlineData(2, "hk4e_cn", "cn_qd01")]
+    [InlineData(3, "hk4e_global", "os_usa")]
+    [InlineData(4, "hk4e_global", "os_euro")]
+    [InlineData(5, "hk4e_global", "os_asia")]
+    [InlineData(6, "hk4e_global", "os_cht")]
+    public async Task ManualRegionRoundTripsThroughPortableApplyWithLegacyDatabaseValue(
+        int storedValue, string gameBiz, string server)
+    {
+        const string uid = "001234567";
+        Assert.Equal(GameServerRegion.Unknown, GameServerRegionResolver.Resolve(uid));
+        var role = GenshinGameRoleIdentity.CreateIdentity(uid, (GameServerRegion)storedValue);
+        Assert.Equal(new GameRoleNaturalIdentity(gameBiz, server, uid), role.NaturalIdentity);
+        var source = CreatePackage("Manual", ("100000001", "manual-account", "1"));
+        var package = source with { Accounts = [source.Accounts[0] with { RoleIdentity = role }] };
+
+        await using var context = await CreateContextAsync();
+        var plan = await PlanAsync(context, package);
+        var result = await context.AtomicGacha.ApplyAsync(new GachaPortableApplyRequest(
+            package, plan, OperationId.New(), ReceivedAt, Guid.NewGuid()));
+        Assert.Equal(ChangeExecutionStatus.Applied, result.Status);
+        using var raw = context.OpenRawConnection();
+        Assert.Equal(storedValue, raw.ExecuteScalar<int>(
+            "SELECT ServerRegion FROM GameAccounts WHERE Uid = ? AND GameRoleIdentityId = ?;",
+            uid, role.Id.ToString()));
+    }
+
     [Fact]
     public async Task ApplyAsync_NewArchiveMultipleAccountsCommitsOneChangeSetAndReceipt()
     {
