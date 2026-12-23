@@ -172,6 +172,8 @@ public sealed class GachaTeyvatAutomaticImportTests
         var account = Assert.Single(await h.Context.Accounts.GetByArchiveIdAsync(h.Archive.Id));
         var records = await h.Context.Gacha.GetRecentAsync(account.Id, 100);
         Assert.Equal(2, records.Count);
+        Assert.Equal("10000140", records.Single(record => record.ExternalRecordId == "990020001").ItemId);
+        Assert.Equal("10000149", records.Single(record => record.ExternalRecordId == "990020002").ItemId);
         Assert.All(records, record =>
         {
             Assert.Equal(DataOrigin.StandardImport, record.Provenance.Origin);
@@ -313,9 +315,10 @@ public sealed class GachaTeyvatAutomaticImportTests
         {
             Downloads++;
             if (Fail) throw new HttpRequestException(DummyToken + " authkey=synthetic-private-value");
-            var records = new[] { "990020001", "990020002" }.Select(id => new
+            var records = new[] { (Id: "990020001", Name: "沃雅妮莎"), (Id: "990020002", Name: "安娜丝塔夏") }
+                .Select(record => new
             {
-                id, item_id = "10000089", name = "合成角色", item_type = "角色", rank_type = "5",
+                id = record.Id, item_id = "", name = record.Name, item_type = "角色", rank_type = "5",
                 gacha_type = "301", uigf_gacha_type = "301", count = "1",
                 time = $"2026-11-19 12:00:{Downloads:D2}",
             }).ToArray();

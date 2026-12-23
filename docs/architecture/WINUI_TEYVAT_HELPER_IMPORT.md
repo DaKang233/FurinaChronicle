@@ -25,6 +25,7 @@ Windows 在「原神·祈愿」下提供自动和手动导入。选中「原神�
 - 只在执行下载时调用 ISTokenGachaUrlProvider，生成的链接不跨次使用。
 - ServiceGachaTeyvatHelperImportGateway 接入相同请求客户端。没有增加另一套 HTTP 或业务写入体系。
 - UIGF 2.2 等兼容版本进入同一个 UigfCompatibleGachaReader、GachaImportCoordinator、ImportUigfGachaRecords 和 CommitGachaRecords。
+- 旧版缺少物品 ID 时，从内置多语言目录精确反查。已有 ID 的精简 UIGF 可用内置目录补齐缺少的名称、类别和星级。两端共用固定版本目录，并保留文件中明确提供的字段。Android 对未收录的 ID 沿用原有在线元数据入口。
 - 文件事实记为 StandardImport 与实际导入时间；不会因链接由官方生成就改成 OfficialApi 或补造 FetchedAt。
 - 当前账号／档案范围、增量／全量、Revision、Undo、Tombstone、清理确认和原子性继续采用已有规则。新建父对象的整次导入不承诺 Undo；已有账号的纯事实变更按原规则撤销。
 - 新增工作不改变 Schema、公开 Portable／Archive 格式或第三方上传用途。

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Text;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
@@ -19,6 +20,21 @@ public sealed class UigfV42ExternalFileSmokeTests
         "FURINA_UIGF_TEST_FILE";
 
     [Fact]
+    public Task CompactV40FileCommitsAndRoundTripsUsingEmbeddedMetadata()
+    {
+        const string backup = """
+            {
+              "info":{"version":"v4.0","export_timestamp":1743670000,"export_app":"fixture","export_app_version":"1"},
+              "hk4e":[{"uid":"100000001","timezone":8,"list":[
+                {"id":"1","uigf_gacha_type":"301","gacha_type":"301","item_id":"10000089","time":"2025-03-30 20:00:00"},
+                {"id":"2","uigf_gacha_type":"301","gacha_type":"301","item_id":"11301","time":"2025-04-02 12:00:00"}
+              ]}]
+            }
+            """;
+        return VerifyImportAsync(() => new MemoryStream(Encoding.UTF8.GetBytes(backup)));
+    }
+
+    [Fact]
     [Trait("Category", "ExternalSmoke")]
     public async Task ExecuteAsync_ConfiguredFile_ImportsPersistsPagesAndDeduplicates()
     {
@@ -33,7 +49,11 @@ public sealed class UigfV42ExternalFileSmokeTests
         Assert.True(
             File.Exists(sourcePath),
             $"Configured UIGF file does not exist: {sourcePath}");
+        await VerifyImportAsync(() => File.OpenRead(sourcePath));
+    }
 
+    private static async Task VerifyImportAsync(Func<Stream> open)
+    {
         string directory = Path.Combine(
             Path.GetTempPath(),
             "FurinaChronicleExternalUigfTests",
@@ -57,7 +77,7 @@ public sealed class UigfV42ExternalFileSmokeTests
                     new UigfV42GachaReader(),
                     new EmbeddedGachaLocalizationSource(),
                     TimeProvider.System),
-                new EmptyGachaItemMetadataProvider(),
+                new UigfImportItemMetadataProvider(),
                 archives,
                 accounts,
                 new CommitGachaRecords(
@@ -72,8 +92,7 @@ public sealed class UigfV42ExternalFileSmokeTests
                     now,
                     now));
 
-            await using (FileStream firstStream =
-                File.OpenRead(sourcePath))
+            await using (Stream firstStream = open())
             {
                 GachaImportResult first =
                     await service.ExecuteAsync(
@@ -104,8 +123,7 @@ public sealed class UigfV42ExternalFileSmokeTests
                         count: 50)).Count);
             }
 
-            await using (FileStream duplicateStream =
-                File.OpenRead(sourcePath))
+            await using (Stream duplicateStream = open())
             {
                 GachaImportResult duplicate =
                     await service.ExecuteAsync(

@@ -137,7 +137,7 @@ public sealed class UigfCompatibleGachaReader(
             sourceRecords.Any(NeedsItemId))
         {
             IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>
-                localizations = await localizationSource.LoadAsync(
+                localizations = await localizationSource.LoadLegacyImportAsync(
                     GachaGame.GenshinImpact,
                     cancellationToken);
             nameIndex = LegacyNameIndex.Create(localizations);
@@ -330,13 +330,13 @@ public sealed class UigfCompatibleGachaReader(
     {
         private readonly IReadOnlyDictionary<
             string,
-            IReadOnlyDictionary<string, string>> byLanguage;
+            Dictionary<string, string?>> byLanguage;
         private readonly IReadOnlyDictionary<string, string?> unambiguous;
 
         private LegacyNameIndex(
             IReadOnlyDictionary<
                 string,
-                IReadOnlyDictionary<string, string>> byLanguage,
+                Dictionary<string, string?>> byLanguage,
             IReadOnlyDictionary<string, string?> unambiguous)
         {
             this.byLanguage = byLanguage;
@@ -350,7 +350,7 @@ public sealed class UigfCompatibleGachaReader(
         {
             var mutableByLanguage = new Dictionary<
                 string,
-                Dictionary<string, string>>(
+                Dictionary<string, string?>>(
                     StringComparer.OrdinalIgnoreCase);
             var mutableUnambiguous = new Dictionary<string, string?>(
                 StringComparer.Ordinal);
@@ -362,31 +362,25 @@ public sealed class UigfCompatibleGachaReader(
                 {
                     if (!mutableByLanguage.TryGetValue(
                         language,
-                        out Dictionary<string, string>? languageNames))
+                        out Dictionary<string, string?>? languageNames))
                     {
-                        languageNames = new Dictionary<string, string>(
+                        languageNames = new Dictionary<string, string?>(
                             StringComparer.Ordinal);
                         mutableByLanguage.Add(language, languageNames);
                     }
 
-                    languageNames.TryAdd(name, itemId);
-                    if (!mutableUnambiguous.TryAdd(name, itemId) &&
-                        !string.Equals(
-                            mutableUnambiguous[name],
-                            itemId,
-                            StringComparison.Ordinal))
-                    {
-                        mutableUnambiguous[name] = null;
-                    }
+                    AddCandidate(languageNames, name, itemId);
+                    AddCandidate(mutableUnambiguous, name, itemId);
                 }
             }
 
-            return new LegacyNameIndex(
-                mutableByLanguage.ToDictionary(
-                    pair => pair.Key,
-                    pair => (IReadOnlyDictionary<string, string>)pair.Value,
-                    StringComparer.OrdinalIgnoreCase),
-                mutableUnambiguous);
+            return new LegacyNameIndex(mutableByLanguage, mutableUnambiguous);
+        }
+
+        private static void AddCandidate(Dictionary<string, string?> index, string name, string itemId)
+        {
+            if (!index.TryAdd(name, itemId) && !string.Equals(index[name], itemId, StringComparison.Ordinal))
+                index[name] = null;
         }
 
         public string? Resolve(string? itemName, string? uigfLanguage)
@@ -402,7 +396,7 @@ public sealed class UigfCompatibleGachaReader(
                     out string? embeddedLanguage) &&
                 byLanguage.TryGetValue(
                     embeddedLanguage,
-                    out IReadOnlyDictionary<string, string>? names) &&
+                    out Dictionary<string, string?>? names) &&
                 names.TryGetValue(itemName, out string? preferredItemId))
             {
                 return preferredItemId;

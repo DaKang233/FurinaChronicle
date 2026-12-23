@@ -56,7 +56,12 @@ internal static class GachaServiceCollectionExtensions
         services.AddTransient<ManageGachaHistory>();
         services.AddSingleton<UigfV42GachaReader>();
         services.AddSingleton<IGachaImportReader, UigfCompatibleGachaReader>();
-        services.AddTransient<ImportUigfGachaRecords>();
+        services.AddTransient(provider => new ImportUigfGachaRecords(
+            provider.GetRequiredService<IGachaImportReader>(),
+            new UigfImportItemMetadataProvider(provider.GetRequiredService<IGachaItemMetadataProvider>()),
+            provider.GetRequiredService<IPlayerArchiveRepository>(),
+            provider.GetRequiredService<IGameAccountRepository>(),
+            provider.GetRequiredService<ICommitGachaRecords>()));
         services.AddSingleton<
             ITeyvatHelperUigfClient,
             TeyvatHelperUigfClient>();

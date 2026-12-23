@@ -4,6 +4,7 @@
 using System.Text;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Abstractions;
+using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.Compatibility;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Services.Gacha.Importing;
@@ -54,6 +55,49 @@ public sealed class UigfCompatibleGachaReaderTests
         Assert.Equal("芙宁娜", record.ItemName);
         Assert.Equal(5, record.RankType);
         Assert.Empty(result.Errors);
+    }
+
+    [Theory]
+    [InlineData("芙宁娜", "zh-cn", "10000089")]
+    [InlineData("沃雅妮莎", "zh-cn", "10000140")]
+    [InlineData("安娜丝塔夏", "zh-cn", "10000149")]
+    [InlineData("Vodyanitsa", "en-us", "10000140")]
+    [InlineData("Anastasya", "en-us", "10000149")]
+    public async Task ReadAsync_V22WithoutItemId_UsesShippedCatalogOffline(
+        string name,
+        string language,
+        string expectedItemId)
+    {
+        GachaReadResult result = await ReadAsync(
+            LegacyNameRecord(name, language),
+            new EmbeddedGachaLocalizationSource());
+
+        GachaSourceRecord record = Assert.Single(Assert.Single(result.Accounts).Records);
+        Assert.Equal(expectedItemId, record.ItemId);
+        Assert.Equal(name, record.ItemName);
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public async Task ReadAsync_V22WithSuppliedId_PreservesIdAndSourceName()
+    {
+        GachaReadResult result = await ReadAsync(
+            LegacyNameRecord("沃雅妮莎", "zh-cn", itemId: "10000089"),
+            new EmbeddedGachaLocalizationSource());
+
+        GachaSourceRecord record = Assert.Single(Assert.Single(result.Accounts).Records);
+        Assert.Equal("10000089", record.ItemId);
+        Assert.Equal("沃雅妮莎", record.ItemName);
+    }
+
+    [Fact]
+    public async Task ReadAsync_V22AmbiguousNameInDeclaredLanguage_ThrowsWithoutPickingOne()
+    {
+        GachaImportFormatException exception =
+            await Assert.ThrowsAsync<GachaImportFormatException>(() => ReadAsync(LegacyNameRecord("重名", "zh-cn")));
+
+        Assert.Contains("record 1", exception.Message);
+        Assert.Contains("重名", exception.Message);
     }
 
     [Theory]
@@ -154,11 +198,30 @@ public sealed class UigfCompatibleGachaReaderTests
         Assert.Contains("v4.2", exception.Message);
     }
 
-    private static async Task<GachaReadResult> ReadAsync(string json)
+    private static string LegacyNameRecord(string name, string language, string itemId = "") =>
+        $$"""
+        {
+          "info": {
+            "uid": "100000001",
+            "lang": "{{language}}",
+            "uigf_version": "v2.2"
+          },
+          "list": [{
+            "uigf_gacha_type": "301",
+            "gacha_type": "301",
+            "item_id": "{{itemId}}",
+            "time": "2026-12-22 12:00:00",
+            "name": "{{name}}",
+            "id": "1"
+          }]
+        }
+        """;
+
+    private static async Task<GachaReadResult> ReadAsync(string json, IGachaLocalizationSource? localizationSource = null)
     {
         var reader = new UigfCompatibleGachaReader(
             new UigfV42GachaReader(),
-            new StubLocalizationSource(),
+            localizationSource ?? new StubLocalizationSource(),
             TimeProvider.System);
         await using var stream = new MemoryStream(
             Encoding.UTF8.GetBytes(json));
@@ -182,6 +245,14 @@ public sealed class UigfCompatibleGachaReaderTests
                     {
                         ["chs"] = "芙宁娜",
                         ["en"] = "Furina"
+                    },
+                    ["10000001"] = new Dictionary<string, string>
+                    {
+                        ["chs"] = "重名"
+                    },
+                    ["10000002"] = new Dictionary<string, string>
+                    {
+                        ["chs"] = "重名"
                     }
                 };
             return Task.FromResult(result);

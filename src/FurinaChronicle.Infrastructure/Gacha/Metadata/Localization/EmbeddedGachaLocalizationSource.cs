@@ -12,18 +12,30 @@ namespace FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 
 public sealed class EmbeddedGachaLocalizationSource : IGachaLocalizationSource
 {
-    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDisplayAsync(
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDisplayAsync(
+        GachaGame game, CancellationToken cancellationToken = default) =>
+        LoadWithCurrentPrayerItemsAsync(game, cancellationToken);
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadLegacyImportAsync(
+        GachaGame game, CancellationToken cancellationToken = default) =>
+        LoadWithCurrentPrayerItemsAsync(game, cancellationToken);
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadWithCurrentPrayerItemsAsync(
         GachaGame game, CancellationToken cancellationToken = default)
     {
         var catalog = await LoadAsync(game, cancellationToken);
         if (game != GachaGame.GenshinImpact) return catalog;
 
-        // Keep the reverse lookup used by import and export unchanged.
-        var display = new Dictionary<string, IReadOnlyDictionary<string, string>>(catalog, StringComparer.Ordinal);
+        // Fill missing item IDs with the pinned character and weapon catalog.
+        // Preserve the corresponding names and language variants for existing IDs.
+        var combined = new Dictionary<string, IReadOnlyDictionary<string, string>>(catalog, StringComparer.Ordinal);
         foreach (var pair in EmbeddedDisplayNames.Items(DisplayNameKind.Character)
             .Concat(EmbeddedDisplayNames.Items(DisplayNameKind.Weapon)))
-            display.TryAdd(pair.Key, pair.Value);
-        return display;
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            combined.TryAdd(pair.Key, pair.Value);
+        }
+        return combined;
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadAsync(

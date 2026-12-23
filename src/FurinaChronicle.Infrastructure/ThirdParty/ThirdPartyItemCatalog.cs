@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Metadata;
 
@@ -14,6 +15,11 @@ public static class ThirdPartyItemCatalog
 {
     private sealed record Item(string Name, int Rank, string Type);
     private static readonly Lazy<Dictionary<string, Item>> Items = new(Load);
+
+    internal static GachaItemMetadata? FindPrayerById(string id) =>
+        Items.Value.TryGetValue(id, out var item)
+            ? new(GachaGame.GenshinImpact, id, item.Name, item.Type, item.Rank)
+            : null;
 
     public static GachaRecord Enrich(GachaRecord record)
     {

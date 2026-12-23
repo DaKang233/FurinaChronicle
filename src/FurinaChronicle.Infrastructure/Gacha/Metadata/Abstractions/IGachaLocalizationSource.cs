@@ -14,4 +14,8 @@ public interface IGachaLocalizationSource
     Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDisplayAsync(
         GachaGame game,
         CancellationToken cancellationToken = default) => LoadAsync(game, cancellationToken);
+
+    Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadLegacyImportAsync(
+        GachaGame game,
+        CancellationToken cancellationToken = default) => LoadAsync(game, cancellationToken);
 }

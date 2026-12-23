@@ -59,7 +59,7 @@ public sealed class WindowsHostEnvironment : IAsyncDisposable
         GachaImportReader = uigfReader;
         GachaImporter = new ImportUigfGachaRecords(
             uigfReader,
-            new EmptyGachaItemMetadataProvider(),
+            new UigfImportItemMetadataProvider(),
             Archives,
             Accounts,
             new CommitGachaRecords(Changes));
