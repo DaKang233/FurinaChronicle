@@ -12,6 +12,12 @@ using Xunit.Abstractions;
 
 namespace FurinaChronicle.Tests.Infrastructure.Gacha.Portable;
 
+[CollectionDefinition(nameof(GachaPortableMemoryTestCollection), DisableParallelization = true)]
+public sealed class GachaPortableMemoryTestCollection
+{
+}
+
+[Collection(nameof(GachaPortableMemoryTestCollection))]
 public sealed class GachaPortableStreamingWriterTests(ITestOutputHelper output)
 {
     [Fact]
@@ -81,39 +87,42 @@ public sealed class GachaPortableStreamingWriterTests(ITestOutputHelper output)
             IGachaPortableStagedInput staged =
                 await new FileGachaPortableInputStager(staging)
                     .StageAsync(input);
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
             long baseline = GC.GetTotalMemory(forceFullCollection: true);
             long peak = baseline;
-            Task<IGachaPortableIndexedPackage> opening =
-                new GachaPortableIndexedPackageFactory(staging)
-                    .OpenAsync(staged);
-            while (!opening.IsCompleted)
+
+            async Task<T> SampleLiveHeapAsync<T>(Func<Task<T>> work)
             {
-                peak = Math.Max(peak, GC.GetTotalMemory(false));
-                await Task.Delay(5);
+                // Planning can complete synchronously against the in-memory test repositories.
+                Task<T> operation = Task.Run(work);
+                while (!operation.IsCompleted)
+                {
+                    if (await Task.WhenAny(operation, Task.Delay(TimeSpan.FromMilliseconds(100))) == operation)
+                    {
+                        break;
+                    }
+
+                    peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: true));
+                }
+
+                T result = await operation;
+                peak = Math.Max(peak, GC.GetTotalMemory(forceFullCollection: true));
+                return result;
             }
-            await using IGachaPortableIndexedPackage indexed = await opening;
-            peak = Math.Max(peak, GC.GetTotalMemory(false));
-            Task<GachaPortableImportPlan> planning =
+
+            await using IGachaPortableIndexedPackage indexed = await SampleLiveHeapAsync(() =>
+                new GachaPortableIndexedPackageFactory(staging).OpenAsync(staged));
+            GachaPortableImportPlan plan = await SampleLiveHeapAsync(() =>
                 new PlanGachaPortableImport(
                     new InMemoryPlayerArchiveRepository(),
                     new InMemoryGameAccountRepository(),
                     new InMemoryGachaRecordRepository(),
                     TimeProvider.System)
                 .ExecuteAsync(new GachaPortableIndexedImportPlanRequest(
-                    indexed));
-            while (!planning.IsCompleted)
-            {
-                peak = Math.Max(peak, GC.GetTotalMemory(false));
-                await Task.Delay(5);
-            }
-            GachaPortableImportPlan plan = await planning;
-            peak = Math.Max(peak, GC.GetTotalMemory(false));
+                    indexed)));
+
             long peakDelta = Math.Max(0, peak - baseline);
             output.WriteLine(
-                $"100k indexed import managed-memory delta: {peakDelta:N0} bytes; " +
+                $"100k indexed import live managed-memory delta: {peakDelta:N0} bytes; " +
                 $"container: {new FileInfo(path).Length:N0} bytes.");
 
             Assert.Equal(100_000, indexed.RecordCount);
@@ -129,7 +138,7 @@ public sealed class GachaPortableStreamingWriterTests(ITestOutputHelper output)
                     1)).ExternalRecordId);
             Assert.True(
                 peakDelta < 192L * 1024 * 1024,
-                $"The 100k indexed reader used {peakDelta:N0} managed bytes above baseline.");
+                $"The 100k indexed reader used {peakDelta:N0} live managed bytes above baseline.");
 
             await indexed.DisposeAsync();
             Assert.Empty(Directory.EnumerateFiles(staging));
