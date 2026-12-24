@@ -21,6 +21,10 @@ public partial class ArchivePage : ContentPage
         if (Shell.GetTitleView(this) is UI.Controls.PassportAvatarButton avatar)
         {
             avatar.BindingContext = userPageViewModel;
+            avatar.SetBinding(
+                IsEnabledProperty,
+                static (ArchivePageViewModel model) => model.IsNotBusy,
+                source: viewModel);
         }
     }
 
@@ -127,7 +131,8 @@ public partial class ArchivePage : ContentPage
 
     private async void OnDeleteArchiveClicked(object? sender, EventArgs e)
     {
-        if (ViewModel.SelectedArchive is null)
+        PlayerArchive? archive = ViewModel.SelectedArchive;
+        if (archive is null)
         {
             await DisplayAlertAsync(AppLanguage.Text("Could not delete"), AppLanguage.Text("Select an archive first."), AppLanguage.Text("OK"));
             return;
@@ -138,7 +143,7 @@ public partial class ArchivePage : ContentPage
             AppLanguage.Text("Permanently delete the selected archive? This removes its local accounts and data and cannot be undone. Exports, other devices, and cloud backups are kept."),
             AppLanguage.Text("Delete"),
             AppLanguage.Text("Cancel"));
-        if (confirmed)
+        if (confirmed && ViewModel.SelectedArchive?.Id == archive.Id)
         {
             await ViewModel.DeleteSelectedArchiveAsync();
         }
@@ -203,7 +208,8 @@ public partial class ArchivePage : ContentPage
 
     private async void OnDeleteAccountClicked(object? sender, EventArgs e)
     {
-        if (ViewModel.SelectedAccount is null)
+        GameAccount? account = ViewModel.SelectedAccount;
+        if (account is null)
         {
             await DisplayAlertAsync(AppLanguage.Text("Could not delete"), AppLanguage.Text("Select a game account first."), AppLanguage.Text("OK"));
             return;
@@ -214,7 +220,7 @@ public partial class ArchivePage : ContentPage
             AppLanguage.Text("Permanently delete this game account? This removes the account data from this archive and cannot be undone. Exports, other archives and devices, and cloud backups are kept."),
             AppLanguage.Text("Delete"),
             AppLanguage.Text("Cancel"));
-        if (confirmed)
+        if (confirmed && ViewModel.SelectedAccount?.Id == account.Id)
         {
             await ViewModel.DeleteSelectedAccountAsync();
         }

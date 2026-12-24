@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives;
+using FurinaChronicle.Services.History;
 
 namespace FurinaChronicle.Presentation.Management;
 
@@ -46,8 +47,9 @@ public sealed class ServiceArchiveManagementSource(
 
     public Task DeleteArchiveAsync(
         Guid archiveId,
-        CancellationToken cancellationToken = default) =>
-        deleteArchive.ExecuteAsync(archiveId, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null) =>
+        deleteArchive.ExecuteAsync(archiveId, cancellationToken, progress);
 
     public Task<GameAccount> AddAccountAsync(
         Guid playerArchiveId,
@@ -67,6 +69,7 @@ public sealed class ServiceArchiveManagementSource(
 
     public Task DeleteAccountAsync(
         Guid gameAccountId,
-        CancellationToken cancellationToken = default) =>
-        deleteAccount.ExecuteAsync(gameAccountId, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null) =>
+        deleteAccount.ExecuteAsync(gameAccountId, cancellationToken, progress);
 }

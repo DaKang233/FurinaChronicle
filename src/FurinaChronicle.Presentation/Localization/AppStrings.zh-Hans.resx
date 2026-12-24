@@ -9954,4 +9954,28 @@ SToken：不在界面显示。</value>
   <data name="Traditional Chinese" xml:space="preserve">
     <value>繁體中文</value>
   </data>
+  <data name="Permanently deleting the archive…" xml:space="preserve">
+    <value>正在永久删除档案…</value>
+  </data>
+  <data name="Permanently deleting the game account…" xml:space="preserve">
+    <value>正在永久删除游戏账号…</value>
+  </data>
+  <data name="Preparing deletion…" xml:space="preserve">
+    <value>正在准备删除…</value>
+  </data>
+  <data name="Clearing local history…" xml:space="preserve">
+    <value>正在清理本地历史…</value>
+  </data>
+  <data name="Recording deletions… {0:N0}/{1:N0}" xml:space="preserve">
+    <value>正在记录删除标记… {0:N0}/{1:N0}</value>
+  </data>
+  <data name="Finalizing deletion…" xml:space="preserve">
+    <value>正在提交删除…</value>
+  </data>
+  <data name="About {0:N0} s left in this step" xml:space="preserve">
+    <value>本阶段预计还需 {0:N0} 秒</value>
+  </data>
+  <data name="About {0:N0} min left in this step" xml:space="preserve">
+    <value>本阶段预计还需 {0:N0} 分钟</value>
+  </data>
 </root>

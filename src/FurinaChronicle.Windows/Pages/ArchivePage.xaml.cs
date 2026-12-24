@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Diagnostics;
 using FurinaChronicle.Presentation.Notifications;
+using FurinaChronicle.Services.History;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -27,6 +29,11 @@ public sealed partial class ArchivePage : UserControl
     private readonly ArchiveManagementState state;
     private readonly INotificationCenter notifications;
     private bool renderGuard;
+    private bool mutating;
+    private object? deletionProgressRun;
+
+    internal bool IsMutating => mutating;
+    internal bool IsBusy => IsMutating || state.Snapshot.IsBusy;
 
     public ArchivePage(
         ArchiveManagementState state,
@@ -40,9 +47,12 @@ public sealed partial class ArchivePage : UserControl
     }
 
     public event EventHandler? TransferRequested;
+    internal event EventHandler? MutationInteractionChanged;
 
-    private void OnOpenArchiveTransfer(object sender, RoutedEventArgs e) =>
-        TransferRequested?.Invoke(this, EventArgs.Empty);
+    private void OnOpenArchiveTransfer(object sender, RoutedEventArgs e)
+    {
+        if (!IsBusy) TransferRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     public async Task EnterAsync(CancellationToken cancellationToken = default)
     {
@@ -86,22 +96,29 @@ public sealed partial class ArchivePage : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             UnresolvedText.Text = BuildUnresolvedText(snapshot);
-            bool idle = !snapshot.IsBusy;
-            bool hasArchive = snapshot.SelectedArchiveId is not null;
-            bool hasAccount = snapshot.SelectedAccountId is not null;
-            CreateArchiveButton.IsEnabled = idle;
-            RenameArchiveButton.IsEnabled = idle && hasArchive;
-            DeleteArchiveButton.IsEnabled = idle && hasArchive;
-            OpenArchiveTransferButton.IsEnabled = idle;
-            AddAccountButton.IsEnabled = idle && hasArchive;
-            EditAccountButton.IsEnabled = idle && hasAccount;
-            DeleteAccountButton.IsEnabled = idle && hasAccount;
+            UpdateInteraction();
             AutomationProperties.SetName(SelectedArchiveText, SelectedArchiveText.Text);
         }
         finally
         {
             renderGuard = false;
         }
+    }
+
+    private void UpdateInteraction()
+    {
+        bool idle = !IsBusy;
+        bool hasArchive = state.Snapshot.SelectedArchiveId is not null;
+        bool hasAccount = state.Snapshot.SelectedAccountId is not null;
+        ArchiveList.IsEnabled = idle;
+        AccountList.IsEnabled = idle;
+        CreateArchiveButton.IsEnabled = idle;
+        RenameArchiveButton.IsEnabled = idle && hasArchive;
+        DeleteArchiveButton.IsEnabled = idle && hasArchive;
+        OpenArchiveTransferButton.IsEnabled = idle;
+        AddAccountButton.IsEnabled = idle && hasArchive;
+        EditAccountButton.IsEnabled = idle && hasAccount;
+        DeleteAccountButton.IsEnabled = idle && hasAccount;
     }
 
     private string BuildUnresolvedText(ArchiveManagementSnapshot snapshot)
@@ -119,37 +136,39 @@ public sealed partial class ArchivePage : UserControl
 
     private async void OnArchiveSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (renderGuard || ArchiveList.SelectedItem is not PlayerArchive archive) return;
+        if (renderGuard || IsBusy || ArchiveList.SelectedItem is not PlayerArchive archive) return;
         await state.SelectArchiveAsync(archive.Id);
         Render();
     }
 
     private async void OnAccountSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (renderGuard || AccountList.SelectedItem is not AccountRow row) return;
+        if (renderGuard || IsBusy || AccountList.SelectedItem is not AccountRow row) return;
         await state.SelectAccountAsync(row.Account.Id);
         Render();
     }
 
     private async void OnCreateArchive(object sender, RoutedEventArgs e)
     {
+        if (IsBusy) return;
         string? name = await PromptAsync("创建档案", "请输入档案名称（由服务校验精确同名与长度）。", string.Empty);
         if (name is null) return;
-        await ExecuteAsync("创建档案", NotificationTaskKeys.ArchiveCreate, () => state.CreateArchiveAsync(name));
+        await ExecuteAsync(AppLanguage.Text("New archive"), NotificationTaskKeys.ArchiveCreate, _ => state.CreateArchiveAsync(name));
     }
 
     private async void OnRenameArchive(object sender, RoutedEventArgs e)
     {
+        if (IsBusy) return;
         PlayerArchive? selected = state.Snapshot.SelectedArchive;
         if (selected is null) return;
         string? name = await PromptAsync("重命名档案", "请输入新的档案名称。", selected.Name);
         if (name is null) return;
-        await ExecuteAsync("重命名档案", NotificationTaskKeys.ArchiveRename, () => state.RenameArchiveAsync(name));
+        await ExecuteAsync(AppLanguage.Text("Rename"), NotificationTaskKeys.ArchiveRename, _ => state.RenameArchiveAsync(name));
     }
 
     private async void OnDeleteArchive(object sender, RoutedEventArgs e)
     {
-        if (state.Snapshot.SelectedArchiveId is null) return;
+        if (IsBusy || state.Snapshot.SelectedArchiveId is not Guid archiveId) return;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -164,13 +183,16 @@ public sealed partial class ArchivePage : UserControl
             }
         };
         AutomationProperties.SetAutomationId(dialog, "Ui4DeleteArchiveDialog");
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        await ExecuteAsync("删除档案", NotificationTaskKeys.ArchiveDelete, () => state.DeleteArchiveAsync());
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary ||
+            state.Snapshot.SelectedArchiveId != archiveId) return;
+        await ExecuteAsync(AppLanguage.Text("Delete archive"), NotificationTaskKeys.ArchiveDelete,
+            progress => state.DeleteArchiveAsync(progress: progress),
+            deletionTitle: AppLanguage.Text("Permanently deleting the archive…"));
     }
 
     private async void OnAddAccount(object sender, RoutedEventArgs e)
     {
-        if (state.Snapshot.SelectedArchiveId is null) return;
+        if (IsBusy || state.Snapshot.SelectedArchiveId is null) return;
         AccountDialogResult? input = await ShowAccountDialogAsync(
             "添加游戏账号",
             uid: string.Empty,
@@ -179,12 +201,13 @@ public sealed partial class ArchivePage : UserControl
             allowIdentityEdit: true,
             primaryText: "添加");
         if (input is null) return;
-        await ExecuteAsync("添加游戏账号", NotificationTaskKeys.ArchiveAccountAdd,
-            () => state.AddAccountAsync(input.Uid, input.Region, input.DisplayName));
+        await ExecuteAsync(AppLanguage.Text("Add account"), NotificationTaskKeys.ArchiveAccountAdd,
+            _ => state.AddAccountAsync(input.Uid, input.Region, input.DisplayName));
     }
 
     private async void OnEditAccount(object sender, RoutedEventArgs e)
     {
+        if (IsBusy) return;
         AccountRow? row = state.Snapshot.SelectedAccount is GameAccount account
             ? new AccountRow(
                 account,
@@ -201,8 +224,8 @@ public sealed partial class ArchivePage : UserControl
             allowIdentityEdit: !resolved,
             primaryText: "保存");
         if (input is null) return;
-        await ExecuteAsync("编辑游戏账号", NotificationTaskKeys.ArchiveAccountEdit,
-            () => state.UpdateAccountAsync(
+        await ExecuteAsync(AppLanguage.Text("Edit account"), NotificationTaskKeys.ArchiveAccountEdit,
+            _ => state.UpdateAccountAsync(
                 resolved ? row.Account.Uid : input.Uid,
                 resolved ? row.Account.ServerRegion : input.Region,
                 input.DisplayName));
@@ -210,7 +233,7 @@ public sealed partial class ArchivePage : UserControl
 
     private async void OnDeleteAccount(object sender, RoutedEventArgs e)
     {
-        if (state.Snapshot.SelectedAccountId is null) return;
+        if (IsBusy || state.Snapshot.SelectedAccountId is not Guid accountId) return;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -225,20 +248,80 @@ public sealed partial class ArchivePage : UserControl
             }
         };
         AutomationProperties.SetAutomationId(dialog, "Ui4DeleteAccountDialog");
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        await ExecuteAsync("删除游戏账号", NotificationTaskKeys.ArchiveAccountDelete,
-            () => state.DeleteAccountAsync());
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary ||
+            state.Snapshot.SelectedAccountId != accountId) return;
+        await ExecuteAsync(AppLanguage.Text("Delete account"), NotificationTaskKeys.ArchiveAccountDelete,
+            progress => state.DeleteAccountAsync(progress: progress),
+            deletionTitle: AppLanguage.Text("Permanently deleting the game account…"));
     }
 
-    private async Task ExecuteAsync(string operation, string taskKey, Func<Task> action)
+    private async Task ExecuteAsync(
+        string operation,
+        string taskKey,
+        Func<IProgress<ArchiveDeletionProgress>?, Task> action,
+        string? deletionTitle = null)
     {
+        if (IsBusy) return;
+        mutating = true;
         try
         {
-            await action();
+            try
+            {
+                UpdateInteraction();
+                string status = AppLanguage.Text("In progress…");
+                string displayTitle = deletionTitle ?? operation;
+                bool deletion = deletionTitle is not null;
+                IProgress<ArchiveDeletionProgress>? deletionProgress = null;
+                if (deletion)
+                {
+                    var run = new object();
+                    deletionProgressRun = run;
+                    var initial = new ArchiveDeletionProgress(ArchiveDeletionStage.Preparing);
+                    status = ArchiveDeletionProgressText.Format(initial);
+                    DeletionProgress.IsIndeterminate = true;
+                    DeletionProgress.Value = 0;
+                    AutomationProperties.SetName(DeletionProgress, displayTitle);
+                    deletionProgress = new Progress<ArchiveDeletionProgress>(progress =>
+                    {
+                        if (!ReferenceEquals(deletionProgressRun, run)) return;
+                        double? fraction = progress.Fraction;
+                        DeletionProgress.Value = fraction ?? 0;
+                        DeletionProgress.IsIndeterminate = !fraction.HasValue;
+                        MutationStatusText.Text = $"{displayTitle} · {ArchiveDeletionProgressText.Format(progress)}";
+                    });
+                }
+
+                MutationStatusText.Text = $"{displayTitle} · {status}";
+                MutationActivity.Visibility = deletion ? Visibility.Collapsed : Visibility.Visible;
+                MutationActivity.IsActive = !deletion;
+                DeletionProgress.Visibility = deletion ? Visibility.Visible : Visibility.Collapsed;
+                MutationStatus.Visibility = Visibility.Visible;
+                MutationInteractionChanged?.Invoke(this, EventArgs.Empty);
+                notifications.Publish(new(
+                    NotificationSeverity.Information,
+                    NotificationCategory.Archive,
+                    operation,
+                    status)
+                {
+                    TaskKey = taskKey,
+                    IsInProgress = true,
+                });
+                await Task.Yield();
+                await action(deletionProgress);
+            }
+            finally
+            {
+                deletionProgressRun = null;
+                DeletionProgress.IsIndeterminate = false;
+                MutationActivity.IsActive = false;
+                MutationStatus.Visibility = Visibility.Collapsed;
+                mutating = false;
+                MutationInteractionChanged?.Invoke(this, EventArgs.Empty);
+                Render();
+            }
         }
         catch (Exception exception)
         {
-            Render();
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Archive,
                 "archive",
@@ -252,7 +335,6 @@ public sealed partial class ArchivePage : UserControl
             return;
         }
 
-        Render();
         ArchiveManagementSnapshot snapshot = state.Snapshot;
         if (!string.IsNullOrWhiteSpace(snapshot.Error))
         {

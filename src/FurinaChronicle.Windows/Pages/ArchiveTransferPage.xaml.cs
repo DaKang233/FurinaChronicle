@@ -79,15 +79,26 @@ public sealed partial class ArchiveTransferPage : UserControl
 
     public async Task EnterAsync(CancellationToken cancellationToken = default)
     {
-        await state.EnterAsync(cancellationToken);
-        Render();
+        const string operation = "archive-page-enter";
+        string title = AppLanguage.Text("Could not load backup and restore information");
+        try
+        {
+            await state.EnterAsync(cancellationToken);
+            Render();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            ReportFailure("archive.page", operation, title,
+                AppLanguage.Text("Reopen the page to see the latest data."), exception);
+            return;
+        }
         if (!string.IsNullOrWhiteSpace(state.Snapshot.Error))
         {
-            ReportFailure(
-                "archive.page",
-                "archive-page-enter",
-                AppLanguage.Text("Could not load backup and restore information"),
-                state.Snapshot.Error);
+            ReportFailure("archive.page", operation, title, state.Snapshot.Error);
         }
     }
 

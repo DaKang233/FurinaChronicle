@@ -281,7 +281,8 @@ public sealed class ArchiveManagementStateTests
 
         public Task DeleteArchiveAsync(
             Guid archiveId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            IProgress<FurinaChronicle.Services.History.ArchiveDeletionProgress>? progress = null)
         {
             Archives.RemoveAll(item => item.Id == archiveId);
             Accounts.Remove(archiveId);
@@ -323,7 +324,8 @@ public sealed class ArchiveManagementStateTests
 
         public Task DeleteAccountAsync(
             Guid gameAccountId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            IProgress<FurinaChronicle.Services.History.ArchiveDeletionProgress>? progress = null)
         {
             foreach (List<GameAccount> list in Accounts.Values)
             {

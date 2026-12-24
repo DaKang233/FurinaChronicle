@@ -29,6 +29,7 @@ public partial class AppShell : Shell
     private readonly UserPage userPage;
     private readonly UserPageViewModel userPageViewModel;
     private readonly ArchivePage archivePage;
+    private readonly ArchivePageViewModel archivePageViewModel;
     private readonly ArchiveTransferPage archiveTransferPage;
     private readonly SettingsPage settingsPage;
     private readonly AiAnalysisPage aiPage;
@@ -49,6 +50,7 @@ public partial class AppShell : Shell
         GachaPage gachaPage,
         ArchiveHistoryPage archiveHistoryPage,
         ArchivePage archivePage,
+        ArchivePageViewModel archivePageViewModel,
         ArchiveTransferPage archiveTransferPage,
         SettingsPage settingsPage,
         AiAnalysisPage aiPage,
@@ -66,6 +68,7 @@ public partial class AppShell : Shell
         this.gachaPage = gachaPage;
         this.archiveHistoryPage = archiveHistoryPage;
         this.archivePage = archivePage;
+        this.archivePageViewModel = archivePageViewModel;
         this.archiveTransferPage = archiveTransferPage;
         this.settingsPage = settingsPage;
         this.aiPage = aiPage;
@@ -166,6 +169,21 @@ public partial class AppShell : Shell
         FlyoutIsPresented = false;
     }
 
+    protected override void OnNavigating(ShellNavigatingEventArgs args)
+    {
+        base.OnNavigating(args);
+        if (args.CanCancel && IsArchiveDeletionInProgress)
+        {
+            args.Cancel();
+        }
+    }
+
+    protected override bool OnBackButtonPressed() =>
+        IsArchiveDeletionInProgress || base.OnBackButtonPressed();
+
+    private bool IsArchiveDeletionInProgress =>
+        OperatingSystem.IsAndroid() && archivePageViewModel.IsDeletionInProgress;
+
     private string HomeRoute => OperatingSystem.IsAndroid()
 #if PHASE8B_VALIDATION
         ? "//main/phase8b7-validation"
@@ -207,6 +225,14 @@ public partial class AppShell : Shell
             tabs.Items.Add(CreateContent(AppLanguage.Text("Chronicle"), "chronicle", chroniclePage));
             tabs.Items.Add(CreateContent(AppLanguage.Text("AI Chat"), "ai", aiPage));
             tabs.Items.Add(CreateContent(AppLanguage.Text("Data"), "data", dataHubPage));
+            foreach (ShellSection tab in tabs.Items)
+            {
+                tab.SetBinding(
+                    BaseShellItem.IsEnabledProperty,
+                    static (ArchivePageViewModel model) => model.IsNavigationAvailable,
+                    source: archivePageViewModel);
+            }
+
             tabs.Items.Add(CreateContent(AppLanguage.Text("Archives"), "archive", archivePage));
             Items.Add(tabs);
             return;

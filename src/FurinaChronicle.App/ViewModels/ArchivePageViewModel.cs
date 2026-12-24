@@ -4,7 +4,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Presentation.Localization;
+using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Services.Archives;
+using FurinaChronicle.Services.History;
 using System.Collections.ObjectModel;
 
 namespace FurinaChronicle.App.ViewModels;
@@ -20,6 +23,8 @@ public partial class ArchivePageViewModel(
     DeleteGameAccount deleteGameAccount)
     : ObservableObject
 {
+    private object? activeDeletion;
+
     public ObservableCollection<PlayerArchive> Archives { get; } = [];
 
     public ObservableCollection<GameAccount> Accounts { get; } = [];
@@ -32,6 +37,7 @@ public partial class ArchivePageViewModel(
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
+    [NotifyPropertyChangedFor(nameof(ShowBusyIndicator))]
     public partial bool IsBusy { get; set; }
 
     public bool IsNotBusy => !IsBusy;
@@ -53,7 +59,37 @@ public partial class ArchivePageViewModel(
     public partial string? NewAccountDisplayName { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedStatusMessage))]
     public partial string StatusMessage { get; set; } = "正在加载档案。";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeletionInProgress))]
+    [NotifyPropertyChangedFor(nameof(IsNavigationAvailable))]
+    [NotifyPropertyChangedFor(nameof(DisplayedStatusMessage))]
+    private partial string? DeletionInProgressMessage { get; set; }
+
+    public bool IsDeletionInProgress => DeletionInProgressMessage is not null;
+
+    public bool IsNavigationAvailable => !IsDeletionInProgress;
+
+    public string DisplayedStatusMessage => DeletionInProgressMessage ?? StatusMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeletionProgressDetail))]
+    [NotifyPropertyChangedFor(nameof(DeletionProgressValue))]
+    [NotifyPropertyChangedFor(nameof(HasDeterminateDeletionProgress))]
+    [NotifyPropertyChangedFor(nameof(ShowBusyIndicator))]
+    private partial ArchiveDeletionProgress? DeletionProgress { get; set; }
+
+    public string? DeletionProgressDetail => DeletionProgress is { } progress
+        ? ArchiveDeletionProgressText.Format(progress)
+        : null;
+
+    public double DeletionProgressValue => DeletionProgress?.Fraction ?? 0d;
+
+    public bool HasDeterminateDeletionProgress => DeletionProgress?.Fraction is not null;
+
+    public bool ShowBusyIndicator => IsBusy && !HasDeterminateDeletionProgress;
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
@@ -136,7 +172,7 @@ public partial class ArchivePageViewModel(
 
     public async Task DeleteSelectedArchiveAsync()
     {
-        await ExecuteBusyAsync(async () =>
+        await ExecuteDeletionAsync(async progress =>
         {
             if (SelectedArchive is null)
             {
@@ -144,7 +180,7 @@ public partial class ArchivePageViewModel(
             }
 
             string archiveName = SelectedArchive.Name;
-            await deletePlayerArchive.ExecuteAsync(SelectedArchive.Id);
+            await deletePlayerArchive.ExecuteAsync(SelectedArchive.Id, progress: progress);
             SelectedArchive = null;
             SelectedAccount = null;
             await LoadArchivesCoreAsync();
@@ -154,7 +190,7 @@ public partial class ArchivePageViewModel(
             StatusMessage = SelectedArchive is null
                 ? $"已删除档案“{archiveName}”；当前没有剩余档案。"
                 : $"已删除档案“{archiveName}”；已回退到“{SelectedArchive.Name}”。";
-        });
+        }, permanentDeletionMessage: AppLanguage.Text("Permanently deleting the archive…"));
     }
 
     public async Task CreateAccountAsync()
@@ -213,7 +249,7 @@ public partial class ArchivePageViewModel(
 
     public async Task DeleteSelectedAccountAsync()
     {
-        await ExecuteBusyAsync(async () =>
+        await ExecuteDeletionAsync(async progress =>
         {
             if (SelectedAccount is null)
             {
@@ -221,11 +257,11 @@ public partial class ArchivePageViewModel(
             }
 
             string uid = SelectedAccount.Uid;
-            await deleteGameAccount.ExecuteAsync(SelectedAccount.Id);
+            await deleteGameAccount.ExecuteAsync(SelectedAccount.Id, progress: progress);
             SelectedAccount = null;
             await LoadAccountsCoreAsync();
             StatusMessage = $"已删除账号 {uid}。";
-        });
+        }, permanentDeletionMessage: AppLanguage.Text("Permanently deleting the game account…"));
     }
 
     partial void OnNewAccountUidChanged(string value)
@@ -272,6 +308,36 @@ public partial class ArchivePageViewModel(
             ? Accounts.FirstOrDefault()
             : Accounts.FirstOrDefault(account => account.Id == selectedAccountId) ??
               Accounts.FirstOrDefault();
+    }
+
+    private Task ExecuteDeletionAsync(
+        Func<IProgress<ArchiveDeletionProgress>, Task> operation,
+        string permanentDeletionMessage)
+    {
+        return ExecuteBusyAsync(async () =>
+        {
+            var currentDeletion = new object();
+            activeDeletion = currentDeletion;
+            try
+            {
+                DeletionInProgressMessage = permanentDeletionMessage;
+                DeletionProgress = new(ArchiveDeletionStage.Preparing);
+                var progress = new Progress<ArchiveDeletionProgress>(value =>
+                {
+                    if (ReferenceEquals(activeDeletion, currentDeletion))
+                    {
+                        DeletionProgress = value;
+                    }
+                });
+                await operation(progress);
+            }
+            finally
+            {
+                activeDeletion = null;
+                DeletionProgress = null;
+                DeletionInProgressMessage = null;
+            }
+        });
     }
 
     private async Task ExecuteBusyAsync(Func<Task> operation)

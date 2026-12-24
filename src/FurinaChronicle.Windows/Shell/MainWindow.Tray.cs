@@ -133,7 +133,8 @@ public sealed partial class MainWindow
     }
 
     private bool HasPendingOperation =>
-        GachaView.HasPendingOperation || archiveTransferPage?.IsBusy == true || achievementPage?.IsBusy == true;
+        GachaView.HasPendingOperation || archivePage?.IsBusy == true || archiveTransferPage?.IsBusy == true ||
+        switching && currentPageTag == "transfer" || achievementPage?.IsBusy == true;
 
     private void RequestExit()
     {

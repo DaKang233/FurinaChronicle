@@ -288,6 +288,7 @@ public sealed partial class MainWindow : Window
             Visibility = Visibility.Collapsed
         };
         archivePage.TransferRequested += OnOpenArchiveTransfer;
+        archivePage.MutationInteractionChanged += OnArchiveMutationInteractionChanged;
         PageHost.Children.Add(archivePage);
 
         historyPage = new HistoryPage(
@@ -436,16 +437,25 @@ public sealed partial class MainWindow : Window
 
     private void OnGachaRefreshInteractionChanged(object? sender, EventArgs args)
     {
+        UpdateNavigationItemAvailability();
         bool enabled = !GachaView.IsRefreshInteractionLocked;
-        foreach (var item in Navigation.MenuItems.Concat(Navigation.FooterMenuItems).OfType<NavigationViewItem>())
-            item.IsEnabled = enabled;
-        Navigation.IsPaneToggleButtonVisible = enabled;
         if (notificationCenterPanel is not null)
         {
             notificationCenterPanel.IsEnabled = enabled;
             notificationCenterPanel.IsHitTestVisible = enabled;
             notificationCenterPanel.Opacity = enabled ? 1 : 0;
         }
+    }
+
+    private void OnArchiveMutationInteractionChanged(object? sender, EventArgs args) =>
+        UpdateNavigationItemAvailability();
+
+    private void UpdateNavigationItemAvailability()
+    {
+        bool enabled = !GachaView.IsRefreshInteractionLocked && archivePage?.IsMutating != true;
+        foreach (var item in Navigation.MenuItems.Concat(Navigation.FooterMenuItems).OfType<NavigationViewItem>())
+            item.IsEnabled = enabled;
+        Navigation.IsPaneToggleButtonVisible = enabled;
     }
 
     private void HideCurrentPages()
@@ -474,7 +484,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnPassportRefreshRequested(object? sender, EventArgs e)
     {
-        if (!shellReady) return;
+        if (!shellReady || switching || archivePage?.IsBusy == true) return;
         switching = true;
         Navigation.SelectedItem = GachaDestination;
         switching = false;
@@ -489,7 +499,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnTransferBack(object? sender, EventArgs e)
     {
-        if (!shellReady) return;
+        if (!shellReady || switching || archivePage?.IsBusy == true) return;
         switching = true;
         Navigation.SelectedItem = ArchiveDestination;
         switching = false;
@@ -528,6 +538,13 @@ public sealed partial class MainWindow : Window
         NavigationViewSelectionChangedEventArgs args)
     {
         if (!shellReady || switching || GachaView.IsRefreshInteractionLocked) return;
+        if (archivePage?.IsBusy == true)
+        {
+            switching = true;
+            Navigation.SelectedItem = ArchiveDestination;
+            switching = false;
+            return;
+        }
         if (achievementPage?.IsBusy == true)
         {
             switching = true;
@@ -541,7 +558,8 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowPageAsync(string? tag)
     {
-        if (tag is null || tag == currentPageTag || !shellBuilt || GachaView.IsRefreshInteractionLocked) return;
+        if (tag is null || tag == currentPageTag || !shellBuilt || switching || disposed || exiting ||
+            archivePage?.IsBusy == true || GachaView.IsRefreshInteractionLocked) return;
         switching = true;
         Navigation.IsEnabled = false;
         try
@@ -619,7 +637,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             switching = false;
-            Navigation.IsEnabled = shellReady && !disposed;
+            Navigation.IsEnabled = shellReady && !disposed && !exiting && importWindow is null;
         }
     }
 

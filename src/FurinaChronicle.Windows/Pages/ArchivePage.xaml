@@ -21,6 +21,21 @@
                 Text="{loc:Text Value='Manage local archives and their game accounts.'}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
+            <StackPanel x:Name="MutationStatus" Spacing="6" Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ProgressRing x:Name="MutationActivity" Width="20" Height="20"
+                        Margin="0,0,8,0"
+                        AutomationProperties.AutomationId="Ui4ArchiveMutationActivity" />
+                    <TextBlock x:Name="MutationStatusText" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
+                        AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+                <ProgressBar x:Name="DeletionProgress" Maximum="1" Width="240" HorizontalAlignment="Left"
+                    Visibility="Collapsed" AutomationProperties.AutomationId="Ui4ArchiveMutationProgress" />
+            </StackPanel>
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnSpacing="16">

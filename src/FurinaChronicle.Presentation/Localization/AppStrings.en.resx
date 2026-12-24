@@ -9953,4 +9953,28 @@ Previous record: {2} · {3} {4} {5}</value>
   <data name="Traditional Chinese" xml:space="preserve">
     <value>Traditional Chinese</value>
   </data>
+  <data name="Permanently deleting the archive…" xml:space="preserve">
+    <value>Permanently deleting the archive…</value>
+  </data>
+  <data name="Permanently deleting the game account…" xml:space="preserve">
+    <value>Permanently deleting the game account…</value>
+  </data>
+  <data name="Preparing deletion…" xml:space="preserve">
+    <value>Preparing deletion…</value>
+  </data>
+  <data name="Clearing local history…" xml:space="preserve">
+    <value>Clearing local history…</value>
+  </data>
+  <data name="Recording deletions… {0:N0}/{1:N0}" xml:space="preserve">
+    <value>Recording deletions… {0:N0}/{1:N0}</value>
+  </data>
+  <data name="Finalizing deletion…" xml:space="preserve">
+    <value>Finalizing deletion…</value>
+  </data>
+  <data name="About {0:N0} s left in this step" xml:space="preserve">
+    <value>About {0:N0} s left in this step</value>
+  </data>
+  <data name="About {0:N0} min left in this step" xml:space="preserve">
+    <value>About {0:N0} min left in this step</value>
+  </data>
 </root>

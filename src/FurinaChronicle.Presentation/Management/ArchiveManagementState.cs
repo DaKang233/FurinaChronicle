@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives;
+using FurinaChronicle.Services.History;
 
 using FurinaChronicle.Presentation.Localization;
 
@@ -28,7 +29,10 @@ public interface IArchiveManagementSource
         string name,
         CancellationToken cancellationToken = default);
 
-    Task DeleteArchiveAsync(Guid archiveId, CancellationToken cancellationToken = default);
+    Task DeleteArchiveAsync(
+        Guid archiveId,
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null);
 
     Task<GameAccount> AddAccountAsync(
         Guid playerArchiveId,
@@ -44,7 +48,10 @@ public interface IArchiveManagementSource
         string? displayName,
         CancellationToken cancellationToken = default);
 
-    Task DeleteAccountAsync(Guid gameAccountId, CancellationToken cancellationToken = default);
+    Task DeleteAccountAsync(
+        Guid gameAccountId,
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null);
 }
 
 public sealed record ArchiveManagementSnapshot
@@ -140,7 +147,9 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
         }
     }
 
-    public async Task DeleteArchiveAsync(CancellationToken cancellationToken = default)
+    public async Task DeleteArchiveAsync(
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null)
     {
         if (Snapshot.SelectedArchiveId is not Guid archiveId)
         {
@@ -150,7 +159,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
 
         try
         {
-            await source.DeleteArchiveAsync(archiveId, cancellationToken);
+            await source.DeleteArchiveAsync(archiveId, cancellationToken, progress);
             // Keep the deleted ID as the preferred one so reload reports the fallback explicitly.
             preferredArchiveId = archiveId;
             await LoadAsync(AppLanguage.Text("The archive and its local data were permanently deleted."), cancellationToken);
@@ -230,7 +239,9 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
         }
     }
 
-    public async Task DeleteAccountAsync(CancellationToken cancellationToken = default)
+    public async Task DeleteAccountAsync(
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null)
     {
         if (Snapshot.SelectedAccountId is not Guid accountId)
         {
@@ -240,7 +251,7 @@ public sealed class ArchiveManagementState(IArchiveManagementSource source)
 
         try
         {
-            await source.DeleteAccountAsync(accountId, cancellationToken);
+            await source.DeleteAccountAsync(accountId, cancellationToken, progress);
             preferredAccountId = accountId;
             await LoadAsync(AppLanguage.Text("The game account and its local data were permanently deleted."), cancellationToken);
         }
