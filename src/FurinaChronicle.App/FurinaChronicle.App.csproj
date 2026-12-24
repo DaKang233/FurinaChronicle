@@ -117,6 +117,7 @@
 	  <ProjectReference Include="..\FurinaChronicle.Services\FurinaChronicle.Services.csproj" />
 	  <ProjectReference Include="..\FurinaChronicle.Infrastructure\FurinaChronicle.Infrastructure.csproj" />
 	  <ProjectReference Include="..\FurinaChronicle.Presentation\FurinaChronicle.Presentation.csproj" />
+	  <ProjectReference Include="..\FurinaChronicle.Markdown\FurinaChronicle.Markdown.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

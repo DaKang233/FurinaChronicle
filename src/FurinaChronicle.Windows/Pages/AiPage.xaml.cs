@@ -13,7 +13,6 @@ using FurinaChronicle.Windows.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
@@ -29,18 +28,23 @@ public sealed partial class AiPage : UserControl
     private readonly IFilePickerService files;
     private readonly AiAttachmentReader reader;
     private readonly Action settings;
+    private readonly AiMarkdownTranscript transcript = new(40);
     private bool rendering,entered,follow=true;
     private Guid renderedId;
     private int visible=40;
     private string renderedTurns="",renderedChats="",renderedPending="";
-    private readonly Dictionary<Guid,(StackPanel Body,TextBlock Status,string Text)> bubbles=[];
+    private readonly Dictionary<Guid,(TextBlock Body,TextBlock Status)> bubbles=[];
     [DllImport("user32.dll")]private static extern short GetKeyState(int key);
     public AiPage(AiWorkspaceState state,INotificationCenter notifications,IFilePickerService files,AiAttachmentReader reader,Action settings)
     {
         this.state=state;this.notifications=notifications;this.files=files;this.reader=reader;this.settings=settings;
         InitializeComponent();state.Initialize();state.Changed+=(_,_)=>{if(DispatcherQueue.HasThreadAccess)Render();else DispatcherQueue.TryEnqueue(Render);};
+        TranscriptView.Ready += OnTranscriptReady;
+        TranscriptView.Failed += OnTranscriptFailed;
+        TranscriptView.ActionRequested += OnTranscriptAction;
+        ActualThemeChanged += (_, _) => TranscriptView.SetTheme(ActualTheme == ElementTheme.Dark);
     }
-    public async Task EnterAsync(){entered=true;await state.EnterAsync();Render();}
+    public async Task EnterAsync(){entered=true;_=TranscriptView.OpenAsync();await state.EnterAsync();Render();}
     public void Leave()=>_=LeaveAsync();
     public async Task LeaveAsync(){if(!entered)return;entered=false;state.Leave();if(state.Session.IsInitialized)await UiAsync(()=>state.Session.SaveAsync());}
     private Button Button(string text,Func<Task> action)
@@ -78,30 +82,20 @@ public sealed partial class AiPage : UserControl
             ContextText.Text=s.Context is {} c?AppLanguage.Format($"{c.Evidence.Count} game evidence items attached · ")+(c.IncludesUids?AppLanguage.Text("Confirm each send that includes archive UIDs"):AppLanguage.Text("UIDs excluded")):AppLanguage.Text("General chat · No archive data attached");
             string chatKey=SearchInput.Text+string.Join("|",s.Conversations.Select(x=>$"{x.Id}:{x.Title}:{x.Pinned}:{x.Turns}"));
             if(chatKey!=renderedChats){renderedChats=chatKey;ChatList.ItemsSource=s.Conversations.Where(x=>x.Label.Contains(SearchInput.Text,StringComparison.OrdinalIgnoreCase)).ToArray();ChatList.SelectedItem=s.Conversations.FirstOrDefault(x=>x.Id==s.ConversationId);}
-            string key=s.Preferences.UserDisplayName+":"+s.ConversationId+":"+string.Join(',',s.Turns.Select(x=>x.Id));
-            if(key!=renderedTurns)
+            if (renderedId != s.ConversationId)
             {
-                if(renderedId!=s.ConversationId){visible=40;renderedId=s.ConversationId;QuestionInput.Text=s.DraftText;follow=true;}
-                renderedTurns=key;MessagesPanel.Children.Clear();bubbles.Clear();
-                if(s.Turns.Count>visible)MessagesPanel.Children.Add(Button(AppLanguage.Text("Load earlier messages"),()=>{visible+=40;renderedTurns="";Render();return Task.CompletedTask;}));
-                foreach(var turn in s.Turns.TakeLast(visible))
-                {
-                    var card=new StackPanel{Spacing=8};card.Children.Add(new TextBlock{Text=s.Preferences.UserDisplayName+" · "+turn.CreatedAt.ToLocalTime().ToString("MM-dd HH:mm"),FontWeight=FontWeights.SemiBold});
-                    card.Children.Add(new TextBlock{Text=turn.Question,TextWrapping=TextWrapping.Wrap,IsTextSelectionEnabled=true});
-                    foreach(var file in turn.Attachments){var saved=file;card.Children.Add(Button(AppLanguage.Text("Attachment · ")+file.Label,()=>OpenAttachment(saved)));}
-                    var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
-                    actions.Children.Add(Button(AppLanguage.Text("Copy question"),()=>{Copy(turn.Question);return Task.CompletedTask;}));
-                    actions.Children.Add(Button(AppLanguage.Text("Edit or regenerate"),async()=>{QuestionInput.Text=await s.ForkFromAsync(turn.Id);renderedTurns="";Render();}));card.Children.Add(actions);
-                    card.Children.Add(new TextBlock{Text=AppLanguage.Text("Assistant · ")+turn.ModelLabel,FontWeight=FontWeights.SemiBold});var body=new StackPanel{Spacing=6};card.Children.Add(body);
-                    var status=new TextBlock{TextWrapping=TextWrapping.Wrap,Opacity=0.65};card.Children.Add(status);
-                    card.Children.Add(Button(AppLanguage.Text("Copy answer"),()=>{Copy(turn.Answer);return Task.CompletedTask;}));bubbles[turn.Id]=(body,status,"");
-                    MessagesPanel.Children.Add(new Border{Padding=new Thickness(14),CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),BorderBrush=(Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],Child=card});
-                }
+                visible = 40;
+                renderedId = s.ConversationId;
+                QuestionInput.Text = s.DraftText;
+                follow = true;
             }
-            foreach(var turn in s.Turns.TakeLast(visible))if(bubbles.TryGetValue(turn.Id,out var bubble))
+            if (TranscriptView.IsReady)
             {
-                bubble.Status.Text=turn.Status;
-                if(bubble.Text!=turn.Answer){FillMarkdown(bubble.Body,turn.Answer);bubbles[turn.Id]=(bubble.Body,bubble.Status,turn.Answer);if(follow)DispatcherQueue.TryEnqueue(()=>MessagesScroll.ChangeView(null,MessagesScroll.ScrollableHeight,null));}
+                TranscriptView.Update(() => transcript.Update(state.Session));
+            }
+            else
+            {
+                RenderNativeTranscript(s);
             }
             string pending=string.Join(',',s.PendingAttachments.Select(x=>$"{x.Id}:{x.PrivacyReviewed}"));
             if(pending!=renderedPending)
@@ -119,28 +113,157 @@ public sealed partial class AiPage : UserControl
         }
         finally{rendering=false;}
     }
-    private void FillMarkdown(StackPanel body,string answer)
+    private void RenderNativeTranscript(AiAnalysisSession session)
     {
-        body.Children.Clear();
-        foreach(var block in AiMarkdown.Parse(answer))
+        string key = session.Preferences.UserDisplayName + ":" + session.ConversationId + ":" +
+            string.Join(',', session.Turns.Select(turn => turn.Id));
+        if (key != renderedTurns)
         {
-            if(block.Code){var code=Preview(block.Text);code.Height=double.NaN;code.MaxHeight=360;body.Children.Add(code);body.Children.Add(Button(AppLanguage.Text("Copy code"),()=>{Copy(block.Text);return Task.CompletedTask;}));continue;}
-            var text=new RichTextBlock{IsTextSelectionEnabled=true,TextWrapping=TextWrapping.Wrap,FontSize=block.Heading is >0 and <=6?20:14};var paragraph=new Paragraph();
-            foreach (var token in AiMarkdown.Inline(block.Text))
+            renderedTurns = key;
+            MessagesPanel.Children.Clear();
+            bubbles.Clear();
+            if (session.Turns.Count > visible)
             {
-                var run = new Run
+                MessagesPanel.Children.Add(Button(AppLanguage.Text("Load earlier messages"), () =>
                 {
-                    Text = token.Text,
-                    FontWeight = token.Bold || block.Heading > 0 ? FontWeights.SemiBold : FontWeights.Normal,
-                };
-                if (token.Code) run.FontFamily = new FontFamily("Consolas");
-                paragraph.Inlines.Add(run);
+                    visible += 40;
+                    renderedTurns = string.Empty;
+                    Render();
+                    return Task.CompletedTask;
+                }));
             }
-            text.Blocks.Add(paragraph);body.Children.Add(text);
+
+            foreach (var turn in session.Turns.TakeLast(visible))
+            {
+                var card = new StackPanel { Spacing = 8 };
+                card.Children.Add(new TextBlock
+                {
+                    Text = session.Preferences.UserDisplayName + " · " + turn.CreatedAt.ToLocalTime().ToString("MM-dd HH:mm"),
+                    FontWeight = FontWeights.SemiBold,
+                });
+                card.Children.Add(new TextBlock { Text = turn.Question, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                foreach (var attachment in turn.Attachments)
+                {
+                    card.Children.Add(Button(AppLanguage.Text("Attachment · ") + attachment.Label, () => OpenAttachment(attachment)));
+                }
+
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                actions.Children.Add(Button(AppLanguage.Text("Copy question"), () => { Copy(turn.Question); return Task.CompletedTask; }));
+                actions.Children.Add(Button(AppLanguage.Text("Edit or regenerate"), () => EditTurnAsync(turn.Id)));
+                card.Children.Add(actions);
+
+                card.Children.Add(new TextBlock { Text = AppLanguage.Text("Assistant · ") + turn.ModelLabel, FontWeight = FontWeights.SemiBold });
+                var body = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+                var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.65 };
+                card.Children.Add(body);
+                card.Children.Add(status);
+                card.Children.Add(Button(AppLanguage.Text("Copy answer"), () =>
+                {
+                    Copy(session.Turns.FirstOrDefault(item => item.Id == turn.Id)?.Answer ?? turn.Answer);
+                    return Task.CompletedTask;
+                }));
+                bubbles[turn.Id] = (body, status);
+                MessagesPanel.Children.Add(new Border
+                {
+                    Padding = new Thickness(14),
+                    CornerRadius = new CornerRadius(8),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
+                    Child = card,
+                });
+            }
+        }
+
+        bool scrollAfterUpdate = false;
+        foreach (var turn in session.Turns.TakeLast(visible))
+        {
+            if (!bubbles.TryGetValue(turn.Id, out var bubble))
+            {
+                continue;
+            }
+
+            bubble.Status.Text = turn.Status;
+            if (bubble.Body.Text != turn.Answer)
+            {
+                bubble.Body.Text = turn.Answer;
+                scrollAfterUpdate = follow;
+            }
+        }
+
+        if (scrollAfterUpdate)
+        {
+            DispatcherQueue.TryEnqueue(() => MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null));
+        }
+    }
+
+    private void OnTranscriptReady(object? sender, EventArgs e)
+    {
+        transcript.Invalidate();
+        TranscriptView.SetTheme(ActualTheme == ElementTheme.Dark);
+        MessagesScroll.Visibility = Visibility.Collapsed;
+        MessagesPanel.Children.Clear();
+        bubbles.Clear();
+        Render();
+    }
+
+    private void OnTranscriptFailed(object? sender, EventArgs e)
+    {
+        MessagesScroll.Visibility = Visibility.Visible;
+        renderedTurns = string.Empty;
+        Render();
+    }
+
+    private async void OnTranscriptAction(object? sender, Uri uri)
+    {
+        if (!entered || transcript.Resolve(uri, state.Session) is not { } action)
+        {
+            return;
+        }
+
+        await UiAsync(async () =>
+        {
+            switch (action.Kind)
+            {
+                case AiTranscriptActionKind.LoadEarlier:
+                    visible += 40;
+                    transcript.ShowEarlier();
+                    break;
+                case AiTranscriptActionKind.CopyQuestion:
+                case AiTranscriptActionKind.CopyAnswer:
+                case AiTranscriptActionKind.CopyCode:
+                    if (action.Text is { } text) Copy(text);
+                    break;
+                case AiTranscriptActionKind.Edit:
+                    await EditTurnAsync(action.TurnId);
+                    break;
+                case AiTranscriptActionKind.OpenAttachment:
+                    if (action.Attachment is { } attachment) await OpenAttachment(attachment);
+                    break;
+            }
+        });
+    }
+
+    private async Task EditTurnAsync(Guid turnId)
+    {
+        QuestionInput.Text = await state.Session.ForkFromAsync(turnId);
+        renderedTurns = string.Empty;
+        Render();
+    }
+
+    private void ScrollToBottom()
+    {
+        follow = true;
+        if (TranscriptView.IsReady)
+        {
+            TranscriptView.ScrollToBottom();
+        }
+        else
+        {
+            MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null);
         }
     }
     private void OnScrollChanged(object sender,ScrollViewerViewChangedEventArgs e){if(!e.IsIntermediate)follow=MessagesScroll.ScrollableHeight-MessagesScroll.VerticalOffset<80;}
-    private void OnBottom(object sender,RoutedEventArgs e){follow=true;MessagesScroll.ChangeView(null,MessagesScroll.ScrollableHeight,null);}
+    private void OnBottom(object sender,RoutedEventArgs e)=>ScrollToBottom();
     private void OnDraftChanged(object sender,TextChangedEventArgs e){if(!rendering)state.Session.UpdateDraft(QuestionInput.Text);}
     private void OnSearch(object sender,TextChangedEventArgs e){if(!rendering)Render();}
     private async void OnChatSelected(object sender,SelectionChangedEventArgs e){if(!rendering&&ChatList.SelectedItem is AiConversationSummary c&&c.Id!=state.Session.ConversationId)await UiAsync(async()=>{await state.Session.OpenConversationAsync(c.Id);Render();});}
@@ -193,7 +316,7 @@ public sealed partial class AiPage : UserControl
             {
                 await state.Session.UseAnonymousContextAsync();continue;
             }
-            if(result==ContentDialogResult.Primary){follow=true;await state.GenerateAsync(draft,true,draft.IncludesUids);QuestionInput.Text=state.Session.DraftText;}return;
+            if(result==ContentDialogResult.Primary){ScrollToBottom();await state.GenerateAsync(draft,true,draft.IncludesUids);QuestionInput.Text=state.Session.DraftText;}return;
         }
     }
     private void OnComposerKey(object sender,Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)

@@ -92,10 +92,18 @@ SHA 摘要用于标识附件，不是来源真实性或防篡改证明。图片�
 
 服务由用户配置并承担费用。外部服务必须 HTTPS；HTTP 限回环/私网 IP，Android 明文系统策略另需验证。禁用重定向、Cookie 和系统代理。Chat Completions、Responses、Messages 分别解析原生 SSE 事件和终止状态；Responses 使用 store=false，不创建远程会话。Anthropic 使用 x-api-key 与 anthropic-version:2023-06-01；两种 OpenAI 接口使用 Bearer。旧 Ollama 使用 NDJSON、think=false、keep_alive=0。仅 Chat Completions 显式勾选时发送 thinking.type=disabled。接口协议及官方依据见 ADR 0030。
 
-密钥按供应商 GUID、协议/接收方绑定安全槽，模型设置改变使旧草稿失效，但不会删除已存对话。服务错误不记录响应正文、聊天正文、附件或秘密；若提供商意外回显当前实际服务密钥，显示/检查点会遮蔽该值。基础 Markdown 只做安全文字排版、粗体、标题、列表、代码和复制；不执行 HTML/脚本，不自动加载远程图片。
+密钥按供应商 GUID、协议/接收方绑定安全槽，模型设置改变使旧草稿失效，但不会删除已存对话。服务错误不记录响应正文、聊天正文、附件或秘密；若提供商意外回显当前实际服务密钥，显示/检查点会遮蔽该值。
+
+## Markdown 显示
+
+共享的 `FurinaChronicle.Markdown` 组件以 Markdig 解析标题、列表、引用、表格、任务列表、脚注和代码等内容，以随应用打包的 KaTeX 和字体排版行内与独立公式。支持 `$…$`、`$$…$$`、`\(…\)` 和 `\[…\]`。渲染失败的公式会保留 TeX 文本。宽表格和代码块可以单独横向滚动。
+
+Windows 的聊天页使用一个隔离的 WebView。流式回复更新发生变化的内容，滚到旧消息时保留阅读位置。复制、编辑和查看附件仍由本地宿主处理。HTML 和脚本作为文字处理，链接和图片显示文字，渲染过程不发起外部请求。WebView 无法加载时可以继续在本地查看和复制原文。
+
+Android 使用同一套富文本渲染。隔离 WebView 只从应用内部读取本地更新，宿主无需执行网页脚本。打开或切换会话时发送完整快照，后续只发送增量，页面确认应用更新后才显示该会话的富文本。WebView 加载失败或更新停止时回退到标题、列表、粗体和代码的原生排版。对话存储与 Markdown 导出均保留原文。
 
 ## 范围和验收
 
-当前没有语音、联网搜索、通用工具/命令执行、图像生成、云聊天同步、会话公开交换包、PDF/Word 解析或完整数学/HTML Markdown 渲染。不能把首轮常见聊天能力描述成所有 AI 产品特性的集合。
+当前没有语音、联网搜索、通用工具/命令执行、图像生成、云聊天同步、会话公开交换包或 PDF/Word 解析。
 
 本轮协议与工具验收见 [协议/工具验收](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md)；供应商验收见 [多供应商验收](../development/AI_PROVIDERS_ACCEPTANCE.md)；聊天验收见 [本地 AI 聊天验收](../development/AI_LOCAL_CHAT_ACCEPTANCE.md)。原 [首版只读接入验收](../development/AI_ANALYSIS_ACCEPTANCE.md) 是历史记录。自动化、可见 Windows 交互、Android 编译和 Android 真机分别记录；服务验证仅用合成数据。

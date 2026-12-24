@@ -9,6 +9,7 @@
   </Project>
   <Project Path="src/FurinaChronicle.Core/FurinaChronicle.Core.csproj" Id="93e103df-e448-4247-bf96-338bad4c57f0" />
   <Project Path="src/FurinaChronicle.Infrastructure/FurinaChronicle.Infrastructure.csproj" />
+  <Project Path="src/FurinaChronicle.Markdown/FurinaChronicle.Markdown.csproj" />
   <Project Path="src/FurinaChronicle.Services/FurinaChronicle.Services.csproj" />
   <Project Path="src/FurinaChronicle.Presentation/FurinaChronicle.Presentation.csproj" />
   <Project Path="src/FurinaChronicle.SourceGeneration/FurinaChronicle.SourceGeneration.csproj" />

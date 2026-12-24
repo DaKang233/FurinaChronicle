@@ -6,13 +6,14 @@ using System.Text;
 using System.Text.Json;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.Infrastructure.Ai;
+using FurinaChronicle.Markdown;
 using FurinaChronicle.Presentation.Ai;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Ai;
 
 namespace FurinaChronicle.App.Ai;
-public sealed class AiAnalysisPage : ContentPage
+public sealed partial class AiAnalysisPage : ContentPage
 {
     private readonly AiWorkspaceState state;
     private readonly INotificationCenter notifications;
@@ -20,6 +21,7 @@ public sealed class AiAnalysisPage : ContentPage
     private readonly Label title=new(){FontSize=22,FontAttributes=FontAttributes.Bold},status=new(){FontSize=12,AutomationId="AiStatus"},contextLabel=new(){FontSize=12};
     private readonly Editor composer=new(){Placeholder=AppLanguage.Text("Enter a message or attach files or archive data"),HeightRequest=90,AutomationId="AiQuestion"};
     private readonly ScrollView scroll=new(){AutomationId="AiMessages"};
+    private readonly Grid transcriptHost=new();
     private readonly VerticalStackLayout messages=new(){Spacing=14},attachments=new(){Spacing=4};
     private readonly Button send=new(){Text=AppLanguage.Text("Send"),AutomationId="AiSend"},stop=new(){Text=AppLanguage.Text("Stop"),AutomationId="AiCancel"},file=new(){Text=AppLanguage.Text("Files or images"),AutomationId="AiAttachFile"},data=new(){Text=AppLanguage.Text("Archive data"),AutomationId="AiPrepare"};
     private readonly CheckBox imageConsent=new();
@@ -35,8 +37,12 @@ public sealed class AiAnalysisPage : ContentPage
         var root=new Grid{Padding=12,RowSpacing=8,RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto)}};
         var header=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};header.Add(title);
         var menu=Button("⋯",MenuAsync);Grid.SetColumn(menu,1);header.Add(menu);root.Add(header);
-        var top=new HorizontalStackLayout{Spacing=6};top.Add(Button(AppLanguage.Text("Chats"),ChatsAsync));top.Add(Button(AppLanguage.Text("New"),()=>state.Session.NewConversationAsync()));top.Add(Button(AppLanguage.Text("Model"),ModelsAsync));top.Add(Button(AppLanguage.Text("Settings"),async()=>{if(Shell.Current is AppShell app)await app.ShowSettingsPageAsync();}));top.Add(Button("↓",async()=>{follow=true;await scroll.ScrollToAsync(0,messages.Height,false);}));Grid.SetRow(top,1);root.Add(top);
-        scroll.Content=messages;Grid.SetRow(scroll,2);root.Add(scroll);scroll.Scrolled+=(_,e)=>follow=messages.Height-scroll.Height-e.ScrollY<80;
+        var top=new HorizontalStackLayout{Spacing=6};top.Add(Button(AppLanguage.Text("Chats"),ChatsAsync));top.Add(Button(AppLanguage.Text("New"),()=>state.Session.NewConversationAsync()));top.Add(Button(AppLanguage.Text("Model"),ModelsAsync));top.Add(Button(AppLanguage.Text("Settings"),async()=>{if(Shell.Current is AppShell app)await app.ShowSettingsPageAsync();}));top.Add(Button("↓",ScrollTranscriptToBottomAsync));Grid.SetRow(top,1);root.Add(top);
+        scroll.Content = messages;
+        transcriptHost.Add(scroll);
+        Grid.SetRow(transcriptHost, 2);
+        root.Add(transcriptHost);
+        scroll.Scrolled += (_, e) => follow = messages.Height - scroll.Height - e.ScrollY < 80;
         var extra=new VerticalStackLayout{Spacing=4};extra.Add(contextLabel);extra.Add(new ScrollView{Content=attachments,MaximumHeightRequest=120});
         imageConsentRow=Check(imageConsent,AppLanguage.Text("I checked the image and removed UIDs, credentials, and personal identifiers"));extra.Add(imageConsentRow);extra.Add(status);Grid.SetRow(extra,3);root.Add(extra);
         Grid.SetRow(composer,4);root.Add(composer);composer.TextChanged+=(_,_)=>{if(!rendering)state.Session.UpdateDraft(composer.Text??"");};
@@ -46,8 +52,45 @@ public sealed class AiAnalysisPage : ContentPage
         imageConsent.CheckedChanged+=(_,_)=>{if(!rendering)state.Session.ReviewImages(imageConsent.IsChecked);};
         state.Changed+=(_,_)=>MainThread.BeginInvokeOnMainThread(Render);
     }
-    protected override async void OnAppearing(){base.OnAppearing();if(presentingReview)return;entered=true;await state.EnterAsync();Render();}
-    protected override async void OnDisappearing(){if(!presentingReview&&entered){entered=false;state.Leave();if(state.Session.IsInitialized)await UiAsync(()=>state.Session.SaveAsync());}base.OnDisappearing();}
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (presentingReview) return;
+
+        entered = true;
+        await state.EnterAsync();
+#if ANDROID
+        if (entered) OpenRichTranscript();
+#endif
+        Render();
+    }
+
+    protected override async void OnDisappearing()
+    {
+        if (!presentingReview && entered)
+        {
+            entered = false;
+#if ANDROID
+            CloseRichTranscript();
+#endif
+            state.Leave();
+            if (state.Session.IsInitialized) await UiAsync(() => state.Session.SaveAsync());
+        }
+        base.OnDisappearing();
+    }
+
+    private Task ScrollTranscriptToBottomAsync()
+    {
+#if ANDROID
+        if (richTranscript is { Opacity: 1 })
+        {
+            PublishRichTranscript(state.Session, bottom: true);
+            return Task.CompletedTask;
+        }
+#endif
+        follow = true;
+        return scroll.ScrollToAsync(0, messages.Height, false);
+    }
     private Button Button(string text,Func<Task> action){var button=new Button{Text=text,Padding=new Thickness(10,5)};button.Clicked+=async(_,_)=>await UiAsync(action);return button;}
     private async Task ModelsAsync()
     {
@@ -73,10 +116,36 @@ public sealed class AiAnalysisPage : ContentPage
             var s=state.Session;title.Text=s.Title;status.Text=state.Status+" "+s.StorageNotice;
             contextLabel.Text=(s.SelectionMissing?AppLanguage.Text("The previous profile was deleted. Select another."):string.IsNullOrWhiteSpace(s.Settings.Model)?AppLanguage.Text("Configure a model in Settings"):s.ProviderName+" · "+s.Settings.Model)+" · "+(s.Context is {} c?AppLanguage.Format($"{c.Evidence.Count} game evidence items") :AppLanguage.Text("Chat"));
             file.IsEnabled=data.IsEnabled=send.IsEnabled=!state.IsBusy;stop.IsEnabled=state.IsBusy;
+            if (renderedId != s.ConversationId)
+            {
+                renderedId = s.ConversationId;
+                visible = 30;
+                composer.Text = s.DraftText;
+                follow = true;
+            }
+#if ANDROID
+            PublishRichTranscript(s);
+            if (richTranscript is not { Opacity: 1 })
+#endif
+            {
+                RenderBasicTranscript(s);
+            }
+            string pending=string.Join(',',s.PendingAttachments.Select(x=>$"{x.Id}:{x.PrivacyReviewed}"));
+            if(pending!=pendingKey)
+            {
+                pendingKey=pending;attachments.Clear();foreach(var saved in s.PendingAttachments)
+                {var row=new Grid{ColumnSpacing=4,ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};row.Add(Button(saved.Label,()=>ViewAttachment(saved)));var remove=Button(AppLanguage.Text("Remove"),()=>{s.RemoveAttachment(saved.Id);return Task.CompletedTask;});Grid.SetColumn(remove,1);row.Add(remove);attachments.Add(row);}
+            }
+            imageConsentRow.IsVisible=s.PendingAttachments.Any(x=>x.IsImage);imageConsent.IsChecked=s.PendingAttachments.Where(x=>x.IsImage).All(x=>x.PrivacyReviewed);
+        }
+        finally{rendering=false;}
+    }
+
+    private void RenderBasicTranscript(AiAnalysisSession s)
+    {
             string key=s.Preferences.UserDisplayName+":"+s.ConversationId+":"+string.Join(',',s.Turns.Select(x=>x.Id));
             if(key!=renderKey)
             {
-                if(renderedId!=s.ConversationId){renderedId=s.ConversationId;visible=30;composer.Text=s.DraftText;follow=true;}
                 renderKey=key;messages.Clear();bubbles.Clear();
                 if(s.Turns.Count>visible)messages.Add(Button(AppLanguage.Text("Load earlier messages"),()=>{visible+=30;renderKey="";Render();return Task.CompletedTask;}));
                 foreach(var turn in s.Turns.TakeLast(visible))
@@ -93,23 +162,14 @@ public sealed class AiAnalysisPage : ContentPage
                 bubble.Status.Text=turn.Status;
                 if(bubble.Text!=turn.Answer){FillMarkdown(bubble.Body,turn.Answer);bubbles[turn.Id]=(bubble.Body,bubble.Status,turn.Answer);if(follow)Dispatcher.Dispatch(async()=>await scroll.ScrollToAsync(0,messages.Height,false));}
             }
-            string pending=string.Join(',',s.PendingAttachments.Select(x=>$"{x.Id}:{x.PrivacyReviewed}"));
-            if(pending!=pendingKey)
-            {
-                pendingKey=pending;attachments.Clear();foreach(var saved in s.PendingAttachments)
-                {var row=new Grid{ColumnSpacing=4,ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};row.Add(Button(saved.Label,()=>ViewAttachment(saved)));var remove=Button(AppLanguage.Text("Remove"),()=>{s.RemoveAttachment(saved.Id);return Task.CompletedTask;});Grid.SetColumn(remove,1);row.Add(remove);attachments.Add(row);}
-            }
-            imageConsentRow.IsVisible=s.PendingAttachments.Any(x=>x.IsImage);imageConsent.IsChecked=s.PendingAttachments.Where(x=>x.IsImage).All(x=>x.PrivacyReviewed);
-        }
-        finally{rendering=false;}
     }
     private void FillMarkdown(VerticalStackLayout body,string text)
     {
-        body.Clear();foreach(var block in AiMarkdown.Parse(text))
+        body.Clear();foreach(var block in MarkdownText.Parse(text))
         {
             if(block.Code){body.Add(new Label{Text=block.Text,FontFamily="monospace",FontSize=12});body.Add(Button(AppLanguage.Text("Copy code"),()=>Clipboard.Default.SetTextAsync(block.Text)));continue;}
             var label=new Label{FontSize=block.Heading is >0 and <=6?20:14};var formatted=new FormattedString();
-            foreach(var part in AiMarkdown.Inline(block.Text))formatted.Spans.Add(new Span{Text=part.Text,FontAttributes=part.Bold||block.Heading>0?FontAttributes.Bold:FontAttributes.None,FontFamily=part.Code?"monospace":null});label.FormattedText=formatted;body.Add(label);
+            foreach(var part in MarkdownText.Inline(block.Text))formatted.Spans.Add(new Span{Text=part.Text,FontAttributes=part.Bold||block.Heading>0?FontAttributes.Bold:FontAttributes.None,FontFamily=part.Code?"monospace":null});label.FormattedText=formatted;body.Add(label);
         }
     }
     private async Task FileAsync()
@@ -172,7 +232,13 @@ public sealed class AiAnalysisPage : ContentPage
             foreach(var image in draft.Attachments.Where(x=>x.IsImage))body.Add(new Image{Source=ImageSource.FromStream(()=>new MemoryStream(Convert.FromBase64String(image.ImageBase64!))),HeightRequest=140});body.Add(new Label{Text=draft.Tools.Count>0?AppLanguage.Format($"This message allows up to {draft.Preferences.MaxToolCalls} lookups using the attached archive evidence and statistics. The results are sent to the service above."):AppLanguage.Text("Tool calls are off for this message.")});body.Add(TextView(draft.Preview));
             var choice=await Review(AppLanguage.Text("Review message before sending"),body,draft.IncludesUids?AppLanguage.Text("Send with UIDs"):AppLanguage.Text("Send message"),draft.IncludesUids?AppLanguage.Text("Use anonymous IDs"):null);
             if(choice==AiReviewChoice.Anonymous){await state.Session.UseAnonymousContextAsync();continue;}
-            if(choice==AiReviewChoice.Send){follow=true;await state.GenerateAsync(draft,true,draft.IncludesUids);composer.Text=state.Session.DraftText;}return;
+            if (choice == AiReviewChoice.Send)
+            {
+                await ScrollTranscriptToBottomAsync();
+                await state.GenerateAsync(draft, true, draft.IncludesUids);
+                composer.Text = state.Session.DraftText;
+            }
+            return;
         }
     }
     private async Task<AiReviewChoice> Review(string title,View content,string primary,string? secondary=null)

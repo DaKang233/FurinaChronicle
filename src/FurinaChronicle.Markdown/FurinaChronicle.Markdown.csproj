@@ -1,0 +1,16 @@
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <EmbeddedResource Include="Assets/Markdown.css;Assets/Markdown.js;Assets/MarkdownPolling.js" />
+    <EmbeddedResource Include="Assets/KaTeX/*.min.css;Assets/KaTeX/*.min.js;Assets/KaTeX/fonts/*.woff2;Assets/KaTeX/*LICENSE.txt" />
+  </ItemGroup>
+</Project>

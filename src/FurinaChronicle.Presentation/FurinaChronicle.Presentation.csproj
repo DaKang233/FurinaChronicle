@@ -9,6 +9,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\FurinaChronicle.Markdown\FurinaChronicle.Markdown.csproj" />
     <ProjectReference Include="..\FurinaChronicle.Services\FurinaChronicle.Services.csproj" />
   </ItemGroup>
 </Project>

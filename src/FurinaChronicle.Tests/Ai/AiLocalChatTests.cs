@@ -3,6 +3,9 @@
 
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
+using FurinaChronicle.Markdown;
+using FurinaChronicle.Presentation.Ai;
 using FurinaChronicle.Services.Ai;
 using FurinaChronicle.Infrastructure.Ai;
 
@@ -20,6 +23,53 @@ public sealed class AiLocalChatTests
         var follow=second.CreateDraft("接着分析");Assert.Contains(follow.Messages,x=>x.Role=="assistant");
         await second.GenerateAsync(follow,true);Assert.Equal(2,second.Turns.Count);
         Assert.DoesNotContain("synthetic-provider-key",await File.ReadAllTextAsync(System.IO.Path.Combine(folder.Path,id.ToString("N")+".json")));
+    }
+
+    [Fact]
+    public async Task MarkdownTranscriptPatchesAStreamingAnswerAndValidatesLocalActions()
+    {
+        var client = new Client
+        {
+            Text = """
+                $x^2$
+
+                ~~~sh
+                echo example
+                ~~~
+                """,
+        };
+        var session = await Session(client, null);
+        var transcript = new AiMarkdownTranscript(1);
+        Assert.NotNull(transcript.Update(session));
+
+        var updates = new List<string>();
+        session.Changed += (_, _) =>
+        {
+            if (transcript.Update(session) is string update)
+            {
+                updates.Add(update);
+            }
+        };
+        await session.GenerateAsync(session.CreateDraft("<b>Question</b>"), true);
+        Assert.Contains(updates, update => update.Contains("data-math", StringComparison.Ordinal));
+        Assert.Contains(updates, update =>
+        {
+            using JsonDocument payload = JsonDocument.Parse(update);
+            return payload.RootElement.GetProperty("content").ValueKind == JsonValueKind.Null &&
+                payload.RootElement.GetProperty("patches").EnumerateArray().Any(patch =>
+                    patch.GetProperty("html").GetString()!.Contains("data-math", StringComparison.Ordinal));
+        });
+        Assert.Null(transcript.Update(session));
+
+        string currentAction = session.ConversationId.ToString("N") + "/" + session.Turns[0].Id.ToString("N");
+        var copyCode = new Uri(MarkdownWebDocument.ActionPrefix + "copy-code/" + currentAction + "/0");
+        var copyQuestion = new Uri(MarkdownWebDocument.ActionPrefix + "copy-question/" + currentAction);
+        Assert.Equal("echo example", transcript.Resolve(copyCode, session)?.Text);
+        Assert.Equal("<b>Question</b>", transcript.Resolve(copyQuestion, session)?.Text);
+        Assert.Null(transcript.Resolve(new Uri(copyCode + "?example"), session));
+
+        session.Reset();
+        Assert.Null(transcript.Resolve(copyCode, session));
     }
     [Fact]
     public async Task DraftsRenamePinAndEditForkAreDurableAndOriginalConversationIsUntouched()
