@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Diagnostics;
 using System.Text;
 using FurinaChronicle.Services.Ai;
 using System.Text.Json;
@@ -838,9 +839,15 @@ public sealed partial class SqliteGachaAtomicChangeStore
         return ToArchiveOperationResult(result);
     }
 
-    public async Task<GachaAtomicChangeResult> IrreversiblyDeleteAsync(
+    public Task<GachaAtomicChangeResult> IrreversiblyDeleteAsync(
         GachaIrreversibleDeleteRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        database.RunIrreversibleDeletionAsync(
+            () => IrreversiblyDeleteCoreAsync(request, cancellationToken), cancellationToken);
+
+    private async Task<GachaAtomicChangeResult> IrreversiblyDeleteCoreAsync(
+        GachaIrreversibleDeleteRequest request,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (chatCopies is not null && await ReadAlreadyCommittedBeforeCopyGuardAsync(request.OperationId, cancellationToken) is { } committedResult)
@@ -995,12 +1002,14 @@ public sealed partial class SqliteGachaAtomicChangeStore
     public Task<GachaAtomicChangeResult> PurgeAccountAsync(
         GachaScopePurgeRequest request,
         CancellationToken cancellationToken = default) =>
-        PurgeScopeAsync(request, purgeArchive: false, cancellationToken);
+        database.RunIrreversibleDeletionAsync(
+            () => PurgeScopeAsync(request, purgeArchive: false, cancellationToken), cancellationToken);
 
     public Task<GachaAtomicChangeResult> PurgeArchiveAsync(
         GachaScopePurgeRequest request,
         CancellationToken cancellationToken = default) =>
-        PurgeScopeAsync(request, purgeArchive: true, cancellationToken);
+        database.RunIrreversibleDeletionAsync(
+            () => PurgeScopeAsync(request, purgeArchive: true, cancellationToken), cancellationToken);
 
     async Task<ArchiveOperationResult>
         IArchiveOperationHistoryStore.PurgeAccountAsync(
@@ -1120,11 +1129,13 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 accountIds = [request.ScopeId];
             }
 
-            var facts = new List<PurgeFact>();
-            var domainFacts = new List<PurgeDomainFact>();
+            var facts = new List<PurgeTombstone>();
+            var domainFacts = new List<PurgeTombstone>();
             var affectedChangeSets = new HashSet<Guid>();
             foreach (Guid accountId in accountIds)
             {
+                string accountKey = accountId.ToString("D");
+                string prefix = accountKey + "/";
                 AccountIdentityScopeRow scope = connection
                     .Query<AccountIdentityScopeRow>(
                         """
@@ -1132,110 +1143,104 @@ public sealed partial class SqliteGachaAtomicChangeStore
                         FROM GameAccounts
                         WHERE Id = ?;
                         """,
-                        accountId.ToString("D"))
+                        accountKey)
                     .Single();
-                var externalIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (ExternalRecordIdRow row in connection
-                    .Query<ExternalRecordIdRow>(
+                Dictionary<string, long> gachaVersions = connection
+                    .Query<GachaPurgeVersionRow>(
                         """
-                        SELECT ExternalRecordId FROM GachaRecords
-                        WHERE GameAccountId = ?
-                        UNION
-                        SELECT ExternalRecordId FROM GachaRevisions
-                        WHERE GameAccountId = ?;
+                        SELECT ExternalRecordId, MAX(Version) AS Version
+                        FROM
+                        (
+                            SELECT ExternalRecordId, Version FROM GachaRecords
+                            WHERE GameAccountId = ?
+                            UNION ALL
+                            SELECT ExternalRecordId, COALESCE(AfterVersion, BeforeVersion, 0)
+                            FROM GachaRevisions WHERE GameAccountId = ?
+                        )
+                        GROUP BY ExternalRecordId;
                         """,
-                        accountId.ToString("D"),
-                        accountId.ToString("D")))
-                {
-                    externalIds.Add(row.ExternalRecordId);
-                }
-                string prefix = accountId.ToString("D") + "/";
-                foreach (EntityReferenceRow row in connection
-                    .Query<EntityReferenceRow>(
+                        accountKey,
+                        accountKey)
+                    .ToDictionary(
+                        row => row.ExternalRecordId,
+                        row => row.Version,
+                        StringComparer.Ordinal);
+                Dictionary<(string EntityKind, string EntityReference), long>
+                    entityChangeVersions = connection
+                    .Query<EntityChangeVersionRow>(
                         """
-                        SELECT EntityReference FROM EntityChanges
-                        WHERE EntityKind = ? AND EntityReference LIKE ?;
+                        SELECT EntityKind, EntityReference,
+                            MAX(COALESCE(AfterVersion, BeforeVersion, 0)) AS Version
+                        FROM EntityChanges
+                        WHERE EntityReference LIKE ?
+                        GROUP BY EntityKind, EntityReference;
                         """,
-                        EntityKind,
-                        prefix + "%"))
+                        prefix + "%")
+                    .ToDictionary(
+                        row => (row.EntityKind, row.EntityReference),
+                        row => row.Version);
+                foreach ((var key, long version) in entityChangeVersions)
                 {
-                    externalIds.Add(row.EntityReference[prefix.Length..]);
+                    if (key.EntityKind != EntityKind)
+                    {
+                        continue;
+                    }
+
+                    string externalId = key.EntityReference[prefix.Length..];
+                    // Keep LIKE's scope discovery and exact matching for version history.
+                    long changeVersion = key.EntityReference.StartsWith(
+                        prefix,
+                        StringComparison.Ordinal)
+                        ? version
+                        : 0;
+                    gachaVersions[externalId] = Math.Max(
+                        gachaVersions.GetValueOrDefault(externalId),
+                        changeVersion);
                 }
 
-                foreach (string externalId in externalIds)
+                foreach ((string externalId, long versionHighWater) in gachaVersions)
                 {
-                    long versionHighWater = connection.ExecuteScalar<long>(
-                        """
-                        SELECT MAX(Value) FROM
-                        (
-                            SELECT COALESCE(MAX(Version), 0) AS Value
-                            FROM GachaRecords
-                            WHERE GameAccountId = ? AND ExternalRecordId = ?
-                            UNION ALL
-                            SELECT COALESCE(MAX(COALESCE(AfterVersion, BeforeVersion, 0)), 0)
-                            FROM GachaRevisions
-                            WHERE GameAccountId = ? AND ExternalRecordId = ?
-                            UNION ALL
-                            SELECT COALESCE(MAX(COALESCE(AfterVersion, BeforeVersion, 0)), 0)
-                            FROM EntityChanges
-                            WHERE EntityKind = ? AND EntityReference = ?
-                        );
-                        """,
-                        accountId.ToString("D"),
-                        externalId,
-                        accountId.ToString("D"),
-                        externalId,
-                        EntityKind,
-                        new GachaFactReference(
-                            accountId,
-                            externalId).ToString());
-                    facts.Add(new PurgeFact(
-                        accountId,
-                        externalId,
+                    GachaFactReference reference = new(accountId, externalId);
+                    facts.Add(new PurgeTombstone(
                         CreateScopeTombstoneKey(
                             archiveId,
-                            accountId,
+                            reference.GameAccountId,
                             scope.GameRoleIdentityId,
-                            externalId),
+                            reference.ExternalRecordId),
                         Math.Max(1, versionHighWater)));
                 }
 
-                foreach (DomainIdentityRow row in connection
-                    .Query<DomainIdentityRow>(
+                foreach (DomainIdentityVersionRow row in connection
+                    .Query<DomainIdentityVersionRow>(
                         """
-                        SELECT DomainKind, EntityId FROM ArchiveDomainFacts
-                        WHERE GameAccountId = ?
-                        UNION
-                        SELECT DomainKind, EntityId FROM ArchiveDomainRevisions
-                        WHERE GameAccountId = ?;
-                        """,
-                        accountId.ToString("D"),
-                        accountId.ToString("D")))
-                {
-                    long versionHighWater = connection.ExecuteScalar<long>(
-                        """
-                        SELECT MAX(Value) FROM
+                        WITH ScopeEntities AS
                         (
-                            SELECT COALESCE(MAX(Version), 0) AS Value
-                            FROM ArchiveDomainFacts
-                            WHERE DomainKind = ? AND EntityId = ?
+                            SELECT DomainKind, EntityId FROM ArchiveDomainFacts
+                            WHERE GameAccountId = ?
+                            UNION
+                            SELECT DomainKind, EntityId FROM ArchiveDomainRevisions
+                            WHERE GameAccountId = ?
+                        )
+                        SELECT DomainKind, EntityId, MAX(Version) AS Version
+                        FROM
+                        (
+                            SELECT DomainKind, EntityId, Version FROM ScopeEntities
+                            JOIN ArchiveDomainFacts USING (DomainKind, EntityId)
                             UNION ALL
-                            SELECT COALESCE(MAX(COALESCE(AfterVersion, BeforeVersion, 0)), 0)
-                            FROM ArchiveDomainRevisions
-                            WHERE DomainKind = ? AND EntityId = ?
-                            UNION ALL
-                            SELECT COALESCE(MAX(COALESCE(AfterVersion, BeforeVersion, 0)), 0)
-                            FROM EntityChanges
-                            WHERE EntityKind = ? AND EntityReference = ?
-                        );
+                            SELECT DomainKind, EntityId, COALESCE(AfterVersion, BeforeVersion, 0)
+                            FROM ScopeEntities
+                            JOIN ArchiveDomainRevisions USING (DomainKind, EntityId)
+                        )
+                        GROUP BY DomainKind, EntityId;
                         """,
-                        row.DomainKind,
-                        row.EntityId,
-                        row.DomainKind,
-                        row.EntityId,
-                        row.DomainKind,
-                        $"{accountId:D}/{row.EntityId}");
-                    domainFacts.Add(new PurgeDomainFact(
+                        accountKey,
+                        accountKey))
+                {
+                    long versionHighWater = Math.Max(
+                        row.Version,
+                        entityChangeVersions.GetValueOrDefault(
+                            (row.DomainKind, prefix + row.EntityId)));
+                    domainFacts.Add(new PurgeTombstone(
                         CreateDomainTombstoneKey(
                             archiveId,
                             accountId,
@@ -1295,6 +1300,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 }
             }
 
+            IProgress<ArchiveDeletionProgress>? progress = request.Progress;
+            progress?.Report(new(ArchiveDeletionStage.ClearingHistory));
             foreach (Guid affectedChangeSetId in affectedChangeSets)
             {
                 connection.Execute(
@@ -1351,63 +1358,78 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 archiveId.ToString("D"));
 
             Guid changeSetId = Guid.NewGuid();
+            int totalTombstones = facts.Count + domainFacts.Count;
             InsertScopePurgeChangeSet(
                 connection,
                 request,
                 changeSetId,
                 archiveId,
-                facts.Count + domainFacts.Count);
-            foreach (PurgeFact fact in facts)
+                totalTombstones);
+            if (totalTombstones > 0)
             {
-                connection.Execute(
-                    """
-                    INSERT INTO LocalOnlyTombstones
-                        (TombstoneKey, TombstoneVersion, ArchiveId, IsActive,
-                         DeletedByChangeSetId, DeletedAtUtcTicks,
-                         ReintroducedByChangeSetId)
-                    VALUES (?, ?, ?, 1, ?, ?, NULL)
-                    ON CONFLICT(TombstoneKey)
-                    DO UPDATE SET
-                        TombstoneVersion = MAX(
-                            TombstoneVersion + 1,
-                            excluded.TombstoneVersion),
-                        IsActive = 1,
-                        DeletedByChangeSetId = excluded.DeletedByChangeSetId,
-                        DeletedAtUtcTicks = excluded.DeletedAtUtcTicks,
-                        ReintroducedByChangeSetId = NULL;
-                    """,
-                    fact.TombstoneKey,
-                    fact.VersionHighWater,
-                    archiveId.ToString("D"),
-                    changeSetId.ToString("D"),
-                    request.CommittedAt.UtcDateTime.Ticks);
-            }
-            foreach (PurgeDomainFact fact in domainFacts)
-            {
-                connection.Execute(
-                    """
-                    INSERT INTO LocalOnlyTombstones
-                        (TombstoneKey, TombstoneVersion, ArchiveId, IsActive,
-                         DeletedByChangeSetId, DeletedAtUtcTicks,
-                         ReintroducedByChangeSetId)
-                    VALUES (?, ?, ?, 1, ?, ?, NULL)
-                    ON CONFLICT(TombstoneKey)
-                    DO UPDATE SET
-                        TombstoneVersion = MAX(
-                            TombstoneVersion + 1,
-                            excluded.TombstoneVersion),
-                        IsActive = 1,
-                        DeletedByChangeSetId = excluded.DeletedByChangeSetId,
-                        DeletedAtUtcTicks = excluded.DeletedAtUtcTicks,
-                        ReintroducedByChangeSetId = NULL;
-                    """,
-                    fact.TombstoneKey,
-                    fact.VersionHighWater,
-                    archiveId.ToString("D"),
-                    changeSetId.ToString("D"),
-                    request.CommittedAt.UtcDateTime.Ticks);
+                progress?.Report(new(
+                    ArchiveDeletionStage.RecordingDeletions,
+                    Total: totalTombstones));
             }
 
+            int writtenTombstones = 0;
+            long recordingStartedAt = Stopwatch.GetTimestamp();
+            TimeSpan lastReported = TimeSpan.Zero;
+            TimeSpan reportInterval = TimeSpan.FromMilliseconds(150);
+            string archiveKey = archiveId.ToString("D");
+            string changeSetKey = changeSetId.ToString("D");
+            long deletedAt = request.CommittedAt.UtcDateTime.Ticks;
+            foreach (PurgeTombstone tombstone in facts.Concat(domainFacts))
+            {
+                connection.Execute(
+                    """
+                    INSERT INTO LocalOnlyTombstones
+                        (TombstoneKey, TombstoneVersion, ArchiveId, IsActive,
+                         DeletedByChangeSetId, DeletedAtUtcTicks,
+                         ReintroducedByChangeSetId)
+                    VALUES (?, ?, ?, 1, ?, ?, NULL)
+                    ON CONFLICT(TombstoneKey)
+                    DO UPDATE SET
+                        TombstoneVersion = MAX(
+                            TombstoneVersion + 1,
+                            excluded.TombstoneVersion),
+                        IsActive = 1,
+                        DeletedByChangeSetId = excluded.DeletedByChangeSetId,
+                        DeletedAtUtcTicks = excluded.DeletedAtUtcTicks,
+                        ReintroducedByChangeSetId = NULL;
+                    """,
+                    tombstone.TombstoneKey,
+                    tombstone.VersionHighWater,
+                    archiveKey,
+                    changeSetKey,
+                    deletedAt);
+
+                if (progress is null)
+                {
+                    continue;
+                }
+
+                writtenTombstones++;
+                TimeSpan elapsed = Stopwatch.GetElapsedTime(recordingStartedAt);
+                if (writtenTombstones == totalTombstones ||
+                    elapsed - lastReported >= reportInterval)
+                {
+                    TimeSpan? remaining = writtenTombstones >= 64 &&
+                        writtenTombstones < totalTombstones &&
+                        elapsed >= TimeSpan.FromSeconds(1)
+                        ? elapsed / writtenTombstones *
+                            (totalTombstones - writtenTombstones)
+                        : null;
+                    progress.Report(new(
+                        ArchiveDeletionStage.RecordingDeletions,
+                        writtenTombstones,
+                        totalTombstones,
+                        remaining));
+                    lastReported = elapsed;
+                }
+            }
+
+            progress?.Report(new(ArchiveDeletionStage.Finalizing));
             connection.Execute(
                 """
                 INSERT INTO OperationHistory
@@ -1481,7 +1503,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
             request.ScopeId,
             request.StartedAt,
             request.CommittedAt,
-            request.Summary);
+            request.Summary) { Progress = request.Progress };
 
     private static ArchiveOperationResult ToArchiveOperationResult(
         GachaAtomicChangeResult result) =>
@@ -5113,19 +5135,23 @@ public sealed partial class SqliteGachaAtomicChangeStore
         public string Id { get; set; } = string.Empty;
     }
 
-    private sealed class ExternalRecordIdRow
+    private sealed class GachaPurgeVersionRow
     {
         public string ExternalRecordId { get; set; } = string.Empty;
+
+        public long Version { get; set; }
     }
 
-    private sealed class EntityReferenceRow
+    private sealed class EntityChangeVersionRow
     {
+        public string EntityKind { get; set; } = string.Empty;
+
         public string EntityReference { get; set; } = string.Empty;
+
+        public long Version { get; set; }
     }
 
-    private sealed record PurgeFact(
-        Guid GameAccountId,
-        string ExternalRecordId,
+    private sealed record PurgeTombstone(
         string TombstoneKey,
         long VersionHighWater);
 

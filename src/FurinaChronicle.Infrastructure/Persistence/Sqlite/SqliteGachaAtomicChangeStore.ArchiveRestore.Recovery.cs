@@ -45,10 +45,11 @@ public sealed partial class SqliteGachaAtomicChangeStore
             return null;
         }
         string path = GetRecoveryPointPath(row.FileName);
-        bool valid = await ValidateRecoveryPointFileAsync(
-            path,
-            row,
-            cancellationToken);
+        // The file hash and SQLite quick_check can visit the whole snapshot.
+        // Keep the synchronous file and SQLite work off the calling thread.
+        bool valid = await Task.Run(
+            () => ValidateRecoveryPointFileAsync(path, row, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
         return ToRecoveryPoint(row, valid);
     }
 

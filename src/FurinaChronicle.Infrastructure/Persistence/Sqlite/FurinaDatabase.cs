@@ -38,8 +38,11 @@ public sealed class FurinaDatabase : IAsyncDisposable
     private const int CurrentApplicationId = 0x46554348;
 
     private readonly SemaphoreSlim initializeGate = new(1, 1);
+    private readonly SemaphoreSlim irreversibleDeletionGate = new(1, 1);
+    private readonly object disposalGate = new();
     private readonly SqliteDatabaseSession? session;
     private bool initialized;
+    private Task? disposal;
 
     internal SQLiteAsyncConnection Connection { get; }
 
@@ -2143,9 +2146,56 @@ public sealed class FurinaDatabase : IAsyncDisposable
         public string Table { get; set; } = string.Empty;
     }
 
-    public async ValueTask DisposeAsync()
+    internal async Task<T> RunIrreversibleDeletionAsync<T>(Func<Task<T>> delete, CancellationToken cancellationToken)
     {
-        await Connection.CloseAsync();
-        initializeGate.Dispose();
+        ThrowIfDisposing();
+        await irreversibleDeletionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposing();
+            return await Task.Run(delete, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            irreversibleDeletionGate.Release();
+        }
+    }
+
+    private void ThrowIfDisposing()
+    {
+        lock (disposalGate)
+        {
+            ObjectDisposedException.ThrowIf(disposal is not null, this);
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (disposalGate)
+        {
+            return new(disposal ??= CloseAfterIrreversibleDeletionAsync());
+        }
+    }
+
+    private async Task CloseAfterIrreversibleDeletionAsync()
+    {
+        // sqlite-net closes a pooled connection without waiting on its transaction lock.
+        await irreversibleDeletionGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await initializeGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await Connection.CloseAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                initializeGate.Release();
+            }
+        }
+        finally
+        {
+            irreversibleDeletionGate.Release();
+        }
     }
 }

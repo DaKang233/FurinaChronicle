@@ -2286,15 +2286,13 @@ public sealed partial class SqliteGachaAtomicChangeStore
         public int? CreatedAtOffsetMinutes { get; set; }
     }
 
-    private sealed class DomainIdentityRow
+    private sealed class DomainIdentityVersionRow
     {
         public string DomainKind { get; set; } = string.Empty;
         public string EntityId { get; set; } = string.Empty;
+        public long Version { get; set; }
     }
 
-    private sealed record PurgeDomainFact(
-        string TombstoneKey,
-        long VersionHighWater);
     private sealed record ItemObservationPayload(
         Guid ObservationId,
         Guid GameAccountId,

@@ -12,7 +12,10 @@ namespace FurinaChronicle.Services.Archives;
 public sealed class DeleteGameAccount(
     IArchiveOperationHistoryStore operationHistoryStore)
 {
-    public async Task ExecuteAsync(Guid gameAccountId, CancellationToken cancellationToken = default)
+    public async Task ExecuteAsync(
+        Guid gameAccountId,
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null)
     {
         if (gameAccountId == Guid.Empty)
         {
@@ -26,7 +29,7 @@ public sealed class DeleteGameAccount(
                 gameAccountId,
                 now,
                 now,
-                "永久删除游戏账号及其本地数据"),
+                "永久删除游戏账号及其本地数据") { Progress = progress },
             cancellationToken);
     }
 }

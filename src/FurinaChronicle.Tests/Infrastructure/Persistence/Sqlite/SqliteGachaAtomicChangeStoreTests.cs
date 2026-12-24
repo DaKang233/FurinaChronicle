@@ -1248,6 +1248,112 @@ public sealed class SqliteGachaAtomicChangeStoreTests
     }
 
     [Fact]
+    public async Task PurgeAccountAsync_PreservesVersionsOfCurrentAndHistoricalFacts()
+    {
+        await using SqliteRepositoryTestContext context =
+            await CreateContextAsync();
+        PlayerArchive archive =
+            SqliteRepositoryTestContext.CreateArchive("Version history");
+        Guid accountId = new("ca000000-0000-0000-0000-000000000001");
+        GameAccount account = SqliteRepositoryTestContext.CreateAccount(
+            archive.Id,
+            id: accountId);
+        await context.Archives.AddAsync(archive);
+        await context.Accounts.AddAsync(account);
+        string[] recordIds = ["1001", "1002", "1003", "1004"];
+        GachaFactReference[] references = recordIds
+            .Select(id => new GachaFactReference(accountId, id))
+            .ToArray();
+        await context.AtomicGacha.CommitAsync(CreateRequest(
+            DataChangeOperationKind.Import,
+            references.Select(reference => new GachaFactMutation(
+                reference,
+                CreateRecord(accountId, reference.ExternalRecordId))).ToArray()));
+
+        string accountKey = accountId.ToString("D");
+        using (SQLiteConnection raw = context.OpenRawConnection())
+        {
+            raw.Execute(
+                "UPDATE GachaRecords SET Version = 13 WHERE GameAccountId = ?;",
+                accountKey);
+            raw.Execute(
+                "DELETE FROM GachaRecords WHERE GameAccountId = ? AND ExternalRecordId <> '1001';",
+                accountKey);
+            raw.Execute(
+                """
+                UPDATE GachaRevisions SET BeforeVersion = 71, AfterVersion = 11
+                WHERE GameAccountId = ? AND ExternalRecordId = '1001';
+                """,
+                accountKey);
+            raw.Execute(
+                """
+                UPDATE GachaRevisions SET BeforeVersion = 19, AfterVersion = NULL
+                WHERE GameAccountId = ? AND ExternalRecordId = '1002';
+                """,
+                accountKey);
+            raw.Execute(
+                """
+                DELETE FROM GachaRevisions
+                WHERE GameAccountId = ? AND ExternalRecordId IN ('1003', '1004');
+                """,
+                accountKey);
+            raw.Execute(
+                """
+                UPDATE EntityChanges SET BeforeVersion = 23, AfterVersion = NULL
+                WHERE EntityKind = ? AND EntityReference = ?;
+                """,
+                SqliteGachaAtomicChangeStore.EntityKind,
+                references[2].ToString());
+            raw.Execute(
+                """
+                UPDATE EntityChanges SET EntityReference = upper(EntityReference), AfterVersion = 97
+                WHERE EntityKind = ? AND EntityReference = ?;
+                """,
+                SqliteGachaAtomicChangeStore.EntityKind,
+                references[3].ToString());
+        }
+
+        var progress = new CaptureDeletionProgress();
+        IArchiveOperationHistoryStore history = context.AtomicGacha;
+        DateTimeOffset time = new(2026, 10, 7, 10, 0, 0, TimeSpan.FromHours(8));
+        ArchiveOperationResult result = await history.PurgeAccountAsync(
+            new ArchiveScopePurgeRequest(
+                OperationId.New(),
+                accountId,
+                time,
+                time.AddSeconds(1),
+                "purge historical facts")
+            {
+                Progress = progress
+            });
+        Assert.Equal(ChangeExecutionStatus.Applied, result.Status);
+        Assert.Equal(ArchiveDeletionStage.ClearingHistory, progress.Updates[0].Stage);
+        Assert.Equal(ArchiveDeletionStage.Finalizing, progress.Updates[^1].Stage);
+        ArchiveDeletionProgress[] writing = progress.Updates
+            .Skip(1)
+            .SkipLast(1)
+            .ToArray();
+        Assert.Equal(0, writing[0].Completed);
+        Assert.Equal(4, writing[^1].Completed);
+        Assert.All(writing, update =>
+        {
+            Assert.Equal(ArchiveDeletionStage.RecordingDeletions, update.Stage);
+            Assert.Equal(4, update.Total);
+            Assert.Null(update.Remaining);
+        });
+
+        await context.Accounts.AddAsync(account);
+
+        IReadOnlyList<TombstoneReintroductionWarning> warnings =
+            await context.AtomicGacha.FindActiveTombstonesAsync(references);
+        Assert.Equal(4, warnings.Count);
+        Assert.Equal(
+            [13L, 19L, 23L, 1L],
+            warnings.OrderBy(warning => warning.Reference.ExternalRecordId)
+                .Select(warning => warning.TombstoneVersion));
+    }
+
+    [Fact]
     public async Task PurgeUnresolvedAccountAsync_LocalMarkerSurvivesIdentityCompletion()
     {
         await using SqliteRepositoryTestContext context =
@@ -1485,6 +1591,13 @@ public sealed class SqliteGachaAtomicChangeStoreTests
     {
         public HistoryStorageCapacity GetCapacity() =>
             new(availableBytes);
+    }
+
+    private sealed class CaptureDeletionProgress : IProgress<ArchiveDeletionProgress>
+    {
+        public List<ArchiveDeletionProgress> Updates { get; } = [];
+
+        public void Report(ArchiveDeletionProgress value) => Updates.Add(value);
     }
 
     private sealed class TombstoneInspectionRow

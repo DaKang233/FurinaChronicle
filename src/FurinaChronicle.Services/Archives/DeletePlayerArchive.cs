@@ -12,7 +12,10 @@ namespace FurinaChronicle.Services.Archives;
 public sealed class DeletePlayerArchive(
     IArchiveOperationHistoryStore operationHistoryStore)
 {
-    public async Task ExecuteAsync(Guid playerArchiveId, CancellationToken cancellationToken = default)
+    public async Task ExecuteAsync(
+        Guid playerArchiveId,
+        CancellationToken cancellationToken = default,
+        IProgress<ArchiveDeletionProgress>? progress = null)
     {
         if (playerArchiveId == Guid.Empty)
         {
@@ -26,7 +29,7 @@ public sealed class DeletePlayerArchive(
                 playerArchiveId,
                 now,
                 now,
-                "永久删除档案及其本地数据"),
+                "永久删除档案及其本地数据") { Progress = progress },
             cancellationToken);
     }
 }

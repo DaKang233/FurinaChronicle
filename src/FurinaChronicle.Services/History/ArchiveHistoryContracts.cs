@@ -92,12 +92,32 @@ public sealed class ArchiveUndoRequest
     public string Summary { get; }
 }
 
+public enum ArchiveDeletionStage
+{
+    Preparing,
+    ClearingHistory,
+    RecordingDeletions,
+    Finalizing,
+}
+
+public sealed record ArchiveDeletionProgress(
+    ArchiveDeletionStage Stage,
+    int Completed = 0,
+    int Total = 0,
+    TimeSpan? Remaining = null)
+{
+    public double? Fraction => Total > 0 ? (double)Completed / Total : null;
+}
+
 public sealed record ArchiveScopePurgeRequest(
     OperationId OperationId,
     Guid ScopeId,
     DateTimeOffset StartedAt,
     DateTimeOffset CommittedAt,
-    string Summary);
+    string Summary)
+{
+    public IProgress<ArchiveDeletionProgress>? Progress { get; init; }
+}
 
 public interface IArchiveOperationHistoryStore
 {

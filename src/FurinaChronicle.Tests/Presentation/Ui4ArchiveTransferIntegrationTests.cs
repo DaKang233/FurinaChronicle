@@ -29,6 +29,60 @@ namespace FurinaChronicle.Tests.Presentation;
 public sealed class Ui4ArchiveTransferIntegrationTests
 {
     [Fact]
+    public async Task ReenteringTransferReconcilesTheSelectionAfterArchivesArePurged()
+    {
+        string root = TempDirectory();
+        ArchiveTransferState? state = null;
+        try
+        {
+            await using var environment = new Ui1PreviewEnvironment(Path.Combine(root, "host"), "WinUI");
+            await environment.InitializeAsync();
+            state = CreateState(environment, root);
+            await state.EnterAsync();
+            PlayerArchive[] archives = state.Snapshot.Archives.ToArray();
+            Assert.Equal(3, archives.Length);
+
+            string originalBackup = Path.Combine(root, "before-purge.fca");
+            Assert.True((await state.ExportAsync(originalBackup, Generator())).Succeeded);
+            state.SetExportAll(false);
+            await state.SelectArchiveAsync(archives[2].Id);
+            var delete = new DeletePlayerArchive(environment.Changes);
+            await delete.ExecuteAsync(archives[2].Id);
+            await delete.ExecuteAsync(archives[0].Id);
+
+            await state.EnterAsync();
+            Assert.Equal(archives[1].Id, Assert.Single(state.Snapshot.Archives).Id);
+            Assert.Equal(archives[1].Id, state.Snapshot.SelectedArchiveId);
+            Assert.False(state.Snapshot.IsBusy);
+            Assert.Null(state.Snapshot.Error);
+
+            string remainingBackup = Path.Combine(root, "remaining.fca");
+            Assert.True((await state.ExportAsync(remainingBackup, Generator())).Succeeded);
+            await using (FileStream stream = File.OpenRead(remainingBackup))
+            {
+                ArchivePackageSummary summary = await new ArchivePackageReader().ReadAndValidateAsync(stream);
+                Assert.Equal(archives[1].Name, Assert.Single(summary.Catalog.Archives).Name);
+            }
+
+            await delete.ExecuteAsync(archives[1].Id);
+            await state.EnterAsync();
+            Assert.Empty(state.Snapshot.Archives);
+            Assert.Null(state.Snapshot.SelectedArchiveId);
+            Assert.False(state.Snapshot.IsBusy);
+            Assert.Null(state.Snapshot.Error);
+
+            ArchiveTransferActionResult opened = await state.OpenPackageAsync(originalBackup);
+            Assert.True(opened.Succeeded, opened.Message);
+            Assert.Equal(3, state.Snapshot.PackageArchives.Count);
+        }
+        finally
+        {
+            if (state is not null) await state.ReleaseAsync();
+            await DeleteDirectoryAsync(root);
+        }
+    }
+
+    [Fact]
     public async Task ExportOpenPlanMergeAndReexport()
     {
         string root = TempDirectory();

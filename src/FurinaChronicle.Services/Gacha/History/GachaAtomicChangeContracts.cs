@@ -262,7 +262,10 @@ public sealed record GachaScopePurgeRequest(
     Guid ScopeId,
     DateTimeOffset StartedAt,
     DateTimeOffset CommittedAt,
-    string Summary);
+    string Summary)
+{
+    public IProgress<ArchiveDeletionProgress>? Progress { get; init; }
+}
 
 public sealed record GachaRevisionItem(
     Guid RevisionId,
