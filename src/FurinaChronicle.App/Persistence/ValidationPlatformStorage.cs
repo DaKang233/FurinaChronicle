@@ -3,9 +3,11 @@
 
 #if WINDOWS && (PHASE8C_VALIDATION || PHASE8B_VALIDATION)
 using System.Collections.Concurrent;
+#endif
 
 namespace FurinaChronicle.App.Persistence;
 
+#if WINDOWS && (PHASE8C_VALIDATION || PHASE8B_VALIDATION)
 // Validation settings are page/session conveniences. Portable authoritative settings stay in SQLite.
 internal sealed class ValidationPreferences : IPreferences
 {
@@ -21,6 +23,9 @@ internal sealed class ValidationPreferences : IPreferences
         values.TryGetValue((sharedName, key), out object? value) && value is T typed ? typed : defaultValue;
 }
 
+#endif
+
+#if PHASE8C_VALIDATION || (WINDOWS && PHASE8B_VALIDATION)
 // The regression host has no login requirement. Never fall back to real OS credential storage.
 internal sealed class DisabledValidationSecureStorage : ISecureStorage
 {

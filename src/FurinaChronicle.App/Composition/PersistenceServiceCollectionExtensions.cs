@@ -21,7 +21,13 @@ internal static class PersistenceServiceCollectionExtensions
         this IServiceCollection services)
     {
         string databasePath;
-#if PHASE8C_VALIDATION
+#if ANDROID && PHASE8C_VALIDATION
+        // Never honor a filesystem override in the Android file-flow validation package.
+        databasePath = Path.Combine(
+            PlatformStoragePaths.AppDataDirectory,
+            "phase8c6-validation",
+            "furinachronicle-phase8c6-validation.db3");
+#elif PHASE8C_VALIDATION
         string? validationDirectory = Environment.GetEnvironmentVariable(
             "FURINA_PHASE8C6_DIRECTORY");
         if (!string.IsNullOrWhiteSpace(validationDirectory) &&

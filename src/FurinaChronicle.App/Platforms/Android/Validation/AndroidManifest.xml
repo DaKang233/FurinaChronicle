@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<!-- Phase8CValidationMode only. The default package uses Platforms/Android/AndroidManifest.xml. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<application android:allowBackup="false"
+				 android:fullBackupContent="false"
+				 android:dataExtractionRules="@xml/phase8c_no_data_transfer"
+				 android:icon="@mipmap/appicon"
+				 android:roundIcon="@mipmap/appicon_round"
+				 android:supportsRtl="true" />
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.INTERNET" />
+</manifest>

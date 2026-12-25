@@ -95,6 +95,11 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
+	<ItemGroup Condition="'$(Phase8CValidationMode)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<AndroidResource Include="Platforms\Android\Validation\xml\phase8c_no_data_transfer.xml"
+						 Link="Platforms\Android\Resources\xml\phase8c_no_data_transfer.xml" />
+	</ItemGroup>
+
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<MauiFont Include="..\..\assets\fonts\NotoSansSC\NotoSansSC-Variable.ttf" />
 		<Content Include="..\..\assets\fonts\NotoSansSC\OFL.txt"
@@ -168,6 +173,20 @@
 		<Error
 			Condition="'$(Phase8BValidationMode)' == 'true' and '$(Phase8CValidationMode)' == 'true'"
 			Text="Phase8BValidationMode and Phase8CValidationMode cannot both be enabled." />
+	</Target>
+
+	<!-- MAUI assigns AndroidManifest during SDK evaluation. Select the validation manifest
+	     before the Android SDK reads the template, not in an earlier project property group. -->
+	<Target Name="SelectPhase8CAndroidManifest" BeforeTargets="_GetAndroidPackageName;GetAndroidDependencies"
+			Condition="'$(Phase8CValidationMode)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PropertyGroup>
+			<_Phase8CAndroidManifest>Platforms\Android\Validation\AndroidManifest.xml</_Phase8CAndroidManifest>
+			<AndroidManifest>$(_Phase8CAndroidManifest)</AndroidManifest>
+		</PropertyGroup>
+		<Error Condition="'$(ApplicationId)' != 'com.companyname.furinachronicle.validation.phase8c6' or '$(AndroidManifest)' != '$(_Phase8CAndroidManifest)'"
+			Text="Android Phase8CValidationMode requires its isolated application ID and manifest." />
+		<Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DefineConstants)', '(^|[;,\s])PHASE8C_VALIDATION($|[;,\s])'))"
+			Text="Android Phase8CValidationMode requires the PHASE8C_VALIDATION compilation constant." />
 	</Target>
 
 </Project>

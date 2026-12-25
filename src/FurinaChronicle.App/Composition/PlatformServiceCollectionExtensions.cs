@@ -18,9 +18,12 @@ internal static class PlatformServiceCollectionExtensions
 #if WINDOWS && (PHASE8C_VALIDATION || PHASE8B_VALIDATION)
         _ = PlatformStoragePaths.AppDataDirectory;
         services.AddSingleton<IPreferences, ValidationPreferences>();
-        services.AddSingleton<ISecureStorage, DisabledValidationSecureStorage>();
 #else
         services.AddSingleton<IPreferences>(Preferences.Default);
+#endif
+#if PHASE8C_VALIDATION || (WINDOWS && PHASE8B_VALIDATION)
+        services.AddSingleton<ISecureStorage, DisabledValidationSecureStorage>();
+#else
         services.AddSingleton<ISecureStorage>(SecureStorage.Default);
 #endif
 #if ANDROID
