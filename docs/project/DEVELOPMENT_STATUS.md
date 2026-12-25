@@ -1,6 +1,6 @@
 # 开发进度
 
-更新于 2026-12-24。**当前处于 Phase 11，版本为 `0.11.1`**。[Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。进入本阶段不改变主库或文件格式。
+更新于 2026-12-25。**当前处于 Phase 11，版本为 `0.11.2`**。[Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。进入本阶段不改变主库或文件格式。
 
 [Phase 10](PHASE_10_EXIT_REVIEW.md) 已于 2026-11-12 关闭。Phase 11 的成就记录、UIAF 交换和挑战深化已有交付，旅行者札记提前实现了 [Phase 12](ROADMAP.md#phase-12背包与经济数据) 的部分范围。当前范围仍为原神。
 
@@ -16,7 +16,7 @@
 | 旅行者札记 | 双端按月查看原石和摩拉逐笔收入、分布、月度对比、分币种年历和每日明细，可导出整月 Markdown | 原石使用官方分类，摩拉按明细计算。保留相同奖励的重复次数，不推算支出、余额或空白日期的活动。见 [ADR 0033](../decisions/0033-travelers-diary.md) |
 | 游戏历程与 AI | [游戏历程](../decisions/0040-chronicle-game-milestones.md)默认展示物品获取、三类整期战绩和魔神任务完成成就。可选 AI 聊天支持附件、多个供应商、三种协议和受限只读查询 | 挑战回顾中只有满足 12-3 判据的深境螺旋生成完成节点。AI 外发需审查与授权，见[AI 架构](../architecture/AI_ANALYSIS.md) |
 
-Windows 主程序使用 WinUI 3，支持托盘、登录时自启动、启动或关闭时收起，以及保存多个原神客户端路径。[第三方导入](../../README.md#windows-第三方导入)可通过独立入口或主程序打开，按来源能力迁移胡桃、Starward 和 FufuLauncher 的记录。未绑定角色的成就档案须手动分配，同期战绩只有符合 [ADR 0037](../decisions/0037-windows-third-party-import.md) 的等价或已涵盖情况可自动跳过。Android 使用 MAUI，未提供 Windows 数据库导入器及 Yae 进程。
+Windows 主程序使用 WinUI 3，支持托盘、登录时自启动、启动或关闭时收起，以及保存多个原神客户端路径。[第三方导入](../USER_GUIDE.md#windows-第三方导入)可通过独立入口或主程序打开，按来源能力迁移胡桃、Starward 和 FufuLauncher 的记录。未绑定角色的成就档案须手动分配，同期战绩只有符合 [ADR 0037](../decisions/0037-windows-third-party-import.md) 的等价或已涵盖情况可自动跳过。Android 使用 MAUI，未提供 Windows 数据库导入器及 Yae 进程。
 
 ## 数据兼容
 

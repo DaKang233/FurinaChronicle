@@ -12,7 +12,7 @@
   <PropertyGroup>
     <FurinaVersionMajor Condition="'$(FurinaVersionMajor)' == ''">0</FurinaVersionMajor>
     <FurinaVersionMinor Condition="'$(FurinaVersionMinor)' == ''">11</FurinaVersionMinor>
-    <FurinaVersionPatch Condition="'$(FurinaVersionPatch)' == ''">1</FurinaVersionPatch>
+    <FurinaVersionPatch Condition="'$(FurinaVersionPatch)' == ''">2</FurinaVersionPatch>
     <FurinaPhaseLabel Condition="'$(FurinaPhaseLabel)' == ''">11.0</FurinaPhaseLabel>
 
     <FurinaVersionPrefix>$(FurinaVersionMajor).$(FurinaVersionMinor).$(FurinaVersionPatch)</FurinaVersionPrefix>

@@ -90,7 +90,8 @@ try {
         throw 'Importer entry must use the same verified WinUI host.'
     }
     foreach ($file in @($entry, 'FurinaChronicle.Windows.dll', 'FurinaChronicle.Core.dll',
-        'FurinaChronicle.Infrastructure.dll', 'FurinaChronicle.Services.dll', 'FurinaChronicle.Presentation.dll')) {
+        'FurinaChronicle.Infrastructure.dll', 'FurinaChronicle.Services.dll', 'FurinaChronicle.Presentation.dll',
+        'FurinaChronicle.Markdown.dll')) {
         Invoke-PackageSigner (Join-Path $payload $file)
     }
     Copy-Item -LiteralPath (Join-Path $payload $entry) -Destination $importer -Force
