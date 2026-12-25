@@ -2,6 +2,12 @@
 
 本目录是 FurinaChronicle 产品边界、数据语义和开发约束的规范来源。
 
+## 开始使用
+
+- [安装与升级](INSTALLATION.md)
+- [使用指南](USER_GUIDE.md)
+- [开发与贡献](development/GETTING_STARTED.md)
+
 ## 当前开发
 
 - [开发进度与验收范围](project/DEVELOPMENT_STATUS.md)汇总 Phase 11 正在推进的工作、已交付功能、平台差异和后续建议。
