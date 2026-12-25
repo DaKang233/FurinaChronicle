@@ -39,7 +39,8 @@ $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $info = Get-Content -LiteralPath (Join-Path $package 'BUILD-INFO.json') -Raw | ConvertFrom-Json
 $digest = (Get-FileHash -LiteralPath (Join-Path $package $apk) -Algorithm SHA256).Hash.ToLowerInvariant()
 $checksum = (Get-Content -LiteralPath (Join-Path $package 'SHA256SUMS.txt') -Raw).Trim()
-if ($info.commit -cne $commit -or !$commit -or $info.package_name -cne 'com.dakang233.furinachronicle.dev' -or $info.abi -cne 'arm64-v8a' -or
+if ($info.channel -cne 'development' -or $info.commit -cne $commit -or !$commit -or
+    $info.package_name -cne 'com.dakang233.furinachronicle.dev' -or $info.abi -cne 'arm64-v8a' -or
     $info.sha256 -cne $digest -or $checksum -cne "$digest  $apk") {
     throw 'The downloaded artifact does not match the Android development build.'
 }

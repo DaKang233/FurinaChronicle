@@ -16,8 +16,8 @@
 2. 打开下载的文件，根据系统提示允许当前文件管理器或浏览器安装应用，然后完成安装。
 3. 已安装旧包名的版本时，先在旧版的「备份与恢复」导出 `.fca`，再在新版中恢复。确认档案和记录完整后再卸载旧版。新旧包名由 Android 识别为不同应用，登录账号需重新授权，独立的 AI 聊天可从旧版导出 Markdown。
 
-正式版与开发版分别安装。需要迁移档案时，在来源版本导出 `.fca` 并在目标版本恢复。
+正式版与开发版分别安装。需要迁移档案时，在来源版本导出 `.fca` 并在目标版本恢复。正式包应从 Releases 下载；带 `CI Test` 标识的 Actions 测试 APK 使用不同包名和测试签名，不能用于正式升级。
 
 ## 校验下载
 
-正式发布提供 `SHA256SUMS.txt`。在 Windows 可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 计算文件哈希，再与清单核对。
+正式发布提供 `SHA256SUMS.txt`。在 Windows 可用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 计算文件哈希，再与清单核对。仅核对哈希不能确认发布者身份；维护者可按[正式 Android 附件离线核对](development/CONTINUOUS_INTEGRATION.md#正式-android-附件离线核对)，用事先信任的证书指纹校验签名、包名、ABI 和版本。APK 签名不匹配时停止升级，不要用卸载重装绕过检查。

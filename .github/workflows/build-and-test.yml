@@ -12,6 +12,10 @@ on:
         type: boolean
         description: Publish to the Android development download channel from the default branch
         default: false
+      build_android_production:
+        type: boolean
+        description: Build a production-signed Android artifact (does not publish a release)
+        default: false
 
 permissions:
   contents: read
@@ -129,22 +133,53 @@ jobs:
             --framework net10.0-android `
             -p:AndroidSdkDirectory="$env:ANDROID_SDK_ROOT" `
             -p:JavaSdkDirectory="$env:JAVA_HOME" `
+            -p:AndroidSdkBuildToolsVersion=36.0.0 `
             -p:AcceptAndroidSdkLicenses=true
 
-      - name: Publish signed Android APK
+      - name: Verify Android packaging safeguards with synthetic inputs
+        shell: pwsh
+        run: |
+          ./eng/android/Test-AndroidBuildPreflight.ps1
+          ./eng/android/Test-AndroidReleaseApk.Tests.ps1
+
+      - name: Select Android artifact channel
+        id: android_channel
         shell: pwsh
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEYSTORE_BASE64) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEYSTORE_BASE64) || '' }}
-          ANDROID_KEY_ALIAS: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEY_ALIAS) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_ALIAS) || '' }}
-          ANDROID_KEY_PASSWORD: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_KEY_PASSWORD) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_KEY_PASSWORD) || '' }}
-          ANDROID_STORE_PASSWORD: ${{ (env.ANDROID_DEV_BUILD == 'true' && secrets.ANDROID_DEV_STORE_PASSWORD) || (env.ANDROID_DEV_BUILD != 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && secrets.ANDROID_STORE_PASSWORD) || '' }}
+          ANDROID_PRODUCTION_BUILD: ${{ github.repository == 'DaKang233/FurinaChronicle' && ((github.event_name == 'workflow_dispatch' && inputs.build_android_production) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) }}
+          ANDROID_DEV_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_android_dev }}
+          ANDROID_PRODUCTION_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android_production }}
         run: |
-          ./eng/android/Publish-Android.ps1 -OutputDirectory artifacts/android -Development:($env:ANDROID_DEV_BUILD -eq 'true')
+          if ($env:ANDROID_DEV_REQUESTED -eq 'true' -and $env:ANDROID_PRODUCTION_REQUESTED -eq 'true') {
+            throw 'Select either the development publication or the production artifact, not both.'
+          }
+          if ($env:ANDROID_DEV_REQUESTED -eq 'true' -and $env:ANDROID_DEV_BUILD -ne 'true') {
+            throw 'Android development publication is available only on the upstream default branch.'
+          }
+          if ($env:ANDROID_PRODUCTION_REQUESTED -eq 'true' -and $env:ANDROID_PRODUCTION_BUILD -ne 'true') {
+            throw 'Android production signing is available only in the upstream repository.'
+          }
+          $channel = if ($env:ANDROID_DEV_BUILD -eq 'true') { 'development' }
+                     elseif ($env:ANDROID_PRODUCTION_BUILD -eq 'true') { 'production' }
+                     else { 'test' }
+          "name=$channel" >> $env:GITHUB_OUTPUT
+
+      - name: Publish Android APK for the selected channel
+        shell: pwsh
+        env:
+          ANDROID_CHANNEL: ${{ steps.android_channel.outputs.name }}
+          ANDROID_KEYSTORE_BASE64: ${{ (steps.android_channel.outputs.name == 'development' && secrets.ANDROID_DEV_KEYSTORE_BASE64) || (steps.android_channel.outputs.name == 'production' && secrets.ANDROID_KEYSTORE_BASE64) || '' }}
+          ANDROID_KEY_ALIAS: ${{ (steps.android_channel.outputs.name == 'development' && secrets.ANDROID_DEV_KEY_ALIAS) || (steps.android_channel.outputs.name == 'production' && secrets.ANDROID_KEY_ALIAS) || '' }}
+          ANDROID_KEY_PASSWORD: ${{ (steps.android_channel.outputs.name == 'development' && secrets.ANDROID_DEV_KEY_PASSWORD) || (steps.android_channel.outputs.name == 'production' && secrets.ANDROID_KEY_PASSWORD) || '' }}
+          ANDROID_STORE_PASSWORD: ${{ (steps.android_channel.outputs.name == 'development' && secrets.ANDROID_DEV_STORE_PASSWORD) || (steps.android_channel.outputs.name == 'production' && secrets.ANDROID_STORE_PASSWORD) || '' }}
+          ANDROID_PRODUCTION_SIGNER_SHA256: ${{ steps.android_channel.outputs.name == 'production' && vars.ANDROID_PRODUCTION_SIGNER_SHA256 || '' }}
+        run: |
+          ./eng/android/Publish-Android.ps1 -OutputDirectory artifacts/android -Channel $env:ANDROID_CHANNEL
 
       - name: Upload Android application
         uses: actions/upload-artifact@v7
         with:
-          name: FurinaChronicle-android-${{ github.sha }}
+          name: FurinaChronicle-android-${{ steps.android_channel.outputs.name }}-${{ github.sha }}
           path: artifacts/android
           if-no-files-found: error
           retention-days: 30
@@ -167,10 +202,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download the validated Android package
+      - name: Download the validated Android development package
         uses: actions/download-artifact@v8
         with:
-          name: FurinaChronicle-android-${{ github.sha }}
+          name: FurinaChronicle-android-development-${{ github.sha }}
           path: artifacts/android
 
       - name: Publish the development release assets

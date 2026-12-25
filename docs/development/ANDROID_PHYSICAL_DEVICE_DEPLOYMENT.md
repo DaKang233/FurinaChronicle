@@ -12,7 +12,7 @@
 - 普通生产应用不得启用 `Phase8BValidationMode`；只有 Phase 8B.7 的隔离验收应用才设置 `Phase8BValidationMode=true`，并且清理和构建必须使用相同值。
 - 构建过程不得修改版本文件。APK 的版本继续来自仓库统一版本配置和当前 Git 提交。
 
-GitHub Actions 从全新 checkout 执行通用 Android publish，通常不存在本地增量目录污染。长期复用的本地工作区则必须遵循本文的定向清理流程。CI artifact 仍需经过物理设备验收，不能因来自干净 runner 就视为已经可运行。
+GitHub Actions 使用独立中间目录，通过[渠道构建脚本](CONTINUOUS_INTEGRATION.md#android-构建渠道与签名)生成测试、开发或正式 APK。`CI Test` 包不可用于验收正式版覆盖升级。长期复用的本地工作区必须遵循本文的定向清理流程。下列本地命令生成 SDK 开发签名的包，不是正式签名产物；正式覆盖升级应先[离线核对附件](CONTINUOUS_INTEGRATION.md#正式-android-附件离线核对)，再在获准的真机上验收。
 
 ## ARM64 Release 基准命令
 
