@@ -12,9 +12,9 @@
     <ScrollViewer Padding="24">
         <StackPanel Spacing="14" MaxWidth="1100">
             <StackPanel Spacing="4">
-                <TextBlock Text="{loc:Text Value='Use existing data in place'}" FontSize="28" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:Text Value='Set up local data'}" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="{loc:Text Value='WinUI opens the furinachronicle.db3 already used by MAUI. It creates a backup before adopting the database in place and preserves the original data if adoption fails.'}"
+                    Text="{loc:Text Value='FurinaChronicle checks the archive database and creates a backup before opening existing data.'}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap"
                     AutomationProperties.AutomationId="Ui6AdoptionIntro" />
@@ -62,10 +62,6 @@
                             Click="OnRetry"
                             AutomationProperties.AutomationId="Ui6AdoptionRetry" />
                     </StackPanel>
-                    <TextBlock
-                        Text="{loc:Text Value='The app checks application ID, schema and integrity in read-only mode, creates a backup, writes a sanitized migration marker and opens the existing database.'}"
-                        FontSize="12" TextWrapping="Wrap"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>
 
@@ -75,10 +71,6 @@
                     <TextBlock Text="{loc:Text Value='Rollback and credentials'}" FontSize="18" FontWeight="SemiBold" />
                     <TextBlock x:Name="RollbackText" TextWrapping="Wrap"
                         AutomationProperties.AutomationId="Ui6AdoptionRollback" />
-                    <TextBlock
-                        Text="{loc:Text Value='Only one host can use the database at a time. To return to MAUI, close WinUI and open the same database with MAUI. Keep the database and Backups folder.'}"
-                        FontSize="12" TextWrapping="Wrap"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </Border>
         </StackPanel>

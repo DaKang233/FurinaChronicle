@@ -9977,4 +9977,40 @@ Previous record: {2} · {3} {4} {5}</value>
   <data name="About {0:N0} min left in this step" xml:space="preserve">
     <value>About {0:N0} min left in this step</value>
   </data>
+  <data name="Windows could not resolve the Documents folder." xml:space="preserve">
+    <value>Windows could not resolve the Documents folder.</value>
+  </data>
+  <data name="Found older archives. Confirm copying them to the Documents folder." xml:space="preserve">
+    <value>Found older archives. Confirm copying them to the Documents folder.</value>
+  </data>
+  <data name="Copying archives to the Documents folder…" xml:space="preserve">
+    <value>Copying archives to the Documents folder…</value>
+  </data>
+  <data name="The previous profile is kept as a copy. This version saves new records in the Documents folder." xml:space="preserve">
+    <value>The previous profile is kept as a copy. This version saves new records in the Documents folder.</value>
+  </data>
+  <data name="Backup: {0}" xml:space="preserve">
+    <value>Backup: {0}</value>
+  </data>
+  <data name="Existing WinUI sign-ins stay in the Windows user profile." xml:space="preserve">
+    <value>Existing WinUI sign-ins stay in the Windows user profile.</value>
+  </data>
+  <data name="Set up local data" xml:space="preserve">
+    <value>Set up local data</value>
+  </data>
+  <data name="FurinaChronicle checks the archive database and creates a backup before opening existing data." xml:space="preserve">
+    <value>FurinaChronicle checks the archive database and creates a backup before opening existing data.</value>
+  </data>
+  <data name="Previous database: {0}" xml:space="preserve">
+    <value>Previous database: {0}</value>
+  </data>
+  <data name="Copy and use older archives" xml:space="preserve">
+    <value>Copy and use older archives</value>
+  </data>
+  <data name="FurinaChronicle keeps the previous profile and copies verified archives, recovery points, and backups to Documents." xml:space="preserve">
+    <value>FurinaChronicle keeps the previous profile and copies verified archives, recovery points, and backups to Documents.</value>
+  </data>
+  <data name="It will verify the database and create a backup before opening it." xml:space="preserve">
+    <value>It will verify the database and create a backup before opening it.</value>
+  </data>
 </root>

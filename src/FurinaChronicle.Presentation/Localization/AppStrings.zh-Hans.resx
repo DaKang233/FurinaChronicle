@@ -9978,4 +9978,40 @@ SToken：不在界面显示。</value>
   <data name="About {0:N0} min left in this step" xml:space="preserve">
     <value>本阶段预计还需 {0:N0} 分钟</value>
   </data>
+  <data name="Windows could not resolve the Documents folder." xml:space="preserve">
+    <value>Windows 无法定位「文档」文件夹。</value>
+  </data>
+  <data name="Found older archives. Confirm copying them to the Documents folder." xml:space="preserve">
+    <value>已找到旧档案，请确认复制到「文档」文件夹。</value>
+  </data>
+  <data name="Copying archives to the Documents folder…" xml:space="preserve">
+    <value>正在将档案复制到「文档」文件夹…</value>
+  </data>
+  <data name="The previous profile is kept as a copy. This version saves new records in the Documents folder." xml:space="preserve">
+    <value>旧数据目录作为副本保留。本版本会将新记录保存到「文档」文件夹。</value>
+  </data>
+  <data name="Backup: {0}" xml:space="preserve">
+    <value>备份：{0}</value>
+  </data>
+  <data name="Existing WinUI sign-ins stay in the Windows user profile." xml:space="preserve">
+    <value>已有 WinUI 登录信息保留在当前 Windows 用户的本机配置目录。</value>
+  </data>
+  <data name="Set up local data" xml:space="preserve">
+    <value>设置本地数据</value>
+  </data>
+  <data name="FurinaChronicle checks the archive database and creates a backup before opening existing data." xml:space="preserve">
+    <value>FurinaChronicle 会先校验并备份档案数据库，再打开现有数据。</value>
+  </data>
+  <data name="Previous database: {0}" xml:space="preserve">
+    <value>旧数据库：{0}</value>
+  </data>
+  <data name="Copy and use older archives" xml:space="preserve">
+    <value>复制并使用旧档案</value>
+  </data>
+  <data name="FurinaChronicle keeps the previous profile and copies verified archives, recovery points, and backups to Documents." xml:space="preserve">
+    <value>FurinaChronicle 将已验证的档案、恢复点和备份复制到「文档」，并保留旧数据目录。</value>
+  </data>
+  <data name="It will verify the database and create a backup before opening it." xml:space="preserve">
+    <value>应用会先校验并备份数据库，再打开现有数据。</value>
+  </data>
 </root>

@@ -7,7 +7,7 @@
 Windows 的默认产品入口是独立 WinUI 3 宿主 `FurinaChronicle.Windows`：
 
 - 发布形态：`win-x64`、self-contained、**unpackaged**，支持独立解压和按用户安装。两种方式使用同一个 WinUI 宿主。
-- 数据目录：默认直接使用与旧 MAUI Windows 宿主相同的生产数据库（就地读写）；首次启动只读校验、强制备份并确认接管；显式 `FURINA_UI1_DIRECTORY` 时进入隔离/测试模式；
+- 数据目录：默认为 Windows「文档」下的 `FurinaChronicle`。旧档案经确认、只读校验和备份后复制到新目录。显式 `FURINA_UI1_DIRECTORY` 时进入隔离测试模式。
 - 旧 MAUI Windows 宿主（`FurinaChronicle.App` 的 Windows 目标）**长期保留**，仅用于兼容性、基本功能查看与验证，不进入 CI 产物、没有专门 UI 优化；
 - 不改变应用标识 / `PublisherDisplayName` / `ApplicationId` / 打包身份，避免数据路径漂移。
 
@@ -62,11 +62,11 @@ Windows CI 的 `FurinaChronicle-windows-win-x64-<commit>` 同时包含主程序 
 
 `$publicDirectory` 需要包含 `Dakang233-Root-CA.cer`、`Dakang233-Code-Signing-Issuing-CA-01.cer` 和 `Dakang233-FurinaChronicle-Windows.cer`。外部签名命令接受一个 PE 文件路径（包括 NSIS 生成的临时卸载程序），用 Windows 终端证书原地签名，嵌入中间证书，验证成功后返回 0。私钥由本机签名服务或命令管理，不能放进发布目录或仓库。
 
-脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途。签名主程序和五个项目 DLL 后，将已签名主程序复制到导入入口，再签名卸载与安装程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
+脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途。签名主程序和项目 DLL 后，将已签名主程序复制到导入入口，再签名卸载与安装程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
 
 ## 安装与升级
 
-安装版按版本并存。同一版本重新安装前先卸载该版本，选择新的空目录。Windows 的应用标识和数据目录保持不变。
+安装版按版本并存。同一版本重新安装前先卸载该版本，选择新的空目录。档案数据和备份独立于程序目录，卸载会保留这些文件。
 
 解压版使用以下流程。
 
@@ -74,21 +74,13 @@ Windows CI 的 `FurinaChronicle-windows-win-x64-<commit>` 同时包含主程序 
 2. 运行 `FurinaChronicle.Windows.exe`。数据目录独立于程序目录，已知的主库升级由初始化流程执行。
 3. 保留旧版本目录。只有支持当前数据库版本的宿主才能继续打开该库。替换程序文件不会降级数据库。
 
-## 首次启动与生产数据（同一数据库）
+## 首次启动与生产数据
 
-WinUI 宿主直接使用与旧 MAUI Windows 宿主**相同的生产数据库文件**（就地读写，不复制到其他目录）：
-
-1. 只读探测生产数据路径与库元数据（不读内容）；显式设置 `FURINA_UI1_DIRECTORY` 时进入隔离/测试模式，不探测生产；
-2. 首次使用现有生产库：只读校验（application_id / Schema / `quick_check`）→ **强制备份**到生产数据目录 → 写脱敏接管标记 → 以同一数据库启动；失败不写标记、不修改原库；
-3. 无现有生产库时按 MAUI 语义初始化新库（不播种合成数据）；
-4. 凭据不迁移：用户在新宿主“登录账号”重新授权；
-5. 切换到兼容宿主前，关闭 WinUI 并确认该宿主支持当前 Schema。备份与接管标记保留。
-6. **单库单写者**：两套 Windows 宿主在启动时独占同一数据库的 `.initialize.lock`。
-   WinUI 保留旧版 MAUI 进程检测。遇到占用时关闭当前宿主，再启动另一宿主。
-
-旧 MAUI Windows 宿主长期保留，用于兼容性、基本功能查看与验证，不提供专门 UI 优化；CI 不再构建 MAUI Windows x64，需要时本地手动构建。
-
-单实例、共享数据库锁和旧进程检测共同保护接管。真实凭据和网络成功路径仍需授权环境实测。
+- 档案数据库位于 Windows「文档」下的 `FurinaChronicle\Data\furinachronicle.db3`。恢复点位于 `Data\archive-recovery`，备份位于 `Backups`。Windows 重定向了「文档」时，数据使用重定向后的路径。
+- 从旧版升级时，先退出旧程序，在数据设置页选择「复制并使用旧档案」。应用先校验旧库并通过 SQLite 创建一致性备份，再验证副本、复制恢复点和备份，最后安装数据库。旧数据库保留。目标库已存在时，应用以目标库为准。
+- 已有 WinUI 登录、设置、AI 会话与缓存留在当前用户的 LocalAppData 配置目录。旧 MAUI 登录需要在 WinUI 重新授权。
+- 运行期间持有数据目录的会话锁。默认配置还会持有旧库的初始化锁。兼容宿主和较旧的安装版本仍使用其旧路径，不会看到复制后写入新库的记录。
+- 显式设置 `FURINA_UI6_PRODUCTION_DIRECTORY` 时使用该目录。显式设置 `FURINA_UI1_DIRECTORY` 时只使用隔离测试目录。两种显式路径均不自动复制默认旧库。
 
 ## 验收清单（发布前）
 

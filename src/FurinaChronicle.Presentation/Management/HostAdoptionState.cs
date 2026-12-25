@@ -46,11 +46,14 @@ public sealed record HostAdoptionPaths(
     string DataRoot,
     string DatabasePath,
     string BackupsDirectory,
-    string MarkerPath);
+    string MarkerPath,
+    string? PreviousDatabasePath = null);
 
 public interface IHostAdoptionPort
 {
-    Task<HostDatabaseInfo> InspectDatabaseAsync(CancellationToken cancellationToken = default);
+    Task<HostDatabaseInfo> InspectDatabaseAsync(string databasePath, CancellationToken cancellationToken = default);
+
+    Task InstallRelocatedDatabaseAsync(string backupPath, CancellationToken cancellationToken = default);
 
     Task<HostDatabaseValidation> ValidateDatabaseAsync(
         string databasePath,
@@ -91,6 +94,7 @@ public sealed record HostAdoptionSnapshot
     public HostAdoptionPaths Paths { get; init; } =
         new(false, string.Empty, string.Empty, string.Empty, string.Empty);
     public HostDatabaseInfo Database { get; init; } = new(false, 0, null);
+    public string? RelocationSource { get; init; }
     public HostAdoptionMarker? Marker { get; init; }
     public bool LegacyHostRunning { get; init; }
     public bool DatabaseValid { get; init; }
@@ -99,7 +103,7 @@ public sealed record HostAdoptionSnapshot
     public string Status { get; init; } = AppLanguage.Text("Checking for existing data…");
     public string? Error { get; init; }
     public bool RequiresAction => !IsAdopted;
-    public bool CanInitialize => !Database.Exists;
+    public bool CanInitialize => !Database.Exists && Error is null;
 }
 
 public sealed record HostAdoptionResult(bool Succeeded, string Message)
@@ -107,9 +111,8 @@ public sealed record HostAdoptionResult(bool Succeeded, string Message)
     public HostAdoptionMarker? Marker { get; init; }
 }
 
-// First-run adoption of the same MAUI production database. It never copies/moves/switches the
-// database; it validates it read-only, writes a mandatory pre-adoption backup and a sanitized
-// marker, then the same host opens that exact path. Isolated mode never constructs this state.
+// First-run adoption validates the selected source and a mandatory backup before
+// permitting an in-place open or installing a copy at the configured data location.
 public sealed class HostAdoptionState(
     IHostAdoptionPort port,
     HostAdoptionPaths paths,
@@ -129,13 +132,19 @@ public sealed class HostAdoptionState(
         });
         try
         {
-            HostDatabaseInfo database = await port.InspectDatabaseAsync(cancellationToken);
+            HostDatabaseInfo database = await port.InspectDatabaseAsync(paths.DatabasePath, cancellationToken);
+            string? relocationSource = null;
+            if (!database.Exists && paths.PreviousDatabasePath is { } previousPath)
+            {
+                database = await port.InspectDatabaseAsync(previousPath, cancellationToken);
+                if (database.Exists) relocationSource = previousPath;
+            }
             HostAdoptionMarker? marker = await port.ReadMarkerAsync(
                 paths.MarkerPath,
                 cancellationToken);
             bool legacy = await port.IsLegacyHostRunningAsync(cancellationToken);
             bool valid = false;
-            if (!legacy && marker is not null && database.Exists)
+            if (!legacy && marker is not null && database.Exists && relocationSource is null)
             {
                 valid = (await port.ValidateDatabaseAsync(
                     paths.DatabasePath,
@@ -159,6 +168,7 @@ public sealed class HostAdoptionState(
             {
                 Paths = paths,
                 Database = database,
+                RelocationSource = relocationSource,
                 Marker = marker,
                 LegacyHostRunning = legacy,
                 DatabaseValid = valid,
@@ -167,7 +177,9 @@ public sealed class HostAdoptionState(
                     ? AppLanguage.Text("An older MAUI app may still be running. Close it before continuing.")
                     : adopted
                         ? AppLanguage.Text("WinUI already uses the existing furinachronicle.db3 database.")
-                        : database.Exists
+                        : relocationSource is not null
+                            ? AppLanguage.Text("Found older archives. Confirm copying them to the Documents folder.")
+                            : database.Exists
                             ? AppLanguage.Text("Found an existing database. To use it in WinUI, confirm the read-only check, backup, and adoption marker.")
                             : AppLanguage.Text("No existing database was found. You can create an empty database.")
             });
@@ -217,8 +229,10 @@ public sealed class HostAdoptionState(
         });
         try
         {
+            string? relocationSource = Snapshot.RelocationSource;
+            string sourcePath = relocationSource ?? paths.DatabasePath;
             HostDatabaseValidation validation = await port.ValidateDatabaseAsync(
-                paths.DatabasePath,
+                sourcePath,
                 cancellationToken);
             if (!validation.IsValid)
             {
@@ -232,7 +246,7 @@ public sealed class HostAdoptionState(
                 $"{Guid.NewGuid().ToString("N")[..8]}-pre-adoption.db3";
             string backupPath = Path.Combine(paths.BackupsDirectory, backupName);
             Set(Snapshot with { Status = AppLanguage.Text("Creating the required backup before adoption…") });
-            await port.BackupAsync(paths.DatabasePath, backupPath, cancellationToken);
+            await port.BackupAsync(sourcePath, backupPath, cancellationToken);
             HostDatabaseValidation backup = await port.ValidateDatabaseAsync(
                 backupPath,
                 cancellationToken);
@@ -271,6 +285,13 @@ public sealed class HostAdoptionState(
                     AppLanguage.Text("The database is incomplete or this version cannot open it. Setup kept the original database."));
             }
 
+            if (relocationSource is not null)
+            {
+                Set(Snapshot with { Status = AppLanguage.Text("Copying archives to the Documents folder…") });
+                await port.InstallRelocatedDatabaseAsync(backupPath, cancellationToken);
+                validation = backup;
+            }
+
             Set(Snapshot with { Status = AppLanguage.Text("Writing the adoption marker…") });
             HostAdoptionMarker marker = new(
                 "ui6-host-adoption-v1",
@@ -287,7 +308,7 @@ public sealed class HostAdoptionState(
                 validation.SchemaVersion,
                 validation.QuickCheck,
                 validation.TableCount,
-                "Reauthorize",
+                paths.PreviousDatabasePath is not null ? "PreserveLocal" : "Reauthorize",
                 Guid.NewGuid().ToString("N"),
                 FullSchemaValidated: true);
             await port.WriteMarkerAsync(paths.MarkerPath, marker, cancellationToken);
@@ -295,6 +316,7 @@ public sealed class HostAdoptionState(
             {
                 IsBusy = false,
                 Marker = marker,
+                RelocationSource = null,
                 DatabaseValid = true,
                 IsAdopted = true,
                 Status = AppLanguage.Text("Adoption completed. WinUI will use your existing database. The backup and adoption marker are ready.")
@@ -327,7 +349,7 @@ public sealed class HostAdoptionState(
             return Fail(AppLanguage.Text("An older MAUI app may still be running. Close it before continuing."));
         }
 
-        if (Snapshot.Database.Exists && !force)
+        if (Snapshot.RelocationSource is not null || Snapshot.Database.Exists && !force)
         {
             return Fail(AppLanguage.Text("A database already exists. Choose to adopt existing data."));
         }
@@ -340,6 +362,13 @@ public sealed class HostAdoptionState(
         });
         try
         {
+            if (paths.PreviousDatabasePath is { } previousPath &&
+                (await port.InspectDatabaseAsync(previousPath, cancellationToken)).Exists &&
+                !(await port.InspectDatabaseAsync(paths.DatabasePath, cancellationToken)).Exists)
+            {
+                return Fail(AppLanguage.Text("Found older archives. Confirm copying them to the Documents folder."));
+            }
+
             await port.EnsureDirectoryAsync(
                 Path.GetDirectoryName(paths.DatabasePath)!,
                 cancellationToken);
@@ -367,7 +396,7 @@ public sealed class HostAdoptionState(
                 validation.SchemaVersion,
                 validation.QuickCheck,
                 validation.TableCount,
-                "Reauthorize",
+                paths.PreviousDatabasePath is not null ? "PreserveLocal" : "Reauthorize",
                 Guid.NewGuid().ToString("N"),
                 FullSchemaValidated: true);
             await port.WriteMarkerAsync(paths.MarkerPath, marker, cancellationToken);
@@ -406,6 +435,11 @@ public sealed class HostAdoptionState(
     {
         string backup = Snapshot.Marker?.BackupFileName ??
             AppLanguage.Text("the required pre-adoption backup in Backups");
+        if (paths.PreviousDatabasePath is not null)
+        {
+            return AppLanguage.Text("The previous profile is kept as a copy. This version saves new records in the Documents folder.") +
+                Environment.NewLine + AppLanguage.Format($"Backup: {backup}");
+        }
         return AppLanguage.Text("Close WinUI before opening the same database in MAUI. MAUI will see data recorded after adoption. ") +
             AppLanguage.Text("To restore the database to its earlier state, close both apps and use the pre-adoption backup in Backups. ") +
             AppLanguage.Text("The backup contains only data from before adoption.") + Environment.NewLine +
@@ -413,8 +447,9 @@ public sealed class HostAdoptionState(
     }
 
     public string CredentialsText =>
-        AppLanguage.Text("To use stored credentials in WinUI, sign in again or paste your SToken.") +
-        AppLanguage.Text("");
+        paths.PreviousDatabasePath is not null
+            ? AppLanguage.Text("Existing WinUI sign-ins stay in the Windows user profile.")
+            : AppLanguage.Text("To use stored credentials in WinUI, sign in again or paste your SToken.");
 
     private HostAdoptionResult Fail(string message)
     {

@@ -43,6 +43,8 @@
              Link="Windows\WindowsPassportSelection.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsPaths.cs"
              Link="Windows\WindowsPaths.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsHostAdoptionPort.cs"
+             Link="Windows\WindowsHostAdoptionPort.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\DpapiPassportCredentialStore.cs"
              Link="Windows\DpapiPassportCredentialStore.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsYaeCollector.cs"

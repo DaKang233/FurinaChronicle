@@ -11,25 +11,126 @@ using SQLite;
 namespace FurinaChronicle.Windows.Composition;
 
 // Windows-side adoption port. It only inspects file metadata until the user confirms; the source
-// database is opened read-only for validation/backup and is never copied, moved or schema-migrated.
-public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSession databaseSession) : IHostAdoptionPort
+// database is opened read-only for validation and consistent backup. A directory relocation
+// installs a copy of that backup and retains the original database.
+public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSession databaseSession)
+    : IHostAdoptionPort, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
     private bool legacyCheckPassed;
+    private readonly SqliteDatabaseSession? legacySession = paths.LegacyDatabasePath is { } legacyPath
+        ? new(new SqliteDatabaseOptions(legacyPath))
+        : null;
 
     public Task<HostDatabaseInfo> InspectDatabaseAsync(
+        string databasePath,
         CancellationToken cancellationToken = default)
     {
-        FileInfo? info = File.Exists(paths.DatabasePath)
-            ? new FileInfo(paths.DatabasePath)
-            : null;
-        return Task.FromResult(new HostDatabaseInfo(
-            info is not null,
-            info?.Length ?? 0,
-            info is null
-                ? null
-                : new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)));
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var info = new FileInfo(databasePath);
+            return Task.FromResult(new HostDatabaseInfo(
+                true, info.Length, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)));
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Task.FromResult(new HostDatabaseInfo(false, 0, null));
+        }
+    }
+
+    public async Task InstallRelocatedDatabaseAsync(
+        string backupPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (legacySession is not { IsHeld: true } || !databaseSession.IsHeld)
+            throw new IOException("The database sessions for relocation are not available.");
+
+        if (File.Exists(paths.DatabasePath))
+            throw new IOException("A database already exists at the destination.");
+
+        string sourceData = Path.GetDirectoryName(legacySession.DatabasePath)!;
+        string targetData = Path.GetDirectoryName(paths.DatabasePath)!;
+        await CopyDataFolderAsync(
+            Path.Combine(Path.GetDirectoryName(sourceData)!, "Backups"), paths.BackupsDirectory, cancellationToken);
+        await CopyDataFolderAsync(
+            Path.Combine(sourceData, "archive-recovery"), Path.Combine(targetData, "archive-recovery"), cancellationToken);
+
+        // Install the database last so an interrupted copy can be retried without adopting
+        // a database whose recovery files or older backups are not yet available.
+        await CopyFileAsync(backupPath, paths.DatabasePath, allowExisting: false, cancellationToken);
+    }
+
+    private async Task CopyDataFolderAsync(string source, string destination, CancellationToken cancellationToken)
+    {
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(source);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return;
+        }
+
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("A linked directory cannot be copied during relocation.");
+
+        Directory.CreateDirectory(destination);
+        foreach (FileSystemInfo entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("A linked file cannot be copied during relocation.");
+
+            string target = Path.Combine(destination, entry.Name);
+            if (entry is DirectoryInfo folder)
+                await CopyDataFolderAsync(folder.FullName, target, cancellationToken);
+            else
+                await CopyFileAsync(entry.FullName, target, allowExisting: true, cancellationToken);
+        }
+    }
+
+    private async Task CopyFileAsync(
+        string source, string destination, bool allowExisting, CancellationToken cancellationToken)
+    {
+        if (File.Exists(destination))
+        {
+            if (allowExisting &&
+                string.Equals(await ComputeSha256Async(source, cancellationToken),
+                    await ComputeSha256Async(destination, cancellationToken), StringComparison.Ordinal))
+                return;
+
+            throw new IOException("A different file already exists at the destination.");
+        }
+
+        string staging = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read,
+                FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                await input.CopyToAsync(output, cancellationToken);
+                output.Flush(flushToDisk: true);
+            }
+
+            if (allowExisting is false &&
+                !string.Equals(await ComputeSha256Async(source, cancellationToken),
+                    await ComputeSha256Async(staging, cancellationToken), StringComparison.Ordinal))
+                throw new IOException("The copied database did not match its verified backup.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(staging, destination);
+        }
+        finally
+        {
+            try { File.Delete(staging); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     public async Task<HostDatabaseValidation> ValidateDatabaseAsync(
@@ -225,6 +326,8 @@ public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSe
         // this host still holds the shared sidecar. They must not invalidate an adoption.
         if (legacyCheckPassed && databaseSession.IsHeld) return Task.FromResult(false);
 
+        if (legacySession is not null && !legacySession.TryAcquire()) return Task.FromResult(true);
+
         string[] knownNames =
         [
             "FurinaChronicle.App",
@@ -242,6 +345,7 @@ public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSe
                         process.ProcessName,
                         StringComparer.OrdinalIgnoreCase))
                     {
+                        legacySession?.Dispose();
                         return Task.FromResult(true);
                     }
                 }
@@ -261,4 +365,6 @@ public sealed class WindowsHostAdoptionPort(WindowsPaths paths, SqliteDatabaseSe
         legacyCheckPassed = databaseSession.IsHeld;
         return Task.FromResult(false);
     }
+
+    public void Dispose() => legacySession?.Dispose();
 }

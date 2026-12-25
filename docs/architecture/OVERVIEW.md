@@ -30,7 +30,7 @@ flowchart TD
 - `FurinaChronicle.Services`：用例、端口、导入计划、合并策略和事务边界。
 - `FurinaChronicle.Infrastructure`：SQLite、HTTP、JSON、压缩、文件格式和外部 Provider。
 - `FurinaChronicle.App`：MAUI Android 页面、平台文件选择、导航和用户交互；迁移期保留旧 MAUI Windows 业务宿主。
-- `FurinaChronicle.Windows`：独立 WinUI 3 业务宿主，默认直接使用与旧 MAUI Windows 相同的生产数据库；首次接管经校验、备份与确认，显式 `FURINA_UI1_DIRECTORY` 使用隔离测试库。接管与单写者规则见 UI-6 发布文档。
+- `FurinaChronicle.Windows`：独立 WinUI 3 业务宿主，默认将档案数据库、恢复点和备份保存在 Windows 的「文档」文件夹下。首次复制旧档案前会确认、校验并备份，显式 `FURINA_UI1_DIRECTORY` 使用隔离测试库。接管与单写者规则见 UI-6 发布文档。
 - `FurinaChronicle.Presentation` 提供抽卡、角色与武器、挑战、札记、成就、档案管理和 AI 等页面的展示状态与交互端口。该项目不依赖 MAUI、WinUI、SQLite 或 Infrastructure。平台导航、图片对象和窗口生命周期由各宿主负责。
 - `FurinaChronicle.Markdown` 提供与聊天及平台无关的 Markdown 解析。Windows 和 Android 通过 Presentation 和隔离的离线 WebView 显示富文本聊天记录。
 - [共享注册](../../src/Shared/Composition/SharedServiceCollectionExtensions.cs)由两个宿主分别编译。服务生命周期、实例归属和构造方式一致时才共用注册。平台存储、凭据和运行模式仍由各宿主决定，详见[源码生成与共享注册评估](SOURCE_GENERATION.md)。

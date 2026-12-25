@@ -286,14 +286,22 @@ public sealed class HostAdoptionStateTests
         public bool LegacyHostRunning { get; set; }
 
         public Task<HostDatabaseInfo> InspectDatabaseAsync(
+            string databasePath,
             CancellationToken cancellationToken = default)
         {
-            bool exists = File.Exists(paths.DatabasePath);
-            FileInfo? info = exists ? new FileInfo(paths.DatabasePath) : null;
+            bool exists = File.Exists(databasePath);
+            FileInfo? info = exists ? new FileInfo(databasePath) : null;
             return Task.FromResult(new HostDatabaseInfo(
                 exists,
                 info?.Length ?? 0,
                 info is null ? null : info.LastWriteTimeUtc));
+        }
+
+        public Task InstallRelocatedDatabaseAsync(string backupPath, CancellationToken cancellationToken = default)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(paths.DatabasePath)!);
+            File.Copy(backupPath, paths.DatabasePath);
+            return Task.CompletedTask;
         }
 
         public async Task<HostDatabaseValidation> ValidateDatabaseAsync(

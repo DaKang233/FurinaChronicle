@@ -98,7 +98,7 @@ public sealed class WindowsComposition : IAsyncDisposable
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddSingleton<IDiagnosticLog>(sp => new FileDiagnosticLog(
             Path.Combine(
-                sp.GetRequiredService<WindowsPaths>().DataRoot,
+                sp.GetRequiredService<WindowsPaths>().PrivateDataRoot,
                 "Logs")));
         services.AddSingleton<IDiagnosticService>(sp => new DiagnosticService(
             sp.GetRequiredService<IDiagnosticLog>(),
@@ -244,7 +244,8 @@ public sealed class WindowsComposition : IAsyncDisposable
             paths.DataRoot,
             paths.DatabasePath,
             paths.BackupsDirectory,
-            paths.AdoptionMarkerPath));
+            paths.AdoptionMarkerPath,
+            paths.LegacyDatabasePath));
         services.AddSingleton<IHostAdoptionPort, WindowsHostAdoptionPort>();
         services.AddTransient(sp => new HostAdoptionState(
             sp.GetRequiredService<IHostAdoptionPort>(),

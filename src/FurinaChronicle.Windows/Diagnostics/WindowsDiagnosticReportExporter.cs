@@ -31,7 +31,7 @@ public sealed class WindowsDiagnosticReportExporter(
 
         string text = DiagnosticReportFormatter.Build(
             diagnostics,
-            Path.Combine(paths.DataRoot, "Logs"));
+            Path.Combine(paths.PrivateDataRoot, "Logs"));
         await FileIO.WriteTextAsync(file, text);
         return string.IsNullOrWhiteSpace(file.Path) ? file.Name : file.Path;
     }

@@ -41,6 +41,8 @@ public sealed partial class HostAdoptionPage : UserControl
             AppLanguage.Format($"Exists: {AppLanguage.Text(snapshot.Database.Exists ? "Yes" : "No")}. ") +
             AppLanguage.Format($"Size: {(snapshot.Database.Exists ? $"{snapshot.Database.SizeBytes} B" : "—")}. ") +
             AppLanguage.Format($"Last modified: {snapshot.Database.LastWriteUtc?.ToString("yyyy-MM-dd HH:mm:ss zzz") ?? "—"}");
+        if (snapshot.RelocationSource is { } source)
+            DatabaseText.Text += Environment.NewLine + AppLanguage.Format($"Previous database: {source}");
         BackupText.Text = AppLanguage.Format($"Backup folder for database adoption: {snapshot.Paths.BackupsDirectory}");
         MarkerText.Text = snapshot.Marker is { } marker
             ? AppLanguage.Format($"Adoption: {marker.Status}. Time: {marker.CompletedAtUtc:yyyy-MM-dd HH:mm:ss zzz}. ") +
@@ -58,6 +60,9 @@ public sealed partial class HostAdoptionPage : UserControl
             : Visibility.Collapsed;
         AdoptButton.IsEnabled = snapshot.Database.Exists &&
             !snapshot.IsAdopted && !snapshot.LegacyHostRunning && !snapshot.IsBusy;
+        AdoptButton.Content = snapshot.RelocationSource is not null
+            ? AppLanguage.Text("Copy and use older archives")
+            : AppLanguage.Text("Open existing data in place");
         InitializeButton.Visibility = snapshot.CanInitialize
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -71,19 +76,23 @@ public sealed partial class HostAdoptionPage : UserControl
     private async void OnAdopt(object sender, RoutedEventArgs e)
     {
         HostAdoptionSnapshot snapshot = state.Snapshot;
+        bool relocate = snapshot.RelocationSource is not null;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = AppLanguage.Text("Open existing data in place"),
-            PrimaryButtonText = AppLanguage.Text("Use the existing database"),
+            Title = AppLanguage.Text(relocate ? "Copy and use older archives" : "Open existing data in place"),
+            PrimaryButtonText = AppLanguage.Text(relocate ? "Copy and use older archives" : "Use the existing database"),
             CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
-                Text = AppLanguage.Format($"Database to use in place: {snapshot.Paths.DatabasePath}\n") +
-                    AppLanguage.Format($"Backup folder: {snapshot.Paths.BackupsDirectory}\n\n") +
-                    AppLanguage.Text("WinUI will use the database at its current location. ") +
-                    AppLanguage.Text("It will verify the database and create a backup before opening it. To switch back, close WinUI and open the older MAUI app. Sign in again to restore access."),
+                Text = relocate
+                    ? AppLanguage.Format($"Previous database: {snapshot.RelocationSource}") + Environment.NewLine +
+                        AppLanguage.Format($"Database: {snapshot.Paths.DatabasePath}") + Environment.NewLine +
+                        AppLanguage.Text("FurinaChronicle keeps the previous profile and copies verified archives, recovery points, and backups to Documents.")
+                    : AppLanguage.Format($"Database to use in place: {snapshot.Paths.DatabasePath}\n") +
+                        AppLanguage.Format($"Backup folder: {snapshot.Paths.BackupsDirectory}\n\n") +
+                        AppLanguage.Text("It will verify the database and create a backup before opening it."),
                 TextWrapping = TextWrapping.Wrap
             }
         };
