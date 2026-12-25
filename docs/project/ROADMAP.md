@@ -53,7 +53,7 @@
 
 | 工作 | 已交付 | 待完成或验证 |
 |---|---|---|
-| [成就记录](../decisions/0035-achievement-records.md) | 系列目录与图标、筛选、手动更正、UIAF 读写、Markdown、Windows 可选 Yae 采集、[Archive 成就备份](../decisions/0036-achievement-archive.md)和[魔神任务完成成就历程](../decisions/0040-chronicle-game-milestones.md) | 独立更正历史查询，随游戏版本核对新增成就 |
+| [成就记录](../decisions/0035-achievement-records.md) | 系列目录与图标、筛选、手动更正、UIAF 读写、Markdown、Windows 可选 Yae 采集、[Archive 成就备份](../decisions/0036-achievement-archive.md)、[魔神任务完成成就历程](../decisions/0040-chronicle-game-milestones.md)和双端本机更正历史查询 | 随游戏版本核对新增成就；签名包与真机界面复核 |
 | [挑战整期证据](../development/CHALLENGE_SEASON_ACCEPTANCE.md) | 三模式单期校验、按模式提交双期、历史详情、离线重开和交换。三类整期战绩均可进入游戏历程，深境满足 12-3 判据时使用完成节点。第三方同一期差异按 [ADR 0037](../decisions/0037-windows-third-party-import.md) 处理 | 国际服、危战联机等真实分支，以及两端历程回顾与详情跳转的发布包复验 |
 | [祈愿与颂愿](../decisions/0038-genshin-odes.md) | 双系统采集、分析、元数据、UIGF 4.2、抽卡分类包 2.0 和全备份 1.3。已用[真实国服响应](../development/OFFICIAL_API_FIELD_COVERAGE.md#原神普通祈愿)核对普通祈愿新字段和 301／400 同组 | 正式包端到端采集，国服非空集录、非空活动颂愿、国际服新版响应，以及新版文件的跨端实机验证 |
 | 平台与导入 | Windows 已接入通行证和角色默认选择、第三方数据库导入、托盘、自启动、游戏路径及签名安装程序 | Android 采集入口仍有不同前置条件，见[平台说明](../architecture/DATA_ACQUISITION.md) |
@@ -61,7 +61,7 @@
 
 ## Phase 12：背包与经济数据
 
-- 背包优先核对来源和覆盖范围，首批实现一个已验证类别的快照、查询、历史差异和交换。扩展物品类别及第三方导入依赖各来源的实际证据。详见 [Phase 12 开发规划](PHASE_12_PLAN.md#phase-12-工作顺序)。
+- [ADR 0041](../decisions/0041-inventory-bag-snapshots-and-diff.md) 已接受：Yae 为首选采集路线，须先验证合法可用版本、输出契约、账号归属、观察时间与已读齐范围；官方养成计算器仅作补充；其他第三方来源与背包交换暂缓。首批聚焦按官方 Item ID 计数的堆叠材料（`Material`）快照、纯规则、逻辑备份迁移与历史比较；扩展类别依赖各来源的实际证据。详见 [Phase 12 开发规划](PHASE_12_PLAN.md#phase-12-工作顺序)。
 - 提前交付的[旅行者札记](../decisions/0033-travelers-diary.md)已支持原石、摩拉收入的逐月采集、离线明细、来源分布、月度对比、分币种年度收入日历、按日查看明细、Markdown 导出及[自 Archive 1.1 起的备份恢复](../decisions/0034-travelers-diary-archive.md)。官方未提供的支出与余额不作推算。
 - 独立查询、统计、历史比较和开放导出；不要求全部快照或流水进入 Chronicle。
 

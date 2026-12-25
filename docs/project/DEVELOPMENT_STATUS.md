@@ -1,8 +1,8 @@
 # 开发进度
 
-更新于 2026-12-25。**当前处于 Phase 11，首个正式版 [v0.11.2](https://github.com/DaKang233/FurinaChronicle/releases/tag/v0.11.2) 已发布。** [Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。
+更新于 2026-12-26。**当前处于 Phase 11，首个正式版 [v0.11.2](https://github.com/DaKang233/FurinaChronicle/releases/tag/v0.11.2) 已发布。** [Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。
 
-[Phase 10](PHASE_10_EXIT_REVIEW.md) 已于 2026-11-12 关闭。Phase 11 的成就记录、UIAF 交换和挑战深化已有交付，旅行者札记提前实现了 [Phase 12](ROADMAP.md#phase-12背包与经济数据) 的部分范围。当前范围仍为原神。
+[Phase 10](PHASE_10_EXIT_REVIEW.md) 已于 2026-11-12 关闭。Phase 11 的成就记录、UIAF 交换和挑战深化已有交付，旅行者札记提前实现了 [Phase 12](ROADMAP.md#phase-12背包与经济数据) 的部分范围。2026-12-26 维护者接受 [ADR 0041](../decisions/0041-inventory-bag-snapshots-and-diff.md)：Yae 为背包首选采集路线，官方养成计算器仅作补充，其他第三方来源与背包交换暂缓。当前范围仍为原神。
 
 ## 已能使用的功能
 
@@ -12,7 +12,7 @@
 | 抽卡 | 双端分别查看原神祈愿和千星奇域颂愿，支持总览、明细、历史、日历和物品。颂愿有独立的常驻和活动保底计数 | 两个系统共享角色身份，记录、游标、物品目录和统计分开。首段从第一条可见记录起含首尾计数，间隔统计排除首段。见 [ADR 0038](../decisions/0038-genshin-odes.md) |
 | 角色与武器 | 观察历史、差异、手工获取和导出。角色详情提供属性、天赋、命座、武器和圣遗物，默认保留所有有等级的天赋 | 米游社详情与 HoYoLAB 概况的覆盖不同。已装备武器只代表装备范围。见[角色详情验收](../development/CHARACTER_DETAILS_ACCEPTANCE.md) |
 | 周期挑战 | 深境螺旋、幻想真境剧诗、幽境危战支持采集、单期详情、历史查询与交换 | 同模式检查本期和上期后批量提交。展示与统计使用同一份合格快照，不跨来源拼接。无合格记录无法证明玩家未参加。见[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据) |
-| 成就 | 双端可按系列和状态筛选，手动编辑，读入剪贴板或文件，导出 UIAF 和 Markdown。Windows 可选用独立 YaeAchievement 进程 | 未记录的条目不推定为未完成。逻辑备份保留当前状态和来源，本地更正日志留在原设备。见 [ADR 0035](../decisions/0035-achievement-records.md) |
+| 成就 | 双端可按系列和状态筛选，手动编辑，读入剪贴板或文件，导出 UIAF 和 Markdown；每条已记录成就可查看本机更正历史（手动更正、明确采纳导入值的前后值）。Windows 可选用独立 YaeAchievement 进程 | 未记录的条目不推定为未完成。逻辑备份保留当前状态和来源，本地更正前后值只存本机，随当前记录被替换或删除而清除，不进入 UIAF、Markdown 或逻辑备份。见 [ADR 0035](../decisions/0035-achievement-records.md) |
 | 旅行者札记 | 双端按月查看原石和摩拉逐笔收入、分布、月度对比、分币种年历和每日明细，可导出整月 Markdown | 原石使用官方分类，摩拉按明细计算。保留相同奖励的重复次数，不推算支出、余额或空白日期的活动。见 [ADR 0033](../decisions/0033-travelers-diary.md) |
 | 游戏历程与 AI | [游戏历程](../decisions/0040-chronicle-game-milestones.md)默认展示物品获取、三类整期战绩和魔神任务完成成就。可选 AI 聊天支持附件、多个供应商、三种协议和受限只读查询 | 挑战回顾中只有满足 12-3 判据的深境螺旋生成完成节点。AI 外发需审查与授权，见[AI 架构](../architecture/AI_ANALYSIS.md) |
 
@@ -57,11 +57,13 @@ Furina 专用格式处于内部使用阶段，尚未作为稳定格式公开发�
 | Phase 12 分类交换（`a0ad92c` + 本地改动） | [Gacha Dataset 2.0 ZIP](../../src/FurinaChronicle.Tests/Infrastructure/Gacha/Portable/Phase12GachaFileExchangeTests.cs) 与 [UIAF 1.1 JSON](../../src/FurinaChronicle.Tests/Infrastructure/Achievements/Phase12UiafFileExchangeTests.cs) 均经共享正式导入／导出逻辑在独立 SQLite 库之间往返；返回时各新增一条目标独有记录。验证重开、重复、损坏文件拒绝及同 UID 跨档案隔离。Gacha 保留原始来源、时间偏移、亚秒与批次，本机另记 `FurinaImport` 回执；UIAF 保留四个标准字段及未知完成时间，新事实为 `StandardImport`。Release 全量 **2,381/2,381**，失败和跳过均为零 | 只验证宿主真实文件与合成库；正式签名客户端、双端系统选择器和设备指标未验，状态仍为 `Awaiting device evidence` |
 | Phase 12 档案保护（`a0ad92c` + 本地改动） | [Windows 接管](../../src/FurinaChronicle.Tests/Presentation/WindowsDocumentsAdoptionTests.cs)覆盖旧库占用不写、释放后接管、恢复点同名文件或目录冲突后冷开重试、既有「文档」库优先及本机选择保留。[不可逆删除](../../src/FurinaChronicle.Tests/Infrastructure/Persistence/Sqlite/Phase12ArchivePurgeFailureTests.cs)覆盖等锁取消及回执写入失败；冷开保留目标和同 UID 副本的原事实与历史，失败不留墓碑或回执，原 `OperationId` 可重试。Release 筛选 **53/53**、全量 **2,387/2,387**，失败和跳过均为零 | 仅合成文件与 SQLite 宿主；[Windows 签名安装补测](UI6_RELEASE_PACKAGING.md#phase-12档案保护补测)的确认／取消、覆盖升级、已接管档案卸载重装和删除界面，以及 Android 旧预览迁移与覆盖升级的真机验收均未执行。仍为 `Awaiting device evidence` |
 | Phase 12 Android 发布构建（`a0ad92c` + 本地改动） | [三渠道与离线核对](../development/CONTINUOUS_INTEGRATION.md#android-构建渠道与签名)分别使用 CI 测试、开发、正式身份。实际本地 CI APK 核对通过：包名 `com.dakang233.furinachronicle.ci`，应用／启动器标记 `FurinaChronicle CI Test`，版本 `0.11.2` / `490`、API 21、ARM64／x86_64；签名及清单一致，正式核验仍拒绝该测试包。签名输入预检 **7/7**，合成签名 APK 校验 **2 接受、22 拒绝**，CI 路由模拟 **9/9**，Release 全量 **2,387/2,387** | 本地离线构建与合成材料，未安装。托管 CI、生产签名及重新下载的公开附件、真机迁移／覆盖均待验；维护者需配置生产证书指纹。仍为 `Awaiting device evidence` |
-| Phase 12 背包 P0 | [来源矩阵](../development/INVENTORY_SOURCE_MATRIX.md)用本地提交确认了胡桃重制版的养成计算器与内嵌 Yae 路径，并以 FufuLauncher 核对同一国服批量计算入口；合成例说明为什么需求投影可能误报库存变化 | 未运行第三方采集或读取真实账号；实际持有数语义、平台与覆盖范围、用户文件交换均待取证，未接入产品 |
+| Phase 12 成就更正历史（`b78f17a` + 本地改动） | [存储查询](../../src/FurinaChronicle.Infrastructure/Achievements/SqliteAchievementStore.cs)与[状态展示](../../src/FurinaChronicle.Presentation/History/AchievementHistory.cs)覆盖手动更正、明确采纳导入值/本地采集值、连续更正、记录替换或删除、同 UID 跨档案隔离、损坏载荷与重开；[Windows 界面回归](../../eng/windows/Test-WindowsAchievements.ps1)使用独立合成库完成导入、编辑、重开后在界面打开更正历史，核对前后状态、进度、来源与时间并关闭，**全部通过**。WinUI x64 Release 构建 0 警告 0 错误；Release 全量 **2,425/2,425**，失败与跳过为零 | 仅本地未签名 WinUI 构建的隔离 UI 自动化与 Android Release 编译；签名包、Android 真机界面及人工英文界面复核未执行。本地更正历史不进入 UIAF、Markdown 或逻辑备份，随当前记录替换或删除清除 |
+| Phase 12 背包 P0 本地复核（`b78f17a` + 本地改动） | [来源矩阵](../development/INVENTORY_SOURCE_MATRIX.md)以本地提交复核 Yae 源码与 5.9.3 发布二进制、胡桃内嵌 Yae、FufuLauncher 现行及历史 Backpack。确认：当前 Yae 5.9.3 只产出 UIAF；本地 Yae 源码的 `STORE_DATA` 分支默认未编译且无库存导出目标；胡桃内嵌路径每个 cmdId 只取首包、丢弃 `StoreType`、无账号/时间/读齐证据，且养成路径空结果会清空旧库存；Fufu 现行 `num−lack_num` 是需求投影，历史注入 Backpack 已移除且无源码/DLL/身份/时间 | 未读取真实账号、响应、缓存、数据库或导出，未运行注入或游戏。Yae 的合法可用版本、输出契约、账号绑定、观察时间与读齐范围仍待授权实测；胡桃/计算器真实字段语义仍待核对 |
+| Phase 12 背包纯规则（`b78f17a` + 本地改动） | 新增未持久化的 [BagSnapshotComparer](../../src/FurinaChronicle.Core/Inventory/BagSnapshotComparer.cs) 与合成[规则测试](../../src/FurinaChronicle.Tests/Core/BagSnapshotRulesTests.cs)（**28 项**）：仅同档案账号、同角色身份、同类别同范围、双方 `Complete`、声明项两侧均有显式数量且观察时刻可证先后时，输出范围净变化；缺项不填零、部分/未知范围或子范围不等、同 UID 跨档案、仅导入时间、显式零与重放等均并排保留已见值并给出阻断原因。Release 全量 **2,425/2,425** | 纯规则和合成输入，不落库、未改 Schema 16 / `.fca` 1.4、未接入 Yae 或计算器；单项观测差值、去重依据与首期备份格式契约仍待维护者确认 |
 
 ## 建议的后续顺序
 
-1. `0.11.x` 优先用签名发布包完成新版档案双向迁移、采集与安全验证、Windows 旧档案接管和删除回归，再完成成就更正历史、Android 采集目标及中英文案收尾。
-2. 并行核对背包数据来源，为 Phase 12 选定能确认身份和范围的首个类别。按来源验证、持久化与差异、文件交换、扩展类别的顺序实施。
+1. `0.11.x` 优先用签名发布包完成新版档案双向迁移、采集与安全验证、Windows 旧档案接管和删除回归，再完成 Android 采集目标及中英文案收尾；成就本机更正历史已补齐两端界面与自动化，仍需签名包及 Android 真机复核。
+2. 按已接受的 [ADR 0041](../decisions/0041-inventory-bag-snapshots-and-diff.md)优先核对 Yae 背包的合法版本/输出契约与授权实测；同时可基于已落地的纯规则推进合成 `Material` 快照与持久化设计，但写入 Schema 16 / `.fca` 1.4 前须先闭合单项观测差值、去重依据与首期备份格式契约。
 
-工作包与验收条件见 [Phase 12 开发规划](PHASE_12_PLAN.md)。
+工作包与验收条件见 [Phase 12 开发规划](PHASE_12_PLAN.md)；当前提交、CI 快照、本地证据和接手顺序见 [Phase 12 开发交接](PHASE_12_HANDOFF.md)。

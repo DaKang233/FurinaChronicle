@@ -12,6 +12,7 @@
 
 - [开发进度与验收范围](project/DEVELOPMENT_STATUS.md)汇总 Phase 11 正在推进的工作、已交付功能、平台差异和后续建议。
 - [Phase 12 开发规划](project/PHASE_12_PLAN.md)安排 `0.11.x` 验收收尾、背包来源调研与首批交付。
+- [Phase 12 开发交接](project/PHASE_12_HANDOFF.md)记录已推送基线、可复核证据、待验项目和接手顺序。
 - [格式与兼容说明](specifications/README.md)列出抽卡、角色与武器、挑战、成就、札记和完整逻辑备份的版本。
 - [官方接口字段覆盖](development/OFFICIAL_API_FIELD_COVERAGE.md)、[挑战整期验收](development/CHALLENGE_SEASON_ACCEPTANCE.md)和[角色详情验收](development/CHARACTER_DETAILS_ACCEPTANCE.md)分别记录真实来源与模拟测试的覆盖范围。
 - [源码生成与共享注册](architecture/SOURCE_GENERATION.md)解释哪些映射由编译器生成，哪些平台差异需要保留。
