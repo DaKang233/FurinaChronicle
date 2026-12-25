@@ -16,11 +16,13 @@
 
 项目已有[三模式双期真实只读记录](../project/WINUI_GACHA_CHALLENGE_ALIGNMENT.md#2026-11-20-强敌说明与双期采集)，证明当时可取得两期。本轮新增的分支验收见[已核对的入口](#已核对的入口)。页面脚本按核查时的构建引用，资源轮换后从入口重新定位。
 
+Phase 12 另行调研的养成计算器 `v3/batch_compute` 不同于这里的 `sync/avatar/list`；批量计算的材料字段与持有量待对照，不计入已验收字段。见[背包来源矩阵](INVENTORY_SOURCE_MATRIX.md#养成计算器验证清单)。
+
 ## 参考实现与取舍
 
-- **胡桃重制版**分别建模剧诗的两个标志，按期保存类型化对象。危战在单人、联机均无数据时跳过。可借鉴分支校验和单份详情离线回看。Furina 保留每次内容变化的观察。[剧诗响应](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Web/Hoyolab/Takumi/GameRecord/RoleCombat/RoleCombatData.cs#L8) · [持久化映射](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Model/Entity/Configuration/RoleCombatEntryConfiguration.cs#L13) · [危战刷新](https://github.com/SnapHutaoRemasteringProject/Snap.Hutao.Remastered/blob/b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a/src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/Service/HardChallenge/HardChallengeService.cs#L96)
+- **胡桃重制版**分别建模剧诗的两个标志，按期保存类型化对象。危战在单人、联机均无数据时跳过。可借鉴分支校验和单份详情离线回看。Furina 保留每次内容变化的观察。历史参考在本地 `Snap.Hutao.Remastered` 提交 `b0fa7ce2141abc31fb7e3ae2b65951e0ab40153a`；以 `src/Snap.Hutao.Remastered/Snap.Hutao.Remastered/` 为基准：`Web/Hoyolab/Takumi/GameRecord/RoleCombat/RoleCombatData.cs:8`、`Model/Entity/Configuration/RoleCombatEntryConfiguration.cs:13`、`Service/HardChallenge/HardChallengeService.cs:96`。
 - **Starward** 把同一期的摘要列和详情放在同一事务中保存，同一 UID 与期次采用替换策略。Furina 从同一不可变观察生成摘要与详情，按档案内副本隔离。抽卡增量遇到已有 ID 仅作为停止取数的线索，跨池最大 ID 不能证明各池均连续。[剧诗模型](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward.Core/GameRecord/Genshin/ImaginariumTheater/ImaginariumTheaterInfo.cs#L51) · [战绩读写](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward/Features/GameRecord/Genshin/GameRecordGenshinService.cs#L293) · [增量查询](https://github.com/Scighost/Starward/blob/ae5fcf9759289d86950ec486cf0daeb9a73616cc/src/Starward/Features/Gacha/GachaLogService.cs#L138)
-- **FufuLauncher** 主动请求战绩详情，区分剧诗有记录和有详情，可退回概要展示，并按 UID、模式和期次更新缓存。Furina 只接纳能完整回看的战绩。抽卡可借鉴严格模式先校验身份与列表，再判断空页和增量边界，另外须检测反序列化默认值掩盖的缺字段。[请求](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Services/CycleChallenge/GameRecordApiClient.cs#L66) · [剧诗映射](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Models/CycleChallenge/Mapping/RoleCombatMapper.cs#L48) · [战绩缓存](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Data/Repositories/CycleChallengeRepository.cs#L98) · [抽卡读取](https://github.com/FufuLauncher/FufuLauncher/blob/bb490745348f984ae3b2e4a82dd5396b114ed7c7/FufuLauncher/Services/Gacha/GachaService.cs#L212)
+- **FufuLauncher** 主动请求战绩详情，区分剧诗有记录和有详情，可退回概要展示，并按 UID、模式和期次更新缓存。Furina 只接纳能完整回看的战绩。抽卡可借鉴严格模式先校验身份与列表，再判断空页和增量边界，另外须检测反序列化默认值掩盖的缺字段。历史参考在本地 `FufuLauncher` 提交 `bb490745348f984ae3b2e4a82dd5396b114ed7c7`；以 `FufuLauncher/` 为基准：`Services/CycleChallenge/GameRecordApiClient.cs:66`、`Models/CycleChallenge/Mapping/RoleCombatMapper.cs:48`、`Data/Repositories/CycleChallengeRepository.cs:98`、`Services/Gacha/GachaService.cs:212`。
 
 ## 三类挑战的响应字段与去向
 
@@ -147,7 +149,7 @@
 | `MiYouSheHardChallengeResponseReader.cs` | 国服两期均通过新读取器，覆盖单人三关及联机明确无成绩 | 联机有战绩、双分支均有战绩和国际服仍需实测 |
 | [旅行者札记](#旅行者札记) | 国服三个可查月份，原石和摩拉逐笔核平，重复明细在重开后仍保留 | 海外响应及未出现的可选字段仍需实测 |
 | `getBeyondGachaLog` | [原神颂愿](#原神颂愿)常驻多页、末页和活动空页已在国服核对 | 非空活动响应和国际服尚无真实样本覆盖 |
-| `getGachaLog` | [普通祈愿](#原神普通祈愿)覆盖新版国服字段、分页与账号校验，合成回归检查失败不写入及旧事实保全 | 国际服新版、国服非空集录及 `400` 分支仍需补充真实样例 |
+| `getGachaLog` | [普通祈愿](#原神普通祈愿)已核对国服新字段与 301／400 同组的真实响应，合成回归检查分页、账号校验及失败保留旧事实 | 国际服新版与国服非空集录仍待真实样例。正式安装包的采集、写入及重开另做端到端验收 |
 
 此表不宣称已审计全部官方接口。后续涉及其他游戏数据、账号资料或公共元数据的接入同样遵守 ADR 0032；登录／验证／凭据响应仍由安全适配器处理，秘密不能因全字段要求进入游戏事实或公开导出。
 

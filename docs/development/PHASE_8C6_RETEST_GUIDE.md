@@ -4,6 +4,9 @@
 修复基线：包含 `8e36948` 的 `feat/phase-8`；软件里程碑 `0.8.15 / 8C.6`，数据库 Schema 11。
 用途：供 DSH Computer Use / UIA Agent 执行修复回归和剩余设备验收。本文不是设备通过报告。
 
+验证 Schema 15 / `.fca` 1.3 时，直接使用末尾的 [Phase 12 补测](#phase-12-winui-与双向文件流程补测)；
+第 1～13 节记录 Schema 11 历史轮次，不作为新版的产物或证据清单。
+
 ## 1. 执行任务
 
 > 先核验本轮固定产物、包名和测试库，再按 R01～R08 执行。优先验证原始种子第一次导入后再导出能够严格 Equivalent；两端均要从全新目标开始。保留上一轮所有原始文件和报告。UI 操作使用正式“备份与恢复”页面及系统选择器；只读命令用于校验和、语义比较、指标和 Receipt 诊断。未测项明确写 Blocked / Not run，不能因为功能基本正常就关闭阶段。不要修改源代码、原始种子、比较器忽略规则或主应用数据来使验收通过。
@@ -65,6 +68,11 @@ Windows 必须使用无真实通行证的测试用户环境，或已有证据证
 根下的 `app-data`／`cache`；Preferences 仅保留会话状态，凭据存储禁用，不回落到生产
 存储。Android 继续使用独立包私有目录。本地权威可移植设置仍在验证 SQLite 中。
 这不表示登录迁移已验收。普通生产构建的目录与系统存储机制不变。
+
+Phase 12 补充：新版 [Android 验证包](../../eng/phase8c/README.md#android-file-flow-validation-isolation)
+还禁用真实安全存储，并声明云端备份和 Android 设备间传输的排除规则。本文件第 3 节的旧包名、
+哈希和版本只用于解释历史证据；不要给新版验证构建覆写包名。用独立的测试实例准备空库，先核对
+新版 APK 的实际标识、ABI、签名与备份声明，再执行文件流程；APK 检查不能代替设备验收。
 
 切换三种验证／预览模式时，当前 `FurinaMauiIdentity.targets` 会按应用标识、名称及版本
 输入使生成 Windows 清单失效，并校验实际生成的标识和标题。旧版本仍须定向清理相同
@@ -241,4 +249,55 @@ Preview 后终止已在上一轮双端通过；本项专门验证事务写入窗
 
 剩余设备项目分别记录 R05～R08 的真实结果与能力限制。未完成指标／诊断不能写成 Pass。
 上轮统计应在新报告勘误为 18 组中 15 Equivalent / 3 Different；不要覆盖原始报告。
-整体状态先保持 `Partial device evidence`，由维护者依据全部退出条件确认是否关闭 8C.6。
+以上是 2026-10-29 补测的历史口径；不要将该轮 `Partial device evidence` 沿用为新版状态。
+
+## Phase 12 WinUI 与双向文件流程补测
+
+本节覆盖上文的旧产物路径、包名、样本计数和操作顺序。使用 Schema 15 / `.fca` 1.3 的
+[独立混合种子](../../eng/phase8c/README.md)，不用旧 `.214` 产物。WinUI 用[独立文件流程宿主](../../eng/phase8c/README.md#windows-winui-file-flow-validation-isolation)
+补工程回归，Android 用 [Phase 8C 隔离包](../../eng/phase8c/README.md#android-file-flow-validation-isolation)。
+记录 WinUI PE／PRI 标识、Android 包名／ABI、版本、提交、签名和哈希。MAUI Windows
+不是正式 WinUI；宿主测试、开发签名或未签名产物不能代替签名发布验收。是否允许签名
+WinUI 便携包仅用于新版 `.fca` 文件流程，见[待维护者确认](../project/OPEN_QUESTIONS.md#当前待定规则)。
+旧库接管、签名安装／升级及卸载重装按[档案保护补测](../project/UI6_RELEASE_PACKAGING.md#phase-12档案保护补测)
+另验，不得将旧库或生产配置复制到这个 `.fca` 验证宿主的目录。
+
+1. **分开空库与混合库。** 每方向各用独立起点和对端空库。WinUI 为每个独立起点／目标
+   设不同的非空 D 格式 `FURINA_PHASE8C6_WINUI_RUN` GUID，按窗口提示手动把合成包放进
+   对应 `exchange`。只从该目录直接选择合法文件，如 `windows-origin.fca`，不要复用
+   预先种入数据的 UI1 目录。Android 使用各自全新的测试隔离数据，确认实际包名、路径与 ABI，
+   不使用主包或上轮已导入另一方向种子的库。专门测试冲突和 Replace 时再用独立的可丢弃混合目标。
+2. **两端各自建立起始文件。** 从空库经系统选择器打开各自的合成种子，Preview 核对
+   档案与账号映射、祈愿及颂愿同号、三类挑战与 Partial 时间、札记同秒重复和多来源成就；
+   确认 Merge。若验设置白名单，明确勾选应用备份设置，核对 `RequireUniqueArchiveNames` 与各档案
+   `UndoLimit`，不比较或迁移设备专属设置。首次导出即与原始种子严格比较，不能改用降格基线。
+3. **冷开查原回执，再重复。** 记录首次 Apply 的 `OperationId`、`ReceiptId`、状态及包哈希。
+   WinUI 正常关闭后用同 GUID 重开，展开 **Find the same operation after reopening**，输入原
+   `OperationId` 后选择 **Find persisted receipt**，核对同一 `ReceiptId`。Android 使用可授权的
+   只读诊断，查不到则单项记 `Blocked`，不是通过。随后再次导入并核对映射，预期 NoOp；
+   新 NoOp 回执不能代替原 Applied 回执。冷开后通过系统保存选择器导出，不以服务导出代替。
+4. **交换并返回。** Windows → Android → Windows、Android → Windows → Android 各传真实文件，
+   核对传输哈希，接收端从独立空库 Preview、确认、冷开并导出，再在起点端经真实选择器读回。
+   保留每跳实际文件、截图、初始种子和严格比较报告。要求 `Equivalent / exit 0`；不同 ZIP 哈希
+   本身不是失败。分别记录 Windows、Android 模拟器和 Android 实体设备证据，不跨平台推定。
+5. **单独验证负例和替换。** 分别执行选择器取消、拒绝确认、损坏包拒绝、旧版 `.fca` 缺省领域保护
+   及限定一个档案／账号／领域的 Replace。取消、拒绝和损坏包前后原库保持不变；旧包不能删除未声明的
+   札记、成就或颂愿。成功替换需检查 Preview 范围、作用外哨兵、回执及有效恢复点；不回切主库。
+   按[跨端验收规范](../specifications/PHASE_8C6_ROUNDTRIP_ACCEPTANCE.md#质量测量)保存时间、staging、
+   临时目录、内存基线／峰值／稳定值和包大小，不用宿主采样冒充设备数据。
+6. **分类交换另测。** 使用获得授权、具备正式抽卡与成就页面、且存储独立的客户端，不在只验
+   `.fca` 的 WinUI 宿主中验证。每种格式分别保留双向文件、所选档案／账号、预览、损坏输入拒绝、
+   重复导入结果及冷开后导出；同 UID 的另一个档案副本须不受影响。每趟来回交换时，在接收端加入一条
+   起点没有的同格式合成记录，验证返回时确实新增该记录，再验证重放无业务变更；不要把原样读回的 NoOp
+   当作反向写入证据。不把分类文件当作完整备份。
+   - [Gacha Dataset 2.0](../specifications/GACHA_PORTABLE_V2.md)：在抽卡页使用 Furina Portable `.zip`，
+     不选独立 UIGF JSON 入口。核对祈愿与颂愿同号能共存，保留原始池号、期次、UP、时间偏移及亚秒。
+     事实保留补充载荷中的来源、抓取／原导入时间和批次；本机接收上下文为 `FurinaImport`，不重新认证
+     来源端声明。重放无业务变更；源端 Revision 和接收回执不随 ZIP 转移。
+   - [UIAF 1.1](../decisions/0035-achievement-records.md)：在成就页明确选择目标档案内账号，再走 UIAF
+     `.json` 文件导入；即使文件没有 UID，也不能猜选同 UID 的档案副本。核对 `id`、`current`、`status`、
+     `timestamp`，含未知完成时间仍为未知；新落库的记录为 `StandardImport`，不带采集器／游戏版本或
+     源端导入时间。重复无变更时不新增操作；该格式不承载归档身份或本机更正历史。
+
+新版整体状态：`Awaiting device evidence`。Windows 合成探针已验证进程中断前后事务边界；
+Android 中断、断电、签名安装升级、`.fca` 与分类文件的真实双向选择器和设备资源采样仍待验证。

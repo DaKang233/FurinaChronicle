@@ -1,6 +1,6 @@
 # 开发进度
 
-更新于 2026-12-25。**当前处于 Phase 11，版本为 `0.11.2`**。[Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。进入本阶段不改变主库或文件格式。
+更新于 2026-12-25。**当前处于 Phase 11，首个正式版 [v0.11.2](https://github.com/DaKang233/FurinaChronicle/releases/tag/v0.11.2) 已发布。** [Version.props](../../Version.props) 使用阶段标签 `11.0`，第四段构建号由 Git 历史生成。
 
 [Phase 10](PHASE_10_EXIT_REVIEW.md) 已于 2026-11-12 关闭。Phase 11 的成就记录、UIAF 交换和挑战深化已有交付，旅行者札记提前实现了 [Phase 12](ROADMAP.md#phase-12背包与经济数据) 的部分范围。当前范围仍为原神。
 
@@ -46,9 +46,22 @@ Furina 专用格式处于内部使用阶段，尚未作为稳定格式公开发�
 | 761145c | Windows 签名版以 1024、1400 DIP 和深浅主题验证抽卡页，另验账号与角色选择、成就编辑和导出。安装包和 7 个应用文件签名通过 | 使用隔离档案。此轮未重跑首次安装、卸载重装或真实游戏采集 |
 | 761145c | Android API 36 模拟器从本地 Debug 包导入 15 条合成 UIGF，颂愿 13 条、祈愿 2 条。明细与历史计数一致，重启仍为 15 条，能打开登录管理页 | 未在此轮使用真实登录、实体设备或 CI 的 Release 包 |
 | caddd75 | [源码生成 P1、P2](../architecture/SOURCE_GENERATION.md) 完成。六份离线资源、服区双向映射、七元素和成就筛选已统一。Windows 本地 Release 测试 2,227 项全部通过。WinUI Release 和 Android Debug 构建通过 | Windows 隔离档案验证了宽窄窗口的角色与武器布局、成就导入编辑和重开、完整导出、通行证选择与两个抽卡系统。Android 本轮仅构建，未使用真实账号 |
+| 0.11.2.490 | 发布提交 `a0ad92c` 本地 Release 2,366 项测试通过，[标签 CI](https://github.com/DaKang233/FurinaChronicle/actions/runs/51692737677)通过，发布页附件 SHA-256 与签名产物一致 | 覆盖 WinUI x64 和 Android arm64 发布构建。CI Android 测试包与公开 APK 使用不同签名 |
+| 0.11.2.490 | 签名 Windows 安装包通过 Windows 11 沙盒测试。拒绝安装根证书后退出，同意后正常安装并在「文档」初始化档案。卸载前后数据库 SHA-256 一致，重装后直接读到原档案，证书提示无须重复确认 | 沙盒使用新建合成档案。旧 AppData 档案迁移另以隔离 SQLite 库验证 |
+| 0.11.2.490 | 签名 Android APK 在隔离 API 36 模拟器冷启动，和旧预览版并存。通过系统文件入口导出、恢复和重开，验证一个合成档案从旧包迁入正式包 | 覆盖换包名后的单向迁移。双端混合领域往返与实体设备验收见后续计划 |
+| Phase 12 准备工作树 | [混合 `.fca` 1.3 回归](../../eng/phase8c/README.md)使用 Windows、Android 两份独立合成种子；每个方向的两跳均验证 Merge、重复 NoOp、重开重导出和严格语义等价。Release 全量测试 **2,366 项通过**，失败和跳过均为零 | 仅宿主文件与独立 SQLite 库。实际文件选择器、模拟器或实体设备的双向验收待执行 |
+| Phase 12 准备工作树 | MAUI Windows 和 Android x86_64 隔离验证构建通过，并核对隔离应用标识 `com.companyname.furinachronicle.validation.phase8c6` | Windows 为未签名的 MAUI 验证构建，不是正式 WinUI 安装包；Android APK 为开发签名，不是正式签名或 arm64 真机证据；本轮均未安装运行 |
+| Phase 12 准备工作树（`a0ad92c` + 本地改动） | [Windows 宿主强制终止回归](../../eng/phase8c/README.md#phase-8c7-process-interruption-probe)使用实测 Schema 15 / `.fca` 1.3：事务提交前终止后恢复原状态、无 Receipt、清除 1 个孤儿恢复点文件；提交后终止，重开仍有同一 Receipt 和有效恢复点，重放为 `AlreadyCommitted`。Release 档案及数据库筛选测试 **590 项通过**，失败和跳过均为零 | 仅合成库的单个抽卡领域限定替换。共享探针的 Android x86_64 Debug APK 构建通过并核对了独立标识 `com.companyname.furinachronicle.validation.phase8c7probe`，未安装。断电、主库回切、WinUI 文件界面及 Android 中断未验证；跨端状态仍为 `Awaiting device evidence` |
+| Phase 12 准备工作树（`a0ad92c` + 本地改动） | [Android 文件流程验证包](../../eng/phase8c/README.md#android-file-flow-validation-isolation)禁用真实 SecureStorage、固定包私有库。共享中间目录、不清理完成普通 → 验证 → 普通构建；三个 APK 的包名和备份声明分别符合预期，验证包规则覆盖云备份和 Android 设备间传输；切回普通包后凭据绑定和数据库名恢复原样。MAUI Windows 隔离构建及 Release 档案与数据库测试 **590/590** 通过 | Android Release x86_64，开发签名；未安装、运行或测试系统恢复 |
+| Phase 12 准备工作树（`0.11.2.490` / `a0ad92c` + 本地改动） | [独立 WinUI 文件流程宿主](../../eng/phase8c/README.md#windows-winui-file-flow-validation-isolation)和生产 WinUI 的 x64 Release 构建均为 0 警告、0 错误。实际 EXE 清单与 PRI 的应用标识分离，EXE/DLL 产品版本均为 `0.11.2.490+phase.11.0.sha.a0ad92c.dirty`。两边都含正式 `.fca` 页面，验证构建没有生产入口。Release 全量 **2,379/2,379** 通过，包括独立空库、原回执冷开查询，以及提交后刷新失败或取消时保留已提交结果 | 未签名、安装或运行 WinUI。选择器、真实双向文件、签名发布和设备指标待验，新版状态仍为 `Awaiting device evidence` |
+| Phase 12 分类交换（`a0ad92c` + 本地改动） | [Gacha Dataset 2.0 ZIP](../../src/FurinaChronicle.Tests/Infrastructure/Gacha/Portable/Phase12GachaFileExchangeTests.cs) 与 [UIAF 1.1 JSON](../../src/FurinaChronicle.Tests/Infrastructure/Achievements/Phase12UiafFileExchangeTests.cs) 均经共享正式导入／导出逻辑在独立 SQLite 库之间往返；返回时各新增一条目标独有记录。验证重开、重复、损坏文件拒绝及同 UID 跨档案隔离。Gacha 保留原始来源、时间偏移、亚秒与批次，本机另记 `FurinaImport` 回执；UIAF 保留四个标准字段及未知完成时间，新事实为 `StandardImport`。Release 全量 **2,381/2,381**，失败和跳过均为零 | 只验证宿主真实文件与合成库；正式签名客户端、双端系统选择器和设备指标未验，状态仍为 `Awaiting device evidence` |
+| Phase 12 档案保护（`a0ad92c` + 本地改动） | [Windows 接管](../../src/FurinaChronicle.Tests/Presentation/WindowsDocumentsAdoptionTests.cs)覆盖旧库占用不写、释放后接管、恢复点同名文件或目录冲突后冷开重试、既有「文档」库优先及本机选择保留。[不可逆删除](../../src/FurinaChronicle.Tests/Infrastructure/Persistence/Sqlite/Phase12ArchivePurgeFailureTests.cs)覆盖等锁取消及回执写入失败；冷开保留目标和同 UID 副本的原事实与历史，失败不留墓碑或回执，原 `OperationId` 可重试。Release 筛选 **53/53**、全量 **2,387/2,387**，失败和跳过均为零 | 仅合成文件与 SQLite 宿主；[Windows 签名安装补测](UI6_RELEASE_PACKAGING.md#phase-12档案保护补测)的确认／取消、覆盖升级、已接管档案卸载重装和删除界面，以及 Android 旧预览迁移与覆盖升级的真机验收均未执行。仍为 `Awaiting device evidence` |
+| Phase 12 Android 发布构建（`a0ad92c` + 本地改动） | [三渠道与离线核对](../development/CONTINUOUS_INTEGRATION.md#android-构建渠道与签名)分别使用 CI 测试、开发、正式身份。实际本地 CI APK 核对通过：包名 `com.dakang233.furinachronicle.ci`，应用／启动器标记 `FurinaChronicle CI Test`，版本 `0.11.2` / `490`、API 21、ARM64／x86_64；签名及清单一致，正式核验仍拒绝该测试包。签名输入预检 **7/7**，合成签名 APK 校验 **2 接受、22 拒绝**，CI 路由模拟 **9/9**，Release 全量 **2,387/2,387** | 本地离线构建与合成材料，未安装。托管 CI、生产签名及重新下载的公开附件、真机迁移／覆盖均待验；维护者需配置生产证书指纹。仍为 `Awaiting device evidence` |
+| Phase 12 背包 P0 | [来源矩阵](../development/INVENTORY_SOURCE_MATRIX.md)用本地提交确认了胡桃重制版的养成计算器与内嵌 Yae 路径，并以 FufuLauncher 核对同一国服批量计算入口；合成例说明为什么需求投影可能误报库存变化 | 未运行第三方采集或读取真实账号；实际持有数语义、平台与覆盖范围、用户文件交换均待取证，未接入产品 |
 
 ## 建议的后续顺序
 
-1. **补齐数据证据。** 普通祈愿已完成已知响应字段及分页校验，Chronicle 界面、报告和 AI 资料已停用通用置信评级。按[字段核查](../development/OFFICIAL_API_FIELD_COVERAGE.md#已核对的入口)补做新版祈愿真实响应验证，并核对非空活动颂愿、联机危战和海外分支。
-2. **验证新格式互通。** 用包含祈愿与颂愿同号记录、手动成就、札记重复明细及完整挑战的样本，做 Windows 与 Android 真机双向文件往返。核对重开、再次导出、重复导入和旧包替换保护。[Phase 8C](PHASE_8C_EXIT_REVIEW.md) 的实机结果只覆盖当时的版本。
-3. **推进后续领域。** 补齐成就更正历史查询，随游戏版本维护魔神任务成就清单。背包快照与差异、便签和游玩会话尚未交付，范围见[路线图](ROADMAP.md)。可选 AI 协议的人工补测见[验收记录](../development/AI_PROTOCOLS_AND_TOOLS_ACCEPTANCE.md#人工补测)。
+1. `0.11.x` 优先用签名发布包完成新版档案双向迁移、采集与安全验证、Windows 旧档案接管和删除回归，再完成成就更正历史、Android 采集目标及中英文案收尾。
+2. 并行核对背包数据来源，为 Phase 12 选定能确认身份和范围的首个类别。按来源验证、持久化与差异、文件交换、扩展类别的顺序实施。
+
+工作包与验收条件见 [Phase 12 开发规划](PHASE_12_PLAN.md)。

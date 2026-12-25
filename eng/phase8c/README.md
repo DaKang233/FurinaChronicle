@@ -5,11 +5,17 @@
 
 # Phase 8C validation tools
 
-`FurinaChronicle.Phase8CValidation` is a host-side, read-only acceptance tool for
-Phase 8C.6 when used with generate and compare. Its 8C.7 interruption command
-creates and reopens a separately owned synthetic SQLite database.
+`FurinaChronicle.Phase8CValidation` produces synthetic fixtures and compares
+`.fca` files without opening the product database. Its 8C.7 interruption
+command creates and reopens a separately owned synthetic SQLite database.
 
-Generate the two independent synthetic origins:
+Generate the two independent synthetic origins for the `0.11.x` regression:
+no real account or service data is required. Both `.fca` 1.3 seeds carry
+Prayer and Ode records with the same raw ID (and distinct system keys), Ode
+schedule/UP and revisions, complete evidence for all three challenge modes
+plus a partial Abyss observation, official and Starward diary months (with
+same-second repeated Mora rewards), and achievements with different statuses
+and sources across independent same-UID archive copies.
 
 ```powershell
 dotnet run --project .\eng\phase8c\FurinaChronicle.Phase8CValidation -- generate windows .\artifacts\phase8c6\windows-origin.fca
@@ -35,12 +41,22 @@ receiving-operation revisions. It still rejects missing source revisions,
 changed time precision, merged same-UID archive copies, missing empty parents,
 and changed facts.
 
-Generated samples and reports are engineering artifacts, not device evidence.
+For the reverse run, start from `android-origin.fca` and compare it with
+`android-returned.fca`. Use independent clean validation data for each run;
+re-import within a run only when testing NoOp. Do not compare the two origin
+files with each other: their data intentionally differs.
+
+`MixedValidationSeedsPreserveSemanticsAcrossTwoHostFileRoundTrips` in the
+Release tests exercises both directions on the host: each leg opens a `.fca`
+file, imports into its own SQLite database, replays the import (NoOp), reopens
+and exports a file, and compares it against the original. This verifies shared
+services and persistence, not signed binaries, file pickers, or devices.
 The Windows and Android product flows must still perform Preview, confirmed
 Merge, reopen, repeated NoOp, cancel/refuse, export, and the return comparison.
-Replace must use an explicitly selected, disposable validation scope.
+Replace must use an explicitly selected, disposable validation scope. Record
+simulator and physical-device results separately.
 
-Build the product UI against an isolated database:
+Build the MAUI file-flow UI against an isolated database (not the Windows WinUI entry point):
 
 ```powershell
 dotnet build .\src\FurinaChronicle.App\FurinaChronicle.App.csproj `
@@ -51,13 +67,15 @@ dotnet build .\src\FurinaChronicle.App\FurinaChronicle.App.csproj `
 dotnet build .\src\FurinaChronicle.App\FurinaChronicle.App.csproj `
   --framework net10.0-android `
   --configuration Release `
+  --artifacts-path .\artifacts\phase8c-android `
   -p:AndroidSdkDirectory=E:\AndroidSDK `
   -p:AndroidPackageFormats=apk `
+  -p:AndroidKeyStore=false `
   -p:EmbedAssembliesIntoApk=true `
   -p:Phase8CValidationMode=true
 ```
 
-`Phase8CValidationMode` keeps the normal 8C.5 pages and services but changes
+`Phase8CValidationMode` keeps the normal file-transfer pages but changes
 the title, Android application ID, and database directory. Its Android package
 is `com.companyname.furinachronicle.validation.phase8c6`, so it can be installed
 beside the main application. The two validation-mode properties are mutually
@@ -68,8 +86,99 @@ before launch (8B uses `FURINA_PHASE8B7_DIRECTORY`). The database stays directly
 that root; metadata, preview data and temporary files use its `app-data/` and `cache/`.
 Windows validation Preferences are session-only and credential storage is disabled;
 no production Preferences/SecureStorage fallback is allowed. This is a credential-free
-regression host, not a login/credential migration test. Android keeps its package-private
-platform storage.
+regression host, not a login/credential migration test.
+
+### Windows WinUI file-flow validation isolation
+
+This separate x64 WinUI build uses the production `.fca` page, system pickers,
+planner, atomic store and receipt query, but does not load the production shell
+or production DI. It starts with an empty Schema 15 database for each new run.
+There is no automatic seeding, login, credential or production storage binding,
+legacy-directory takeover, or classification-package/UIAF entry point. This
+unpackaged build has its own PE assembly identity and PRI resource map, not an
+AppExecutionAlias or an installer identity.
+
+From the repository root, build both entries in separate artifacts roots. Use
+`mt.exe` to extract the actual EXE manifest and `makepri.exe dump` to check
+the host's `FurinaChronicle.Windows*.pri`; record the product version, commit,
+dirty state, and file hashes.
+The validation identity is `FurinaChronicle.Windows.FileFlowValidation.app`, with
+PRI map `FurinaChronicle.Windows.FileFlowValidation`. Production remains
+`FurinaChronicle.Windows.app`, PRI map `FurinaChronicle.Windows`, with its existing
+Importer entry point. This procedure builds only; it does not sign or install.
+
+```powershell
+dotnet build .\src\FurinaChronicle.Windows.FileFlowValidation\FurinaChronicle.Windows.FileFlowValidation.csproj `
+  -c Release --artifacts-path .\artifacts\phase8c-winui-validation
+dotnet build .\src\FurinaChronicle.Windows\FurinaChronicle.Windows.csproj `
+  -c Release -r win-x64 --artifacts-path .\artifacts\phase8c-winui-production
+```
+
+For **authorized interactive validation only**, set a new run GUID before
+launching the validation EXE in the same PowerShell session. Record it for the
+cold reopen. Close the app before reopening it with the same GUID; use a fresh
+GUID for every independent source, blank recipient, or destructive test.
+
+```powershell
+$env:FURINA_PHASE8C6_WINUI_RUN = ([guid]::NewGuid()).ToString('D')
+$runRoot = Join-Path $env:LOCALAPPDATA "FurinaChronicle.Phase8C6.WinUI\$env:FURINA_PHASE8C6_WINUI_RUN"
+& .\artifacts\phase8c-winui-validation\bin\FurinaChronicle.Windows.FileFlowValidation\release_win-x64\FurinaChronicle.Windows.FileFlowValidation.exe
+```
+
+After initialization, manually copy only the required synthetic packages into
+that run's `exchange` directory. Open and save directly there: use names such
+as `windows-origin.fca` (ASCII letter/digit first; then ASCII letters, digits,
+hyphens, underscores or dots). The picker can browse elsewhere, but the host
+rejects selections outside this directory, nested paths, device names,
+alternate streams, links, and placeholders. SQLite/runtime files, staging, and
+logs are separate from `exchange` and remain under the run root. Do not point
+at a production folder or reuse UI1's pre-seeded preview data. This is test
+isolation, not a security sandbox against another process with the same rights.
+
+After a confirmed Apply, record its `OperationId` and `ReceiptId`. With the same
+GUID after a normal close and cold launch, expand **Find the same operation after reopening**,
+enter the original operation GUID, and choose **Find persisted receipt**. Check the original receipt ID and status **before** testing
+a new Apply expected to be NoOp. A new NoOp receipt is not proof the original
+Apply survived reopening. See the [retest guide](../../docs/development/PHASE_8C6_RETEST_GUIDE.md#phase-12-winui-与双向文件流程补测).
+
+Static identity checks and SQLite service tests are engineering evidence only.
+Even an interactive run of this unsigned host does not replace the signed
+artifact required for exit acceptance. See the [pending maintainer decision](../../docs/project/OPEN_QUESTIONS.md#当前待定规则)
+on signed portable coverage; installation, upgrade, uninstall/reinstall and
+legacy-data takeover remain separate signed-installer tests.
+
+### Android file-flow validation isolation
+
+The Phase 8C package keeps non-secret Preferences and its database in package-private
+storage. The database uses `AppDataDirectory/phase8c6-validation` and does not honor
+`FURINA_PHASE8C6_DIRECTORY` on Android. Phase 8C replaces MAUI's real `ISecureStorage`:
+reads return no values and writes fail without a fallback. Use synthetic files only;
+this flavor still declares Internet access and is not a network sandbox.
+
+The validation APK declares `allowBackup=false` and `fullBackupContent=false`; its
+Android 12+ `dataExtractionRules` exclude the full root of each documented domain from
+cloud backup and Android device-to-device transfer. This leaves explicit `.fca` file
+transfer intact. The default Android flavor retains its previous backup declaration and
+storage bindings. These are package configuration checks, not a device restore test or
+a claim about OEM-specific or Android-to-iOS migration. See [Android Auto Backup](https://developer.android.com/identity/data/autobackup).
+
+Use separate Android artifacts roots for validation and production work. Before
+installing a validation APK, verify its exact package ID, ABI, signing certificate,
+and backup declarations. Never install a default-ID comparison APK for this exercise.
+With Android SDK Command-line Tools (`latest`), Build Tools and PowerShell, inspect the
+signed APK without installing it:
+
+```powershell
+.\eng\phase8c\Test-AndroidFileFlowApk.ps1 -ApkPath $validationApk `
+  -AndroidSdkDirectory E:\AndroidSDK -BuildToolsVersion 36.0.0
+```
+
+Use `-Mode Default` to check a separately built default APK. For an incremental regression,
+use one disposable artifacts root and build default → validation → default without cleaning;
+keep and inspect each APK before the next build. The checker does not exercise runtime
+credential storage, system restore, or the file picker.
+
+### Windows MAUI build identity
 
 When changing `Phase8CValidationMode`, `Phase8BValidationMode` or `Ui1PreviewMode`,
 `build/FurinaMauiIdentity.targets` invalidates the generated Windows manifest when
@@ -103,9 +212,27 @@ Use one run GUID for all five commands, in order.
 | after | Wait for AFTER_COMMIT and forcibly terminate that process. Apply has returned an Applied Receipt. |
 | check | Wait for REOPENED and allow completion. It checks the original Receipt, fingerprints, mappings, recovery point, and idempotent replay. |
 
-On Windows, build the host tool once and start its executable separately for
-each command with `interruption <command> <absolute-evidence-directory> <run-guid-N>`.
-Terminate only the probe PID identified by the matching marker.
+On Windows, with PowerShell 7.2+ and the repository's .NET SDK, run:
+
+```powershell
+.\eng\phase8c\Test-WindowsRestoreInterruption.ps1 -EvidenceDirectory .\artifacts\phase12\interruption
+```
+
+The driver creates a fresh run directory under the evidence directory, builds
+its own Release console probe there, and starts a new process for each command.
+It only kills the child it started, after observing a marker with the current
+run GUID and that child's PID. Every step has a deadline (60 seconds by default);
+a timeout or failure stops the sequence and leaves the synthetic files and logs
+for inspection. Use a short evidence path so native SQLite can create its
+staging and journal files. A successful run writes `result.json` with the
+checkout identity, probe binary and package fingerprints, and the five markers
+and exit codes (including observed Schema and `.fca` version in `PREPARED`).
+This is a host process-termination test, not a power-loss, WinUI file-picker,
+or Android device test.
+
+For manual use of the CLI, each invocation is
+`interruption <command> <absolute-evidence-directory> <run-guid-N>`.
+Use a new run GUID for `prepare`; never target an existing application database.
 
 On Android, build the isolated package with the connected device ABI:
 
