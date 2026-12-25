@@ -48,13 +48,13 @@ Phase 8B.7 隔离验收包在两条命令中均额外加入：
 构建成功后，ARM64 签名 APK 位于：
 
 ```text
-src\FurinaChronicle.App\bin\Release\net10.0-android\android-arm64\com.companyname.furinachronicle.app-Signed.apk
+src\FurinaChronicle.App\bin\Release\net10.0-android\android-arm64\com.dakang233.furinachronicle.app-Signed.apk
 ```
 
 不要仅按文件名选择 `bin/Release/net10.0-android` 根目录或旧 `publish` 目录中的 APK。选择产物时同时核对完整路径、最后写入时间、大小和 SHA-256：
 
 ```powershell
-$apk = Resolve-Path '.\src\FurinaChronicle.App\bin\Release\net10.0-android\android-arm64\com.companyname.furinachronicle.app-Signed.apk'
+$apk = Resolve-Path '.\src\FurinaChronicle.App\bin\Release\net10.0-android\android-arm64\com.dakang233.furinachronicle.app-Signed.apk'
 Get-Item $apk | Select-Object FullName, Length, LastWriteTimeUtc
 Get-FileHash $apk -Algorithm SHA256
 ```
@@ -80,12 +80,14 @@ $serial = '<physical-device-serial>'
 
 如果覆盖安装报告签名不兼容，应停止并查明现有包与新包的签名来源。卸载重装会删除当前设备上的本地应用数据，不能作为默认修复方法。
 
+从使用 `com.companyname.furinachronicle.app` 的旧版升级时，请先在旧应用导出 `.fca` 档案，再安装新版并恢复。核对档案后再卸载旧应用。通行证需要在新版重新登录。
+
 ## 启动与崩溃检查
 
 安装成功只证明 Package Manager 接受 APK。至少还要验证冷启动、前台 Activity、进程存活和无启动崩溃：
 
 ```powershell
-$package = 'com.companyname.furinachronicle.app'
+$package = 'com.dakang233.furinachronicle.app'
 $activity = (& $adb -s $serial shell cmd package resolve-activity --brief $package |
   Select-Object -Last 1).Trim()
 

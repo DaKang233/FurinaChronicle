@@ -38,6 +38,7 @@
 
 		<!-- App Identifier -->
 		<ApplicationId Condition="'$(Phase8CValidationMode)' != 'true'">com.companyname.furinachronicle.app</ApplicationId>
+		<ApplicationId Condition="'$(Phase8CValidationMode)' != 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">com.dakang233.furinachronicle.app</ApplicationId>
 		<ApplicationId Condition="'$(Phase8CValidationMode)' == 'true'">com.companyname.furinachronicle.validation.phase8c6</ApplicationId>
 		<ApplicationTitle Condition="'$(Ui1PreviewMode)' == 'true'">FurinaChronicle $(FurinaPhaseLabel) Preview</ApplicationTitle>
 		<ApplicationId Condition="'$(Ui1PreviewMode)' == 'true'">com.companyname.furinachronicle.preview.ui1</ApplicationId>

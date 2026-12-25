@@ -58,8 +58,8 @@ Windows 宿主的本地等价发布命令见 [WinUI 发布与默认入口](../pr
 
 ## Android 公开开发版
 
-默认分支推送时，CI 构建包名为 `com.companyname.furinachronicle.dev` 的 ARM64 Release APK。也可在默认分支手动运行同一工作流并勾选 `publish_android_dev`。独立包名让开发版与正式包在同一设备上并存。跨包转移档案使用备份与恢复。同一开发版签名可继续覆盖安装。
+默认分支推送时，CI 构建包名为 `com.dakang233.furinachronicle.dev` 的 ARM64 Release APK。也可在默认分支手动运行同一工作流并勾选 `publish_android_dev`。开发版可以与包名为 `com.dakang233.furinachronicle.app` 的正式版并存。跨包转移档案使用备份与恢复。相同包名与签名的后续开发版可覆盖安装。
 
-单元测试、Windows 构建和 Android 构建均通过后，发布任务将 APK、`SHA256SUMS.txt` 和 `BUILD-INFO.json` 上传到固定的 GitHub 预发行页。构建信息记录源码提交、版本名、版本代码、ABI、最低系统 API 和签名指纹。更新前会核对默认分支提交、签名和版本，保留固定下载地址。上传和发行说明更新成功后，工作流移动自己管理的 `android-dev` 标签。实际构建提交以发行说明和 `BUILD-INFO.json` 为准。
+单元测试、Windows 构建和 Android 构建均通过后，发布任务将 APK、`SHA256SUMS.txt` 和 `BUILD-INFO.json` 上传到固定的 GitHub 预发行页。构建信息记录源码提交、包名、版本名、版本代码、ABI、最低系统 API 和签名指纹。更新前会核对默认分支提交、包名、签名和版本，保留固定下载地址。上传和发行说明更新成功后，工作流移动自己管理的 `android-dev` 标签。实际构建提交以发行说明和 `BUILD-INFO.json` 为准。
 
 其他分支和拉取请求继续提供测试 artifact。下载入口见 [Android 开发版发布页](https://github.com/DaKang233/FurinaChronicle/releases/tag/android-dev)。

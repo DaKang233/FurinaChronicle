@@ -5,13 +5,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $OutputDirectory,
-    [switch] $Development
+    [switch] $Development,
+    [switch] $RequireSigning,
+    [switch] $Arm64
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $project = Join-Path $repoRoot 'src/FurinaChronicle.App/FurinaChronicle.App.csproj'
+$expectedApplicationId = if ($Development) { 'com.dakang233.furinachronicle.dev' } else { 'com.dakang233.furinachronicle.app' }
 $outputPath = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
 $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $workspace = [IO.Directory]::CreateDirectory((Join-Path $tempRoot ('fc-android-' + [guid]::NewGuid().ToString('N'))))
@@ -46,7 +49,7 @@ try {
             '-p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD',
             '-p:AndroidSigningStorePass=env:ANDROID_STORE_PASSWORD'
         )
-    } elseif ($Development -or $configured) {
+    } elseif ($Development -or $RequireSigning -or $configured) {
         throw 'Configure all four Android signing inputs for this channel.'
     } else {
         Write-Warning 'Stable signing is unavailable. This CI APK uses the SDK development signature.'
@@ -54,10 +57,12 @@ try {
 
     if ($Development) {
         $publishArguments += @(
-            '-p:ApplicationId=com.companyname.furinachronicle.dev',
-            '-p:ApplicationTitle=FurinaChronicle Dev',
-            '--runtime', 'android-arm64'
+            "-p:ApplicationId=$expectedApplicationId",
+            '-p:ApplicationTitle=FurinaChronicle Dev'
         )
+    }
+    if ($Development -or $Arm64) {
+        $publishArguments += @('--runtime', 'android-arm64')
     }
     & dotnet @publishArguments
     $apks = @(Get-ChildItem -LiteralPath $apkDirectory.FullName -File -Filter '*-Signed.apk')
@@ -68,21 +73,28 @@ try {
     $fileName = if ($Development) { 'FurinaChronicle-Android-Dev.apk' } else { 'FurinaChronicle-android.apk' }
     $hash = (Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 
-    if ($Development) {
-        $tools = Join-Path $env:ANDROID_SDK_ROOT 'build-tools/36.0.0'
-        if (!(Test-Path -LiteralPath (Join-Path $tools 'apksigner.bat')) -or
-            !(Test-Path -LiteralPath (Join-Path $tools 'aapt.exe'))) {
-            throw 'Android SDK Build Tools 36.0.0 are required to validate the APK.'
-        }
-        $signing = (& (Join-Path $tools 'apksigner.bat') verify --print-certs $apk.FullName) -join "`n"
-        $badging = (& (Join-Path $tools 'aapt.exe') dump badging $apk.FullName) -join "`n"
-        $packageLine = [regex]::Match($badging, '(?m)^package:[^\r\n]*').Value
-        $package = [regex]::Match($packageLine, "\bname='([^']+)'")
-        $versionCode = [regex]::Match($packageLine, "\bversionCode='([0-9]+)'")
-        $versionName = [regex]::Match($packageLine, "\bversionName='([^']+)'")
-        $minSdk = [regex]::Match($badging, "(?m)^sdkVersion:\s*'([0-9]+)'")
-        $signer = [regex]::Match($signing, "(?im)^Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})\b")
+    $tools = Join-Path $env:ANDROID_SDK_ROOT 'build-tools/36.0.0'
+    $aapt = Join-Path $tools 'aapt.exe'
+    $apkSigner = Join-Path $tools 'apksigner.bat'
+    if (!(Test-Path -LiteralPath $aapt) -or !(Test-Path -LiteralPath $apkSigner)) {
+        throw 'Android SDK Build Tools 36.0.0 are required to validate the APK.'
+    }
+    $signing = (& $apkSigner verify --print-certs $apk.FullName) -join "`n"
+    $badging = (& $aapt dump badging $apk.FullName) -join "`n"
+    $packageLine = [regex]::Match($badging, '(?m)^package:[^\r\n]*').Value
+    $package = [regex]::Match($packageLine, "\bname='([^']+)'")
+    $versionCode = [regex]::Match($packageLine, "\bversionCode='([0-9]+)'")
+    $versionName = [regex]::Match($packageLine, "\bversionName='([^']+)'")
+    Write-Output "APK manifest: $packageLine"
+    if ($package.Groups[1].Value -cne $expectedApplicationId -or !$versionCode.Success -or !$versionName.Success) {
+        throw "The APK manifest did not report package $expectedApplicationId and a version."
+    }
 
+    $signer = [regex]::Match($signing, "(?im)^Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})\b")
+    if (!$signer.Success) { throw 'The APK signature check did not report the signer SHA-256 digest.' }
+    Write-Output "APK signer SHA-256: $($signer.Groups[1].Value.ToLowerInvariant())"
+
+    if ($Development -or $Arm64) {
         # Inspect packaged libraries directly since aapt's native-code line differs across SDK versions.
         $archive = [IO.Compression.ZipFile]::OpenRead($apk.FullName)
         try {
@@ -92,20 +104,19 @@ try {
         } finally {
             $archive.Dispose()
         }
-        Write-Output "APK manifest: $packageLine"
         Write-Output "APK native libraries: $($abis -join ', ')"
-        if ($package.Groups[1].Value -cne 'com.companyname.furinachronicle.dev' -or
-            !$versionCode.Success -or !$versionName.Success) {
-            throw 'The APK manifest did not report the expected package ID and version.'
-        }
         if ($abis.Count -ne 1 -or $abis[0] -cne 'arm64-v8a') {
             throw 'The APK must contain only arm64-v8a native libraries.'
         }
+    }
+
+    if ($Development) {
+        $minSdk = [regex]::Match($badging, "(?m)^sdkVersion:\s*'([0-9]+)'")
         if (!$minSdk.Success) { throw 'The APK manifest did not report the minimum SDK.' }
-        if (!$signer.Success) { throw 'The APK signature check did not report the signer SHA-256 digest.' }
 
         [ordered]@{
             commit = (& git -C $repoRoot rev-parse HEAD)
+            package_name = $expectedApplicationId
             version_name = $versionName.Groups[1].Value
             version_code = [int]$versionCode.Groups[1].Value
             min_sdk = [int]$minSdk.Groups[1].Value
