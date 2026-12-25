@@ -1,7 +1,9 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
@@ -9,7 +11,6 @@ using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
-using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.HistoryDomains;
@@ -141,7 +142,22 @@ internal sealed class SyntheticArchiveSnapshot(
             android ? "纳西妲" : "芙宁娜",
             observed,
             android ? "10000073" : "10000089");
-        snapshot.gacha[mainAccount] = [current];
+        // The two systems can return the same decimal ID for unrelated records.
+        var ode = new GachaRecord(mainAccount,
+            GachaSystems.RecordId(GachaSystem.Ode, firstExternalId), "合成活动装扮", 5,
+            observed.AddSeconds(1))
+        {
+            ItemId = android ? "502" : "501",
+            ItemType = "装扮",
+            GachaType = "20022",
+            UigfGachaType = "2000",
+            ScheduleId = android ? "72" : "53",
+            IsUp = 1,
+            Provenance = new RecordProvenance(DataOrigin.FurinaImport,
+                new RecordTimestamps(ImportedAt: observed.AddMinutes(1)),
+                new DataSourceReference("phase8c6-synthetic", sourceRecordId: firstExternalId)),
+        };
+        snapshot.gacha[mainAccount] = [current, ode];
         snapshot.gachaRevisions[mainAccount] =
         [
             new GachaRevisionItem(
@@ -154,6 +170,12 @@ internal sealed class SyntheticArchiveSnapshot(
                 current with { ItemName = "修订前名称" },
                 current,
                 observed.AddMinutes(1)),
+            new GachaRevisionItem(
+                Id(baseId + 0x0303), Id(baseId + 0x0304),
+                new GachaFactReference(mainAccount, ode.ExternalRecordId),
+                EntityChangeKind.Update, new FactVersion(1), new FactVersion(2),
+                ode with { ScheduleId = android ? "71" : "52", IsUp = 0 },
+                ode, observed.AddMinutes(2)),
         ];
         snapshot.gacha[copyAccount] =
         [
@@ -277,6 +299,7 @@ internal sealed class SyntheticArchiveSnapshot(
                     new DataSourceReference(
                         "phase8c6-synthetic",
                         sourceSnapshotId: $"challenge-{origin}"))),
+            .. CompleteChallenges(mainAccount, baseId, origin, observed),
         ];
         var reward = new DiaryEntry(DiaryCurrency.Mora, 3, "地脉之花", 60000, observed.DateTime);
         snapshot.diary[mainAccount] =
@@ -287,12 +310,74 @@ internal sealed class SyntheticArchiveSnapshot(
                 [new(DiaryCurrency.Primogems, 1, "每日委托", 10, observed.DateTime),
                     reward, reward, reward with { Action = "探索奖励", Amount = 5000 }],
                 observed.AddTicks(7)),
+            DiaryMonth.FromStarward(2026, 9, new(30, 0), new(15, 0), 1, 100, 0,
+                [new(6, "探索", 30, 100)],
+                [new(DiaryCurrency.Primogems, 6, "探索奖励", 30, observed.DateTime.AddMonths(-1))],
+                observed.AddHours(1)),
         ];
         snapshot.achievements[mainAccount] =
         [
             new(84575, 1, AchievementStatus.RewardTaken, observed.AddDays(-1), observed, DataOrigin.StandardImport),
+            new(84576, 1, AchievementStatus.Finished, null, observed, DataOrigin.UserEntered),
+            new(84577, 1, AchievementStatus.Finished, observed.AddHours(-1), observed, DataOrigin.LocalCollector,
+                CollectorVersion: "0.1.0", GameVersion: "6.0.0"),
+        ];
+        snapshot.achievements[copyAccount] =
+        [
+            new(84575, 0, AchievementStatus.Unfinished, null, observed, DataOrigin.StandardImport),
         ];
         return snapshot;
+    }
+
+    private static ChallengeObservation[] CompleteChallenges(
+        Guid account, int baseId, string origin, DateTimeOffset observed)
+    {
+        var player = new ChallengeParticipant("10000089", "芙宁娜", null, 90, 5,
+            ChallengeParticipantOrigin.Owned, constellation: 2);
+        var support = new ChallengeParticipant("10000073", "纳西妲", null, 90, 5,
+            ChallengeParticipantOrigin.Support);
+        OccurrenceTime battleTime = OccurrenceTime.At(observed.AddMinutes(-12), TimePrecision.Minute);
+        OccurrenceTime completed = OccurrenceTime.At(observed.AddMinutes(-10), TimePrecision.Second);
+        DateTimeOffset start = observed.AddDays(-5);
+        DateTimeOffset end = observed.AddDays(8);
+        RecordProvenance Source(ChallengeMode mode) => new(DataOrigin.OfficialApi,
+            new RecordTimestamps(ObservedAt: observed, FetchedAt: observed.AddSeconds(2)),
+            new DataSourceReference("phase8c6-synthetic", sourceSnapshotId: $"{mode}-{origin}"));
+
+        ChallengeStageResult[] StygianStages(int firstSeconds, ChallengeParticipant participant) =>
+            Enumerable.Range(0, 3).Select(index =>
+            {
+                string monster = (501 + index).ToString(CultureInfo.InvariantCulture);
+                return new ChallengeStageResult(monster, firstSeconds + index, completed, [participant],
+                    enemies: [new($"合成敌人 {monster}", 100, null)],
+                    stygianDetails: new StygianStageDetails(monsterId: monster));
+            }).ToArray();
+
+        // The detailed portions cover the actual progress, not every possible floor or act.
+        return
+        [
+            new ChallengeObservation(new(Id(baseId + 0x0602)), account, ChallengeMode.SpiralAbyss,
+                $"abyss-{origin}", start, end, DataCompleteness.Complete,
+                [new SpiralAbyssFloorResult(11, DataCompleteness.Complete,
+                    [new SpiralAbyssChamberResult(1, 3, completed,
+                        [new(1, battleTime, [player]), new(2, completed, [support])])])],
+                Source(ChallengeMode.SpiralAbyss),
+                spiralAbyssStatistics: new(2, 2, "11-1", 21, isJustSkippedFloor: false, skippedFloor: "10-3")),
+            new ChallengeObservation(new(Id(baseId + 0x0603)), account, ChallengeMode.ImaginariumTheater,
+                $"theater-{origin}", start, end, DataCompleteness.Complete, [],
+                Source(ChallengeMode.ImaginariumTheater),
+                stages:
+                [
+                    new("1", 1, battleTime, [player]),
+                    new("tarot:1:2", 0, completed, [support], theaterRound: new(true, 2)),
+                ], difficulty: 3, medalCount: 1,
+                theaterStatistics: new(maxRoundId: 1, tarotFinishedCount: 1, medalRounds: [1])),
+            new ChallengeObservation(new(Id(baseId + 0x0604)), account, ChallengeMode.StygianOnslaught,
+                $"stygian-{origin}", start, end, DataCompleteness.Complete, [],
+                Source(ChallengeMode.StygianOnslaught), stages: StygianStages(40, player),
+                stygianStatistics: new(new(true, 5, 123), new(true, 4, 153)),
+                multiplayerStages: StygianStages(50, support)),
+        ];
     }
 
     public IAsyncEnumerable<GachaRecord> ReadGachaRecordsAsync(

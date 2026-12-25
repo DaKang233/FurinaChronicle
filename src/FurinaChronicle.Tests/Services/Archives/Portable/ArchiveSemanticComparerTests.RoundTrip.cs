@@ -1,8 +1,12 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-using System.Diagnostics;
+using FurinaChronicle.Core.Achievements;
+using FurinaChronicle.Core.Challenges;
+using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.Records;
+using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.Archives.Portable;
@@ -25,18 +29,75 @@ public sealed partial class ArchiveSemanticComparerTests
     }
 
     [Theory]
-    [InlineData("windows")]
-    [InlineData("android")]
-    public async Task ActualValidationSeedsPreserveAllSemanticsAcrossTwoDatabases(
-        string origin)
+    [InlineData("windows", "android")]
+    [InlineData("android", "windows")]
+    public async Task MixedValidationSeedsPreserveSemanticsAcrossTwoHostFileRoundTrips(
+        string origin, string peer)
     {
-        await using SyntheticArchiveSnapshot source =
-            SyntheticArchiveSnapshot.Create(origin);
-        await VerifyTwoDatabaseRoundTripsAsync(source);
+        await using SyntheticArchiveSnapshot source = SyntheticArchiveSnapshot.Create(origin);
+        var mainArchive = Assert.Single(source.Catalog.Archives,
+            archive => archive.Name.EndsWith(" 主档案", StringComparison.Ordinal));
+        var mainAccount = Assert.Single(mainArchive.Accounts, account => account.DisplayName != "空账号");
+        var copyAccount = Assert.Single(Assert.Single(source.Catalog.Archives,
+            archive => archive.Name == "同 UID 独立副本").Accounts);
+        Assert.NotNull(mainAccount.RoleIdentityReference);
+        Assert.Equal(mainAccount.RoleIdentityReference, copyAccount.RoleIdentityReference);
+        Assert.NotEqual(mainAccount.AccountReference, copyAccount.AccountReference);
+        Guid main = mainAccount.AccountReference;
+        Guid copy = copyAccount.AccountReference;
+        var gacha = await source.ReadGachaRecordsAsync(main).ToArrayAsync();
+        var prayer = Assert.Single(gacha, record => record.System == GachaSystem.Prayer);
+        var ode = Assert.Single(gacha, record => record.System == GachaSystem.Ode);
+        Assert.Equal(prayer.ExternalRecordId, ode.SourceRecordId);
+        Assert.NotEqual(prayer.ExternalRecordId, ode.ExternalRecordId);
+        Assert.Equal(origin == "windows" ? "53" : "72", ode.ScheduleId);
+        Assert.Equal(1, ode.IsUp);
+        var revisions = await source.ReadGachaRevisionsAsync(main).ToArrayAsync();
+        Assert.Single(revisions, revision => revision.Reference.ExternalRecordId == prayer.ExternalRecordId);
+        var odeRevision = Assert.Single(revisions, revision => revision.Reference.ExternalRecordId == ode.ExternalRecordId);
+        Assert.Equal(0, odeRevision.Before?.IsUp);
+        Assert.NotEqual(ode.ScheduleId, odeRevision.Before?.ScheduleId);
+        Assert.Equal(ode, odeRevision.After);
+
+        var challenges = await source.ReadChallengeObservationsAsync(main).ToArrayAsync();
+        Assert.Equal(new[] { ChallengeMode.SpiralAbyss, ChallengeMode.ImaginariumTheater, ChallengeMode.StygianOnslaught },
+            challenges.Where(ChallengeSeasonCoverage.IsComplete).Select(value => value.Mode).Order());
+        var partial = Assert.Single(challenges, value => !ChallengeSeasonCoverage.IsComplete(value));
+        Assert.Equal(DataCompleteness.Partial, partial.Completeness);
+        Assert.Equal(OccurrenceTimeKind.Unknown,
+            Assert.Single(Assert.Single(partial.SpiralAbyssFloors).Chambers).CompletedAt.Kind);
+        Assert.Equal(3, Assert.Single(challenges, value => value.Mode == ChallengeMode.StygianOnslaught)
+            .MultiplayerStages.Count);
+
+        var months = await source.ReadDiaryMonthsAsync(main).ToArrayAsync();
+        var official = Assert.Single(months, month => month.StarwardImportedAt is null);
+        var imported = Assert.Single(months, month => month.StarwardImportedAt is not null);
+        Assert.All(months, month => Assert.True(month.IsComplete()));
+        Assert.Equal(new DiarySource(1, "每日委托", 10, 100), Assert.Single(official.Sources));
+        Assert.Equal(new DiarySource(6, "探索", 30, 100), Assert.Single(imported.Sources));
+        Assert.Null(imported.Today);
+        var mora = official.Entries.Where(entry => entry.Currency == DiaryCurrency.Mora).ToArray();
+        Assert.Equal(3, mora.Length);
+        Assert.Equal(mora[0], mora[1]);
+        Assert.Equal(mora[0].Time, mora[2].Time);
+        Assert.Equal(mora[0].ActionId, mora[2].ActionId);
+        Assert.NotEqual(mora[0].Action, mora[2].Action);
+        Assert.Equal(125000, mora.Sum(entry => entry.Amount));
+
+        var achievements = await source.ReadAchievementsAsync(main).ToArrayAsync();
+        Assert.Contains(achievements, record => record is { Id: 84575, Status: AchievementStatus.RewardTaken,
+            Origin: DataOrigin.StandardImport });
+        Assert.Contains(achievements, record => record is { Status: AchievementStatus.Finished,
+            Origin: DataOrigin.UserEntered, CompletedAt: null });
+        Assert.Contains(achievements, record => record is { Origin: DataOrigin.LocalCollector,
+            CollectorVersion: "0.1.0", GameVersion: "6.0.0" });
+        Assert.Equal(AchievementStatus.Unfinished, Assert.Single(await source.ReadAchievementsAsync(copy).ToArrayAsync()).Status);
+
+        await VerifyTwoDatabaseRoundTripsAsync(source, origin, peer);
     }
 
     private static async Task VerifyTwoDatabaseRoundTripsAsync(
-        IArchiveExportSnapshot source)
+        IArchiveExportSnapshot source, string origin = "windows", string peer = "android")
     {
         string root = Path.Combine(
             Path.GetTempPath(),
@@ -45,61 +106,39 @@ public sealed partial class ArchiveSemanticComparerTests
         Directory.CreateDirectory(root);
         try
         {
-            byte[] original = await WritePackageAsync(
-                source,
-                "windows-synthetic-origin");
-            long baselineMemory = Process.GetCurrentProcess().WorkingSet64;
-            var timer = Stopwatch.StartNew();
+            string original = Path.Combine(root, $"{origin}-origin.fca");
+            await using (var output = File.Create(original))
+                await WritePackageAsync(output, source, $"{origin}-synthetic-origin");
 
-            var androidLike = new RoundTripDatabase(
-                Path.Combine(root, "android-like"));
-            ArchiveRestoreApplyResult firstApply =
-                await androidLike.ApplyMergeAsync(original);
-            ArchiveRestoreApplyResult firstNoOp =
-                await androidLike.ApplyMergeAsync(original);
-            byte[] androidExport = await androidLike.ExportAfterReopenAsync(
-                "android-like");
+            string input = original;
+            foreach (string receivingPlatform in new[] { peer, origin })
+            {
+                // Both receiving databases start independently; the second does not reuse the seed.
+                var target = new RoundTripDatabase(Path.Combine(root, $"{receivingPlatform}-like"));
+                await using (var stream = File.OpenRead(input))
+                {
+                    var applied = await target.ApplyMergeAsync(stream);
+                    Assert.True(applied.Status == ChangeExecutionStatus.Applied, applied.ConflictReason);
+                    Assert.NotNull(applied.Receipt);
+                }
+                await using (var stream = File.OpenRead(input))
+                {
+                    var replayed = await target.ApplyMergeAsync(stream);
+                    Assert.True(replayed.Status == ChangeExecutionStatus.NoOp, replayed.ConflictReason);
+                }
 
-            var windowsLike = new RoundTripDatabase(
-                Path.Combine(root, "windows-like"));
-            ArchiveRestoreApplyResult secondApply =
-                await windowsLike.ApplyMergeAsync(androidExport);
-            ArchiveRestoreApplyResult secondNoOp =
-                await windowsLike.ApplyMergeAsync(androidExport);
-            byte[] returned = await windowsLike.ExportAfterReopenAsync(
-                "windows-like");
-            timer.Stop();
-            long sampledPeakMemory = Process.GetCurrentProcess().WorkingSet64;
+                string exported = Path.Combine(root, $"{receivingPlatform}-reopened.fca");
+                await using (var output = File.Create(exported))
+                    await target.ExportAfterReopenAsync(output, $"{receivingPlatform}-like");
 
-            ArchiveSemanticComparison comparison =
-                await ComparePackagesAsync(root, original, returned);
-
-            Assert.True(
-                firstApply.Status == ChangeExecutionStatus.Applied,
-                firstApply.ConflictReason);
-            Assert.True(
-                firstNoOp.Status == ChangeExecutionStatus.NoOp,
-                firstNoOp.ConflictReason);
-            Assert.True(
-                secondApply.Status == ChangeExecutionStatus.Applied,
-                secondApply.ConflictReason);
-            Assert.True(
-                secondNoOp.Status == ChangeExecutionStatus.NoOp,
-                secondNoOp.ConflictReason);
-            Assert.True(
-                comparison.IsEquivalent,
-                string.Join(
-                    " | ",
-                    comparison.Differences.Select(value =>
-                        $"{value.Path}:{value.ExpectedCount}->" +
-                        $"{value.ActualCount}:{value.ValueDigest}")));
-            Assert.NotEqual(original, returned);
-            Assert.True(original.Length > 0);
-            Assert.True(androidExport.Length > 0);
-            Assert.True(returned.Length > 0);
-            Assert.True(timer.Elapsed > TimeSpan.Zero);
-            Assert.True(baselineMemory > 0);
-            Assert.True(sampledPeakMemory > 0);
+                await using var expected = File.OpenRead(original);
+                await using var actual = File.OpenRead(exported);
+                var comparison = await ComparePackagesAsync(root, expected, actual);
+                Assert.True(comparison.IsEquivalent,
+                    $"{receivingPlatform}: " + string.Join(" | ", comparison.Differences.Select(value =>
+                        $"{value.Path}:{value.ExpectedCount}->{value.ActualCount}:{value.ValueDigest}")));
+                input = exported;
+            }
         }
         finally
         {
@@ -110,34 +149,30 @@ public sealed partial class ArchiveSemanticComparerTests
         }
     }
 
-    private static async Task<byte[]> WritePackageAsync(
-        IArchiveExportSnapshot source,
-        string platform)
-    {
-        using var stream = new MemoryStream();
-        await new ArchivePackageWriter().WriteAsync(
-            stream,
-            source,
-            new ArchiveGeneratorInfo(
-                "FurinaChronicle",
-                "0.8.15.1",
-                "8C.6",
-                "0000000",
-                platform));
-        return stream.ToArray();
-    }
+    private static Task<ArchiveWriteResult> WritePackageAsync(
+        Stream stream, IArchiveExportSnapshot source, string platform) =>
+        new ArchivePackageWriter().WriteAsync(stream, source, TestGenerator(platform));
+
+    private static ArchiveGeneratorInfo TestGenerator(string platform) =>
+        new("FurinaChronicle", "0.8.15.1", "8C.6", "0000000", platform);
 
     private static async Task<ArchiveSemanticComparison> ComparePackagesAsync(
         string root,
         byte[] expected,
         byte[] actual)
     {
+        await using var expectedStream = new MemoryStream(expected);
+        await using var actualStream = new MemoryStream(actual);
+        return await ComparePackagesAsync(root, expectedStream, actualStream);
+    }
+
+    private static async Task<ArchiveSemanticComparison> ComparePackagesAsync(
+        string root, Stream expectedStream, Stream actualStream)
+    {
         var stager = new SqliteArchiveRestoreInputStager(
             new ArchivePackageReader(),
             new ArchiveRestoreStorageOptions(
                 Path.Combine(root, "comparison-staging")));
-        await using var expectedStream = new MemoryStream(expected);
-        await using var actualStream = new MemoryStream(actual);
         await using IArchiveRestoreStagedPackage expectedPackage =
             await stager.StageAsync(expectedStream);
         await using IArchiveRestoreStagedPackage actualPackage =
@@ -168,8 +203,13 @@ public sealed partial class ArchiveSemanticComparerTests
             databasePath = Path.Combine(directory, "roundtrip.db3");
         }
 
-        public async Task<ArchiveRestoreApplyResult> ApplyMergeAsync(
-            byte[] package)
+        public async Task<ArchiveRestoreApplyResult> ApplyMergeAsync(byte[] package)
+        {
+            await using var stream = new MemoryStream(package);
+            return await ApplyMergeAsync(stream);
+        }
+
+        public async Task<ArchiveRestoreApplyResult> ApplyMergeAsync(Stream stream)
         {
             operationIndex++;
             await using var database = new FurinaDatabase(
@@ -180,7 +220,6 @@ public sealed partial class ArchiveSemanticComparerTests
                 reader,
                 new ArchiveRestoreStorageOptions(
                     Path.Combine(directory, $"staging-{operationIndex}")));
-            await using var stream = new MemoryStream(package);
             await using IArchiveRestoreStagedPackage staged =
                 await stager.StageAsync(stream);
             ArchiveCatalog catalog = staged.Catalog;
@@ -279,6 +318,13 @@ public sealed partial class ArchiveSemanticComparerTests
 
         public async Task<byte[]> ExportAfterReopenAsync(string platform)
         {
+            using var stream = new MemoryStream();
+            await ExportAfterReopenAsync(stream, platform);
+            return stream.ToArray();
+        }
+
+        public async Task ExportAfterReopenAsync(Stream stream, string platform)
+        {
             await using var database = new FurinaDatabase(
                 new SqliteDatabaseOptions(databasePath));
             await database.InitializeAsync();
@@ -291,17 +337,7 @@ public sealed partial class ArchiveSemanticComparerTests
                 snapshots,
                 new ArchivePackageWriter(),
                 new ArchivePackageReader());
-            using var stream = new MemoryStream();
-            await exporter.ExportAsync(
-                stream,
-                ArchiveExportScope.All(),
-                new ArchiveGeneratorInfo(
-                    "FurinaChronicle",
-                    "0.8.15.1",
-                    "8C.6",
-                    "0000000",
-                    platform));
-            return stream.ToArray();
+            await exporter.ExportAsync(stream, ArchiveExportScope.All(), TestGenerator(platform));
         }
     }
 }

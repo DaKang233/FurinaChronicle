@@ -74,8 +74,10 @@ internal static class RestoreInterruptionProbe
         {
             ProbePlan prepared = await PrepareAsync(database, store, snapshots, package);
             await File.WriteAllTextAsync(planPath, JsonSerializer.Serialize(prepared));
-            Report($"PREPARED operation={prepared.OperationId:D} " +
-                $"before={prepared.Plan.TargetStateToken} package={package.PackageFingerprint}");
+            int schema = await database.Connection.ExecuteScalarAsync<int>("PRAGMA user_version;");
+            Report($"PREPARED operation={prepared.OperationId:D} schema={schema} " +
+                $"format={package.Summary.Manifest.FormatVersion} before={prepared.Plan.TargetStateToken} " +
+                $"package={package.PackageFingerprint}");
             return;
         }
 
