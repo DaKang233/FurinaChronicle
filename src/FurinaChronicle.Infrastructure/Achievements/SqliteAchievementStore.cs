@@ -45,10 +45,69 @@ public sealed class SqliteAchievementStore(FurinaDatabase database) : IAchieveme
         }
     }
 
+    internal sealed class CorrectionRow
+    {
+        public string ChangeSetId { get; set; } = "";
+        public int AchievementId { get; set; }
+        public string? BeforePayload { get; set; }
+        public string AfterPayload { get; set; } = "";
+        public int OperationKind { get; set; }
+        public int Origin { get; set; }
+        public long CommittedAtUtcTicks { get; set; }
+        public int CommittedAtOffsetMinutes { get; set; }
+
+        public AchievementCorrection ToCorrection(Guid accountId)
+        {
+            if (!Guid.TryParse(ChangeSetId, out var changeSetId) || changeSetId == Guid.Empty ||
+                !Enum.IsDefined(typeof(DataChangeOperationKind), OperationKind) ||
+                !Enum.IsDefined(typeof(DataOrigin), Origin) ||
+                CommittedAtUtcTicks < DateTimeOffset.UnixEpoch.UtcTicks ||
+                CommittedAtUtcTicks > DateTimeOffset.MaxValue.UtcTicks)
+                throw new InvalidDataException("成就更正记录校验失败。");
+
+            var after = ReadRecord(AfterPayload);
+            var before = BeforePayload is null ? null : ReadRecord(BeforePayload);
+            var offset = CommittedAtOffsetMinutes is >= -840 and <= 840
+                ? TimeSpan.FromMinutes(CommittedAtOffsetMinutes)
+                : TimeSpan.Zero;
+            var correction = new AchievementCorrection(changeSetId, accountId, AchievementId,
+                (DataChangeOperationKind)OperationKind, (DataOrigin)Origin,
+                new DateTimeOffset(CommittedAtUtcTicks, TimeSpan.Zero).ToOffset(offset), before, after);
+            if (!correction.IsValid()) throw new InvalidDataException("成就更正记录校验失败。");
+            return correction;
+        }
+
+        private AchievementRecord ReadRecord(string payload)
+        {
+            try
+            {
+                return new RecordRow { AchievementId = AchievementId, Payload = payload }.ToRecord();
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
+            {
+                throw new InvalidDataException("成就更正记录校验失败。", ex);
+            }
+        }
+    }
+
     private const string Query = """
         SELECT r.AchievementId, r.Payload FROM AchievementRecords r JOIN GameAccounts a
           ON a.Id = r.GameAccountId AND a.GameRoleIdentityId = r.RoleIdentityId
         WHERE a.Id = ? ORDER BY r.AchievementId
+        """;
+
+    // The current record and account must still exist: correction history is local to the record
+    // and disappears when the record is replaced or deleted, even if orphan rows survive.
+    private const string CorrectionQuery = """
+        SELECT c.ChangeSetId, c.AchievementId, c.BeforePayload, c.AfterPayload,
+               d.OperationKind, d.Origin, d.CommittedAtUtcTicks, d.CommittedAtOffsetMinutes
+        FROM AchievementCorrections c
+        JOIN AchievementRecords r ON r.GameAccountId = c.GameAccountId
+          AND r.RoleIdentityId = c.RoleIdentityId AND r.AchievementId = c.AchievementId
+        JOIN GameAccounts a ON a.Id = r.GameAccountId AND a.GameRoleIdentityId = r.RoleIdentityId
+        JOIN DataChangeSets d ON d.ChangeSetId = c.ChangeSetId
+        WHERE c.GameAccountId = ? AND c.AchievementId = ?
+        ORDER BY d.CommittedAtUtcTicks, d.StartedAtUtcTicks, c.rowid
         """;
 
     public async Task<IReadOnlyList<AchievementRecord>> ReadAsync(Guid accountId,
@@ -58,6 +117,18 @@ public sealed class SqliteAchievementStore(FurinaDatabase database) : IAchieveme
         var rows = await database.Connection.QueryAsync<RecordRow>(Query, accountId.ToString("D"));
         cancellationToken.ThrowIfCancellationRequested();
         return rows.Select(row => row.ToRecord()).ToArray();
+    }
+
+    public async Task<IReadOnlyList<AchievementCorrection>> ReadCorrectionsAsync(Guid accountId,
+        int achievementId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (accountId == Guid.Empty || achievementId <= 0) return [];
+        await database.InitializeAsync(cancellationToken);
+        var rows = await database.Connection.QueryAsync<CorrectionRow>(CorrectionQuery,
+            accountId.ToString("D"), achievementId);
+        cancellationToken.ThrowIfCancellationRequested();
+        return rows.Select(row => row.ToCorrection(accountId)).ToArray();
     }
 
     public async Task ApplyAsync(AchievementPlan plan, CancellationToken cancellationToken = default)

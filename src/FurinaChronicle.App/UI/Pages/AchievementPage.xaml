@@ -99,12 +99,16 @@
                                 </HorizontalStackLayout>
                                 <Label Grid.Column="1" Text="{Binding ProgressText}" />
                             </Grid>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                 <VerticalStackLayout VerticalOptions="Center" Spacing="2">
                                     <Label Text="{Binding TimeText}" Style="{StaticResource Caption}" />
                                     <Label Text="{Binding SourceText}" Style="{StaticResource Caption}" />
                                 </VerticalStackLayout>
-                                <Button Grid.Column="1" Text="{lang:Translate English='Edit'}" Clicked="OnEditClicked" Padding="16,6"
+                                <Button Grid.Column="1" Text="{lang:Translate English='History'}" Clicked="OnHistoryClicked" Padding="12,6"
+                                        IsEnabled="{Binding IsRecorded}"
+                                        SemanticProperties.Description="{Binding Name, StringFormat='View local correction history for {0}'}"
+                                        AutomationId="AchievementHistory" />
+                                <Button Grid.Column="2" Text="{lang:Translate English='Edit'}" Clicked="OnEditClicked" Padding="16,6"
                                         SemanticProperties.Description="{Binding Name, StringFormat='Edit achievement {0}'}"
                                         AutomationId="AchievementEdit" />
                             </Grid>

@@ -226,6 +226,24 @@ public sealed class AchievementState(
         return result;
     }
 
+    public async Task<IReadOnlyList<AchievementHistoryEntry>> ReadHistoryAsync(AchievementRow row,
+        CancellationToken token = default)
+    {
+        if (!HasAccount || account is not { } selected)
+            throw new InvalidOperationException(Text("Select a game account first."));
+        if (row is null || !all.Any(item => ReferenceEquals(item, row)))
+            throw new InvalidDataException(Text("The achievement or target account changed. Open the editor again."));
+        int request = generation;
+        Guid accountId = selected.Id;
+        var corrections = await store.ReadCorrectionsAsync(accountId, row.Id, token);
+        token.ThrowIfCancellationRequested();
+        if (request != generation || account?.Id != accountId)
+            throw new InvalidOperationException(Text("The target account changed. Open the achievement again."));
+        if (corrections.Any(correction => correction.AccountId != accountId || correction.AchievementId != row.Id))
+            throw new InvalidDataException(Text("Could not read local correction history."));
+        return corrections.Select(correction => new AchievementHistoryEntry(correction, row.Definition.Target)).ToArray();
+    }
+
     public byte[] ExportUiaf(string appVersion) =>
         UiafCodec.Write(records, appVersion, DateTimeOffset.UtcNow);
 

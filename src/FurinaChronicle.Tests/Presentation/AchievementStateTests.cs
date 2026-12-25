@@ -440,6 +440,10 @@ public sealed class AchievementStateTests
             return next ?? inner.ReadAsync(accountId, cancellationToken);
         }
 
+        public Task<IReadOnlyList<AchievementCorrection>> ReadCorrectionsAsync(Guid accountId, int achievementId,
+            CancellationToken cancellationToken = default) =>
+            inner.ReadCorrectionsAsync(accountId, achievementId, cancellationToken);
+
         public Task ApplyAsync(AchievementPlan plan, CancellationToken cancellationToken = default) =>
             inner.ApplyAsync(plan, cancellationToken);
     }

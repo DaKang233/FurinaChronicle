@@ -10,6 +10,8 @@ namespace FurinaChronicle.Services.Achievements;
 public interface IAchievementStore
 {
     Task<IReadOnlyList<AchievementRecord>> ReadAsync(Guid accountId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AchievementCorrection>> ReadCorrectionsAsync(Guid accountId, int achievementId,
+        CancellationToken cancellationToken = default);
     Task ApplyAsync(AchievementPlan plan, CancellationToken cancellationToken = default);
 }
 

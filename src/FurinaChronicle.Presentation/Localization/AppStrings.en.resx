@@ -10013,4 +10013,49 @@ Previous record: {2} · {3} {4} {5}</value>
   <data name="It will verify the database and create a backup before opening it." xml:space="preserve">
     <value>It will verify the database and create a backup before opening it.</value>
   </data>
+  <data name="View local correction history" xml:space="preserve">
+    <value>View local correction history</value>
+  </data>
+  <data name="Correction history · {0}" xml:space="preserve">
+    <value>Correction history · {0}</value>
+  </data>
+  <data name="Local correction history" xml:space="preserve">
+    <value>Local correction history</value>
+  </data>
+  <data name="Local correction history is stored only on this device and is cleared when the current achievement record is replaced or deleted. Times are shown in UTC+8." xml:space="preserve">
+    <value>Local correction history is stored only on this device and is cleared when the current achievement record is replaced or deleted. Times are shown in UTC+8.</value>
+  </data>
+  <data name="No local corrections for this achievement." xml:space="preserve">
+    <value>No local corrections for this achievement.</value>
+  </data>
+  <data name="Adopted import value" xml:space="preserve">
+    <value>Adopted import value</value>
+  </data>
+  <data name="Adopted local collection value" xml:space="preserve">
+    <value>Adopted local collection value</value>
+  </data>
+  <data name="Achievement update" xml:space="preserve">
+    <value>Achievement update</value>
+  </data>
+  <data name="Before" xml:space="preserve">
+    <value>Before</value>
+  </data>
+  <data name="After" xml:space="preserve">
+    <value>After</value>
+  </data>
+  <data name="Reading local correction history…" xml:space="preserve">
+    <value>Reading local correction history…</value>
+  </data>
+  <data name="Could not load correction history" xml:space="preserve">
+    <value>Could not load correction history</value>
+  </data>
+  <data name="Could not read local correction history. Try again." xml:space="preserve">
+    <value>Could not read local correction history. Try again.</value>
+  </data>
+  <data name="Could not read local correction history." xml:space="preserve">
+    <value>Could not read local correction history.</value>
+  </data>
+  <data name="The target account changed. Open the achievement again." xml:space="preserve">
+    <value>The target account changed. Open the achievement again.</value>
+  </data>
 </root>

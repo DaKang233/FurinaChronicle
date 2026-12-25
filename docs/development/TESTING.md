@@ -201,7 +201,7 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 ./eng/windows/Test-WindowsAchievements.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
 ~~~
 
-重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.3 的兼容性。Android 另用隔离模拟器验证成就列表和编辑。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
+重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.3 的兼容性。脚本在编辑后打开本机更正历史，核对前后状态、进度与来源并关闭对话框。Android 另用隔离模拟器验证成就列表、编辑和本机更正历史。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
 
 ## 双系统抽卡与 Windows 采集选择
 

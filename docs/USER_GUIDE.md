@@ -26,6 +26,8 @@
 
 在 Windows 侧栏或 Android 数据页进入成就记录。可按系列、状态与关键词筛选，也可手动更正完成状态及进度。完成时间按 UTC+8 填写，留空表示未知。
 
+每条已记录的成就可打开本机更正历史：按时间列出每次手动更正，或明确采用导入值替换手动记录前后的状态、进度、完成时间与来源。更正历史只保存在当前设备，不进入 UIAF、Markdown 或逻辑备份；当前成就记录被备份恢复替换或删除时一并清除。
+
 支持从剪贴板或文件导入 UIAF，导出 UIAF 或 Markdown。Windows 可选用 [YaeAchievement](https://github.com/HolographicHat/Yae/releases) 从游戏内采集，请在导入预览中确认记录归属。详见[成就记录规范](decisions/0035-achievement-records.md)。
 
 ## Windows 托盘与游戏路径

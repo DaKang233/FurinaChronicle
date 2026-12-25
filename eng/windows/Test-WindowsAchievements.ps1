@@ -153,7 +153,7 @@ function Assert-AchievementDetails([int] $Progress = 7) {
         }
         $joined = $text -join ' '
         $joined.Contains('生存专家') -and $joined -match "$Progress\s*/\s*10" -and
-            ($Progress -ne 9 -or $joined.Contains('手动记录'))
+            ($Progress -ne 9 -or $joined.Contains('用户录入'))
     }
     Write-Output "PASS  Achievement 80008, 生存专家, $Progress / 10"
 }
@@ -166,6 +166,26 @@ function Invoke-AchievementDialogButton([string] $Id, [string] $Action) {
             [PropertyCondition]::new([AutomationElement]::ControlTypeProperty, [ControlType]::Button)))
     }
     $button.GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+}
+
+function Assert-AchievementHistory {
+    (Get-AchievementControl 'AchievementHistory').GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    $dialog = Get-AchievementControl 'AchievementHistoryDialog' -Popup
+    $entry = Wait-AchievementCondition 'correction history entry' {
+        $dialog.FindFirst([TreeScope]::Descendants,
+            [PropertyCondition]::new([AutomationElement]::AutomationIdProperty, 'AchievementHistoryEntry0'))
+    }
+    $ids = @($dialog.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition) |
+        Where-Object { $_.Current.AutomationId -match '^AchievementHistoryEntry\d+$' } |
+        ForEach-Object { $_.Current.AutomationId })
+    if ($ids.Count -ne 1) { throw "Expected one correction history entry, found: $($ids -join ', ')" }
+    $text = ($entry.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.Name }) -join ' '
+    foreach ($expected in '人工纠正', '更正前', '更正后', '未完成', '7 / 10', '9 / 10', '外部导入', '用户录入') {
+        if (!$text.Contains($expected)) { throw "Correction history is missing '$expected': $text" }
+    }
+    Write-Output 'PASS  Local correction history shows before and after values'
+    Invoke-AchievementDialogButton 'AchievementHistoryDialog' '关闭'
 }
 
 Write-Output "Isolated preview directory $sandbox"
@@ -221,6 +241,7 @@ foreach ($scenario in 'Import', 'Reopen', 'AfterEdit') {
             $null = Get-AchievementControl 'AchievementReload'
         }
         if ($scenario -eq 'AfterEdit') {
+            Assert-AchievementHistory
             (Get-AchievementControl 'AchievementCollectYae').GetCurrentPattern([InvokePattern]::Pattern).Invoke()
             Invoke-AchievementDialogButton 'AchievementYaeConsent' '取消'
             Write-Output 'PASS  Cancelled Yae before selecting a game'
