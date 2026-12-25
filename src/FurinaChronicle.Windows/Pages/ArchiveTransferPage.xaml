@@ -21,7 +21,7 @@
                     AutomationProperties.AutomationId="Ui4ArchiveTransferBack" />
                 <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{loc:Text Value='Backup and restore'}" FontSize="28" FontWeight="SemiBold" />
-                    <TextBlock
+                    <TextBlock x:Name="TransferDescription"
                         Text="{loc:Text Value='Back up entire archives or exchange character and challenge history by category.'}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
@@ -60,7 +60,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Padding="16" CornerRadius="8"
+            <Border x:Name="PortableSection" Padding="16" CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <StackPanel Spacing="8">
                     <TextBlock Text="{loc:Text Value='Category data (Portable / Markdown)'}" FontSize="18" FontWeight="SemiBold" />

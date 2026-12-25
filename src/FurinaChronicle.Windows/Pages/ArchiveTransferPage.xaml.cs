@@ -15,7 +15,6 @@ using FurinaChronicle.Windows.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.Storage;
 
 namespace FurinaChronicle.Windows.Pages;
 
@@ -25,11 +24,14 @@ public sealed partial class ArchiveTransferPage : UserControl
     private readonly ArchiveTransferState state;
     private readonly IFilePickerService filePicker;
     private readonly WindowsVersionInfo version;
-    private readonly IArchiveDomainPortableFileService portable;
-    private readonly IArchiveDomainPortableApplier portableApplier;
+    private readonly IArchiveDomainPortableFileService? portable;
+    private readonly IArchiveDomainPortableApplier? portableApplier;
     private readonly INotificationCenter notifications;
     private bool rendering;
-    internal bool IsBusy => portableBusy || state.Snapshot.IsBusy;
+    private bool archiveActionBusy;
+    private bool ArchiveOnly => portable is null;
+    internal bool IsBusy => archiveActionBusy || portableBusy || state.Snapshot.IsBusy;
+    internal ArchiveRestoreReceipt? LastRestoreReceipt { get; private set; }
     private static readonly string[] ModeLabels =
         [AppLanguage.Text("Merge (add or merge records)"), AppLanguage.Text("Scoped Replace (replace selected data)")];
     private static readonly string[] KindLabels =
@@ -48,8 +50,8 @@ public sealed partial class ArchiveTransferPage : UserControl
         ArchiveTransferState state,
         IFilePickerService filePicker,
         WindowsVersionInfo version,
-        IArchiveDomainPortableFileService portable,
-        IArchiveDomainPortableApplier portableApplier,
+        IArchiveDomainPortableFileService? portable,
+        IArchiveDomainPortableApplier? portableApplier,
         INotificationCenter notifications,
         IDiagnosticService diagnostics)
     {
@@ -61,6 +63,13 @@ public sealed partial class ArchiveTransferPage : UserControl
         this.notifications = notifications;
         this.diagnostics = diagnostics;
         InitializeComponent();
+        if (ArchiveOnly)
+        {
+            BackButton.Visibility = Visibility.Collapsed;
+            PortableSection.Visibility = Visibility.Collapsed;
+            FormatHelpExpander.Visibility = Visibility.Collapsed;
+            TransferDescription.Text = "Phase 8C-6 validation · synthetic .fca files only";
+        }
         rendering = true;
         ExportAllRadio.IsChecked = true;
         RecoveryModePicker.ItemsSource = ModeLabels;
@@ -228,86 +237,90 @@ public sealed partial class ArchiveTransferPage : UserControl
         finally { rendering = false; }
     }
 
-    private async void OnRecoveryModeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (rendering || RecoveryModePicker.SelectedIndex < 0) return;
-        ArchiveRestoreMode mode = RecoveryModePicker.SelectedIndex == 1
-            ? ArchiveRestoreMode.Replace
-            : ArchiveRestoreMode.Merge;
-        ArchiveTransferActionResult result = await state.SetModeAsync(mode);
-        Render();
-        if (!result.Succeeded && state.Snapshot.HasPackage &&
-            mode == ArchiveRestoreMode.Merge)
+    private async void OnRecoveryModeChanged(object sender, SelectionChangedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
         {
-            ReportWarning(
-                NotificationTaskKeys.ArchivePlan,
-                AppLanguage.Text("Restore mode was not changed"),
-                result.Message);
-        }
-    }
+            if (rendering || RecoveryModePicker.SelectedIndex < 0) return;
+            ArchiveRestoreMode mode = RecoveryModePicker.SelectedIndex == 1
+                ? ArchiveRestoreMode.Replace
+                : ArchiveRestoreMode.Merge;
+            ArchiveTransferActionResult result = await state.SetModeAsync(mode);
+            Render();
+            if (!result.Succeeded && state.Snapshot.HasPackage &&
+                mode == ArchiveRestoreMode.Merge)
+            {
+                ReportWarning(
+                    NotificationTaskKeys.ArchivePlan,
+                    AppLanguage.Text("Restore mode was not changed"),
+                    result.Message);
+            }
+        });
 
-    private async void OnAddReplaceScope(object sender, RoutedEventArgs e)
-    {
-        if (ReplaceArchivePicker.SelectedItem is not ArchiveCatalogArchive archive)
+    private async void OnAddReplaceScope(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
         {
-            ReportWarning(
-                NotificationTaskKeys.ArchiveReplaceScope,
-                AppLanguage.Text("No archive selected"),
-                AppLanguage.Text("Select a source archive first."));
-            return;
-        }
+            if (ReplaceArchivePicker.SelectedItem is not ArchiveCatalogArchive archive)
+            {
+                ReportWarning(
+                    NotificationTaskKeys.ArchiveReplaceScope,
+                    AppLanguage.Text("No archive selected"),
+                    AppLanguage.Text("Select a source archive first."));
+                return;
+            }
 
-        ArchiveReplaceScopeKind kind = replaceKindIndex switch
-        {
-            1 => ArchiveReplaceScopeKind.Account,
-            2 => ArchiveReplaceScopeKind.Domain,
-            _ => ArchiveReplaceScopeKind.Archive
-        };
-        Guid? accountId = kind == ArchiveReplaceScopeKind.Archive
-            ? null
-            : ReplaceAccountPicker.SelectedItem is AccountOption account
-                ? account.Account.AccountReference
+            ArchiveReplaceScopeKind kind = replaceKindIndex switch
+            {
+                1 => ArchiveReplaceScopeKind.Account,
+                2 => ArchiveReplaceScopeKind.Domain,
+                _ => ArchiveReplaceScopeKind.Archive
+            };
+            Guid? accountId = kind == ArchiveReplaceScopeKind.Archive
+                ? null
+                : ReplaceAccountPicker.SelectedItem is AccountOption account
+                    ? account.Account.AccountReference
+                    : null;
+            ArchiveReplaceDomain? domain = kind == ArchiveReplaceScopeKind.Domain
+                ? (ReplaceDomainPicker.SelectedItem as DomainOption)?.Domain
                 : null;
-        ArchiveReplaceDomain? domain = kind == ArchiveReplaceScopeKind.Domain
-            ? (ReplaceDomainPicker.SelectedItem as DomainOption)?.Domain
-            : null;
-        if (kind != ArchiveReplaceScopeKind.Archive && accountId is null)
+            if (kind != ArchiveReplaceScopeKind.Archive && accountId is null)
+            {
+                ReportWarning(
+                    NotificationTaskKeys.ArchiveReplaceScope,
+                    AppLanguage.Text("No account selected"),
+                    AppLanguage.Text("Select a source account for an account or domain scope."));
+                return;
+            }
+
+            var selection = new ArchiveReplaceSelection(
+                archive.ArchiveReference,
+                kind,
+                kind == ArchiveReplaceScopeKind.Archive ? null : accountId,
+                domain);
+            ArchiveTransferActionResult result = await state.AddReplaceSelectionAsync(selection);
+            Render();
+            if (!result.Succeeded)
+            {
+                ReportWarning(
+                    NotificationTaskKeys.ArchiveReplaceScope,
+                    AppLanguage.Text("Replace scope was not added"),
+                    result.Message);
+            }
+        });
+
+    private async void OnRemoveReplaceScope(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
         {
-            ReportWarning(
-                NotificationTaskKeys.ArchiveReplaceScope,
-                AppLanguage.Text("No account selected"),
-                AppLanguage.Text("Select a source account for an account or domain scope."));
-            return;
-        }
+            if (ReplaceScopeList.SelectedItem is not ReplaceScopeRow row) return;
+            await state.RemoveReplaceSelectionAsync(row.Selection);
+            Render();
+        });
 
-        var selection = new ArchiveReplaceSelection(
-            archive.ArchiveReference,
-            kind,
-            kind == ArchiveReplaceScopeKind.Archive ? null : accountId,
-            domain);
-        ArchiveTransferActionResult result = await state.AddReplaceSelectionAsync(selection);
-        Render();
-        if (!result.Succeeded)
+    private async void OnClearReplaceScopes(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
         {
-            ReportWarning(
-                NotificationTaskKeys.ArchiveReplaceScope,
-                AppLanguage.Text("Replace scope was not added"),
-                result.Message);
-        }
-    }
-
-    private async void OnRemoveReplaceScope(object sender, RoutedEventArgs e)
-    {
-        if (ReplaceScopeList.SelectedItem is not ReplaceScopeRow row) return;
-        await state.RemoveReplaceSelectionAsync(row.Selection);
-        Render();
-    }
-
-    private async void OnClearReplaceScopes(object sender, RoutedEventArgs e)
-    {
-        await state.ClearReplaceSelectionsAsync();
-        Render();
-    }
+            await state.ClearReplaceSelectionsAsync();
+            Render();
+        });
 
     private void OnReplaceScopeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -345,20 +358,24 @@ public sealed partial class ArchiveTransferPage : UserControl
         Render();
     }
 
-    private async void OnExport(object sender, RoutedEventArgs e)
+    private async void OnExport(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(ExportFcaAsync);
+
+    private async Task ExportFcaAsync()
     {
-        StorageFile? destination;
+        string? destination;
         try
         {
-            destination = await filePicker.PickSaveFileAsync(
+            destination = await filePicker.PickSaveArchivePathAsync(
                 $"FurinaChronicle_Archive_{DateTime.Now:yyyyMMdd_HHmmss}",
-                AppLanguage.Text("Furina Archive (archive backup)"),
-                ".fca");
+                AppLanguage.Text("Furina Archive (archive backup)"));
         }
         catch (Exception)
         {
             ReportFailure(NotificationTaskKeys.ArchiveExportFca, "archive.export.picker",
-                AppLanguage.Text("Could not select a save location"), AppLanguage.Text("Check folder permissions and try again."));
+                AppLanguage.Text("Could not select a save location"), ArchiveOnly
+                    ? "Choose a regular synthetic .fca file directly in the exchange folder shown above."
+                    : AppLanguage.Text("Check folder permissions and try again."));
             return;
         }
         if (destination is null) return;
@@ -374,11 +391,11 @@ public sealed partial class ArchiveTransferPage : UserControl
             version.Commit,
             "WinUI");
         ArchiveTransferActionResult result =
-            await state.ExportAsync(destination.Path, generator);
+            await state.ExportAsync(destination, generator);
         Render();
         if (!result.Succeeded)
         {
-            TryDeleteEmptyDestination(destination.Path);
+            if (!ArchiveOnly) TryDeleteEmptyDestination(destination);
             ReportFailure(
                 NotificationTaskKeys.ArchiveExportFca,
                 "archive.export.fca",
@@ -387,11 +404,13 @@ public sealed partial class ArchiveTransferPage : UserControl
             return;
         }
 
-        Action? openFolder = CreateOpenFolderAction(destination.Path);
+        Action? openFolder = ArchiveOnly ? null : CreateOpenFolderAction(destination);
+        string location = ArchiveOnly ? Path.GetFileName(destination) :
+            DescribeSavedLocation(destination, Path.GetFileName(destination));
         PublishSuccess(
             NotificationTaskKeys.ArchiveExportFca,
             AppLanguage.Text("Archive backup exported"),
-            AppLanguage.Format($"Saved to {DescribeSavedLocation(destination.Path, destination.Name)}.") +
+            AppLanguage.Format($"Saved to {location}.") +
             Environment.NewLine + result.Message,
             openFolder is null ? null : AppLanguage.Text("Open folder"),
             openFolder);
@@ -412,25 +431,30 @@ public sealed partial class ArchiveTransferPage : UserControl
         }
     }
 
-    private async void OnOpen(object sender, RoutedEventArgs e)
+    private async void OnOpen(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(OpenFcaAsync);
+
+    private async Task OpenFcaAsync()
     {
-        StorageFile? file;
+        string? path;
         try
         {
-            file = await filePicker.PickOpenFileAsync(".fca");
+            path = await filePicker.PickOpenArchivePathAsync();
         }
         catch (Exception)
         {
             ReportFailure(NotificationTaskKeys.ArchiveOpenPackage, "archive.open.picker",
-                AppLanguage.Text("Could not select a backup"), AppLanguage.Text("Check that the file can still be read, then try again."));
+                AppLanguage.Text("Could not select a backup"), ArchiveOnly
+                    ? "Choose a regular synthetic .fca file directly in the exchange folder shown above."
+                    : AppLanguage.Text("Check that the file can still be read, then try again."));
             return;
         }
-        if (file is null) return;
+        if (path is null) return;
         PublishProgress(
             NotificationTaskKeys.ArchiveOpenPackage,
             AppLanguage.Text("Open archive backup"),
             AppLanguage.Text("Reading and validating the .fca package…"));
-        ArchiveTransferActionResult result = await state.OpenPackageAsync(file.Path);
+        ArchiveTransferActionResult result = await state.OpenPackageAsync(path);
         Render();
         if (!result.Succeeded)
         {
@@ -451,106 +475,110 @@ public sealed partial class ArchiveTransferPage : UserControl
             state.Snapshot.PackageSummary + mappingHint);
     }
 
-    private async void OnReplan(object sender, RoutedEventArgs e)
-    {
-        PublishProgress(
-            NotificationTaskKeys.ArchivePlan,
-            AppLanguage.Text("Create restore preview"),
-            AppLanguage.Text("Building a preview with the current mappings and scope…"));
-        ArchiveTransferActionResult result = await state.PlanAsync();
-        Render();
-        if (!result.Succeeded)
+    private async void OnReplan(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
         {
-            ReportFailure(
+            PublishProgress(
                 NotificationTaskKeys.ArchivePlan,
-                "archive.plan",
-                AppLanguage.Text("Could not create the restore preview"),
-                result.Message);
-            return;
-        }
-
-        PublishSuccess(
-            NotificationTaskKeys.ArchivePlan,
-            AppLanguage.Text("Restore preview created"),
-            state.Snapshot.PlanSummary);
-    }
-
-    private async void OnShowPreview(object sender, RoutedEventArgs e)
-    {
-        ArchiveTransferSnapshot snapshot = state.Snapshot;
-        if (!snapshot.HasPlan)
-        {
-            PublishWarning(
-                NotificationTaskKeys.ArchivePlan,
-                AppLanguage.Text("No preview available"),
-                AppLanguage.Text("Open a backup and create a restore preview first."));
-            return;
-        }
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = AppLanguage.Text("Restore preview and impact"),
-            CloseButtonText = AppLanguage.Text("Close"),
-            Content = new ScrollViewer
-            {
-                MaxHeight = 520,
-                Content = new TextBlock
-                {
-                    Text = string.Join(
-                        Environment.NewLine + Environment.NewLine,
-                        new[] { snapshot.PackageSummary, snapshot.PlanSummary,
-                            snapshot.MappingSummary, snapshot.DiagnosticSummary }
-                            .Where(text => !string.IsNullOrWhiteSpace(text))),
-                    TextWrapping = TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true
-                }
-            }
-        };
-        AutomationProperties.SetAutomationId(dialog, "Ui4ArchiveTransferPreviewDialog");
-        await dialog.ShowAsync();
-    }
-
-    private async void OnApplySettingsChanged(object sender, RoutedEventArgs e)
-    {
-        if (rendering || !state.Snapshot.HasPackage) return;
-        await state.SetApplyPortableSettingsAsync(ApplySettingsCheck.IsChecked == true);
-        Render();
-    }
-
-    private async void OnResolveMappings(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (!await ResolveArchiveMappingsAsync()) return;
-            if (!await ResolveAccountMappingsAsync()) return;
+                AppLanguage.Text("Create restore preview"),
+                AppLanguage.Text("Building a preview with the current mappings and scope…"));
+            ArchiveTransferActionResult result = await state.PlanAsync();
             Render();
-            if (state.Snapshot.Plan is not { } plan)
+            if (!result.Succeeded)
             {
-                ReportWarning(
+                ReportFailure(
                     NotificationTaskKeys.ArchivePlan,
-                    AppLanguage.Text("No preview"),
-                    AppLanguage.Text("Create a restore preview first."));
+                    "archive.plan",
+                    AppLanguage.Text("Could not create the restore preview"),
+                    result.Message);
                 return;
             }
 
-            if (HasBlockingPlanIssues(plan))
-            {
-                ReportWarning(
-                    NotificationTaskKeys.ArchivePlan,
-                    AppLanguage.Text("Some items still need attention"),
-                    AppLanguage.Text("Review mappings, conflicts and confirmations in Review preview and conflicts. The database is unchanged."));
-            }
-        }
-        catch (Exception exception)
-        {
-            ReportFailure(
+            PublishSuccess(
                 NotificationTaskKeys.ArchivePlan,
-                "archive.plan",
-                AppLanguage.Text("Mapping failed"),
-                ManagementTexts.DescribeOperationFailure(exception));
-        }
-    }
+                AppLanguage.Text("Restore preview created"),
+                state.Snapshot.PlanSummary);
+        });
+
+    private async void OnShowPreview(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
+        {
+            ArchiveTransferSnapshot snapshot = state.Snapshot;
+            if (!snapshot.HasPlan)
+            {
+                PublishWarning(
+                    NotificationTaskKeys.ArchivePlan,
+                    AppLanguage.Text("No preview available"),
+                    AppLanguage.Text("Open a backup and create a restore preview first."));
+                return;
+            }
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = AppLanguage.Text("Restore preview and impact"),
+                CloseButtonText = AppLanguage.Text("Close"),
+                Content = new ScrollViewer
+                {
+                    MaxHeight = 520,
+                    Content = new TextBlock
+                    {
+                        Text = string.Join(
+                            Environment.NewLine + Environment.NewLine,
+                            new[] { snapshot.PackageSummary, snapshot.PlanSummary,
+                                snapshot.MappingSummary, snapshot.DiagnosticSummary }
+                                .Where(text => !string.IsNullOrWhiteSpace(text))),
+                        TextWrapping = TextWrapping.Wrap,
+                        IsTextSelectionEnabled = true
+                    }
+                }
+            };
+            AutomationProperties.SetAutomationId(dialog, "Ui4ArchiveTransferPreviewDialog");
+            await dialog.ShowAsync();
+        });
+
+    private async void OnApplySettingsChanged(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
+        {
+            if (rendering || !state.Snapshot.HasPackage) return;
+            await state.SetApplyPortableSettingsAsync(ApplySettingsCheck.IsChecked == true);
+            Render();
+        });
+
+    private async void OnResolveMappings(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
+        {
+            try
+            {
+                if (!await ResolveArchiveMappingsAsync()) return;
+                if (!await ResolveAccountMappingsAsync()) return;
+                Render();
+                if (state.Snapshot.Plan is not { } plan)
+                {
+                    ReportWarning(
+                        NotificationTaskKeys.ArchivePlan,
+                        AppLanguage.Text("No preview"),
+                        AppLanguage.Text("Create a restore preview first."));
+                    return;
+                }
+
+                if (HasBlockingPlanIssues(plan))
+                {
+                    ReportWarning(
+                        NotificationTaskKeys.ArchivePlan,
+                        AppLanguage.Text("Some items still need attention"),
+                        AppLanguage.Text("Review mappings, conflicts and confirmations in Review preview and conflicts. The database is unchanged."));
+                }
+            }
+            catch (Exception exception)
+            {
+                ReportFailure(
+                    NotificationTaskKeys.ArchivePlan,
+                    "archive.plan",
+                    AppLanguage.Text("Mapping failed"),
+                    ManagementTexts.DescribeOperationFailure(exception));
+            }
+        });
 
     private async Task<bool> ResolveArchiveMappingsAsync()
     {
@@ -711,7 +739,10 @@ public sealed partial class ArchiveTransferPage : UserControl
         return true;
     }
 
-    private async void OnApply(object sender, RoutedEventArgs e)
+    private async void OnApply(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(ApplyFcaAsync);
+
+    private async Task ApplyFcaAsync()
     {
         if (state.Snapshot.Plan is not { } plan) return;
         if (HasBlockingPlanIssues(plan))
@@ -817,9 +848,9 @@ public sealed partial class ArchiveTransferPage : UserControl
             }
         }
 
-        Render();
         if (!outcome.Succeeded)
         {
+            Render();
             ReportFailure(
                 NotificationTaskKeys.ArchiveApply,
                 "archive.apply",
@@ -828,26 +859,59 @@ public sealed partial class ArchiveTransferPage : UserControl
             return;
         }
 
-        PublishSuccess(
-            NotificationTaskKeys.ArchiveApply,
-            plan.Mode == ArchiveRestoreMode.Replace ? AppLanguage.Text("Replacement committed") : AppLanguage.Text("Merge committed"),
-            outcome.Message,
-            AppLanguage.Text("Refresh backup list"),
-            CreateReloadAction());
+        LastRestoreReceipt = outcome.Receipt;
+        string committedTitle = plan.Mode == ArchiveRestoreMode.Replace
+            ? AppLanguage.Text("Replacement committed") : AppLanguage.Text("Merge committed");
+        string? refreshError = state.Snapshot.Error;
+        Exception? renderFailure = null;
+        try
+        {
+            Render();
+        }
+        catch (Exception exception)
+        {
+            renderFailure = exception;
+        }
+        if (renderFailure is not null || !string.IsNullOrWhiteSpace(refreshError))
+        {
+            ReportWarning(
+                NotificationTaskKeys.ArchiveApply,
+                committedTitle,
+                outcome.Message + " " + AppLanguage.Text("Reopen the page to see the latest data."),
+                renderFailure);
+        }
+        else
+        {
+            PublishSuccess(
+                NotificationTaskKeys.ArchiveApply,
+                committedTitle,
+                outcome.Message,
+                AppLanguage.Text("Refresh backup list"),
+                CreateReloadAction());
+        }
         RestoreApplied?.Invoke(this, EventArgs.Empty);
     }
 
-    private async void OnCancelSession(object sender, RoutedEventArgs e)
-    {
-        await state.ReleaseAsync();
-        Render();
-    }
+    private async void OnCancelSession(object sender, RoutedEventArgs e) =>
+        await RunArchiveActionAsync(async () =>
+        {
+            await state.ReleaseAsync();
+            Render();
+        });
 
     private async void OnBack(object sender, RoutedEventArgs e)
     {
         await state.ReleaseAsync();
         Render();
         BackRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task RunArchiveActionAsync(Func<Task> action)
+    {
+        if (IsBusy) return;
+        archiveActionBusy = true;
+        try { await action(); }
+        finally { archiveActionBusy = false; }
     }
 
     private void PublishProgress(string taskKey, string title, string message)

@@ -34,6 +34,7 @@ public sealed partial class SqliteGachaAtomicChangeStore
     private readonly FurinaDatabase database;
     private readonly IHistoryStorageCapacityProvider capacityProvider;
     private readonly IArchiveRestoreFailureInjector archiveRestoreFailureInjector;
+    private readonly string? archiveRestoreScratchDirectory;
 
     public SqliteGachaAtomicChangeStore(FurinaDatabase database)
         : this(database, UnknownStorageCapacityProvider.Instance)
@@ -50,10 +51,27 @@ public sealed partial class SqliteGachaAtomicChangeStore
     {
     }
 
-    public SqliteGachaAtomicChangeStore(FurinaDatabase database, IHistoryStorageCapacityProvider? capacityProvider,
+    public SqliteGachaAtomicChangeStore(
+        FurinaDatabase database,
+        IHistoryStorageCapacityProvider? capacityProvider,
         IAiConversationCopyCoordinator chatCopies)
-        : this(database, capacityProvider ?? UnknownStorageCapacityProvider.Instance, NoArchiveRestoreFailureInjector.Instance)
-    { this.chatCopies = chatCopies; }
+        : this(database, capacityProvider, chatCopies, archiveRestoreScratchDirectory: null)
+    {
+    }
+
+    public SqliteGachaAtomicChangeStore(
+        FurinaDatabase database,
+        IHistoryStorageCapacityProvider? capacityProvider,
+        IAiConversationCopyCoordinator? chatCopies,
+        string? archiveRestoreScratchDirectory)
+        : this(
+            database,
+            capacityProvider ?? UnknownStorageCapacityProvider.Instance,
+            NoArchiveRestoreFailureInjector.Instance)
+    {
+        this.chatCopies = chatCopies;
+        this.archiveRestoreScratchDirectory = archiveRestoreScratchDirectory;
+    }
 
     internal SqliteGachaAtomicChangeStore(
         FurinaDatabase database,

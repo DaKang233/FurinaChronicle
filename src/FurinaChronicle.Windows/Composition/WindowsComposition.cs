@@ -290,30 +290,10 @@ public sealed class WindowsComposition : IAsyncDisposable
     }
 
     private static ArchiveTransferServiceSet BuildArchiveTransferServiceSet(
-        WindowsHostEnvironment environment)
-    {
-        var limits = new ArchivePortableLimits();
-        var reader = new ArchivePackageReader(limits);
-        var writer = new ArchivePackageWriter(limits);
-        var snapshots = new SqliteArchiveExportSnapshotFactory(
+        WindowsHostEnvironment environment) => WindowsArchiveTransferServices.Create(
             environment.Database,
-            TimeProvider.System,
-            new ArchiveSnapshotStorageOptions(
-                Path.Combine(environment.TemporaryDirectory, "archive-export-snapshots")));
-        var stager = new SqliteArchiveRestoreInputStager(
-            reader,
-            new ArchiveRestoreStorageOptions(
-                Path.Combine(environment.TemporaryDirectory, "archive-restore-sessions")),
-            limits);
-        var targetSnapshots = new SqliteArchiveRestoreTargetSnapshotFactory(snapshots);
-        var planner = new PlanArchiveRestore(targetSnapshots, TimeProvider.System);
-        return new ArchiveTransferServiceSet(
-            new ArchiveLogicalExporter(snapshots, writer, reader),
-            stager,
-            planner,
             environment.Changes,
             new WindowsArchiveTransferWorkspace(environment.TemporaryDirectory));
-    }
 
     private static GachaPageServices BuildGachaPageServices(
         WindowsHostEnvironment environment,

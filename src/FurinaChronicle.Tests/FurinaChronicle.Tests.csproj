@@ -49,6 +49,14 @@
              Link="Windows\DpapiPassportCredentialStore.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsYaeCollector.cs"
              Link="Windows\WindowsYaeCollector.cs" />
+    <Compile Include="..\FurinaChronicle.Windows.FileFlowValidation\ValidationPaths.cs"
+             Link="Validation\ValidationPaths.cs" />
+    <Compile Include="..\FurinaChronicle.Windows.FileFlowValidation\ValidationArchiveWorkspace.cs"
+             Link="Validation\ValidationArchiveWorkspace.cs" />
+    <Compile Include="..\FurinaChronicle.Windows.FileFlowValidation\ValidationArchiveSession.cs"
+             Link="Validation\ValidationArchiveSession.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsArchiveTransferServices.cs"
+             Link="Windows\WindowsArchiveTransferServices.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\RuntimeMetrics.cs"
              Link="Validation\RuntimeMetrics.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\SyntheticArchiveSnapshot.cs"

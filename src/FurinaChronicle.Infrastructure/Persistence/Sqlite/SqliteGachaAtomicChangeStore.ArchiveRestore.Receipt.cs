@@ -364,11 +364,14 @@ public sealed partial class SqliteGachaAtomicChangeStore
             request.Plan.PlanFingerprint,
             StringComparison.Ordinal);
 
-    private static string ComputeTransactionStateToken(
+    private string ComputeTransactionStateToken(
         SQLiteConnection connection)
     {
+        string directory = archiveRestoreScratchDirectory is null
+            ? Path.GetTempPath()
+            : Directory.CreateDirectory(archiveRestoreScratchDirectory).FullName;
         string path = Path.Combine(
-            Path.GetTempPath(),
+            directory,
             $"furina-archive-restore-state-{Guid.NewGuid():N}.db");
         try
         {

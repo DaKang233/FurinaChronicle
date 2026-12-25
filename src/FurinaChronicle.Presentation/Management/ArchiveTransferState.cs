@@ -626,8 +626,16 @@ public sealed class ArchiveTransferState(
                 ChangeExecutionStatus.AlreadyCommitted)
             {
                 await ReleasePackageAsync();
-                await EnterAsync(cancellationToken);
-                Set(Snapshot with { Status = message, Error = null });
+                // Refresh is best-effort once the operation has a committed result.
+                try
+                {
+                    await EnterAsync(CancellationToken.None);
+                }
+                catch (OperationCanceledException)
+                {
+                    Set(Snapshot with { Error = AppLanguage.Text("Reopen the page to see the latest data.") });
+                }
+                Set(Snapshot with { IsBusy = false, Status = message });
                 return new(true, message, result);
             }
 

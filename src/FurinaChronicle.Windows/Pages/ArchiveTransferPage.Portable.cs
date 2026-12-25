@@ -38,6 +38,7 @@ public sealed partial class ArchiveTransferPage
 
     private async Task ExportDomainAsync(bool markdown)
     {
+        if (this.portable is not { } portable) return;
         if (PortableArchivePicker.SelectedItem is not PlayerArchive archive)
         {
             ShowPortableValidation(AppLanguage.Text("Select an archive to export."));
@@ -108,7 +109,8 @@ public sealed partial class ArchiveTransferPage
 
     private async void OnImportPortable(object sender, RoutedEventArgs e)
     {
-        if (portableBusy) return;
+        if (portableBusy || this.portable is not { } portable ||
+            this.portableApplier is not { } portableApplier) return;
         await RunPortableAsync(
             NotificationTaskKeys.DomainPortableImport,
             AppLanguage.Text("Import portable dataset"),

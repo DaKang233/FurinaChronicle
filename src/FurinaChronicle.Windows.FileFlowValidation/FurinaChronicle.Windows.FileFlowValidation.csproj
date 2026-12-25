@@ -1,0 +1,49 @@
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Version.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>false</PublishTrimmed>
+    <IsPublishable>false</IsPublishable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+    <ProjectReference Include="..\FurinaChronicle.Presentation\FurinaChronicle.Presentation.csproj" />
+    <ProjectReference Include="..\FurinaChronicle.Infrastructure\FurinaChronicle.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- Only the .fca page and its small UI adapters are linked. Do not reference the shell project. -->
+  <ItemGroup>
+    <Page Include="..\FurinaChronicle.Windows\Pages\ArchiveTransferPage.xaml"
+          Link="Pages\ArchiveTransferPage.xaml" />
+    <Compile Include="..\FurinaChronicle.Windows\Pages\ArchiveTransferPage*.cs" Link="Pages\%(Filename)%(Extension)" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsArchiveTransferServices.cs" Link="Composition\WindowsArchiveTransferServices.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsPorts.cs" Link="Composition\WindowsPorts.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Shell\WinUiDispatcher.cs" Link="Shell\WinUiDispatcher.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Shell\WindowsVersionInfo.cs" Link="Shell\WindowsVersionInfo.cs" />
+    <Compile Include="..\FurinaChronicle.Windows\Localization\TextExtension.cs" Link="Localization\TextExtension.cs" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\FurinaVersion.targets" />
+</Project>
