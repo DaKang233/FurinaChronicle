@@ -10863,4 +10863,16 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Next categories" xml:space="preserve">
     <value>Next categories</value>
   </data>
+  <data name="Battle details · Act {0} · Arcana Challenges {1}" xml:space="preserve">
+    <value>Battle details · Act {0} · Arcana Challenges {1}</value>
+  </data>
+  <data name="Medals including Arcana Challenges: {0}" xml:space="preserve">
+    <value>Medals including Arcana Challenges: {0}</value>
+  </data>
+  <data name="Regular act medals: {0}" xml:space="preserve">
+    <value>Regular act medals: {0}</value>
+  </data>
+  <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
+    <value>Season overview · Act {0} · Arcana Challenges {1}</value>
+  </data>
 </root>

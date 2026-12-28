@@ -56,13 +56,29 @@ public sealed partial record ChallengeObservationCard
         }
         if (observation.TheaterStatistics is not { } statistics) return;
         var lines = new List<string>();
-        if (statistics.MaxRoundId is int round) lines.Add(AppLanguage.Format($"Highest act: {round}"));
+        if (statistics.DetailProgress is not null)
+            lines.Add(AppLanguage.Format($"Season overview · Act {statistics.MaxRoundId} · Arcana Challenges {statistics.TarotFinishedCount}"));
+        else
+        {
+            if (statistics.MaxRoundId is int round) lines.Add(AppLanguage.Format($"Highest act: {round}"));
+            if (statistics.TarotFinishedCount is int tarot) lines.Add(AppLanguage.Format($"Arcana Challenges completed: {tarot}"));
+        }
+        int? totalMedals = TheaterCoverage.CountOverviewMedals(observation);
+        if (statistics.TarotFinishedCount > 0 && totalMedals is int total)
+            lines.Add(AppLanguage.Format($"Medals including Arcana Challenges: {total}"));
         if (statistics.Heraldry is int heraldry) lines.Add(AppLanguage.Format($"Performance emblems: {heraldry}"));
         if (statistics.CoinCount is int coins) lines.Add(AppLanguage.Format($"Fantasia Flowers spent: {coins}"));
         if (statistics.AvatarBonusCount is int bonus) lines.Add(AppLanguage.Format($"Audience support: {bonus}"));
         if (statistics.RentCount is int rents) lines.Add(AppLanguage.Format($"Supporting appearances: {rents}"));
-        if (statistics.TarotFinishedCount is int tarot) lines.Add(AppLanguage.Format($"Arcana Challenges completed: {tarot}"));
         if (statistics.MedalRounds.Count > 0) lines.Add(AppLanguage.Format($"Medal acts: {string.Join(", ", statistics.MedalRounds)}"));
+        if (statistics.DetailProgress is { } detail)
+        {
+            lines.Add(AppLanguage.Format($"Battle details · Act {detail.MaxRoundId} · Arcana Challenges {detail.TarotFinishedCount}"));
+            if (detail.Difficulty is int difficulty && difficulty != observation.Difficulty)
+                lines.Add(AppLanguage.Format($"Difficulty: {TheaterDifficultyName(difficulty)}"));
+            if (detail.Heraldry is int emblem && emblem != statistics.Heraldry)
+                lines.Add(AppLanguage.Format($"Performance emblems: {emblem}"));
+        }
         if (statistics.TotalUseTime is int seconds)
         {
             TimeSpan duration = TimeSpan.FromSeconds(seconds);
@@ -73,13 +89,15 @@ public sealed partial record ChallengeObservationCard
         if (statistics.DetailCounters is { } counters)
         {
             var differences = new List<string>();
-            if (counters.MedalCount is int medal && medal != observation.MedalCount) differences.Add(AppLanguage.Format($"Medals {medal}"));
+            if (counters.MedalCount is int medal && (statistics.DetailProgress is not null || medal != totalMedals))
+                differences.Add(AppLanguage.Format($"Medals {medal}"));
             if (counters.CoinCount is int coin && coin != statistics.CoinCount) differences.Add(AppLanguage.Format($"Fantasia Flowers {coin}"));
             if (counters.AvatarBonusCount is int bonusCount && bonusCount != statistics.AvatarBonusCount)
                 differences.Add(AppLanguage.Format($"Audience support {bonusCount}"));
             if (counters.RentCount is int rent && rent != statistics.RentCount) differences.Add(AppLanguage.Format($"Support appearances {rent}"));
             if (differences.Count > 0)
-                lines.Add(AppLanguage.Format($"The official details and overview differ. Detail values: {string.Join(", ", differences)}."));
+                lines.Add(statistics.DetailProgress is not null ? string.Join(" · ", differences) :
+                    AppLanguage.Format($"The official details and overview differ. Detail values: {string.Join(", ", differences)}."));
         }
         if (statistics.ShowBattleStats == false) lines.Add(AppLanguage.Text("Official battle statistics are unavailable."));
         if (lines.Count > 0) sections.Add(new ChallengeDetailSection(AppLanguage.Text("Performance overview"), lines, []) { Kind = ChallengeSectionKind.TheaterSummary });

@@ -85,6 +85,12 @@ public sealed partial class PlanArchiveRestoreTests
         using var file = new MemoryStream();
         await new ArchivePackageWriter().WriteAsync(file, source,
             new ArchiveGeneratorInfo("FurinaChronicle", "0.10.0", "10.0", "fixture", "test"));
+        await AssertChallengeDowngradeRejectedAsync(file, originalVersion, downgradedVersion);
+    }
+
+    private static async Task AssertChallengeDowngradeRejectedAsync(
+        MemoryStream file, string originalVersion, string downgradedVersion)
+    {
         file.Position = 0;
         var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         using (var input = new System.IO.Compression.ZipArchive(file, System.IO.Compression.ZipArchiveMode.Read, true))

@@ -421,7 +421,9 @@ public static class HistoryObservationViewBuilder
                 : observation.Difficulty is int difficulty
                 ? AppLanguage.Format($"Difficulty: {difficulty}")
                 : AppLanguage.Text("Difficulty unknown"),
-            MedalText = observation.MedalCount is int medals
+            MedalText = observation.TheaterStatistics?.TarotFinishedCount > 0 && observation.MedalCount is int ordinary
+                ? AppLanguage.Format($"Regular act medals: {ordinary}")
+                : observation.MedalCount is int medals
                 ? AppLanguage.Format($"Medals: {medals}")
                 : AppLanguage.Text("Medals unknown"),
             StarsText = observation.Mode == ChallengeMode.SpiralAbyss

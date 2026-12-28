@@ -39,3 +39,12 @@
 ## 验证边界
 
 国服实测覆盖本次账号返回的分支。HoYoLAB、危战联机有成绩等其他分支使用合成响应验证。真实战绩的往返在 Windows 临时库使用正式编解码器与恢复流程完成。未对生产库执行升级或恢复，未验证 Android 真机登录、实机刷新和新版文件的跨设备往返。
+
+## 剧诗进度复核（2026-12-29）
+
+本节补充[独立详情进度](../specifications/CHALLENGE_HISTORY_V1.md#剧诗独立详情进度内部-25)的验证。国服授权只读检查在同一轮取到两期，覆盖总览与演出进度不同、两者相同以及月谕模式尚未通关仍保留未挑战位置的情况。只在内存中运行来源映射、整期复核与共享展示模型，未保存原始响应或写入正式档案。
+
+- `TheaterDetailsTests` 以合成响应覆盖五档难度的进行中战绩、零奖章、分别领先的进度、仅奖章位置不同、不同难度、隐藏统计和明细不完整。参照 `ThirdPartyChallengeReaderTests` 核对胡桃、Starward 和 FufuLauncher 导入。
+- `ChallengeModeCollectionTests.TheaterTracksOverviewOnlyChangesAndNeverCombinesPerformancesAcrossRefreshes` 通过正式采集入口验证总览变化、单个圣牌奖章变化、重复采集、返回旧进度、上期截断以及后续刷新。重开后保留独立历史，拒绝的批次不改变当前观察。
+- `PlanArchiveRestoreTests.CollectedSeasonsRemainCompleteAfterReopenPortableAndArchiveRestore` 同时覆盖共用进度和独立进度，验证最低版本、重开、重复导入、可读报告、备份恢复和冒称旧版时拒绝。
+- 使用合成库从 Windows 导出分类挑战 2.5 与带必需挑战子数据集 1.6 的 Archive。独立 Android x64 验证程序在 API 36 模拟器上分别导入和恢复、关闭重开、构造详情并重新导出。回到 Windows 再次导入和恢复，业务摘要一致。WinUI 成品在隔离目录中首次打开和刷新后均显示两组进度及实际幕次。未验证海外服在线返回或 ARM64 真机。

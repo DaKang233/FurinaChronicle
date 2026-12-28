@@ -77,6 +77,21 @@ public sealed class ChronicleCardTests
     }
 
     [Fact]
+    public void TheaterOverviewNeverFillsMissingValuesFromAnotherPerformance()
+    {
+        var summary = Summary(ChallengeMode.ImaginariumTheater) with
+        {
+            Difficulty = 5, MedalCount = 9,
+            Theater = new(maxRoundId: 10, tarotFinishedCount: 2, heraldry: 5,
+                detailCounters: new(10, 1200, 4, 1), detailProgress: new(5, 9, 1, 4, null)),
+        };
+        var display = Display(summary);
+        Assert.Equal("Imaginarium Theater · Act 10 · 2 Arcana cards", display.Title);
+        Assert.Equal(5, display.Card.Difficulty);
+        Assert.Equal(["Lunar Mode", "9"], display.Card.Metrics.Select(row => row.Value));
+    }
+
+    [Fact]
     public void StygianKeepsBothModesAndUsesExplicitMedalInsteadOfInferringItFromDifficulty()
     {
         var avatar = new ChallengeParticipant("10000089", "芙宁娜", Portrait, 90, 5);

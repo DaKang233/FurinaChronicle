@@ -54,7 +54,9 @@ public sealed partial record ChallengeObservationCard(
             : AppLanguage.Format($"{scheduleName} · Season {observation.SeasonId}");
         string summary = observation.Mode == ChallengeMode.ImaginariumTheater
             ? AppLanguage.Format($"Difficulty {TheaterDifficultyName(observation.Difficulty)} · ") +
-              AppLanguage.Format($"Medals {observation.MedalCount?.ToString() ?? AppLanguage.Text("Unknown")}")
+              (observation.TheaterStatistics?.TarotFinishedCount > 0 && observation.MedalCount is int ordinary
+                  ? AppLanguage.Format($"Regular act medals: {ordinary}")
+                  : AppLanguage.Format($"Medals {observation.MedalCount?.ToString() ?? AppLanguage.Text("Unknown")}"))
             : observation.StygianStatistics is { } stygian ? StygianDifficultySummary(stygian) :
                 AppLanguage.Format($"Highest difficulty {observation.Difficulty?.ToString() ?? AppLanguage.Text("Unknown")}");
         string stages = observation.Mode == ChallengeMode.StygianOnslaught

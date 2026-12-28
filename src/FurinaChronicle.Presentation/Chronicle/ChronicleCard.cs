@@ -162,15 +162,16 @@ public sealed record ChronicleCard
     private ChronicleCard WithTheater(TheaterStatistics stats, ChronicleChallengeSummary summary)
     {
         var metrics = new List<ChronicleMetric>();
+        var shared = stats.DetailProgress is null ? stats.DetailCounters : null;
         if (summary.Difficulty is int level)
             metrics.Add(new(AppLanguage.Text("Difficulty"), ChallengeObservationCard.TheaterDifficultyName(level)));
-        if ((summary.MedalCount ?? stats.DetailCounters?.MedalCount) is int medals)
+        if ((summary.MedalCount ?? shared?.MedalCount) is int medals)
             metrics.Add(new(AppLanguage.Text("Star Challenge medals"), Number(medals), IsStar: true));
-        if ((stats.CoinCount ?? stats.DetailCounters?.CoinCount) is int coins)
+        if ((stats.CoinCount ?? shared?.CoinCount) is int coins)
             metrics.Add(new(AppLanguage.Text("Fantasia Flowers spent"), Number(coins)));
-        if ((stats.AvatarBonusCount ?? stats.DetailCounters?.AvatarBonusCount) is int bonus)
+        if ((stats.AvatarBonusCount ?? shared?.AvatarBonusCount) is int bonus)
             metrics.Add(new(AppLanguage.Text("Audience support"), Number(bonus)));
-        if ((stats.RentCount ?? stats.DetailCounters?.RentCount) is int rents)
+        if ((stats.RentCount ?? shared?.RentCount) is int rents)
             metrics.Add(new(AppLanguage.Text("Supporting cast appearances"), Number(rents)));
 
         var rankings = new List<ChronicleMetric>();

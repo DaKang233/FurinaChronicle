@@ -12,6 +12,7 @@ using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
+using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.HistoryDomains.Portable;
@@ -26,9 +27,10 @@ public sealed partial class PlanArchiveRestoreTests
     [Theory]
     [InlineData(ChallengeMode.SpiralAbyss, "901", "900")]
     [InlineData(ChallengeMode.ImaginariumTheater, "37", "36")]
+    [InlineData(ChallengeMode.ImaginariumTheater, "37", "36", true)]
     [InlineData(ChallengeMode.StygianOnslaught, "5269007", "5269006")]
     public async Task CollectedSeasonsRemainCompleteAfterReopenPortableAndArchiveRestore(
-        ChallengeMode mode, string current, string previous)
+        ChallengeMode mode, string current, string previous, bool independentProgress = false)
     {
         string root = CreateRestoreSnapshotRoot();
         try
@@ -36,19 +38,36 @@ public sealed partial class PlanArchiveRestoreTests
             var source = new SqliteDatabaseOptions(Path.Combine(root, "collected.db3"));
             var imported = new SqliteDatabaseOptions(Path.Combine(root, "imported.db3"));
             var restored = new SqliteDatabaseOptions(Path.Combine(root, "restored.db3"));
-            await CollectSeasonsAsync(mode, source);
+            await CollectSeasonsAsync(mode, source, independentProgress);
             var original = await ReadSeasonsAsync(source, SourceAccountId);
             Assert.Equal(new[] { previous, current }, original.Select(item => item.SeasonId));
             Assert.All(original, item => Assert.Equal(mode, item.Mode));
             Assert.NotNull(Assert.Single(original.Select(item => item.Provenance.AcquisitionBatchId).Distinct()));
 
-            var account = await ImportSeasonsAsync(source, imported);
+            var account = await ImportSeasonsAsync(source, imported, independentProgress);
             var afterImport = await ReadSeasonsAsync(imported, account);
-            var actual = await RestoreSeasonsAsync(imported, restored, root);
+            var actual = await RestoreSeasonsAsync(imported, restored, root, independentProgress);
             var afterRestore = await ReadSeasonsAsync(restored, actual);
             string[] expected = original.Select(ArchiveRestoreSemanticDigest.ForChallenge).ToArray();
             Assert.Equal(expected, afterImport.Select(ArchiveRestoreSemanticDigest.ForChallenge));
             Assert.Equal(expected, afterRestore.Select(ArchiveRestoreSemanticDigest.ForChallenge));
+            if (mode == ChallengeMode.ImaginariumTheater)
+            {
+                var season = afterRestore.Single(item => item.SeasonId == current);
+                Assert.Equal(independentProgress, season.TheaterStatistics!.DetailProgress is not null);
+                var view = await HistoryObservationViewBuilder.ChallengeAsync(season, NullDomainMetadataService.Instance, "fixture");
+                Assert.Equal(Enumerable.Range(1, 9).Select(i => $"Act {i}").Append("Arcana Challenge 1"),
+                    view.DetailSections.Where(s => s.Kind == ChallengeSectionKind.TheaterRound).Select(s => s.Title));
+                var summary = Assert.Single(view.DetailSections, s => s.Kind == ChallengeSectionKind.TheaterSummary);
+                Assert.Equal("Regular act medals: 9", view.MedalText);
+                Assert.Contains(independentProgress ? "Medals including Arcana Challenges: 11" :
+                    "Medals including Arcana Challenges: 10", summary.Lines);
+                if (independentProgress)
+                {
+                    Assert.Contains("Season overview · Act 10 · Arcana Challenges 2", summary.Lines);
+                    Assert.Contains("Battle details · Act 9 · Arcana Challenges 1", summary.Lines);
+                }
+            }
         }
         finally
         {
@@ -56,7 +75,7 @@ public sealed partial class PlanArchiveRestoreTests
         }
     }
 
-    private static async Task CollectSeasonsAsync(ChallengeMode mode, SqliteDatabaseOptions options)
+    private static async Task CollectSeasonsAsync(ChallengeMode mode, SqliteDatabaseOptions options, bool independentProgress)
     {
         await using var database = new FurinaDatabase(options);
         await new SqlitePlayerArchiveRepository(database).AddAsync(
@@ -71,7 +90,7 @@ public sealed partial class PlanArchiveRestoreTests
         var passport = new PassportAccount(Guid.NewGuid(), "1111", null, null, PassportLoginMethod.ManualCookie,
             new PassportCredentials(null, "fixture", "fixture", null, null, null, null),
             PassportDeviceIdentity.Create(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
-        using var client = new HttpClient(new SeasonResponseHandler(mode));
+        using var client = new HttpClient(new SeasonResponseHandler(mode, independentProgress));
         if (mode == ChallengeMode.SpiralAbyss)
         {
             using var source = new HoYoGameRecordSpiralAbyssSource(clock, client);
@@ -131,10 +150,36 @@ public sealed partial class PlanArchiveRestoreTests
                 Assert.Equal("下半", Assert.Single(floor.Details.LeyLineDisorderLower!));
                 break;
             case ChallengeMode.ImaginariumTheater:
-                var round = Assert.Single(item.Stages);
+                var round = Assert.Single(item.Stages, stage => stage.StageId == "1");
                 Assert.Equal("3000000000", item.TheaterStatistics!.MaxDamage!.Value);
-                Assert.Equal(1, item.MedalCount);
-                Assert.Equal(new TheaterDetailCounters(0, 0, 0, 0), item.TheaterStatistics.DetailCounters);
+                if (item.SeasonId == "37")
+                {
+                    Assert.Equal(10, item.Stages.Count);
+                    if (item.TheaterStatistics.DetailProgress is { } detail)
+                    {
+                        Assert.Equal(10, item.TheaterStatistics.MaxRoundId);
+                        Assert.Equal(2, item.TheaterStatistics.TarotFinishedCount);
+                        Assert.Equal(9, detail.MaxRoundId);
+                        Assert.Equal(1, detail.TarotFinishedCount);
+                        Assert.Equal(10, detail.MedalStageIds!.Count);
+                        Assert.Equal(new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1 }, item.TheaterStatistics.OverviewMedalFlags);
+                    }
+                    else
+                    {
+                        Assert.Equal(9, item.TheaterStatistics.MaxRoundId);
+                        Assert.Equal(1, item.TheaterStatistics.TarotFinishedCount);
+                        Assert.Null(item.TheaterStatistics.OverviewMedalFlags);
+                    }
+                    Assert.Equal(9, item.MedalCount);
+                    Assert.Equal(10, item.TheaterStatistics.DetailCounters!.MedalCount);
+                    Assert.Equal(1, Assert.Single(item.Stages, stage => stage.StageId == "tarot:9:1").Score);
+                }
+                else
+                {
+                    Assert.Single(item.Stages);
+                    Assert.Equal(1, item.MedalCount);
+                    Assert.Equal(new TheaterDetailCounters(0, 0, 0, 0), item.TheaterStatistics.DetailCounters);
+                }
                 Assert.Equal("Hydro", Assert.Single(item.TheaterStatistics.BackupAvatars).Element);
                 Assert.Equal("Hydro", Assert.Single(round.Participants).Element);
                 Assert.Equal(2, round.TheaterRound!.SplendourTotalLevel);
@@ -159,7 +204,8 @@ public sealed partial class PlanArchiveRestoreTests
         }
     }
 
-    private static async Task<Guid> ImportSeasonsAsync(SqliteDatabaseOptions source, SqliteDatabaseOptions target)
+    private static async Task<Guid> ImportSeasonsAsync(SqliteDatabaseOptions source, SqliteDatabaseOptions target,
+        bool independentProgress)
     {
         await using var origin = new FurinaDatabase(source);
         await using var destination = new FurinaDatabase(target);
@@ -172,18 +218,26 @@ public sealed partial class PlanArchiveRestoreTests
         await exporter.ExportAsync(SourceArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, file, DateTimeOffset.UtcNow);
         file.Position = 0;
         var package = await importer.ReadAsync(file);
-        Assert.Equal((2, 4), (package.FormatMajor, package.FormatMinor));
-        Assert.False((package with { FormatMinor = 3 }).SupportsVersion());
+        Assert.Equal((2, independentProgress ? 5 : 4), (package.FormatMajor, package.FormatMinor));
+        Assert.False((package with { FormatMinor = package.FormatMinor - 1 }).SupportsVersion());
         var plan = await importer.PlanAsync(package);
         Assert.Equal(2, plan.AddCount);
         var applied = await store.ApplyArchiveDomainPortableAsync(new ArchiveDomainPortableApplyRequest(
             OperationId.New(), package, plan, DateTimeOffset.UtcNow, "Import synthetic seasons"));
         Assert.Equal(ChangeExecutionStatus.Applied, applied.Status);
+        if (independentProgress)
+        {
+            Assert.Equal(0, (await importer.PlanAsync(package, plan.TargetArchiveId)).AddCount);
+            using var markdown = new StringWriter();
+            await importer.ExportMarkdownAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+            Assert.Contains("含圣牌的奖章总数 11", markdown.ToString());
+            Assert.Contains("逐幕记录 · 第 9 幕 · 圣牌 1", markdown.ToString());
+        }
         return Assert.Single(plan.Accounts).TargetAccountId;
     }
 
     private static async Task<Guid> RestoreSeasonsAsync(
-        SqliteDatabaseOptions source, SqliteDatabaseOptions target, string root)
+        SqliteDatabaseOptions source, SqliteDatabaseOptions target, string root, bool independentProgress)
     {
         await using var origin = new FurinaDatabase(source);
         await using var destination = new FurinaDatabase(target);
@@ -195,11 +249,13 @@ public sealed partial class PlanArchiveRestoreTests
         using var file = new MemoryStream();
         await exporter.ExportAsync(file, ArchiveExportScope.All(),
             new ArchiveGeneratorInfo("FurinaChronicle", "0.10.0", "10.0", "fixture", "test"));
+        if (independentProgress)
+            await AssertChallengeDowngradeRejectedAsync(file, "1.6", "1.5");
         file.Position = 0;
         var stager = new SqliteArchiveRestoreInputStager(reader, new ArchiveRestoreStorageOptions(root));
         await using var staged = await stager.StageAsync(file);
         var descriptor = Assert.Single(staged.Summary.Manifest.Datasets, item => item.Kind == "challenge-history");
-        Assert.Equal("1.5", descriptor.FormatVersion);
+        Assert.Equal(independentProgress ? "1.6" : "1.5", descriptor.FormatVersion);
         Assert.True(descriptor.Required);
         var planner = new PlanArchiveRestore(new SqliteArchiveRestoreTargetSnapshotFactory(
             new SqliteArchiveExportSnapshotFactory(destination, TimeProvider.System, snapshots)), TimeProvider.System);
@@ -231,14 +287,17 @@ public sealed partial class PlanArchiveRestoreTests
                 [new PassportGameRole("hk4e_cn", "cn_gf01", Role.NaturalIdentity.Uid, "fixture", 60, "fixture")]));
     }
 
-    private sealed class SeasonResponseHandler(ChallengeMode mode) : HttpMessageHandler
+    private sealed class SeasonResponseHandler(ChallengeMode mode, bool independentProgress) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             bool previous = request.RequestUri!.Query.Contains("schedule_type=2", StringComparison.Ordinal);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(CompleteChallengeFixture.Response(mode, previous)),
+                Content = new StringContent(mode == ChallengeMode.ImaginariumTheater
+                    ? (independentProgress ? TheaterDetailFixture.IndependentProgressWindow() :
+                        TheaterDetailFixture.LunarWindow()).ToJsonString()
+                    : CompleteChallengeFixture.Response(mode, previous)),
             });
         }
     }

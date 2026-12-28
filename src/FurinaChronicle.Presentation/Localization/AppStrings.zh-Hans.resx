@@ -10864,4 +10864,16 @@ SToken：不在界面显示。</value>
   <data name="Next categories" xml:space="preserve">
     <value>向右查看类别</value>
   </data>
+  <data name="Battle details · Act {0} · Arcana Challenges {1}" xml:space="preserve">
+    <value>逐幕记录 · 第 {0} 幕 · 圣牌 {1}</value>
+  </data>
+  <data name="Medals including Arcana Challenges: {0}" xml:space="preserve">
+    <value>含圣牌的奖章总数：{0}</value>
+  </data>
+  <data name="Regular act medals: {0}" xml:space="preserve">
+    <value>普通幕奖章：{0}</value>
+  </data>
+  <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
+    <value>本期总览 · 第 {0} 幕 · 圣牌 {1}</value>
+  </data>
 </root>
