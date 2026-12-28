@@ -48,6 +48,7 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             cancellationToken);
         ValidateManifest(manifest, entries);
         ArchiveDatasetDescriptor? achievements = ArchiveAchievementCodec.ResolveDataset(manifest);
+        ArchiveDatasetDescriptor? bags = ArchiveBagCodec.ResolveDataset(manifest);
         ArchiveDatasetDescriptor? diary = ArchiveDiaryCodec.ResolveDataset(manifest);
         ArchiveDatasetDescriptor history = ArchiveGachaCodec.ResolveDataset(manifest);
         bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(manifest.FormatVersion);
@@ -175,6 +176,14 @@ public sealed class ArchivePackageReader(ArchivePortableLimits? limits = null)
             long count = await ArchiveAchievementCodec.ReadAsync(
                 input, catalog, contentSink, limits, cancellationToken);
             RequireCount(achievements, "records", count);
+            domainFacts += count;
+        }
+
+        if (bags is not null)
+        {
+            await using Stream input = Require(entries, ArchiveBagCodec.Path).Open();
+            long count = await ArchiveBagCodec.ReadAsync(input, catalog, contentSink, bags.FormatVersion, limits, cancellationToken);
+            RequireCount(bags, "snapshots", count);
             domainFacts += count;
         }
 

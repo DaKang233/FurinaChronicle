@@ -74,6 +74,7 @@ public sealed record ArchiveTransferSnapshot
     public bool ExportAllArchives { get; init; } = true;
     public bool HasPackage { get; init; }
     public bool IncludesDiary { get; init; }
+    public bool IncludesBags { get; init; }
     public bool IncludesAchievements { get; init; }
     public bool HasPlan { get; init; }
     public bool CanApply { get; init; }
@@ -279,6 +280,7 @@ public sealed class ArchiveTransferState(
                 ApplyPortableSettings = false,
                 Plan = null,
                 HasPackage = true,
+                IncludesBags = ArchiveDomainPresentation.IncludesBags(package.Summary.Manifest),
                 IncludesAchievements = ArchiveDomainPresentation.IncludesAchievements(package.Summary.Manifest),
                 IncludesDiary = ArchiveDiaryPresentation.IncludesDiary(package.Summary.Manifest),
                 HasPlan = false,
@@ -432,7 +434,8 @@ public sealed class ArchiveTransferState(
             package.Catalog,
             next,
             Snapshot.IncludesDiary,
-            Snapshot.IncludesAchievements);
+            Snapshot.IncludesAchievements,
+            Snapshot.IncludesBags);
         if (validation is not null)
         {
             Set(Snapshot with
@@ -519,6 +522,10 @@ public sealed class ArchiveTransferState(
                 (Snapshot.IncludesDiary
                     ? AppLanguage.Text("Replacing Traveler's Diary removes locally stored months and entries that are absent from the backup.")
                     : ArchiveDiaryPresentation.LegacyScope) +
+                Environment.NewLine +
+                (Snapshot.IncludesBags
+                    ? AppLanguage.Text("Replacing bag history removes local snapshots in scope that are absent from the backup.")
+                    : ArchiveDomainPresentation.LegacyBags) +
                 Environment.NewLine +
                 (Snapshot.IncludesAchievements
                     ? AppLanguage.Text("Replacing achievements removes locally stored achievements in scope that are absent from the backup.")
@@ -786,7 +793,8 @@ public sealed class ArchiveTransferState(
                     plan.ReplaceSelections.Select(item =>
                         "• " + ArchiveReplaceScopeValidator.Describe(package?.Catalog, item))) +
                     Environment.NewLine +
-                    (Snapshot.IncludesAchievements ? "" : ArchiveDomainPresentation.LegacyAchievements) +
+                    (Snapshot.IncludesBags ? "" : ArchiveDomainPresentation.LegacyBags + Environment.NewLine) +
+                    (Snapshot.IncludesAchievements ? "" : ArchiveDomainPresentation.LegacyAchievements + Environment.NewLine) +
                     (Snapshot.IncludesDiary ? "" : ArchiveDiaryPresentation.LegacyScope) +
                     AppLanguage.Text("Data outside the replacement scope is kept. Required datasets must be present. ") +
                     AppLanguage.Text("Confirm restoration of permanently deleted records separately. ") +
@@ -855,6 +863,7 @@ public sealed class ArchiveTransferState(
         {
             HasPackage = false,
             IncludesDiary = false,
+            IncludesBags = false,
             IncludesAchievements = false,
             HasPlan = false,
             CanApply = false,
@@ -879,7 +888,7 @@ public sealed class ArchiveTransferState(
             AppLanguage.Format($"{summary.Catalog.AccountCount} accounts, ") +
             AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, and ") +
             AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions.") +
-            ArchiveDomainPresentation.DescribePackage(summary.Manifest);
+            Environment.NewLine + ArchiveDomainPresentation.DescribePackage(summary.Manifest);
     }
 
     private string ArchiveMappingLabel(ArchiveRestoreArchiveMapping mapping) =>
@@ -924,6 +933,7 @@ public sealed class ArchiveTransferState(
         ArchiveRestoreFactKind.ManualAcquisitionRevision => AppLanguage.Text("Manual acquisition revisions"),
         ArchiveRestoreFactKind.ChallengeObservation => AppLanguage.Text("Challenge observations"),
         ArchiveRestoreFactKind.DiaryMonth => AppLanguage.Text("Traveler's Diary monthly summaries"),
+        ArchiveRestoreFactKind.BagSnapshot => AppLanguage.Text("Bag snapshots"),
         ArchiveRestoreFactKind.Achievement => AppLanguage.Text("Achievement records"),
         _ => kind.ToString()
     };
@@ -938,6 +948,7 @@ public sealed class ArchiveTransferState(
         ArchiveRestoreConflictCode.RevisionDifference => AppLanguage.Text("Revision differences"),
         ArchiveRestoreConflictCode.SettingsConflict => AppLanguage.Text("Settings conflict"),
         ArchiveRestoreConflictCode.UnsupportedPartialRestore => AppLanguage.Text("Partial restore unavailable"),
+        ArchiveRestoreConflictCode.BagAccountRemoval => AppLanguage.Text("Bag snapshot protection"),
         ArchiveRestoreConflictCode.AchievementAccountRemoval => AppLanguage.Text("Achievement records protection"),
         ArchiveRestoreConflictCode.OdeAccountRemoval => AppLanguage.Text("Ode records protection"),
         ArchiveRestoreConflictCode.TravelersDiaryAccountRemoval => AppLanguage.Text("Traveler's Diary protection"),

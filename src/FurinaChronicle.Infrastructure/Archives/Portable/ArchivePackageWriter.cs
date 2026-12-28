@@ -187,6 +187,17 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                 [achievements.Path], new Dictionary<string, long> { ["records"] = achievementCount },
                 achievements.Length));
 
+            long bagCount = 0;
+            EntryDescriptor bags = await WriteEntryAsync(
+                zip, ArchiveBagCodec.Path,
+                async stream => bagCount = await ArchiveBagCodec.WriteAsync(stream, snapshot, limits, cancellationToken),
+                cancellationToken);
+            AddEntry(entries, bags);
+            domainFacts += bagCount;
+            datasets.Add(new ArchiveDatasetDescriptor(
+                ArchiveBagCodec.Kind, ArchiveBagCodec.Kind, ArchiveBagCodec.Format, "1.1", true,
+                [bags.Path], new Dictionary<string, long> { ["snapshots"] = bagCount }, bags.Length));
+
             EntryDescriptor settings = await WriteJsonEntryAsync(
                 zip,
                 SettingsPath,

@@ -102,4 +102,5 @@ internal interface IArchivePackageContentSink
 
     void AddDiaryMonth(Guid accountReference, DiaryMonth month);
     void AddAchievement(Guid accountReference, AchievementRecord record);
+    void AddBagSnapshot(Guid accountReference, ArchiveBagSnapshot record);
 }

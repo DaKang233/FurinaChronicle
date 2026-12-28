@@ -18,8 +18,11 @@ public sealed partial class PlanArchiveRestore
     private static readonly IReadOnlySet<ArchiveReplaceDomain> AllReplaceDomains =
         Enum.GetValues<ArchiveReplaceDomain>().ToHashSet();
 
+    private static readonly IReadOnlySet<ArchiveReplaceDomain> Version12And13Domains =
+        AllReplaceDomains.Where(domain => domain != ArchiveReplaceDomain.BagSnapshots).ToHashSet();
+
     private static readonly IReadOnlySet<ArchiveReplaceDomain> Version11Domains =
-        AllReplaceDomains.Where(domain => domain != ArchiveReplaceDomain.Achievements).ToHashSet();
+        Version12And13Domains.Where(domain => domain != ArchiveReplaceDomain.Achievements).ToHashSet();
 
     private static readonly IReadOnlySet<ArchiveReplaceDomain> Version10Domains =
         Version11Domains.Where(domain => domain != ArchiveReplaceDomain.TravelersDiary).ToHashSet();
@@ -31,6 +34,7 @@ public sealed partial class PlanArchiveRestore
         {
             0 => Version10Domains,
             1 => Version11Domains,
+            2 or 3 => Version12And13Domains,
             _ => AllReplaceDomains,
         };
 
@@ -201,6 +205,14 @@ public sealed partial class PlanArchiveRestore
                     item is { DatasetReference: "travelers-diary", Kind: "travelers-diary",
                         Format: "furina-travelers-diary", FormatVersion: "1.0" or "1.1", Required: true });
         }
+        if (domain == ArchiveReplaceDomain.BagSnapshots)
+        {
+            return GetCoveredDomains(request).Contains(domain) &&
+                request.Package.Summary.Manifest.Datasets.Any(item =>
+                    item is { DatasetReference: "bag-snapshots", Kind: "bag-snapshots",
+                        Format: "furina-bag-snapshots", Required: true } &&
+                    item.FormatVersion == ArchiveVersionDispatcher.BagDatasetVersion(request.Package.Summary.Manifest.FormatVersion));
+        }
         if (domain == ArchiveReplaceDomain.Achievements)
         {
             return GetCoveredDomains(request).Contains(domain) &&
@@ -288,6 +300,7 @@ public sealed partial class PlanArchiveRestore
         var removals = new List<ArchiveRestoreTargetFactRemoval>();
         var accountRemovals = new List<ArchiveRestoreAccountRemoval>();
         bool includesOdes = ArchiveVersionDispatcher.IncludesOdes(request.Package.Summary.Manifest.FormatVersion);
+        bool includesInventory = ArchiveVersionDispatcher.IncludesInventory(request.Package.Summary.Manifest.FormatVersion);
         HashSet<(Guid Account, ArchiveRestoreFactKind Kind, string Stable)> source =
             sourceFacts.Select(item => (
                 item.TargetAccountId,
@@ -315,7 +328,7 @@ public sealed partial class PlanArchiveRestore
                     mapping.TargetArchiveId!.Value,
                     mapping.TargetAccountId!.Value,
                     domain,
-                    includesOdes,
+                    includesOdes, includesInventory,
                     source,
                     removals,
                     cancellationToken);
@@ -378,6 +391,15 @@ public sealed partial class PlanArchiveRestore
                     continue;
                 }
 
+                if (!includesInventory && await HasUncoveredBagsAsync(target, targetAccount.AccountReference,
+                    coveredDomains.Contains(ArchiveReplaceDomain.BagSnapshots), cancellationToken))
+                {
+                    conflicts.Add(new ArchiveRestoreConflict(ArchiveRestoreConflictCode.BagAccountRemoval,
+                        "The archive cannot remove an account containing inventory outside its scope.",
+                        archiveMapping.SourceArchiveReference));
+                    continue;
+                }
+
                 if (!includesOdes && await HasOdesAsync(target, targetAccount.AccountReference, cancellationToken))
                 {
                     conflicts.Add(new ArchiveRestoreConflict(
@@ -397,7 +419,7 @@ public sealed partial class PlanArchiveRestore
                         targetArchiveId,
                         targetAccount.AccountReference,
                         domain,
-                        includesOdes,
+                        includesOdes, includesInventory,
                         source,
                         removals,
                         cancellationToken);
@@ -418,6 +440,15 @@ public sealed partial class PlanArchiveRestore
                 .ToArray());
     }
 
+    private static async Task<bool> HasUncoveredBagsAsync(
+        IArchiveRestoreTargetSnapshot target, Guid accountId, bool includesMaterials, CancellationToken token)
+    {
+        if (!includesMaterials) return await target.HasBagSnapshotsAsync(accountId, token);
+        await foreach (var value in target.ReadBagSnapshotsAsync(accountId, token))
+            if (value.Entries is not null) return true;
+        return false;
+    }
+
     private static async Task<bool> HasOdesAsync(
         IArchiveRestoreTargetSnapshot target, Guid accountId, CancellationToken cancellationToken)
     {
@@ -433,7 +464,7 @@ public sealed partial class PlanArchiveRestore
         Guid targetArchiveId,
         Guid targetAccountId,
         ArchiveReplaceDomain domain,
-        bool includesOdes,
+        bool includesOdes, bool includesInventory,
         IReadOnlySet<(Guid Account, ArchiveRestoreFactKind Kind, string Stable)> source,
         ICollection<ArchiveRestoreTargetFactRemoval> removals,
         CancellationToken cancellationToken)
@@ -511,6 +542,14 @@ public sealed partial class PlanArchiveRestore
                         ArchiveRestoreFactKind.DiaryMonth,
                         value.YearMonth.ToString("D6", CultureInfo.InvariantCulture),
                         ArchiveRestoreSemanticDigest.ForDiaryMonth(value));
+                }
+                break;
+            case ArchiveReplaceDomain.BagSnapshots:
+                await foreach (var value in target.ReadBagSnapshotsAsync(targetAccountId, cancellationToken))
+                {
+                    if (!includesInventory && value.Entries is not null) continue;
+                    Add(ArchiveRestoreFactKind.BagSnapshot, value.SnapshotId.ToString("D"),
+                        ArchiveRestoreSemanticDigest.ForBag(value));
                 }
                 break;
             case ArchiveReplaceDomain.Achievements:

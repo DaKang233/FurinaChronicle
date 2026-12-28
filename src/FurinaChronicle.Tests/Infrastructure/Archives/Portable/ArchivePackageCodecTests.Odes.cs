@@ -97,7 +97,11 @@ public sealed partial class ArchivePackageCodecTests
             case "prayer-field": ode["gacha_type"] = "301"; break;
             case "wrong-history-version":
             case "legacy-with-odes":
-                if (damage == "legacy-with-odes") manifest["format_version"] = "1.2";
+                if (damage == "legacy-with-odes")
+                {
+                    RemoveBagDataset(files, manifest);
+                    manifest["format_version"] = "1.2";
+                }
                 datasets.Single(d => d!["kind"]!.GetValue<string>() == "gacha-history")!["format_version"] = "1.0";
                 break;
         }
@@ -117,6 +121,7 @@ public sealed partial class ArchivePackageCodecTests
         using var stream = await WriteAchievementsAsync(AchievementFixture());
         var files = ReadFixtureEntries(stream);
         var manifest = JsonNode.Parse(files["manifest.json"])!;
+        RemoveBagDataset(files, manifest);
         manifest["format_version"] = "1.2";
         manifest["datasets"]!.AsArray().Single(d => d!["kind"]!.GetValue<string>() == "gacha-history")!["format_version"] = "1.0";
         using var package = RepackageFixture(files, manifest.ToJsonString());

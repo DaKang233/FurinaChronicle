@@ -95,6 +95,7 @@ public sealed partial class PlanArchiveRestoreTests
                 legacy.Execute("DROP TABLE ArchiveRestoreReceiptAccountsNew;");
                 legacy.Execute("ALTER TABLE OperationCommitResults DROP COLUMN PortableApplySummaryJson;");
                 legacy.Execute("ALTER TABLE OperationCommitResults DROP COLUMN GachaCommitCountsJson;");
+                legacy.Execute("DROP TABLE BagSnapshots");
                 legacy.Execute("PRAGMA user_version = 11;");
             }
 

@@ -28,6 +28,10 @@ public sealed partial class SqliteGachaAtomicChangeStore
             cancellationToken.ThrowIfCancellationRequested();
             object? value = fact.Kind switch
             {
+                ArchiveRestoreFactKind.BagSnapshot =>
+                    (await request.Package.FindBagSnapshotAsync(
+                        fact.SourceAccountReference, ParseBagId(fact.StableReference),
+                        cancellationToken))?.Value,
                 ArchiveRestoreFactKind.DiaryMonth =>
                     (await request.Package.FindDiaryMonthAsync(
                         fact.SourceAccountReference, ParseDiaryMonth(fact.StableReference),
@@ -91,6 +95,8 @@ public sealed partial class SqliteGachaAtomicChangeStore
                 ArchiveRestoreSemanticDigest.ForDiaryMonth((DiaryMonth)value),
             ArchiveRestoreFactKind.Achievement =>
                 ArchiveRestoreSemanticDigest.ForAchievement((AchievementRecord)value),
+            ArchiveRestoreFactKind.BagSnapshot =>
+                ArchiveRestoreSemanticDigest.ForBag((ArchiveBagSnapshot)value),
             ArchiveRestoreFactKind.GachaCurrent =>
                 ArchiveRestoreSemanticDigest.ForGacha((GachaRecord)value),
             ArchiveRestoreFactKind.GachaRevision =>

@@ -159,6 +159,9 @@ public partial class ArchiveTransferPageViewModel(
 
     public ArchiveCatalog? StagedCatalog => stagedPackage?.Catalog;
 
+    public bool IncludesBags => stagedPackage is not null &&
+        ArchiveDomainPresentation.IncludesBags(stagedPackage.Summary.Manifest);
+
     public bool IncludesAchievements => stagedPackage is not null &&
         ArchiveDomainPresentation.IncludesAchievements(stagedPackage.Summary.Manifest);
 
@@ -249,7 +252,7 @@ public partial class ArchiveTransferPageViewModel(
                 AppLanguage.Format($"{summary.Catalog.AccountCount} accounts, ") +
                 AppLanguage.Format($"{summary.GachaCurrentFactCount + summary.DomainFactCount} current records, ") +
                 AppLanguage.Format($"{summary.GachaRevisionCount + summary.DomainRevisionCount} revisions.") +
-                ArchiveDomainPresentation.DescribePackage(summary.Manifest));
+                Environment.NewLine + ArchiveDomainPresentation.DescribePackage(summary.Manifest));
         }
         catch
         {
@@ -403,6 +406,11 @@ public partial class ArchiveTransferPageViewModel(
             replaceSelection?.Domain == ArchiveReplaceDomain.Achievements && !IncludesAchievements)
         {
             throw new InvalidOperationException(ArchiveDomainPresentation.LegacyAchievements);
+        }
+        if (mode == ArchiveRestoreMode.Replace &&
+            replaceSelection?.Domain == ArchiveReplaceDomain.BagSnapshots && !IncludesBags)
+        {
+            throw new InvalidOperationException(ArchiveDomainPresentation.LegacyBags);
         }
         if (mode == ArchiveRestoreMode.Replace &&
             replaceSelection?.Domain == ArchiveReplaceDomain.TravelersDiary && !IncludesDiary)
@@ -740,6 +748,7 @@ public partial class ArchiveTransferPageViewModel(
             ArchiveRestoreFactKind.ManualAcquisitionRevision => AppLanguage.Text("Manual acquisition revisions"),
             ArchiveRestoreFactKind.ChallengeObservation => AppLanguage.Text("Challenge observations"),
             ArchiveRestoreFactKind.DiaryMonth => AppLanguage.Text("Traveler’s Diary monthly summaries"),
+            ArchiveRestoreFactKind.BagSnapshot => AppLanguage.Text("Bag snapshots"),
             ArchiveRestoreFactKind.Achievement => AppLanguage.Text("Achievements"),
             _ => kind.ToString()
         };

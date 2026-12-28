@@ -130,7 +130,7 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             Assert.True(targetState.Snapshot.IncludesDiary);
             Assert.True(targetState.Snapshot.IncludesAchievements);
             Assert.Contains("Achievement records: 0", targetState.Snapshot.PackageSummary);
-            Assert.Contains("Archive v1.3", targetState.Snapshot.PackageSummary);
+            Assert.Contains("Archive v1.5", targetState.Snapshot.PackageSummary);
             Assert.Contains("1 monthly summaries and 74 income entries", targetState.Snapshot.PackageSummary);
             Assert.Contains("Traveler's Diary monthly summaries: 1 new", targetState.Snapshot.PlanSummary);
             Assert.Contains("Merge", targetState.Snapshot.PlanSummary);
@@ -966,6 +966,14 @@ public sealed class Ui4ArchiveTransferIntegrationTests
             int yearMonth,
             CancellationToken cancellationToken = default) =>
             inner.FindDiaryMonthAsync(accountReference, yearMonth, cancellationToken);
+
+        public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default) =>
+            inner.ReadBagSnapshotsAsync(accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+            Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default) =>
+            inner.FindBagSnapshotAsync(accountReference, snapshotId, cancellationToken);
 
         public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
             Guid accountReference,

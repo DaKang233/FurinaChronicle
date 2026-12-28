@@ -192,6 +192,8 @@ public sealed partial class PlanArchiveRestoreTests
         source.DiaryMonths[SourceAccountId] = [DiaryFixture()];
         source.Achievements[SourceAccountId] = [AchievementFixture()];
         source.DeclareAchievements();
+        source.Bags[SourceAccountId] = [TestDoubles.BagArchiveSample.Create()];
+        source.DeclareBags();
         MemoryArchiveData emptyTarget = MemoryArchiveData.Target(
             new ArchiveCatalog([], []),
             new ArchivePortableSettings(true, []),

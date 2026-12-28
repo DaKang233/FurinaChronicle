@@ -9,13 +9,19 @@
 `.fca` files without opening the product database. Its 8C.7 interruption
 command creates and reopens a separately owned synthetic SQLite database.
 
-Generate the two independent synthetic origins for the `0.11.x` regression:
-no real account or service data is required. Both `.fca` 1.3 seeds carry
+Generate two independent synthetic origins without a real account or service.
+The current writer generates `.fca` 1.5. Use a retained 1.3 fixture when
+testing clients that only read 1.3. Both current seeds carry
 Prayer and Ode records with the same raw ID (and distinct system keys), Ode
 schedule/UP and revisions, complete evidence for all three challenge modes
 plus a partial Abyss observation, official and Starward diary months (with
 same-second repeated Mora rewards), and achievements with different statuses
 and sources across independent same-UID archive copies.
+
+The main account has two material observations an hour apart. The first
+contains nine quantities. The second has seven, each higher by seven.
+Verify seven individual differences, two unknown quantities and no net
+change for the range. The same-UID copy must have no bag history.
 
 ```powershell
 dotnet run --project .\eng\phase8c\FurinaChronicle.Phase8CValidation -- generate windows .\artifacts\phase8c6\windows-origin.fca
@@ -92,7 +98,7 @@ regression host, not a login/credential migration test.
 
 This separate x64 WinUI build uses the production `.fca` page, system pickers,
 planner, atomic store and receipt query, but does not load the production shell
-or production DI. It starts with an empty Schema 15 database for each new run.
+or production DI. It starts with an empty Schema 17 database for each new run.
 There is no automatic seeding, login, credential or production storage binding,
 legacy-directory takeover, or classification-package/UIAF entry point. This
 unpackaged build has its own PE assembly identity and PRI resource map, not an

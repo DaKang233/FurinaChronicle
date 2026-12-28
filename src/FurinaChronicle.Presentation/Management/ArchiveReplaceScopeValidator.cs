@@ -19,7 +19,8 @@ public static class ArchiveReplaceScopeValidator
         ArchiveCatalog catalog,
         IReadOnlyList<ArchiveReplaceSelection> selections,
         bool includesDiary = true,
-        bool includesAchievements = true)
+        bool includesAchievements = true,
+        bool includesBags = true)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(selections);
@@ -73,6 +74,10 @@ public static class ArchiveReplaceScopeValidator
                     when selection.SourceAccountReference is Guid accountId &&
                          selection.Domain is ArchiveReplaceDomain domain &&
                          Enum.IsDefined(domain):
+                    if (domain == ArchiveReplaceDomain.BagSnapshots && !includesBags)
+                    {
+                        return ArchiveDomainPresentation.LegacyBags;
+                    }
                     if (domain == ArchiveReplaceDomain.Achievements && !includesAchievements)
                     {
                         return ArchiveDomainPresentation.LegacyAchievements;
@@ -137,6 +142,7 @@ public static class ArchiveReplaceScopeValidator
         ArchiveReplaceDomain.ManualAcquisition => AppLanguage.Text("Manual acquisitions"),
         ArchiveReplaceDomain.ChallengeObservation => AppLanguage.Text("Challenge observations"),
         ArchiveReplaceDomain.TravelersDiary => AppLanguage.Text("Traveler's Diary"),
+        ArchiveReplaceDomain.BagSnapshots => AppLanguage.Text("Bag snapshots"),
         ArchiveReplaceDomain.Achievements => AppLanguage.Text("Achievements"),
         _ => AppLanguage.Text("Unspecified")
     };

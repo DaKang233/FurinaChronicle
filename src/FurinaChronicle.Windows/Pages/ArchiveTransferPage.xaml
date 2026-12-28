@@ -32,7 +32,7 @@
                 AutomationProperties.AutomationId="Ui4ArchiveTransferFormatHelp">
                 <TextBlock TextWrapping="Wrap" FontSize="12"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="{loc:Text Value='A .fca backup includes archives, accounts, current records and revisions. Restore by merging or replacing a selected scope. Version 1.2 includes achievements and all saved diary months and income entries. Older backups leave local achievements and diary entries outside their scope intact. Portable files cover selected categories. Markdown is for reading. Credentials are excluded.'}" />
+                    Text="{loc:Text Value='A .fca backup includes archives, accounts, current records and revisions. Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope. Portable files cover selected categories. Markdown is for reading. Credentials are excluded.'}" />
             </Expander>
 
             <Border Padding="16" CornerRadius="8"

@@ -54,6 +54,10 @@ public interface IArchiveExportSnapshot : IAsyncDisposable
     IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
         Guid accountReference,
         CancellationToken cancellationToken = default);
+
+    IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+        Guid accountReference,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IArchiveExportSnapshotFactory

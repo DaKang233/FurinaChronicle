@@ -333,6 +333,10 @@ public sealed class SqliteArchiveRestoreInputStagerTests
             CancellationToken cancellationToken = default) =>
             One(Diary, accountReference, cancellationToken);
 
+        public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<ArchiveBagSnapshot>();
+
         public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
             Guid accountReference, CancellationToken cancellationToken = default) =>
             AsyncEnumerable.Empty<AchievementRecord>();

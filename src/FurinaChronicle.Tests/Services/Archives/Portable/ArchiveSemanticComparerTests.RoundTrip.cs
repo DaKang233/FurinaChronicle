@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Infrastructure.Archives.Portable;
@@ -92,6 +93,18 @@ public sealed partial class ArchiveSemanticComparerTests
         Assert.Contains(achievements, record => record is { Origin: DataOrigin.LocalCollector,
             CollectorVersion: "0.1.0", GameVersion: "6.0.0" });
         Assert.Equal(AchievementStatus.Unfinished, Assert.Single(await source.ReadAchievementsAsync(copy).ToArrayAsync()).Status);
+
+        var bags = await source.ReadBagSnapshotsAsync(main).ToArrayAsync();
+        Assert.Equal(2, bags.Length);
+        var before = bags[0].ToObservation(main, mainAccount.RoleIdentityReference.Value);
+        var after = bags[1].ToObservation(main, mainAccount.RoleIdentityReference.Value);
+        Assert.Equal(9, before.Items.Count);
+        Assert.Equal(7, after.Items.Count);
+        var comparison = BagSnapshotComparer.Compare(before, after);
+        Assert.Empty(comparison.ScopeNetChanges);
+        Assert.Equal(7, comparison.ObservedItemChanges.Count);
+        Assert.All(comparison.ObservedItemChanges.Values, delta => Assert.Equal(7, delta));
+        Assert.Empty(await source.ReadBagSnapshotsAsync(copy).ToArrayAsync());
 
         await VerifyTwoDatabaseRoundTripsAsync(source, origin, peer);
     }

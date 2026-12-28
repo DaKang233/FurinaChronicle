@@ -23,6 +23,8 @@ public sealed record ExportSaveResult(
 
 public sealed class PlatformExportFileSaver
 {
+    internal const string ArchiveMimeType = "application/x-furina-archive";
+
     public static PlatformExportFileSaver Default { get; } = new();
 
     private PlatformExportFileSaver()
@@ -436,7 +438,8 @@ public sealed class PlatformExportFileSaver
             ".csv" => "text/csv",
             ".xlsx" =>
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".fca" => "application/zip",
+            // The system document provider may append .zip when given application/zip.
+            ".fca" => ArchiveMimeType,
             _ => "application/octet-stream"
         };
 #else

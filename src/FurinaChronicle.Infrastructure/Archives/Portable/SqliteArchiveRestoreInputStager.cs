@@ -320,6 +320,10 @@ public sealed class SqliteArchiveRestoreInputStager(
             record,
             ArchiveRestoreSemanticDigest.ForAchievement(record));
 
+        public void AddBagSnapshot(Guid accountReference, ArchiveBagSnapshot record) => AddFact(
+            ArchiveRestoreFactKind.BagSnapshot, accountReference, record.SnapshotId.ToString("D"), record,
+            ArchiveRestoreSemanticDigest.ForBag(record));
+
         public void Commit()
         {
             connection.Commit();
@@ -477,6 +481,15 @@ public sealed class SqliteArchiveRestoreInputStager(
                 accountReference,
                 yearMonth.ToString(CultureInfo.InvariantCulture),
                 cancellationToken);
+
+        public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default) =>
+            ReadFactsAsync<ArchiveBagSnapshot>(ArchiveRestoreFactKind.BagSnapshot, accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+            Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default) =>
+            FindOneAsync<ArchiveBagSnapshot>(ArchiveRestoreFactKind.BagSnapshot, accountReference,
+                snapshotId.ToString("D"), cancellationToken);
 
         public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
             Guid accountReference,

@@ -265,6 +265,14 @@ public sealed class ArchiveSemanticComparer
                     value => value.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ArchiveRestoreSemanticDigest.ForAchievement,
                     cancellationToken);
+                await AddFactsAsync(
+                    entries,
+                    accountPath,
+                    "bag-snapshots",
+                    source.ReadBagSnapshotsAsync(account.AccountReference, cancellationToken),
+                    value => value.SnapshotId.ToString("D"),
+                    ArchiveRestoreSemanticDigest.ForBag,
+                    cancellationToken);
             }
         }
 

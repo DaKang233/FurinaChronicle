@@ -38,7 +38,9 @@ public sealed partial class ArchiveTransferPage : UserControl
         [AppLanguage.Text("Entire archive"), AppLanguage.Text("Single account"), AppLanguage.Text("Single domain")];
     private static readonly DomainOption[] Domains = Enum.GetValues<ArchiveReplaceDomain>()
         .Select(domain => new DomainOption(domain)).ToArray();
-    private static readonly DomainOption[] Version11Domains = Domains
+    private static readonly DomainOption[] Version12And13Domains = Domains
+        .Where(option => option.Domain != ArchiveReplaceDomain.BagSnapshots).ToArray();
+    private static readonly DomainOption[] Version11Domains = Version12And13Domains
         .Where(option => option.Domain != ArchiveReplaceDomain.Achievements).ToArray();
     private static readonly DomainOption[] LegacyDomains = Version11Domains
         .Where(option => option.Domain != ArchiveReplaceDomain.TravelersDiary).ToArray();
@@ -149,7 +151,8 @@ public sealed partial class ArchiveTransferPage : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             if (!snapshot.IsReplaceMode) ReplaceScopeExpander.IsExpanded = false;
-            ReplaceDomainPicker.ItemsSource = snapshot.IncludesAchievements ? Domains :
+            ReplaceDomainPicker.ItemsSource = snapshot.IncludesBags ? Domains :
+                snapshot.IncludesAchievements ? Version12And13Domains :
                 snapshot.IncludesDiary ? Version11Domains : LegacyDomains;
             RenderReplaceScopeEditor(snapshot);
             ReplaceScopeList.ItemsSource = snapshot.ReplaceSelections

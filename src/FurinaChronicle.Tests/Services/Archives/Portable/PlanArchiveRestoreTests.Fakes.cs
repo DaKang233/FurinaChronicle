@@ -114,6 +114,10 @@ public sealed partial class PlanArchiveRestoreTests
             Task.FromResult(Values(Achievements, accountReference).Count != 0);
 
         public Dictionary<Guid, IReadOnlyList<AchievementRecord>> Achievements { get; } = [];
+        public Dictionary<Guid, IReadOnlyList<ArchiveBagSnapshot>> Bags { get; } = [];
+
+        public Task<bool> HasBagSnapshotsAsync(Guid accountReference, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values(Bags, accountReference).Count != 0);
         public Dictionary<Guid, IReadOnlyList<GachaRecord>> Gacha { get; } = [];
         public Dictionary<Guid, IReadOnlyList<GachaRevisionItem>> GachaRevisions
             { get; } = [];
@@ -161,6 +165,39 @@ public sealed partial class PlanArchiveRestoreTests
                 Manifest = Summary.Manifest with
                 {
                     FormatVersion = "1.2",
+                    Datasets = [.. Summary.Manifest.Datasets, descriptor],
+                },
+                DomainFactCount = Summary.DomainFactCount + count,
+            };
+        }
+
+        public void DeclareOdes()
+        {
+            if (Summary.Manifest.FormatVersion is "1.0" or "1.1") DeclareAchievements();
+            Summary = Summary with
+            {
+                Manifest = Summary.Manifest with
+                {
+                    FormatVersion = "1.3",
+                    Datasets = Summary.Manifest.Datasets.Select(d => d.Kind == "gacha-history"
+                        ? d with { FormatVersion = "1.1" } : d).ToArray(),
+                },
+            };
+        }
+
+        public void DeclareBags(bool inventory = false)
+        {
+            DeclareOdes();
+            long count = Bags.Values.Sum(values => (long)values.Count);
+            var descriptor = new ArchiveDatasetDescriptor(
+                "bag-snapshots", "bag-snapshots", "furina-bag-snapshots", inventory ? "1.1" : "1.0", true,
+                ["datasets/bag-snapshots.v1.ndjson"],
+                new Dictionary<string, long> { ["snapshots"] = count }, 0);
+            Summary = Summary with
+            {
+                Manifest = Summary.Manifest with
+                {
+                    FormatVersion = inventory ? "1.5" : "1.4",
                     Datasets = [.. Summary.Manifest.Datasets, descriptor],
                 },
                 DomainFactCount = Summary.DomainFactCount + count,
@@ -298,6 +335,15 @@ public sealed partial class PlanArchiveRestoreTests
                 item => item.YearMonth == yearMonth,
                 ArchiveRestoreSemanticDigest.ForDiaryMonth,
                 cancellationToken);
+
+        public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+            Guid accountReference, CancellationToken cancellationToken = default) =>
+            Read(Bags, accountReference, cancellationToken);
+
+        public Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+            Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default) =>
+            Find(Bags, accountReference, item => item.SnapshotId == snapshotId,
+                ArchiveRestoreSemanticDigest.ForBag, cancellationToken);
 
         public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
             Guid accountReference,

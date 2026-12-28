@@ -29,6 +29,7 @@ internal sealed class SyntheticArchiveSnapshot(
     private readonly Dictionary<Guid, List<ChallengeObservation>> challenges = [];
     private readonly Dictionary<Guid, List<DiaryMonth>> diary = [];
     private readonly Dictionary<Guid, List<AchievementRecord>> achievements = [];
+    private readonly Dictionary<Guid, List<ArchiveBagSnapshot>> bags = [];
 
     public DateTimeOffset GeneratedAt { get; } = generatedAt;
 
@@ -326,6 +327,19 @@ internal sealed class SyntheticArchiveSnapshot(
         [
             new(84575, 0, AchievementStatus.Unfinished, null, observed, DataOrigin.StandardImport),
         ];
+
+        var materials = BagMaterials.Scope.DeclaredItemIds
+            .Select((item, index) => new ArchiveBagQuantity(item.Value, 11 + index * 200)).ToArray();
+        var scope = materials.Select(item => item.ItemId).ToArray();
+        var later = observed.AddHours(1);
+        snapshot.bags[mainAccount] =
+        [
+            new(Id(baseId + 0x0701), BagItemCategory.Material, scope, DataOrigin.LocalCollector,
+                DataCompleteness.Complete, observed, observed.AddSeconds(1), materials),
+            new(Id(baseId + 0x0702), BagItemCategory.Material, scope, DataOrigin.LocalCollector,
+                DataCompleteness.Partial, later, later.AddSeconds(1),
+                materials.Take(7).Select(item => item with { Quantity = item.Quantity + 7 }).ToArray()),
+        ];
         return snapshot;
     }
 
@@ -414,6 +428,10 @@ internal sealed class SyntheticArchiveSnapshot(
     public IAsyncEnumerable<DiaryMonth> ReadDiaryMonthsAsync(
         Guid accountReference, CancellationToken cancellationToken = default) =>
         ReadAsync(diary, accountReference, cancellationToken);
+
+    public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+        Guid accountReference, CancellationToken cancellationToken = default) =>
+        ReadAsync(bags, accountReference, cancellationToken);
 
     public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
         Guid accountReference, CancellationToken cancellationToken = default) =>

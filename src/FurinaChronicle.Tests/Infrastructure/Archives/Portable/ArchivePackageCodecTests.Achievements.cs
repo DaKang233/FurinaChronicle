@@ -48,7 +48,7 @@ public sealed partial class ArchivePackageCodecTests
     {
         using var empty = await WriteAchievementsAsync();
         var summary = await new ArchivePackageReader().ReadAndValidateAsync(empty);
-        Assert.Equal("1.3", summary.Manifest.FormatVersion);
+        Assert.Equal("1.5", summary.Manifest.FormatVersion);
         ArchiveDatasetDescriptor descriptor = Assert.Single(summary.Manifest.Datasets,
             dataset => dataset.Format == "furina-achievements");
         Assert.True(descriptor.Required);
@@ -98,6 +98,7 @@ public sealed partial class ArchivePackageCodecTests
         var files = ReadFixtureEntries(current);
         var manifest = JsonNode.Parse(files["manifest.json"])!;
         var datasets = manifest["datasets"]!.AsArray();
+        RemoveBagDataset(files, manifest);
         manifest["format_version"] = "1.1";
         datasets.Single(d => d!["kind"]!.GetValue<string>() == "gacha-history")!["format_version"] = "1.0";
         datasets.Remove(datasets.Single(d => d!["kind"]!.GetValue<string>() == "achievements"));
@@ -161,7 +162,7 @@ public sealed partial class ArchivePackageCodecTests
         var record = JsonNode.Parse(files[AchievementPath])!.AsObject();
         switch (damage)
         {
-            case "legacy": manifest["format_version"] = "1.1"; break;
+            case "legacy": RemoveBagDataset(files, manifest); manifest["format_version"] = "1.1"; break;
             case "missing": datasets.Remove(descriptor); break;
             case "version": descriptor["format_version"] = "1.1"; break;
             case "wrong-count": descriptor["record_counts"]!["records"] = 2; break;

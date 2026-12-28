@@ -35,6 +35,7 @@ public enum ArchiveReplaceDomain
     ChallengeObservation = 4,
     TravelersDiary = 5,
     Achievements = 6,
+    BagSnapshots = 7,
 }
 
 public sealed record ArchiveReplaceSelection(
@@ -154,6 +155,7 @@ public enum ArchiveRestoreFactKind
     ChallengeObservation = 6,
     DiaryMonth = 7,
     Achievement = 8,
+    BagSnapshot = 9,
 }
 
 public enum ArchiveRestoreFactAction
@@ -201,6 +203,7 @@ public enum ArchiveRestoreConflictCode
     TravelersDiaryAccountRemoval = 9,
     AchievementAccountRemoval = 10,
     OdeAccountRemoval = 11,
+    BagAccountRemoval = 12,
 }
 
 public sealed record ArchiveRestoreConflict(
@@ -392,6 +395,9 @@ public interface IArchiveRestoreDataSource : IArchiveExportSnapshot
         int achievementId,
         CancellationToken cancellationToken = default);
 
+    Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+        Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyDictionary<string, ArchiveIndexedFact<GachaRecord>>>
         FindGachaRecordsAsync(
             Guid accountReference,
@@ -449,6 +455,10 @@ public interface IArchiveRestoreTargetSnapshot : IArchiveRestoreDataSource
         CancellationToken cancellationToken = default);
 
     Task<bool> HasAchievementsAsync(
+        Guid accountReference,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> HasBagSnapshotsAsync(
         Guid accountReference,
         CancellationToken cancellationToken = default);
 

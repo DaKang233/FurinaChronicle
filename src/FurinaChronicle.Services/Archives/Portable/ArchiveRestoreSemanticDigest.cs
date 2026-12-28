@@ -129,6 +129,12 @@ public static class ArchiveRestoreSemanticDigest
         value.Provenance,
     });
 
+    public static string ForBag(ArchiveBagSnapshot value) => Compute(value with
+    {
+        DeclaredItemIds = value.DeclaredItemIds.Order(StringComparer.Ordinal).ToArray(),
+        Materials = value.Materials.OrderBy(item => item.ItemId, StringComparer.Ordinal).ToArray(),
+    });
+
     public static string ForAchievement(AchievementRecord value) => Compute(new
     {
         value.Id, value.Current, value.Status, value.CompletedAt, value.RecordedAt,

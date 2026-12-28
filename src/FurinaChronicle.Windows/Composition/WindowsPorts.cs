@@ -64,6 +64,8 @@ public sealed class WindowsFilePickerService : IFilePickerService
             ViewMode = Microsoft.Windows.Storage.Pickers.PickerViewMode.List
         };
         picker.FileTypeFilter.Add(extension);
+        // Earlier Android providers saved full archives as .fca.zip. The reader still validates the entire package.
+        if (validateArchivePath is null && extension == ".fca") picker.FileTypeFilter.Add(".zip");
         var result = await picker.PickSingleFileAsync();
         return string.IsNullOrEmpty(result?.Path) ? null : result.Path;
     }

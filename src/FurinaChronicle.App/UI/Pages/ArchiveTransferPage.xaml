@@ -38,7 +38,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='File formats'}" />
                     <Label Text="{lang:Translate English='A full archive (.fca) can be imported again. It includes records, sources, observations, retained revisions, empty archives and accounts, and supported settings.'}" />
-                    <Label Text="{lang:Translate English='Version 1.2 backups include all achievement records, saved Traveler’s Diary summaries, and income entries. Restoring an older backup preserves achievements and diary entries outside its scope.'}" />
+                    <Label Text="{lang:Translate English='Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope.'}" />
                     <Label Text="{lang:Translate English='Portable exports can be imported again and include the selected category. The format is unpublished.'}" />
                     <Label Text="{lang:Translate English='UIGF 4.2 is a community format for gacha records. It contains the fields defined by the format and compatible extensions.'}" />
                     <Label Text="{lang:Translate English='Markdown is a readable report and cannot be imported as a backup.'}" />

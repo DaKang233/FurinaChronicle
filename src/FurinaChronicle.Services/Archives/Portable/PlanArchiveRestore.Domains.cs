@@ -140,6 +140,34 @@ public sealed partial class PlanArchiveRestore
                 existing?.SemanticDigest, mode, facts, probes, conflicts);
         }
 
+        if (domains.Contains(ArchiveReplaceDomain.BagSnapshots))
+        await foreach (var value in source.ReadBagSnapshotsAsync(account.SourceAccountReference, cancellationToken))
+        {
+            string stable = value.SnapshotId.ToString("D");
+            if (account.NaturalIdentity is null || account.SourceRoleIdentityId is null ||
+                account.TargetRoleIdentityId is null)
+            {
+                conflicts.Add(new ArchiveRestoreConflict(
+                    ArchiveRestoreConflictCode.AccountMapping, "A bag snapshot requires a resolved game role.",
+                    account.SourceArchiveReference, account.SourceAccountReference, ArchiveRestoreFactKind.BagSnapshot,
+                    stable));
+                continue;
+            }
+            var existing = targetExists
+                ? await target.FindBagSnapshotAsync(targetAccountId, value.SnapshotId, cancellationToken) : null;
+            if (mode == ArchiveRestoreMode.Replace && existing is not null &&
+                (existing.Value.Entries is null) != (value.Entries is null))
+            {
+                conflicts.Add(new ArchiveRestoreConflict(ArchiveRestoreConflictCode.BagAccountRemoval,
+                    "The same observation ID cannot change its inventory scope.",
+                    account.SourceArchiveReference, account.SourceAccountReference, ArchiveRestoreFactKind.BagSnapshot, stable));
+                continue;
+            }
+            AddComparison(account, targetArchiveId, targetAccountId, ArchiveRestoreFactKind.BagSnapshot,
+                stable, stable, ArchiveRestoreSemanticDigest.ForBag(value),
+                existing?.SemanticDigest, mode, facts, probes, conflicts);
+        }
+
         if (domains.Contains(ArchiveReplaceDomain.Achievements))
         await foreach (AchievementRecord value in source.ReadAchievementsAsync(
             account.SourceAccountReference, cancellationToken))
@@ -202,9 +230,9 @@ public sealed partial class PlanArchiveRestore
             sourceDigest,
             targetDigest,
             action));
-        // Diary months and achievements have no independent purge operation or local tombstone kind.
+        // These datasets have no independent purge operation or local tombstone kind.
         if (action != ArchiveRestoreFactAction.Skip &&
-            kind is not (ArchiveRestoreFactKind.DiaryMonth or ArchiveRestoreFactKind.Achievement))
+            kind is not (ArchiveRestoreFactKind.DiaryMonth or ArchiveRestoreFactKind.Achievement or ArchiveRestoreFactKind.BagSnapshot))
         {
             probes.Add(new ArchiveRestoreTombstoneProbe(
                 kind,

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Exporting;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Services.Archives.Portable;
@@ -63,6 +64,10 @@ public partial class ArchiveTransferPage
             [AppLanguage.Text("Manual acquisitions and revisions")] = ArchiveReplaceDomain.ManualAcquisition,
             [AppLanguage.Text("Challenge observations")] = ArchiveReplaceDomain.ChallengeObservation
         };
+        if (ViewModel.IncludesBags)
+        {
+            domains.Add(AppLanguage.Text("Bag snapshots"), ArchiveReplaceDomain.BagSnapshots);
+        }
         if (ViewModel.IncludesAchievements)
         {
             domains.Add(AppLanguage.Text("Achievements"), ArchiveReplaceDomain.Achievements);
@@ -220,6 +225,6 @@ public partial class ArchiveTransferPage
         {
             [DevicePlatform.WinUI] = [".fca", ".zip"],
             [DevicePlatform.Android] =
-                ["application/zip", "application/octet-stream"]
+                [PlatformExportFileSaver.ArchiveMimeType, "application/zip", "application/octet-stream"]
         });
 }

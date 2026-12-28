@@ -19,6 +19,7 @@ public sealed partial class PlanArchiveRestore
             .GetValues<ArchiveRestoreFactKind>()
             .Where(kind => kind != ArchiveRestoreFactKind.DiaryMonth || coveredDomains.Contains(ArchiveReplaceDomain.TravelersDiary))
             .Where(kind => kind != ArchiveRestoreFactKind.Achievement || coveredDomains.Contains(ArchiveReplaceDomain.Achievements))
+            .Where(kind => kind != ArchiveRestoreFactKind.BagSnapshot || coveredDomains.Contains(ArchiveReplaceDomain.BagSnapshots))
             .Select(kind => new ArchiveRestoreDatasetPreview(
                 kind,
                 facts.LongCount(item => item.Kind == kind && item.Action is

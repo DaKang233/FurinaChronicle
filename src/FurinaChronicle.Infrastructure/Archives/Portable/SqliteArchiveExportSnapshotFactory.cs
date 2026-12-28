@@ -12,6 +12,7 @@ using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Core.Achievements;
 using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Infrastructure.Achievements;
+using FurinaChronicle.Infrastructure.Inventory;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives.Portable;
@@ -291,6 +292,54 @@ public sealed class SqliteArchiveExportSnapshotFactory(
             return await database.Connection.ExecuteScalarAsync<int>(
                 SqliteGachaAtomicChangeStore.HasTravelersDiarySql,
                 accountReference.ToString("D")) != 0;
+        }
+
+        public async IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+            Guid accountReference, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            EnsureAccount(accountReference);
+            string account = accountReference.ToString("D");
+            string? role = await database.Connection.ExecuteScalarAsync<string>(
+                "SELECT GameRoleIdentityId FROM GameAccounts WHERE Id=?", account);
+            int offset = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var rows = await database.Connection.QueryAsync<BagRow>(
+                    BagRow.Query + " ORDER BY SnapshotId LIMIT ? OFFSET ?", account, PageSize, offset);
+                foreach (var row in rows)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (row.RoleIdentityId != role)
+                        throw new InvalidDataException("A bag observation does not match its account.");
+                    yield return ArchiveBagSnapshot.FromObservation(row.ToSnapshot());
+                }
+                if (rows.Count < PageSize) yield break;
+                offset += rows.Count;
+            }
+        }
+
+        public async Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+            Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            var rows = await database.Connection.QueryAsync<BagRow>(
+                BagRow.Query + " AND SnapshotId = ?", accountReference.ToString("D"), snapshotId.ToString("D"));
+            if (rows.SingleOrDefault() is not { } row) return null;
+            if (row.RoleIdentityId != await database.Connection.ExecuteScalarAsync<string>(
+                    "SELECT GameRoleIdentityId FROM GameAccounts WHERE Id=?", row.GameAccountId))
+                throw new InvalidDataException("A bag observation does not match its account.");
+            var value = ArchiveBagSnapshot.FromObservation(row.ToSnapshot());
+            return new(value, ArchiveRestoreSemanticDigest.ForBag(value));
+        }
+
+        public async Task<bool> HasBagSnapshotsAsync(Guid accountReference, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureAccount(accountReference);
+            return await database.Connection.ExecuteScalarAsync<int>(
+                "SELECT EXISTS(SELECT 1 FROM BagSnapshots WHERE GameAccountId = ?)", accountReference.ToString("D")) != 0;
         }
 
         private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> verifiedAchievementAccounts = new();

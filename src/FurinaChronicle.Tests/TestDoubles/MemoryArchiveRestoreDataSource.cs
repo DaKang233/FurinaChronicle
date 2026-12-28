@@ -54,6 +54,16 @@ internal sealed class MemoryArchiveRestoreDataSource(
             ArchiveRestoreSemanticDigest.ForDiaryMonth, cancellationToken);
 
     public Dictionary<Guid, List<AchievementRecord>> Achievements { get; } = [];
+    public Dictionary<Guid, List<ArchiveBagSnapshot>> Bags { get; } = [];
+
+    public IAsyncEnumerable<ArchiveBagSnapshot> ReadBagSnapshotsAsync(
+        Guid accountReference, CancellationToken cancellationToken = default) =>
+        ReadAsync(Bags, accountReference, cancellationToken);
+
+    public Task<ArchiveIndexedFact<ArchiveBagSnapshot>?> FindBagSnapshotAsync(
+        Guid accountReference, Guid snapshotId, CancellationToken cancellationToken = default) =>
+        FindOneAsync(Bags, accountReference, m => m.SnapshotId == snapshotId,
+            ArchiveRestoreSemanticDigest.ForBag, cancellationToken);
 
     public IAsyncEnumerable<AchievementRecord> ReadAchievementsAsync(
         Guid accountReference, CancellationToken cancellationToken = default) =>
