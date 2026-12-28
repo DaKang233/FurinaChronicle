@@ -4,6 +4,7 @@
 using FurinaChronicle.Presentation.Localization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Services.Passport;
 
@@ -12,7 +13,7 @@ namespace FurinaChronicle.App.ViewModels;
 public partial class UserPageViewModel(
     IPassportAccountStore accountStore,
     IPassportSelectionStore selectionStore,
-    IMiHoYoAccountProfileClient profileClient)
+    PassportCollection collection)
     : ObservableObject
 {
     private bool initialized;
@@ -54,11 +55,11 @@ public partial class UserPageViewModel(
             return;
         }
 
-        await ReloadAsync();
+        await ReloadAsync(includeRoleAvatars: false);
         initialized = true;
     }
 
-    public async Task ReloadAsync(Guid? preferredAccountId = null)
+    public async Task ReloadAsync(Guid? preferredAccountId = null, bool includeRoleAvatars = true)
     {
         if (IsBusy)
         {
@@ -85,14 +86,15 @@ public partial class UserPageViewModel(
             PassportAccountListItem? target = targetId is Guid id
                 ? Accounts.FirstOrDefault(item => item.Id == id)
                 : null;
-            target ??= Accounts.FirstOrDefault();
+            if (targetId is null) target = Accounts.FirstOrDefault();
             if (target is null)
             {
                 SelectedAccount = null;
                 SelectedRole = null;
                 Roles.Clear();
-                await selectionStore.ClearAsync();
-                StatusMessage = AppLanguage.Text("No HoYoverse account is signed in.");
+                if (Accounts.Count == 0) await selectionStore.ClearAsync();
+                StatusMessage = Accounts.Count == 0 ? AppLanguage.Text("No HoYoverse account is signed in.")
+                    : AppLanguage.Text("Select a HoYoverse account and Genshin Impact character in Accounts.");
                 return;
             }
 
@@ -100,7 +102,7 @@ public partial class UserPageViewModel(
                 target,
                 savedSelection?.PassportAccountId == target.Id
                     ? savedSelection.GameUid
-                    : null);
+                    : null, includeRoleAvatars);
             PassportAccountListItem[] remainingAccounts = Accounts
                 .Where(item => item.Id != target.Id)
                 .ToArray();
@@ -127,7 +129,9 @@ public partial class UserPageViewModel(
         {
             IsBusy = true;
             ErrorMessage = null;
-            await SelectAccountCoreAsync(account, preferredGameUid: null);
+            var saved = await selectionStore.LoadAsync();
+            await SelectAccountCoreAsync(account, saved?.PassportAccountId == account.Id ? saved.GameUid : null,
+                includeRoleAvatars: true);
         }
         catch (Exception exception)
         {
@@ -180,6 +184,7 @@ public partial class UserPageViewModel(
             ErrorMessage = null;
             Guid deletedId = SelectedAccount.Id;
             await accountStore.DeleteAsync(deletedId);
+            collection.ForgetProfile(deletedId);
             SelectedAccount = null;
             SelectedRole = null;
             Roles.Clear();
@@ -202,7 +207,7 @@ public partial class UserPageViewModel(
 
     private async Task SelectAccountCoreAsync(
         PassportAccountListItem account,
-        string? preferredGameUid)
+        string? preferredGameUid, bool includeRoleAvatars)
     {
         int version = Interlocked.Increment(ref selectionVersion);
         SelectedAccount = account;
@@ -214,7 +219,7 @@ public partial class UserPageViewModel(
         try
         {
             PassportAccountProfile profile =
-                await profileClient.GetAsync(account.Account);
+                await collection.ReadProfileAsync(account.Account, includeRoleAvatars);
             if (version != selectionVersion)
             {
                 return;
@@ -222,19 +227,17 @@ public partial class UserPageViewModel(
 
             account.DisplayName = profile.DisplayName;
             account.AvatarUrl = profile.AvatarUrl;
-            foreach (PassportGameRole role in profile.Roles
-				.Where(role => role.GameBiz is "hk4e_cn" or "hk4e_global"))
+            foreach (PassportGameRole role in profile.Roles)
             {
                 Roles.Add(role);
             }
 
-            SelectedRole = !string.IsNullOrWhiteSpace(preferredGameUid)
-                ? Roles.FirstOrDefault(role => role.Uid == preferredGameUid)
-                : null;
-            SelectedRole ??= Roles.FirstOrDefault();
-            selectionUid = SelectedRole?.Uid;
+            SelectedRole = preferredGameUid is null ? Roles.FirstOrDefault()
+                : Roles.FirstOrDefault(role => role.Uid == preferredGameUid);
+            selectionUid = SelectedRole?.Uid ?? preferredGameUid;
             StatusMessage = Roles.Count == 0
                 ? AppLanguage.Text("This account has no linked Genshin Impact character.")
+                : SelectedRole is null ? AppLanguage.Text("Select a character")
                 : AppLanguage.Format($"Selected {account.DisplayName}.");
         }
         catch (Exception exception)
@@ -260,7 +263,7 @@ public partial class UserPageViewModel(
         {
             try
             {
-                PassportAccountProfile profile = await profileClient.GetAsync(item.Account);
+                PassportAccountProfile profile = await collection.ReadProfileAsync(item.Account, includeRoleAvatars: false);
                 item.DisplayName = profile.DisplayName;
                 item.AvatarUrl = profile.AvatarUrl;
             }

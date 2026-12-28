@@ -1,13 +1,16 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Presentation.History;
@@ -22,15 +25,13 @@ public partial class CharacterHistoryPage : ContentPage
     private readonly IPlayerArchiveRepository archives;
     private readonly IGameAccountRepository accounts;
     private readonly IArchiveDomainHistoryStore history;
-    private readonly IPassportSelectionStore passportSelection;
-    private readonly IPassportAccountStore passports;
-    private readonly IMiHoYoAccountProfileClient profiles;
+    private readonly PassportCollection passportCollection;
     private readonly IDomainMetadataService metadata;
     private readonly IDeveloperModeSettings developerMode;
     private readonly ValidateCharacterWeaponCollection validation;
     private readonly CollectCharacterWeapon business;
     private CancellationTokenSource? operation;
-    private bool presentingVerification;
+    private bool presentingModal;
     private int offset;
     private int total;
     private IReadOnlyList<ItemStateObservation> loadedObservations =
@@ -42,9 +43,7 @@ public partial class CharacterHistoryPage : ContentPage
         IPlayerArchiveRepository archives,
         IGameAccountRepository accounts,
         IArchiveDomainHistoryStore history,
-        IPassportSelectionStore passportSelection,
-        IPassportAccountStore passports,
-        IMiHoYoAccountProfileClient profiles,
+        PassportCollection passportCollection,
         IDomainMetadataService metadata,
         ValidateCharacterWeaponCollection validation,
         CollectCharacterWeapon business,
@@ -54,9 +53,7 @@ public partial class CharacterHistoryPage : ContentPage
         this.archives = archives;
         this.accounts = accounts;
         this.history = history;
-        this.passportSelection = passportSelection;
-        this.passports = passports;
-        this.profiles = profiles;
+        this.passportCollection = passportCollection;
         this.metadata = metadata;
         this.developerMode = developerMode;
         this.validation = validation;
@@ -81,13 +78,12 @@ public partial class CharacterHistoryPage : ContentPage
                 archive => archive.Id == selectedArchiveId)
                 ?? items.FirstOrDefault();
             await LoadAccountsAsync(ct);
-            await AutoSelectPassportAccountAsync(ct);
         });
     }
 
     protected override void OnDisappearing()
     {
-        if (!presentingVerification) operation?.Cancel();
+        if (!presentingModal) operation?.Cancel();
         profileMetadataRequest?.Cancel();
         CloseCharacterSheet();
         base.OnDisappearing();
@@ -97,7 +93,6 @@ public partial class CharacterHistoryPage : ContentPage
         await RunAsync(async ct =>
         {
             await LoadAccountsAsync(ct);
-            await AutoSelectPassportAccountAsync(ct);
         });
 
     private async void OnAccountChanged(object? sender, EventArgs e) =>
@@ -116,27 +111,26 @@ public partial class CharacterHistoryPage : ContentPage
     private async void OnNextClicked(object? sender, EventArgs e) =>
         await RunAsync(ct => LoadHistoryAsync(offset + PageSize, ct));
 
+    private Task<(PassportAccount? Passport, PreparedCollectionTarget? Target, string? Error)>
+        ChooseCollectionTargetAsync(CancellationToken token) =>
+        PassportCollectionDialog.PrepareAsync(this, passportCollection,
+            PassportCollectionAccess.GameRecord, (ArchivePicker.SelectedItem as PlayerArchive)?.Id,
+            token, isVisible => presentingModal = isVisible);
+
     private async void OnRefreshClicked(object? sender, EventArgs e) =>
         await RunAsync(async ct =>
         {
-            if (AccountPicker.SelectedItem is not GameAccount
-                { RoleIdentity: not null } target)
+            var (passport, prepared, error) = await ChooseCollectionTargetAsync(ct);
+            if (passport is null || prepared is null)
             {
-                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
+                StatusLabel.Text = error ?? AppLanguage.Text("Operation canceled.");
                 return;
             }
-            PassportSelection? selection = await passportSelection.LoadAsync(ct);
-            var passport = selection is null ? null :
-                await passports.GetByIdAsync(selection.PassportAccountId, ct);
-            if (passport is null)
-            {
-                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
-                return;
-            }
+            var target = prepared.Account;
 
             StatusLabel.Text = AppLanguage.Text("Updating characters and weapons in this archive…");
             CharacterWeaponCollectionResult result = await business.ExecuteAsync(
-                target.PlayerArchiveId, target.Id, passport, ct, verificationPrompt: PresentVerificationAsync);
+                target.PlayerArchiveId, target.Id, passport, ct, prepared, PresentVerificationAsync);
             if (result.Commit?.Status is not (
                 ChangeExecutionStatus.Applied or ChangeExecutionStatus.NoOp))
             {
@@ -146,7 +140,10 @@ public partial class CharacterHistoryPage : ContentPage
             StatusLabel.Text =
                 AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status} · ") +
                 DescribeSnapshot(result.Snapshot);
-            await LoadHistoryAsync(0, ct);
+            if (prepared.CreateAccount && result.Commit.Status == ChangeExecutionStatus.Applied)
+                StatusLabel.Text = AppLanguage.Text("A game account was added to this archive. ") + StatusLabel.Text;
+            if (!prepared.CreateAccount || result.Commit.Status == ChangeExecutionStatus.Applied)
+                await ShowCollectedAccountAsync(target.Id);
         });
     private async void OnCompareClicked(object? sender, EventArgs e) =>
         await RunAsync(async ct =>
@@ -198,23 +195,13 @@ public partial class CharacterHistoryPage : ContentPage
     private async void OnValidateClicked(object? sender, EventArgs e) =>
         await RunAsync(async ct =>
         {
-            if (AccountPicker.SelectedItem is not GameAccount
-                { RoleIdentity: not null } target)
+            var (passport, prepared, error) = await ChooseCollectionTargetAsync(ct);
+            if (passport is null || prepared is null)
             {
-                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
+                StatusLabel.Text = error ?? AppLanguage.Text("Operation canceled.");
                 return;
             }
-
-            PassportSelection? selection =
-                await passportSelection.LoadAsync(ct);
-            var passport = selection is null ? null :
-                await passports.GetByIdAsync(selection.PassportAccountId, ct);
-            if (passport is null)
-            {
-                StatusLabel.Text =
-                    AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
-                return;
-            }
+            var target = prepared.Account;
 
             StatusLabel.Text = AppLanguage.Text("Checking character and weapon data in a test database…");
             CharacterWeaponValidationResult result =
@@ -243,46 +230,6 @@ public partial class CharacterHistoryPage : ContentPage
                 DescribeSnapshot(result.First.Snapshot);
         });
 
-    private async Task AutoSelectPassportAccountAsync(CancellationToken ct)
-    {
-        if (ArchivePicker.SelectedItem is not PlayerArchive)
-        {
-            return;
-        }
-        PassportSelection? selection = await passportSelection.LoadAsync(ct);
-        if (selection is null)
-        {
-            return;
-        }
-        var passport = await passports.GetByIdAsync(
-            selection.PassportAccountId, ct);
-        if (passport is null)
-        {
-            return;
-        }
-        PassportAccountProfile profile = await profiles.GetAsync(passport, ct);
-        var items = (AccountPicker.ItemsSource as IEnumerable<GameAccount>)
-            ?.ToList() ?? [];
-        var matches = items.Where(account =>
-            account.RoleIdentity is { } identity &&
-            profile.Roles.Any(role =>
-                string.Equals(
-                    role.GameBiz.Trim(),
-                    identity.NaturalIdentity.GameBiz,
-                    StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(
-                    role.Region.Trim(),
-                    identity.NaturalIdentity.Server,
-                    StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(
-                    role.Uid.Trim(),
-                    identity.NaturalIdentity.Uid,
-                    StringComparison.Ordinal))).ToList();
-        if (matches.Count == 1)
-        {
-            AccountPicker.SelectedItem = matches[0];
-        }
-    }
     private void OnObservationChanged(object? sender, EventArgs e) =>
         RenderObservationDetail();
 
@@ -314,17 +261,30 @@ public partial class CharacterHistoryPage : ContentPage
             : AppLanguage.Text("Unknown time");
         return AppLanguage.Format($"{kind} · {observation.Entries.Count} records · {time}");
     }
-    private async Task LoadAccountsAsync(CancellationToken ct)
+    private async Task ShowCollectedAccountAsync(Guid accountId)
+    {
+        string message = StatusLabel.Text;
+        try
+        {
+            await LoadAccountsAsync(CancellationToken.None, accountId);
+        }
+        catch (Exception)
+        {
+            StatusLabel.Text = message + AppLanguage.Text(" Reload this page.");
+        }
+    }
+
+    private async Task LoadAccountsAsync(CancellationToken ct, Guid? preferredId = null)
     {
         ClearHistory();
-        Guid? selectedId = (AccountPicker.SelectedItem as GameAccount)?.Id;
+        Guid? selectedId = preferredId ?? (AccountPicker.SelectedItem as GameAccount)?.Id;
         AccountPicker.ItemsSource = null;
         var items = ArchivePicker.SelectedItem is PlayerArchive archive
             ? (await accounts.GetByArchiveIdAsync(archive.Id, ct)).ToList()
             : [];
         AccountPicker.ItemsSource = items;
-        AccountPicker.SelectedItem = items.FirstOrDefault(
-            account => account.Id == selectedId)
+        AccountPicker.SelectedItem = items.FirstOrDefault(account => account.Id == selectedId)
+            ?? await passportCollection.FindDefaultAccountAsync(items, ct)
             ?? items.FirstOrDefault();
         await LoadHistoryAsync(0, ct);
     }
@@ -394,14 +354,14 @@ public partial class CharacterHistoryPage : ContentPage
         MainThread.InvokeOnMainThreadAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            presentingVerification = true;
+            presentingModal = true;
             try
             {
                 return await GeetestVerificationPage.PresentAsync(Navigation, challenge, cancellationToken);
             }
             finally
             {
-                presentingVerification = false;
+                presentingModal = false;
             }
         });
 

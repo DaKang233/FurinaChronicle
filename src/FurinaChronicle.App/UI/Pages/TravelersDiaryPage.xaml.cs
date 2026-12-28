@@ -3,11 +3,12 @@
 
 using FurinaChronicle.Presentation.Localization;
 using System.Text;
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Presentation.History;
-using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Services.Archives;
 
 namespace FurinaChronicle.App.UI.Pages;
 
@@ -19,17 +20,18 @@ public partial class TravelersDiaryPage : ContentPage
     private enum Section { Sources, Details, Calendar }
 
     private readonly TravelersDiaryState state;
-    private readonly IPassportAccountStore passports;
+    private readonly PassportCollection passportCollection;
     private CancellationTokenSource? operation;
     private bool rendering;
     private Section section;
     private bool reloadRequested;
     private bool saving;
+    private bool choosingPassport;
 
-    public TravelersDiaryPage(TravelersDiaryState state, IPassportAccountStore passports)
+    public TravelersDiaryPage(TravelersDiaryState state, PassportCollection passportCollection)
     {
         this.state = state;
-        this.passports = passports;
+        this.passportCollection = passportCollection;
         InitializeComponent();
         ArchivePicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         AccountPicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
@@ -63,7 +65,7 @@ public partial class TravelersDiaryPage : ContentPage
     protected override void OnDisappearing()
     {
         reloadRequested = false;
-        if (!saving) operation?.Cancel();
+        if (!saving && !choosingPassport) operation?.Cancel();
         base.OnDisappearing();
     }
 
@@ -101,37 +103,16 @@ public partial class TravelersDiaryPage : ContentPage
 
     private async void OnCollectClicked(object? sender, EventArgs e)
     {
-        var current = state.Snapshot;
-        if (current.Realm is not PassportRealm realm || current.SelectedAccountId is not Guid accountId) return;
+        Guid? archiveId = state.Snapshot.SelectedArchiveId;
         await RunAsync(AppLanguage.Text("Checking your signed-in accounts…"), AppLanguage.Text("Collection did not complete. Check your sign-in and connection, then try again."), async ct =>
         {
-            var available = (await passports.GetAllAsync(ct))
-                .Where(p => p.Realm == realm && (p.Credentials.LToken is not null || p.Credentials.CookieToken is not null))
-                .ToArray();
-            ct.ThrowIfCancellationRequested();
-            string provider = realm == PassportRealm.Oversea ? "HoYoLAB" : AppLanguage.Text("Miyoushe");
-            if (available.Length == 0)
-            {
-                if (await DisplayAlertAsync(AppLanguage.Text("Sign-in required"), AppLanguage.Format($"Sign in to the {provider} account linked to this character."), AppLanguage.Text("Sign in"), AppLanguage.Text("Cancel"))
-                    && Shell.Current is AppShell shell)
-                {
-                    await shell.ShowUserPageAsync();
-                }
-                return null;
-            }
-
-            // Number the options so equal display names still select distinct local accounts.
-            string[] choices = available.Select((p, index) =>
-                $"{index + 1}. {p.DisplayName ?? provider} · {p.Aid}").ToArray();
-            string target = current.Accounts.First(x => x.Id == accountId).Label;
-            string? answer = await DisplayActionSheetAsync(AppLanguage.Format($"Select a {provider} account to collect available months for {target}"), AppLanguage.Text("Cancel"), null, choices);
-            ct.ThrowIfCancellationRequested();
-            int choice = Array.IndexOf(choices, answer);
-            if (choice < 0) return null;
+            var selection = await PassportCollectionDialog.PrepareAsync(this, passportCollection,
+                PassportCollectionAccess.Diary, archiveId, ct, isVisible => choosingPassport = isVisible);
+            if (selection.Passport is null || selection.Target is null) return selection.Error ?? AppLanguage.Text("Operation canceled.");
 
             StatusLabel.Text = AppLanguage.Text("Collecting summaries and transactions for the available months…");
             CancelButton.IsVisible = true;
-            return await state.CollectAsync(available[choice], ct);
+            return await state.CollectAsync(selection.Passport, ct, selection.Target);
         });
     }
 
@@ -207,7 +188,7 @@ public partial class TravelersDiaryPage : ContentPage
             StatusLabel.Text = message is not null && message != snapshot.Error ? message : snapshot.Status;
             ErrorLabel.Text = snapshot.Error;
             ErrorLabel.IsVisible = !string.IsNullOrWhiteSpace(snapshot.Error);
-            CollectButton.IsEnabled = snapshot.Realm is not null && snapshot.SelectedAccountId is not null;
+            CollectButton.IsEnabled = snapshot.SelectedArchiveId is not null;
             ExportButton.IsEnabled = DiaryContent.IsVisible = snapshot.Current is not null;
             MonthPicker.ItemsSource = snapshot.Months.Select(m => AppLanguage.Format($"{m / 100}-{m % 100:00}")).ToArray();
             MonthPicker.SelectedIndex = snapshot.SelectedMonth is int selected

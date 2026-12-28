@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.Core.Passport;
 
 namespace FurinaChronicle.App.ViewModels;
@@ -15,9 +16,7 @@ public partial class PassportAccountListItem(PassportAccount account)
 
     public string Aid => Account.Aid;
 
-    public string RealmDisplayName => Account.Realm == PassportRealm.Oversea
-        ? "HoYoLAB · 国际服"
-        : "米游社 · 国服";
+    public string RealmDisplayName => PassportCollection.PassportType(Account.Realm);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PickerDisplayName))]

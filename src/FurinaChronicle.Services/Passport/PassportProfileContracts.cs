@@ -50,11 +50,17 @@ public interface IMiHoYoAccountProfileClient
         PassportAccount account,
         CancellationToken cancellationToken = default);
 
-    // Only for explicit login / refresh. Ordinary role checks never fetch extra portraits.
+    // Only for explicit login / refresh or account selection. Ordinary role checks never fetch extra portraits.
     Task<PassportAccountProfile> GetWithRoleAvatarsAsync(
         PassportAccount account,
         CancellationToken cancellationToken = default) =>
         GetAsync(account, cancellationToken);
+
+    Task<PassportAccountProfile> AddRoleAvatarsAsync(
+        PassportAccount account,
+        PassportAccountProfile profile,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(profile);
 
     async Task<IReadOnlyList<PassportGameRole>> GetGameRolesAsync(
         PassportAccount account,

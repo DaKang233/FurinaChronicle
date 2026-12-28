@@ -1,7 +1,9 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Persistence;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Passport;
 
 namespace FurinaChronicle.App.Composition;
@@ -22,6 +24,13 @@ internal static class PassportServiceCollectionExtensions
         services.AddSingleton(new PassportCredentialMaintenanceOptions());
 
         services.AddSingleton<MobileCaptchaCooldown>();
+        services.AddSingleton<PrepareCollectionTarget>();
+        services.AddSingleton(provider => new PassportCollection(
+            provider.GetRequiredService<IPassportSelectionStore>(),
+            provider.GetRequiredService<IPassportAccountStore>(),
+            provider.GetRequiredService<IMiHoYoAccountProfileClient>(),
+            provider.GetRequiredService<PrepareCollectionTarget>(),
+            () => provider.GetRequiredService<IPreferences>().Get(PassportCollection.AlwaysAskPreference, false)));
 
         return services;
     }

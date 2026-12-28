@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Challenges;
@@ -10,6 +11,7 @@ using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Services.Abstractions;
+using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Presentation.History;
@@ -23,16 +25,14 @@ public partial class ChallengeHistoryPage : ContentPage
     private readonly IPlayerArchiveRepository archives;
     private readonly IGameAccountRepository accounts;
     private readonly IArchiveDomainHistoryStore history;
-    private readonly IPassportSelectionStore passportSelection;
-    private readonly IPassportAccountStore passports;
-    private readonly IMiHoYoAccountProfileClient profiles;
+    private readonly PassportCollection passportCollection;
     private readonly IDomainMetadataService metadata;
     private readonly ValidateSpiralAbyssCollection validation;
     private readonly ValidateChallengeModeCollection modeValidation;
     private readonly CollectSpiralAbyss businessAbyss;
     private readonly CollectChallengeMode businessModes;
     private CancellationTokenSource? operation;
-    private bool presentingVerification;
+    private bool presentingModal;
     private CancellationTokenSource? detailRequest;
     private int offset;
     private int total;
@@ -43,9 +43,7 @@ public partial class ChallengeHistoryPage : ContentPage
         IPlayerArchiveRepository archives,
         IGameAccountRepository accounts,
         IArchiveDomainHistoryStore history,
-        IPassportSelectionStore passportSelection,
-        IPassportAccountStore passports,
-        IMiHoYoAccountProfileClient profiles,
+        PassportCollection passportCollection,
         IDomainMetadataService metadata,
         ValidateSpiralAbyssCollection validation,
         ValidateChallengeModeCollection modeValidation,
@@ -56,9 +54,7 @@ public partial class ChallengeHistoryPage : ContentPage
         this.archives = archives;
         this.accounts = accounts;
         this.history = history;
-        this.passportSelection = passportSelection;
-        this.passports = passports;
-        this.profiles = profiles;
+        this.passportCollection = passportCollection;
         this.metadata = metadata;
         this.validation = validation;
         this.modeValidation = modeValidation;
@@ -90,13 +86,12 @@ public partial class ChallengeHistoryPage : ContentPage
             ArchivePicker.SelectedItem = items.FirstOrDefault(archive => archive.Id == selectedArchiveId)
                 ?? items.FirstOrDefault();
             await LoadAccountsAsync(ct);
-            await AutoSelectPassportAccountAsync(ct);
         });
     }
 
     protected override void OnDisappearing()
     {
-        if (!presentingVerification)
+        if (!presentingModal)
         {
             operation?.Cancel();
             detailRequest?.Cancel();
@@ -108,7 +103,6 @@ public partial class ChallengeHistoryPage : ContentPage
         await RunAsync(async ct =>
         {
             await LoadAccountsAsync(ct);
-            await AutoSelectPassportAccountAsync(ct);
         });
 
     private async void OnAccountChanged(object? sender, EventArgs e) =>
@@ -127,20 +121,13 @@ public partial class ChallengeHistoryPage : ContentPage
     private async void OnValidateClicked(object? sender, EventArgs e) =>
         await RunAsync(async ct =>
         {
-            if (AccountPicker.SelectedItem is not GameAccount { RoleIdentity: not null } target)
+            var (passport, prepared, error) = await ChooseCollectionTargetAsync(ct);
+            if (passport is null || prepared is null)
             {
-                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
+                StatusLabel.Text = error ?? AppLanguage.Text("Operation canceled.");
                 return;
             }
-
-            PassportSelection? selection = await passportSelection.LoadAsync(ct);
-            var passport = selection is null ? null :
-                await passports.GetByIdAsync(selection.PassportAccountId, ct);
-            if (passport is null)
-            {
-                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
-                return;
-            }
+            var target = prepared.Account;
 
             ChallengeMode mode = SelectedMode();
             if (mode != ChallengeMode.SpiralAbyss)
@@ -248,7 +235,7 @@ public partial class ChallengeHistoryPage : ContentPage
         MainThread.InvokeOnMainThreadAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            presentingVerification = true;
+            presentingModal = true;
             StatusLabel.Text = AppLanguage.Text("Complete the Miyoushe verification.");
             try
             {
@@ -261,60 +248,34 @@ public partial class ChallengeHistoryPage : ContentPage
             }
             finally
             {
-                presentingVerification = false;
+                presentingModal = false;
             }
         });
 
-    private async Task AutoSelectPassportAccountAsync(CancellationToken ct)
+    private async Task ShowCollectedAccountAsync(Guid accountId)
     {
-        if (ArchivePicker.SelectedItem is not PlayerArchive)
+        string message = StatusLabel.Text;
+        try
         {
-            return;
+            await LoadAccountsAsync(CancellationToken.None, accountId);
         }
-        PassportSelection? selection = await passportSelection.LoadAsync(ct);
-        if (selection is null)
+        catch (Exception)
         {
-            return;
-        }
-        var passport = await passports.GetByIdAsync(
-            selection.PassportAccountId, ct);
-        if (passport is null)
-        {
-            return;
-        }
-        PassportAccountProfile profile = await profiles.GetAsync(passport, ct);
-        var items = (AccountPicker.ItemsSource as IEnumerable<GameAccount>)
-            ?.ToList() ?? [];
-        var matches = items.Where(account =>
-            account.RoleIdentity is { } identity &&
-            profile.Roles.Any(role =>
-                string.Equals(
-                    role.GameBiz.Trim(),
-                    identity.NaturalIdentity.GameBiz,
-                    StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(
-                    role.Region.Trim(),
-                    identity.NaturalIdentity.Server,
-                    StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(
-                    role.Uid.Trim(),
-                    identity.NaturalIdentity.Uid,
-                    StringComparison.Ordinal))).ToList();
-        if (matches.Count == 1)
-        {
-            AccountPicker.SelectedItem = matches[0];
+            StatusLabel.Text = message + AppLanguage.Text(" Reload this page.");
         }
     }
-    private async Task LoadAccountsAsync(CancellationToken ct)
+
+    private async Task LoadAccountsAsync(CancellationToken ct, Guid? preferredId = null)
     {
         ClearHistory();
-        Guid? selectedId = (AccountPicker.SelectedItem as GameAccount)?.Id;
+        Guid? selectedId = preferredId ?? (AccountPicker.SelectedItem as GameAccount)?.Id;
         AccountPicker.ItemsSource = null;
         var items = ArchivePicker.SelectedItem is PlayerArchive archive
             ? (await accounts.GetByArchiveIdAsync(archive.Id, ct)).ToList()
             : new List<GameAccount>();
         AccountPicker.ItemsSource = items;
         AccountPicker.SelectedItem = items.FirstOrDefault(account => account.Id == selectedId)
+            ?? await passportCollection.FindDefaultAccountAsync(items, ct)
             ?? items.FirstOrDefault();
         await LoadHistoryAsync(0, ct);
     }
@@ -354,32 +315,32 @@ public partial class ChallengeHistoryPage : ContentPage
         offset = total = 0;
     }
 
+    private Task<(PassportAccount? Passport, PreparedCollectionTarget? Target, string? Error)>
+        ChooseCollectionTargetAsync(CancellationToken token) =>
+        PassportCollectionDialog.PrepareAsync(this, passportCollection,
+            PassportCollectionAccess.GameRecord, (ArchivePicker.SelectedItem as PlayerArchive)?.Id,
+            token, isVisible => presentingModal = isVisible);
+
     private async void OnRefreshClicked(object? sender, EventArgs e) =>
         await RunAsync(async ct =>
         {
-            if (AccountPicker.SelectedItem is not GameAccount
-                { RoleIdentity: not null } target)
+            var (passport, prepared, error) = await ChooseCollectionTargetAsync(ct);
+            if (passport is null || prepared is null)
             {
-                StatusLabel.Text = AppLanguage.Text("Select an account with a verified character identity.");
+                StatusLabel.Text = error ?? AppLanguage.Text("Operation canceled.");
                 return;
             }
-            PassportSelection? selection = await passportSelection.LoadAsync(ct);
-            var passport = selection is null ? null :
-                await passports.GetByIdAsync(selection.PassportAccountId, ct);
-            if (passport is null)
-            {
-                StatusLabel.Text = AppLanguage.Text("Open Accounts and sign in to the Miyoushe or HoYoLAB account linked to this character.");
-                return;
-            }
+            var target = prepared.Account;
 
             ChallengeMode mode = SelectedMode();
             StatusLabel.Text = AppLanguage.Text("Checking current and previous seasons…");
+            ChangeExecutionStatus commitStatus;
             if (mode == ChallengeMode.SpiralAbyss)
             {
                 SpiralAbyssCollectionResult result =
                     await businessAbyss.ExecuteRecentAsync(
                         target.PlayerArchiveId, target.Id, passport, ct,
-                        PresentVerificationAsync);
+                        PresentVerificationAsync, prepared);
                 if (result.Commit?.Status is not (
                     ChangeExecutionStatus.Applied or
                     ChangeExecutionStatus.NoOp))
@@ -387,14 +348,13 @@ public partial class ChallengeHistoryPage : ContentPage
                     StatusLabel.Text = DescribeFailure(result);
                     return;
                 }
-                StatusLabel.Text =
-                    AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status}");
+                commitStatus = result.Commit.Status;
             }
             else
             {
                 ChallengeModeCollectionResult result =
                     await businessModes.ExecuteAsync(
-                        target.PlayerArchiveId, target.Id, passport, mode, ct, verificationPrompt: PresentVerificationAsync);
+                        target.PlayerArchiveId, target.Id, passport, mode, ct, prepared, PresentVerificationAsync);
                 if (result.Commit?.Status is not (
                     ChangeExecutionStatus.Applied or
                     ChangeExecutionStatus.NoOp))
@@ -402,10 +362,13 @@ public partial class ChallengeHistoryPage : ContentPage
                     StatusLabel.Text = DescribeModeFailure(result);
                     return;
                 }
-                StatusLabel.Text =
-                    AppLanguage.Format($"Refresh complete · Save result {result.Commit.Status}");
+                commitStatus = result.Commit.Status;
             }
-            await LoadHistoryAsync(0, ct);
+            StatusLabel.Text = AppLanguage.Format($"Refresh complete · Save result {commitStatus}");
+            if (prepared.CreateAccount && commitStatus == ChangeExecutionStatus.Applied)
+                StatusLabel.Text = AppLanguage.Text("A game account was added to this archive. ") + StatusLabel.Text;
+            if (!prepared.CreateAccount || commitStatus == ChangeExecutionStatus.Applied)
+                await ShowCollectedAccountAsync(target.Id);
         });
     private async void OnObservationChanged(object? sender, EventArgs e)
     {

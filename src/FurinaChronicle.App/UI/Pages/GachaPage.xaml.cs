@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.App.ViewModels;
@@ -30,14 +31,17 @@ public partial class GachaPage : ContentPage
     private bool portableOperationRunning;
     private Task pageRestoreTask = Task.CompletedTask;
     private double lastPageHeight;
+    private readonly PassportCollection passportCollection;
 
     private GachaPageViewModel ViewModel =>
         (GachaPageViewModel)BindingContext;
 
     public GachaPage(
         GachaPageViewModel viewModel,
-        UserPageViewModel userPageViewModel)
+        UserPageViewModel userPageViewModel,
+        PassportCollection passportCollection)
     {
+        this.passportCollection = passportCollection;
         InitializeComponent();
         SystemPicker.ItemsSource = new[]
         {
@@ -214,8 +218,51 @@ public partial class GachaPage : ContentPage
 
     private async Task RefreshFromPassportAsync()
     {
-        await RunRefreshWithProgressAsync(() =>
-            ViewModel.RefreshGachaAsync(GachaRefreshSource.SToken));
+        Guid? archiveId = ViewModel.SelectedArchive?.Id;
+        GachaSystem system = ViewModel.Analysis.ActiveSystem;
+        bool fullImport = ViewModel.IsFullImportMode;
+        using var request = new CancellationTokenSource();
+        bool presentingChooser = false;
+        void CancelWhenLeaving(object? sender, EventArgs args)
+        {
+            if (!presentingChooser) request.Cancel();
+        }
+        Disappearing += CancelWhenLeaving;
+        try
+        {
+            var (choice, error) = await PassportCollectionDialog.ChooseAsync(this, passportCollection,
+                PassportCollectionAccess.Gacha, request.Token, isVisible => presentingChooser = isVisible);
+            await pageRestoreTask.WaitAsync(request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (choice is null)
+            {
+                if (error is not null)
+                    await DisplayAlertAsync(AppLanguage.Text("Refresh records"), error, AppLanguage.Text("OK"));
+                return;
+            }
+
+            if (archiveId is null && !await DisplayAlertAsync(AppLanguage.Text("Create archive"),
+                AppLanguage.Text("If records are found, a new archive will be created to save them."),
+                AppLanguage.Text("Create archive"), AppLanguage.Text("Cancel"))) return;
+            if (!await ConfirmFullImportAsync(AppLanguage.Text("Refresh with a signed-in account"), fullImport)) return;
+            request.Token.ThrowIfCancellationRequested();
+
+            var selection = new GachaPageViewModel.PassportRefreshSelection(choice, archiveId, system, fullImport);
+            Disappearing -= CancelWhenLeaving;
+            await RunRefreshWithProgressAsync(() => ViewModel.RefreshGachaAsync(GachaRefreshSource.SToken,
+                passportSelection: selection));
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested)
+                await DisplayAlertAsync(AppLanguage.Text("Refresh records"),
+                    AppLanguage.Text("Collection did not complete. Check your sign-in and connection, then try again."), AppLanguage.Text("OK"));
+        }
+        finally
+        {
+            Disappearing -= CancelWhenLeaving;
+        }
     }
 
     private async Task RefreshFromWebCacheAsync()
@@ -802,9 +849,9 @@ public partial class GachaPage : ContentPage
         }
     }
 
-    private async Task<bool> ConfirmFullImportAsync(string sourceName)
+    private async Task<bool> ConfirmFullImportAsync(string sourceName, bool? fullImport = null)
     {
-        if (!ViewModel.IsFullImportMode)
+        if (!(fullImport ?? ViewModel.IsFullImportMode))
         {
             return true;
         }

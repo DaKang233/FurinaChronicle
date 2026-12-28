@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Persistence;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,7 +17,6 @@ using FurinaChronicle.Services.Gacha.Exporting;
 using FurinaChronicle.Services.Gacha.Importing;
 using FurinaChronicle.Services.Gacha.Refreshing;
 using FurinaChronicle.Services.Gacha.Portable;
-using FurinaChronicle.Services.Passport;
 using FurinaChronicle.Services.Gacha;
 using System.Collections.ObjectModel;
 
@@ -34,7 +34,7 @@ public partial class GachaPageViewModel(
 	AddGameAccount addGameAccount,
 	ArchiveSelectionService archiveSelectionService,
 	RefreshGachaRecords refreshGachaRecords,
-	IPassportSelectionStore passportSelectionStore,
+	PassportCollection passportCollection,
 	TeyvatHelperUigfImportSource teyvatHelperUigfImportSource,
 	IGachaPortableInputStager portableInputStager,
 	IGachaPortableIndexedPackageFactory portableIndexedPackageFactory,
@@ -643,10 +643,13 @@ public partial class GachaPageViewModel(
 			: AppLanguage.Format($"Export saved to {filePath}.");
 	}
 
+	public sealed record PassportRefreshSelection(CollectionPassportRole Role, Guid? ArchiveId, GachaSystem System, bool FullImport);
+
 	public async Task RefreshGachaAsync(
 		GachaRefreshSource source,
 		string? manualUrl = null,
-		string? gameInstallationPath = null)
+		string? gameInstallationPath = null,
+		PassportRefreshSelection? passportSelection = null)
 	{
 		if (IsBusy)
 		{
@@ -658,70 +661,63 @@ public partial class GachaPageViewModel(
 		{
 			await ExecuteBusyAsync(async () =>
 			{
-				Guid? passportAccountId = null;
-				PassportSelection? passportSelection = null;
+				GachaSystem system = Analysis.ActiveSystem;
+				GachaImportMode mode = CurrentImportMode;
+				RefreshTargetPlan targetPlan;
 				if (source == GachaRefreshSource.SToken)
 				{
-					passportSelection =
-						await passportSelectionStore.LoadAsync();
-					if (passportSelection is null ||
-						string.IsNullOrWhiteSpace(passportSelection.GameUid))
-					{
-						throw new InvalidOperationException(
-							AppLanguage.Text("Select a HoYoverse account and Genshin Impact character in Accounts."));
-					}
-					passportAccountId = passportSelection.PassportAccountId;
+					if (passportSelection is null || SelectedArchive?.Id != passportSelection.ArchiveId ||
+						system != passportSelection.System || IsFullImportMode != passportSelection.FullImport)
+						throw new InvalidOperationException(AppLanguage.Text("The archive or gacha settings changed. Start the refresh again."));
+					targetPlan = await PreparePassportRefreshTargetAsync(passportSelection.Role, passportSelection.ArchiveId);
+					if (!await passportCollection.VerifyGachaRoleAsync(passportSelection.Role))
+						throw new InvalidOperationException(AppLanguage.Text("The selected passport or character no longer supports this collection. Refresh it in Accounts."));
 				}
-
-				RefreshTargetPlan targetPlan = SelectedAccount is not null
-					? new RefreshTargetPlan(SelectedAccount, null, null)
-					: await PrepareRefreshTargetAsync(
-							source,
-							passportSelection,
-							manualUrl,
-							gameInstallationPath);
+				else
+				{
+					targetPlan = SelectedAccount is not null
+						? new RefreshTargetPlan(SelectedAccount, null, null)
+						: await PrepareRefreshTargetAsync(source, manualUrl, gameInstallationPath);
+				}
 				GameAccount targetAccount = targetPlan.Account;
 
-				if (passportSelection is not null &&
-					!string.Equals(
-						passportSelection.GameUid,
-						targetAccount.Uid,
-						StringComparison.Ordinal))
-				{
-					throw new InvalidOperationException(
-						AppLanguage.Format($"The character UID {passportSelection.GameUid} does not match the selected gacha account UID {targetAccount.Uid}."));
-				}
-
-				await displayNames.PrepareAsync(Analysis.ActiveSystem.GetMetadataGame());
+				await displayNames.PrepareAsync(system.GetMetadataGame());
 				var progress = new Progress<GachaRefreshProgress>(
 					ApplyRefreshProgress);
 				GachaRefreshResult result = await refreshGachaRecords.ExecuteAsync(
 					new GachaRefreshRequest(
 						targetAccount,
 						source,
-						CurrentImportMode,
-						passportAccountId,
+						mode,
+						passportSelection?.Role.Passport.Id,
 						manualUrl,
 						gameInstallationPath,
 						targetPlan.ArchiveToCreate,
 						targetPlan.AccountToCreate,
-						System: Analysis.ActiveSystem),
+						System: system),
 					progress);
 				bool parentsCreated =
 					targetPlan.AccountToCreate is not null &&
 					result.InsertedCount > 0;
-				if (parentsCreated)
+				bool showPassportTarget = source == GachaRefreshSource.SToken && targetPlan.AccountToCreate is null;
+				bool needsReload = false;
+				try
 				{
-					await LoadArchivesCoreAsync(targetAccount.PlayerArchiveId);
-					await RefreshAccountsCoreAsync();
-					SelectedAccount = Accounts.First(
-						candidate => candidate.Id == targetAccount.Id);
-					await archiveSelectionService.SelectAsync(
-						SelectedAccount.Id);
+					if (parentsCreated)
+					{
+						await LoadArchivesCoreAsync(targetAccount.PlayerArchiveId);
+						await RefreshAccountsCoreAsync();
+					}
+					if (parentsCreated || showPassportTarget)
+					{
+						SelectedAccount = Accounts.First(candidate => candidate.Id == targetAccount.Id);
+						await archiveSelectionService.SelectAsync(targetAccount.Id);
+					}
+					if (SelectedAccount is not null) await ReloadRecordsCoreAsync(pageNumber: 1);
 				}
-				if (SelectedAccount is not null)
+				catch (Exception)
 				{
-					await ReloadRecordsCoreAsync(pageNumber: 1);
+					needsReload = true;
 				}
 				RefreshSummary =
 					AppLanguage.Format($"Refresh complete. Fetched {result.FetchedCount}, ") +
@@ -745,6 +741,7 @@ public partial class GachaPageViewModel(
 					StatusMessage +=
 						AppLanguage.Format($" Skipped {result.SuppressedCount} permanently deleted records.");
 				}
+				if (needsReload) StatusMessage += AppLanguage.Text(" Reload this page.");
 			});
 		}
 		finally
@@ -858,35 +855,32 @@ public partial class GachaPageViewModel(
 		return group == GachaPoolGroup.Unknown ? AppLanguage.Format($"Banner {gachaType}") : GachaPoolLabels.DisplayName(group);
 	}
 
-	private async Task<RefreshTargetPlan> PrepareRefreshTargetAsync(
-		GachaRefreshSource source,
-		PassportSelection? passportSelection,
-		string? manualUrl,
-		string? gameInstallationPath)
+	private async Task<RefreshTargetPlan> PreparePassportRefreshTargetAsync(
+		CollectionPassportRole choice, Guid? archiveId)
 	{
-		GachaRefreshIdentity identity;
-		if (source == GachaRefreshSource.SToken)
+		if (archiveId is Guid currentId)
 		{
-			string uid = passportSelection?.GameUid
-				?? throw new InvalidOperationException(
-					AppLanguage.Text("The selected HoYoverse account has no selected Genshin Impact character."));
-			GameServerRegion region = GameServerRegionResolver.Resolve(uid);
-			if (region == GameServerRegion.Unknown)
+			try
 			{
-				throw new InvalidOperationException(AppLanguage.Format($"Could not identify the server for UID {uid}."));
+				var target = await passportCollection.PrepareAsync(currentId, choice);
+				return new(target.Account, null, target.CreateAccount ? target.Account : null);
 			}
-			identity = new GachaRefreshIdentity(uid, region);
+			catch (InvalidOperationException)
+			{
+				throw new InvalidOperationException(AppLanguage.Text("Check that the archive still exists and resolve any account with the same UID in Archives and accounts."));
+			}
 		}
-		else
-		{
-			identity = await refreshGachaRecords.DiscoverIdentityAsync(
-				new GachaRefreshDiscoveryRequest(
-					source,
-					manualUrl,
-					gameInstallationPath,
-					GameServerRegion.Unknown,
-					System: Analysis.ActiveSystem));
-		}
+		var archive = PrepareUnnamedArchive();
+		var account = await addGameAccount.PrepareAsync(archive, choice.Identity.Uid,
+			GameServerRegionResolver.Resolve(choice.Identity.Uid), choice.Identity.Uid, archiveIsProposed: true);
+		return new(account, archive, account);
+	}
+
+	private async Task<RefreshTargetPlan> PrepareRefreshTargetAsync(
+		GachaRefreshSource source, string? manualUrl, string? gameInstallationPath)
+	{
+		var identity = await refreshGachaRecords.DiscoverIdentityAsync(new GachaRefreshDiscoveryRequest(
+			source, manualUrl, gameInstallationPath, GameServerRegion.Unknown, System: Analysis.ActiveSystem));
 
 		bool archiveIsProposed = SelectedArchive is null;
 		PlayerArchive archive = SelectedArchive ?? PrepareUnnamedArchive();

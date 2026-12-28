@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Presentation.Localization;
@@ -101,6 +102,7 @@ public partial class SettingsPage : ContentPage
             }
             LanguagePicker.SelectedIndex = languageIndex;
             DeveloperModeSwitch.IsToggled = developerMode.IsEnabled;
+            AskPassportSwitch.IsToggled = preferences.Get(PassportCollection.AlwaysAskPreference, false);
 
             ArchivePicker.ItemsSource = snapshot.Archives.ToList();
             ArchivePicker.SelectedIndex = snapshot.SelectedArchiveId is Guid id
@@ -133,6 +135,11 @@ public partial class SettingsPage : ContentPage
         {
             rendering = false;
         }
+    }
+
+    private void OnAskPassportToggled(object? sender, ToggledEventArgs e)
+    {
+        if (!rendering) preferences.Set(PassportCollection.AlwaysAskPreference, e.Value);
     }
 
     private async void OnLanguageChanged(object? sender, EventArgs e)

@@ -34,6 +34,19 @@
             </Border>
 
             <Border Padding="14">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Always choose the collection account'}" />
+                        <Label FontSize="12" Opacity="0.72"
+                            Text="{lang:Translate English='Ask for a passport and character before each signed-in collection.'}" />
+                    </VerticalStackLayout>
+                    <Switch x:Name="AskPassportSwitch" Grid.Column="1" VerticalOptions="Center"
+                        Toggled="OnAskPassportToggled" AutomationId="SettingsAlwaysAskPassport"
+                        SemanticProperties.Description="{lang:Translate English='Always choose the collection account'}" />
+                </Grid>
+            </Border>
+
+            <Border Padding="14">
                 <VerticalStackLayout Spacing="10">
                     <Label FontAttributes="Bold" FontSize="18" Text="AI" />
                     <Label FontSize="12" Opacity="0.72"

@@ -14,9 +14,13 @@ public sealed partial class MiHoYoAccountProfileClient
 {
     public async Task<PassportAccountProfile> GetWithRoleAvatarsAsync(
         PassportAccount account,
+        CancellationToken cancellationToken = default) =>
+        await AddRoleAvatarsAsync(account, await GetAsync(account, cancellationToken), cancellationToken);
+
+    public async Task<PassportAccountProfile> AddRoleAvatarsAsync(
+        PassportAccount account, PassportAccountProfile profile,
         CancellationToken cancellationToken = default)
     {
-        PassportAccountProfile profile = await GetAsync(account, cancellationToken);
         if (!PassportCookieComposer.IsHeaderToken(account.Credentials.LToken))
             return profile;
 
