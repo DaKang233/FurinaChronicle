@@ -57,12 +57,7 @@ public static class ThirdPartyDatabase
             {
                 // No SQLite connection (including a read-only one) ever opens the original.
                 using var snapshot = new ThirdPartySnapshot();
-                string copy = snapshot.DatabasePath;
-                await SnapshotAsync(origin, copy, token);
-                using var db = new SQLiteConnection(copy, SQLiteOpenFlags.ReadOnly | SQLiteOpenFlags.FullMutex);
-                db.Execute("PRAGMA trusted_schema = OFF");
-                db.Execute("PRAGMA query_only = ON");
-                db.Execute("PRAGMA temp_store = MEMORY");
+                using var db = await OpenSnapshotAsync(snapshot, origin, token);
                 var output = new ThirdPartyBuffer(db, file.Source, DateTimeOffset.UtcNow);
                 bool matched = file.Source switch
                 {
@@ -81,6 +76,27 @@ public static class ThirdPartyDatabase
                 throw new InvalidDataException("数据库无法安全读取。请退出来源程序，确认文件可读且未损坏后重试。");
             }
         }, token);
+
+    internal static async Task<SQLiteConnection> OpenSnapshotAsync(
+        ThirdPartySnapshot snapshot, string origin, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        await SnapshotAsync(origin, snapshot.DatabasePath, token);
+        token.ThrowIfCancellationRequested();
+        var db = new SQLiteConnection(snapshot.DatabasePath, SQLiteOpenFlags.ReadOnly | SQLiteOpenFlags.FullMutex);
+        try
+        {
+            db.Execute("PRAGMA trusted_schema = OFF");
+            db.Execute("PRAGMA query_only = ON");
+            db.Execute("PRAGMA temp_store = MEMORY");
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
 
     private static FileStream OpenSource(string path) => new(path, FileMode.Open, FileAccess.Read,
         FileShare.ReadWrite | FileShare.Delete, 131072, FileOptions.Asynchronous | FileOptions.SequentialScan);

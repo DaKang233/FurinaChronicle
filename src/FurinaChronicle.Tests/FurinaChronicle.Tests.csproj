@@ -35,6 +35,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\FurinaChronicle.App\Collection\PassportCollection.cs"
+             Link="Android\PassportCollection.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\JsonFileArchiveSelectionStore.cs"
              Link="Windows\JsonFileArchiveSelectionStore.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsGamePaths.cs"
@@ -47,6 +49,8 @@
              Link="Windows\WindowsHostAdoptionPort.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\DpapiPassportCredentialStore.cs"
              Link="Windows\DpapiPassportCredentialStore.cs" />
+    <Compile Include="..\Shared\Inventory\EmbeddedBagPayload.cs" Link="Windows\EmbeddedBagPayload.cs" />
+    <Compile Include="..\Shared\Inventory\EmbeddedYaeResponse.cs" Link="Windows\EmbeddedYaeResponse.cs" />
     <Compile Include="..\FurinaChronicle.Windows\Composition\WindowsYaeCollector.cs"
              Link="Windows\WindowsYaeCollector.cs" />
     <Compile Include="..\FurinaChronicle.Windows.FileFlowValidation\ValidationPaths.cs"
@@ -61,6 +65,8 @@
              Link="Validation\RuntimeMetrics.cs" />
     <Compile Include="..\..\eng\phase8c\FurinaChronicle.Phase8CValidation\SyntheticArchiveSnapshot.cs"
              Link="Validation\SyntheticArchiveSnapshot.cs" />
+    <Compile Include="..\..\eng\phase12\FurinaChronicle.Phase12Probe\BackpackInspection.cs"
+             Link="Validation\BackpackInspection.cs" />
   </ItemGroup>
 
   <ItemGroup>

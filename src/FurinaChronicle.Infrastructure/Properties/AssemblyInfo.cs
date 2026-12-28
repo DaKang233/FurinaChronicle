@@ -5,3 +5,4 @@ using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("FurinaChronicle.Tests")]
 [assembly: InternalsVisibleTo("FurinaChronicle.Phase8CValidation")]
+[assembly: InternalsVisibleTo("FurinaChronicle.Phase12Probe")]

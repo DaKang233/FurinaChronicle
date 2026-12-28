@@ -37,7 +37,9 @@ internal sealed class ThirdPartySnapshot : IDisposable
                 try
                 {
                     if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) continue;
-                    using (var guard = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    // A live lease denies this open. Once released, let its owner finish deleting
+                    // the empty marker even when another reader is already checking it.
+                    using (var guard = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete))
                     {
                         if (guard.Length != 0 || !DeleteDatabase(Path.ChangeExtension(path, ".db"))) continue;
                     }
