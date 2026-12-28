@@ -92,6 +92,15 @@
 
             <Border Padding="14">
                 <VerticalStackLayout Spacing="8">
+                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Bag history'}" />
+                    <Label Text="{lang:Translate English='Compare weapons, artifacts, materials and other items offline. Import snapshots from a Windows backup (.fca).'}" />
+                    <Button Clicked="OnOpenBagClicked" HorizontalOptions="Start" MinimumHeightRequest="44"
+                        Text="{lang:Translate English='Open bag history'}" AutomationId="DataOpenBag" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="14">
+                <VerticalStackLayout Spacing="8">
                     <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Traveler’s Diary'}" />
                     <Label
                         FontSize="12"

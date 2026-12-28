@@ -7,6 +7,7 @@ using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.App.UI.Pages;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Infrastructure.Achievements;
+using FurinaChronicle.Infrastructure.Inventory;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.Metadata;
@@ -15,6 +16,7 @@ using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Achievements;
+using FurinaChronicle.Services.Inventory;
 using FurinaChronicle.Services.TravelersDiary;
 
 namespace FurinaChronicle.App.Composition;
@@ -58,6 +60,8 @@ internal static class PresentationServiceCollectionExtensions
         services.AddTransient<ChallengeHistoryPage>();
         services.AddTransient<CharacterHistoryPage>();
         services.AddTransient<AchievementPage>();
+        services.AddTransient<BagHistoryPage>();
+        services.AddSingleton<IBagSnapshotStore, SqliteBagSnapshotStore>();
         services.AddSingleton<IAchievementStore, SqliteAchievementStore>();
         services.AddTransient<TravelersDiaryPage>();
         services.AddSingleton<ITravelersDiaryStore, SqliteTravelersDiaryStore>();

@@ -60,6 +60,10 @@
                     AutomationProperties.AutomationId="NavigationAchievements">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE735;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem x:Name="BagDestination" Content="{loc:Text Value='Data · Bag'}" Tag="bag"
+                    AutomationProperties.AutomationId="NavigationBag">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7B8;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem x:Name="DiaryDestination" Content="{loc:Text Value='Data · Travelers Diary'}" Tag="travelers-diary"
                     AutomationProperties.AutomationId="NavigationTravelersDiary">
                     <NavigationViewItem.Icon><SymbolIcon Symbol="Calendar" /></NavigationViewItem.Icon>

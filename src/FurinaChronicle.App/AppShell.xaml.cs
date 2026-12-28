@@ -3,7 +3,9 @@
 
 using FurinaChronicle.App.UI.Pages;
 using FurinaChronicle.App.Ai;
+#if !ANDROID && !PHASE8B_VALIDATION
 using FurinaChronicle.App.UI.Controls;
+#endif
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Presentation.Localization;
 
@@ -20,6 +22,9 @@ public partial class AppShell : Shell
     private const string SettingsPageRoute = "settings-page";
     private const string Ui0PreviewRoute = "ui0-preview";
     private const string Ui1PreviewRoute = "ui1-preview";
+#if ANDROID && !PHASE8B_VALIDATION
+    private readonly IServiceProvider services;
+#else
     private readonly OverviewPage overviewPage;
     private readonly DataHubPage dataHubPage;
     private readonly HomePage homePage;
@@ -27,22 +32,26 @@ public partial class AppShell : Shell
     private readonly GachaPage gachaPage;
     private readonly ArchiveHistoryPage archiveHistoryPage;
     private readonly UserPage userPage;
-    private readonly UserPageViewModel userPageViewModel;
     private readonly ArchivePage archivePage;
-    private readonly ArchivePageViewModel archivePageViewModel;
     private readonly ArchiveTransferPage archiveTransferPage;
     private readonly SettingsPage settingsPage;
     private readonly AiAnalysisPage aiPage;
+#endif
+    private readonly UserPageViewModel userPageViewModel;
+    private readonly ArchivePageViewModel archivePageViewModel;
 #if PHASE8B_VALIDATION
     private readonly Phase8BValidationPage phase8BValidationPage;
 #endif
-#if !PHASE8B_VALIDATION
+#if !ANDROID && !PHASE8B_VALIDATION
     private PassportFlyoutHeader? passportFlyoutHeader;
 #endif
     private bool mainNavigationConfigured;
 
     public AppShell(
         StartupPage startupPage,
+#if ANDROID && !PHASE8B_VALIDATION
+        IServiceProvider services,
+#else
         OverviewPage overviewPage,
         DataHubPage dataHubPage,
         HomePage homePage,
@@ -50,17 +59,21 @@ public partial class AppShell : Shell
         GachaPage gachaPage,
         ArchiveHistoryPage archiveHistoryPage,
         ArchivePage archivePage,
-        ArchivePageViewModel archivePageViewModel,
         ArchiveTransferPage archiveTransferPage,
         SettingsPage settingsPage,
         AiAnalysisPage aiPage,
+        UserPage userPage,
+#endif
 #if PHASE8B_VALIDATION
         Phase8BValidationPage phase8BValidationPage,
 #endif
-        UserPage userPage,
+        ArchivePageViewModel archivePageViewModel,
         UserPageViewModel userPageViewModel)
     {
         InitializeComponent();
+#if ANDROID && !PHASE8B_VALIDATION
+        this.services = services;
+#else
         this.overviewPage = overviewPage;
         this.dataHubPage = dataHubPage;
         this.homePage = homePage;
@@ -68,14 +81,15 @@ public partial class AppShell : Shell
         this.gachaPage = gachaPage;
         this.archiveHistoryPage = archiveHistoryPage;
         this.archivePage = archivePage;
-        this.archivePageViewModel = archivePageViewModel;
         this.archiveTransferPage = archiveTransferPage;
         this.settingsPage = settingsPage;
         this.aiPage = aiPage;
+        this.userPage = userPage;
+#endif
 #if PHASE8B_VALIDATION
         this.phase8BValidationPage = phase8BValidationPage;
 #endif
-        this.userPage = userPage;
+        this.archivePageViewModel = archivePageViewModel;
         this.userPageViewModel = userPageViewModel;
         Routing.RegisterRoute(
             "backup-restore-detail",
@@ -83,6 +97,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(ChronicleRoute, typeof(ChroniclePage));
         Routing.RegisterRoute("challenge-history", typeof(ChallengeHistoryPage));
         Routing.RegisterRoute("achievements", typeof(AchievementPage));
+        Routing.RegisterRoute("bag", typeof(BagHistoryPage));
         Routing.RegisterRoute("travelers-diary", typeof(TravelersDiaryPage));
         Routing.RegisterRoute("character-history", typeof(CharacterHistoryPage));
         // Android pushes the shared MAUI pages from the overview / data / archive
@@ -163,7 +178,7 @@ public partial class AppShell : Shell
         FlyoutBehavior = collapse
             ? FlyoutBehavior.Flyout
             : FlyoutBehavior.Locked;
-#if !PHASE8B_VALIDATION
+#if !ANDROID && !PHASE8B_VALIDATION
         passportFlyoutHeader?.SetSidebarCollapsed(collapse);
 #endif
         FlyoutIsPresented = false;
@@ -214,30 +229,25 @@ public partial class AppShell : Shell
             "phase8b7-validation",
             phase8BValidationPage));
         return;
-#else
-        if (OperatingSystem.IsAndroid())
+#elif ANDROID
+        // History, user/login and settings are reachable from the archive page.
+        FlyoutBehavior = FlyoutBehavior.Disabled;
+        var tabs = new TabBar { Route = "main" };
+        tabs.Items.Add(CreateTab<OverviewPage>(AppLanguage.Text("Overview"), OverviewRoute));
+        tabs.Items.Add(CreateTab<ChroniclePage>(AppLanguage.Text("Chronicle"), "chronicle"));
+        tabs.Items.Add(CreateTab<AiAnalysisPage>(AppLanguage.Text("AI Chat"), "ai"));
+        tabs.Items.Add(CreateTab<DataHubPage>(AppLanguage.Text("Data"), "data"));
+        foreach (ShellSection tab in tabs.Items)
         {
-            // AI is an explicitly requested fifth optional destination.
-            // History, user/login and settings are reachable from the archive page.
-            FlyoutBehavior = FlyoutBehavior.Disabled;
-            var tabs = new TabBar { Route = "main" };
-            tabs.Items.Add(CreateContent(AppLanguage.Text("Overview"), OverviewRoute, overviewPage));
-            tabs.Items.Add(CreateContent(AppLanguage.Text("Chronicle"), "chronicle", chroniclePage));
-            tabs.Items.Add(CreateContent(AppLanguage.Text("AI Chat"), "ai", aiPage));
-            tabs.Items.Add(CreateContent(AppLanguage.Text("Data"), "data", dataHubPage));
-            foreach (ShellSection tab in tabs.Items)
-            {
-                tab.SetBinding(
-                    BaseShellItem.IsEnabledProperty,
-                    static (ArchivePageViewModel model) => model.IsNavigationAvailable,
-                    source: archivePageViewModel);
-            }
-
-            tabs.Items.Add(CreateContent(AppLanguage.Text("Archives"), "archive", archivePage));
-            Items.Add(tabs);
-            return;
+            tab.SetBinding(
+                BaseShellItem.IsEnabledProperty,
+                static (ArchivePageViewModel model) => model.IsNavigationAvailable,
+                source: archivePageViewModel);
         }
 
+        tabs.Items.Add(CreateTab<ArchivePage>(AppLanguage.Text("Archives"), "archive"));
+        Items.Add(tabs);
+#else
         FlyoutBehavior = FlyoutBehavior.Locked;
         passportFlyoutHeader = new PassportFlyoutHeader(userPageViewModel);
         FlyoutHeader = passportFlyoutHeader;
@@ -255,6 +265,20 @@ public partial class AppShell : Shell
         Items.Add(CreateFlyoutItem(AppLanguage.Text("Settings"), "settings", settingsPage));
 #endif
     }
+
+#if ANDROID && !PHASE8B_VALIDATION
+    private ShellContent CreateTab<TPage>(string title, string route) where TPage : Page
+    {
+        // Reuse a page after the first visit, including tabs registered as transient with DI.
+        TPage? page = null;
+        return new ShellContent
+        {
+            Title = title,
+            Route = route,
+            ContentTemplate = new DataTemplate(() => page ??= services.GetRequiredService<TPage>())
+        };
+    }
+#endif
 
     private static FlyoutItem CreateFlyoutItem(
         string title,

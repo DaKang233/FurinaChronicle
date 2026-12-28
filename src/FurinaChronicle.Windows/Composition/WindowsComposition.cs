@@ -3,6 +3,7 @@
 
 using FurinaChronicle.Composition;
 using FurinaChronicle.Infrastructure.Achievements;
+using FurinaChronicle.Infrastructure.Inventory;
 using FurinaChronicle.Infrastructure.Archives.Portable;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Diagnostics;
@@ -22,6 +23,7 @@ using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Achievements;
+using FurinaChronicle.Services.Inventory;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Archives.Portable;
 using FurinaChronicle.Services.Chronicle;
@@ -198,8 +200,12 @@ public sealed class WindowsComposition : IAsyncDisposable
         services.AddTransient<TravelersDiaryPage>();
         services.AddSingleton<IAchievementStore>(sp =>
             new SqliteAchievementStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
-        services.AddSingleton(new WindowsYaeCollector(Path.Combine(paths.TemporaryDirectory, "Yae")));
+        services.AddSingleton<WindowsYaeCollector>();
         services.AddTransient<AchievementPage>();
+        services.AddSingleton<IBagSnapshotStore>(sp =>
+            new SqliteBagSnapshotStore(sp.GetRequiredService<WindowsHostEnvironment>().Database));
+        services.AddSingleton<CollectBag>();
+        services.AddTransient<BagHistoryPage>();
         services.AddTransient<PassportCredentialState>();
         services.AddSingleton(sp => new STokenRefreshComposition(
             sp.GetRequiredService<WindowsHostEnvironment>(),

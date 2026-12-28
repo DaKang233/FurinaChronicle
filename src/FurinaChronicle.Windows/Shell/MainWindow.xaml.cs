@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     private ChallengePage? challengePage;
     private TravelersDiaryPage? diaryPage;
     private AchievementPage? achievementPage;
+    private BagHistoryPage? bagPage;
     private AiPage? aiPage;
     private PassportPage? passportPage;
     private WindowsPassportSelection? passports;
@@ -373,6 +374,10 @@ public sealed partial class MainWindow : Window
         achievementPage.Visibility = Visibility.Collapsed;
         PageHost.Children.Add(achievementPage);
 
+        bagPage = composition.Services.GetRequiredService<BagHistoryPage>();
+        bagPage.Visibility = Visibility.Collapsed;
+        PageHost.Children.Add(bagPage);
+
         aiPage = new AiPage(composition.Services.GetRequiredService<FurinaChronicle.Presentation.Ai.AiWorkspaceState>(),
             notificationCenter, composition.Services.GetRequiredService<IFilePickerService>(),
             composition.Services.GetRequiredService<FurinaChronicle.Infrastructure.Ai.AiAttachmentReader>(),
@@ -467,6 +472,7 @@ public sealed partial class MainWindow : Window
         challengePage?.Leave();
         diaryPage?.Leave();
         achievementPage?.Leave();
+        bagPage?.Leave();
         aiPage?.Leave();
         if (overviewPage is not null) overviewPage.Visibility = Visibility.Collapsed;
         if (archivePage is not null) archivePage.Visibility = Visibility.Collapsed;
@@ -478,6 +484,7 @@ public sealed partial class MainWindow : Window
         if (challengePage is not null) challengePage.Visibility = Visibility.Collapsed;
         if (diaryPage is not null) diaryPage.Visibility = Visibility.Collapsed;
         if (achievementPage is not null) achievementPage.Visibility = Visibility.Collapsed;
+        if (bagPage is not null) bagPage.Visibility = Visibility.Collapsed;
         if (aiPage is not null) aiPage.Visibility = Visibility.Collapsed;
         if (passportPage is not null) passportPage.Visibility = Visibility.Collapsed;
     }
@@ -542,6 +549,13 @@ public sealed partial class MainWindow : Window
         {
             switching = true;
             Navigation.SelectedItem = ArchiveDestination;
+            switching = false;
+            return;
+        }
+        if (bagPage?.IsBusy == true)
+        {
+            switching = true;
+            Navigation.SelectedItem = BagDestination;
             switching = false;
             return;
         }
@@ -617,6 +631,11 @@ public sealed partial class MainWindow : Window
                     achievementPage!.Visibility = Visibility.Visible;
                     await achievementPage.EnterAsync();
                     break;
+                case "bag":
+                    currentPageTag = tag;
+                    bagPage!.Visibility = Visibility.Visible;
+                    await bagPage.EnterAsync();
+                    break;
                 case "travelers-diary":
                     currentPageTag = tag;
                     diaryPage!.Visibility = Visibility.Visible;
@@ -666,6 +685,7 @@ public sealed partial class MainWindow : Window
             challengePage?.Leave();
             diaryPage?.Leave();
             achievementPage?.Leave();
+            bagPage?.Leave();
             if (aiPage is not null) await aiPage.LeaveAsync();
             await GachaView.CloseAsync();
         }

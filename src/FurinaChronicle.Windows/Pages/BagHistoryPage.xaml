@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<UserControl
+    x:Class="FurinaChronicle.Windows.Pages.BagHistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:FurinaChronicle.Windows.Localization"
+    xmlns:converters="using:FurinaChronicle.Windows.Converters"
+    AutomationProperties.AutomationId="BagHistoryPage" AutomationProperties.Name="{loc:Text Value='Bag history'}">
+    <UserControl.Resources>
+        <converters:ItemRarityBackgroundConverter x:Key="ItemRarity" />
+        <converters:BagIconConverter x:Key="BagIcon" />
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <converters:BooleanVisibilityConverter x:Key="Shown" />
+        <DataTemplate x:Key="ItemCard">
+            <Border CornerRadius="8" Margin="4" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Width="122" Height="170"
+                AutomationProperties.Name="{Binding Label}" ToolTipService.ToolTip="{Binding Label}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="102" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="7,7,0,0">
+                        <Image Source="{Binding Rarity, Converter={StaticResource ItemRarity}}" Stretch="UniformToFill" />
+                        <TextBlock Text="{Binding Placeholder}" FontSize="36" Opacity="0.82"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Converter={StaticResource BagIcon}}" Stretch="Uniform" Margin="6,1,6,12" />
+                        <TextBlock Text="{Binding Flags}" HorizontalAlignment="Right" FontSize="14"
+                            Margin="4" Foreground="White" />
+                        <Border CornerRadius="4" Padding="5,2" Margin="4" Background="#E62A485E"
+                            Visibility="{Binding HasDifference, Converter={StaticResource Shown}}"
+                            HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding DifferenceBadge}" Foreground="White" FontWeight="SemiBold"
+                                FontSize="11" MaxWidth="102" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Border VerticalAlignment="Bottom" Background="#A01F2530" Padding="2">
+                            <TextBlock Text="{Binding Stars}" TextAlignment="Center" FontSize="12" Foreground="#FFFFD180" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Margin="3,2,3,0" Text="{Binding Amount}" FontSize="14"
+                        TextAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Row="2" Margin="4,0,4,3" Text="{Binding Name}" TextAlignment="Center" FontSize="12"
+                        TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Padding="20,12,20,12" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" /><RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{loc:Text Value='Bag history'}" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ProgressRing x:Name="Busy" Width="20" Height="20" IsActive="False" />
+                <Button x:Name="ReloadButton" Click="OnReload" AutomationProperties.AutomationId="BagReload"
+                    ToolTipService.ToolTip="{loc:Text Value='Reload'}" AutomationProperties.Name="{loc:Text Value='Reload'}">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+                <Button x:Name="ExportButton" Click="OnExport" Content="{loc:Text Value='Export Markdown'}"
+                    AutomationProperties.AutomationId="BagExport" IsEnabled="False" />
+                <Button x:Name="CancelButton" Content="{loc:Text Value='Cancel collection'}" Click="OnCancel"
+                    Visibility="Collapsed" AutomationProperties.AutomationId="BagCancel" />
+                <Button x:Name="PrepareButton" Click="OnPrepare" Content="{loc:Text Value='Collect inventory…'}"
+                    Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="BagPrepare" IsEnabled="False" />
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="ArchivePicker" Header="{loc:Text Value='Archive'}" HorizontalAlignment="Stretch"
+                DisplayMemberPath="Label" SelectionChanged="OnArchiveChanged" AutomationProperties.AutomationId="BagArchivePicker" />
+            <ComboBox x:Name="AccountPicker" Grid.Column="1" Header="{loc:Text Value='Game account'}" HorizontalAlignment="Stretch"
+                PlaceholderText="{loc:Text Value='Select a game account'}" DisplayMemberPath="Label"
+                SelectionChanged="OnAccountChanged" AutomationProperties.AutomationId="BagAccountPicker" />
+        </Grid>
+        <TextBlock x:Name="StatusLabel" Grid.Row="2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+            AutomationProperties.AutomationId="BagStatus" />
+        <Grid x:Name="ContentPanel" Grid.Row="3" ColumnSpacing="14" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="224" /><ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="8" Padding="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid RowSpacing="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="6,2">
+                        <TextBlock Text="{loc:Text Value='Inventory snapshots'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button x:Name="LatestButton" HorizontalAlignment="Right" Content="{loc:Text Value='Latest'}"
+                            AutomationProperties.AutomationId="BagLatest" Click="OnLatest" Padding="8,3" />
+                    </Grid>
+                    <ListView x:Name="Snapshots" Grid.Row="1" SelectionMode="Multiple" SelectionChanged="OnSnapshotsChanged"
+                        AutomationProperties.Name="{loc:Text Value='Inventory snapshots'}" AutomationProperties.AutomationId="BagSnapshots">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Spacing="2" Padding="0,6" AutomationProperties.Name="{Binding Caption}">
+                                    <TextBlock Text="{Binding Time}" FontWeight="SemiBold" FontSize="13" />
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="SourceLabel" Grid.Row="2" Margin="6" Style="{StaticResource Caption}" />
+                </Grid>
+            </Border>
+            <Grid Grid.Column="1" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" /><RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid x:Name="TabStrip" SizeChanged="OnTabSizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="PreviousTabs" Click="OnScrollTabs" Visibility="Collapsed" Padding="6"
+                        AutomationProperties.Name="{loc:Text Value='Previous categories'}" AutomationProperties.AutomationId="BagPreviousTabs">
+                        <FontIcon Glyph="&#xE76B;" FontSize="12" />
+                    </Button>
+                    <ScrollViewer x:Name="TabViewport" Grid.Column="1" HorizontalScrollBarVisibility="Hidden"
+                        HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled"
+                        ViewChanged="OnTabsScrolled" SizeChanged="OnTabSizeChanged">
+                        <SelectorBar x:Name="ViewTabs" SelectionChanged="OnViewChanged" SizeChanged="OnTabSizeChanged"
+                            AutomationProperties.AutomationId="BagCategories" />
+                    </ScrollViewer>
+                    <Button x:Name="NextTabs" Grid.Column="2" Click="OnScrollTabs" Visibility="Collapsed" Padding="6"
+                        AutomationProperties.Name="{loc:Text Value='Next categories'}" AutomationProperties.AutomationId="BagNextTabs">
+                        <FontIcon Glyph="&#xE76C;" FontSize="12" />
+                    </Button>
+                </Grid>
+                <Grid Grid.Row="1" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="Search" TextChanged="OnSearchChanged" PlaceholderText="{loc:Text Value='Search items, sets or IDs'}"
+                        AutomationProperties.AutomationId="BagSearch" />
+                    <ComboBox Grid.Column="1" x:Name="SortPicker" SelectionChanged="OnSortChanged" MinWidth="102"
+                        AutomationProperties.Name="{loc:Text Value='Sort by'}" AutomationProperties.AutomationId="BagSort" />
+                    <CheckBox Grid.Column="2" x:Name="ChangedOnly" Content="{loc:Text Value='Changes only'}" MinWidth="0"
+                        Visibility="Collapsed" Click="OnChangeFilter" AutomationProperties.AutomationId="BagChangesOnly" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <ComboBox x:Name="IntervalPicker" SelectionChanged="OnIntervalChanged" DisplayMemberPath="Label"
+                        AutomationProperties.Name="{loc:Text Value='Choose a time range'}" AutomationProperties.AutomationId="BagInterval" />
+                    <TextBlock x:Name="ComparisonNote" Grid.Column="1" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                </Grid>
+                <GridView x:Name="Cards" Grid.Row="3" IsItemClickEnabled="True" ItemClick="OnItemClick"
+                    ItemTemplate="{StaticResource ItemCard}" SelectionMode="None" ScrollViewer.HorizontalScrollMode="Disabled"
+                    AutomationProperties.AutomationId="BagItems">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" ItemWidth="130" ItemHeight="178" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                </GridView>
+                <TextBlock Grid.Row="3" x:Name="NoMatches" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Text="{loc:Text Value='No items match your filters.'}" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

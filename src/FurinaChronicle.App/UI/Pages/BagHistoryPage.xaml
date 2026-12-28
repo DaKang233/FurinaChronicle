@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.BagHistoryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:local="clr-namespace:FurinaChronicle.App.UI.Pages"
+    xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
+    SafeAreaEdges="All" Shell.TabBarIsVisible="False" Title="{lang:Translate English='Bag history'}">
+    <ContentPage.Resources>
+        <local:BagIconConverter x:Key="BagIcon" />
+        <Style x:Key="Caption" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.82" />
+        </Style>
+        <DataTemplate x:Key="SnapshotCard" x:DataType="history:BagSnapshotChoice">
+            <Border WidthRequest="174" HeightRequest="62" Margin="0,2,6,2" StrokeShape="RoundRectangle 8"
+                StrokeThickness="1" Stroke="{AppThemeBinding Light=#C4C8D1, Dark=#515763}" Padding="8,5"
+                SemanticProperties.Description="{Binding Caption}">
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal"><VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F6F7F9, Dark=#26282D}" />
+                        </VisualState.Setters></VisualState>
+                        <VisualState x:Name="Selected"><VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#D5E9FF, Dark=#16486B}" />
+                            <Setter Property="Stroke" Value="{AppThemeBinding Light=#126BBA, Dark=#7EB3DE}" />
+                        </VisualState.Setters></VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                    <Label Text="{Binding Time}" FontSize="13" FontAttributes="Bold" MaxLines="1" />
+                    <Label Text="{Binding Label}" Style="{StaticResource Caption}" MaxLines="1" />
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="ItemCard" x:DataType="history:BagItemCard">
+            <Border HeightRequest="151" StrokeShape="RoundRectangle 8" StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light=#F0F1F4, Dark=#292B30}" SemanticProperties.Description="{Binding Label}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnItemTapped" CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid RowDefinitions="90,23,38" InputTransparent="True">
+                    <Image Source="{Binding Background}" Aspect="AspectFill" />
+                    <Label Text="{Binding Placeholder}" FontSize="30" TextColor="White"
+                        VerticalOptions="Center" HorizontalOptions="Center" />
+                    <Image Source="{Binding ., Converter={StaticResource BagIcon}}" Aspect="AspectFit" Margin="4,1,4,13" />
+                    <Label Text="{Binding Flags}" TextColor="White" HorizontalOptions="End" VerticalOptions="Start" Margin="3" FontSize="12" />
+                    <Label Text="{Binding DifferenceBadge}" IsVisible="{Binding HasDifference}" TextColor="White" BackgroundColor="#314B64"
+                        FontSize="11" FontAttributes="Bold" VerticalOptions="Start" HorizontalOptions="Start" Margin="3" Padding="3,1" />
+                    <Label Text="{Binding Stars}" BackgroundColor="#99333B48" TextColor="#FFD17A"
+                        VerticalOptions="End" HorizontalTextAlignment="Center" FontSize="11" />
+                    <Label Grid.Row="1" Text="{Binding Amount}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                        FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" />
+                    <Label Grid.Row="2" Text="{Binding Name}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                        MaxLines="2" FontSize="12" Margin="4,0,4,3" LineBreakMode="TailTruncation" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="ReloadButton" Text="{lang:Translate English='Reload'}" Clicked="OnReload" AutomationId="BagReload" />
+        <ToolbarItem x:Name="ExportButton" Text="{lang:Translate English='Export Markdown'}"
+            Clicked="OnExport" IsEnabled="False" Order="Secondary" AutomationId="BagExport" />
+    </ContentPage.ToolbarItems>
+    <Grid>
+        <Grid x:Name="Body" RowDefinitions="Auto,Auto,Auto,Auto,*" ColumnDefinitions="0,*" RowSpacing="4" Padding="12,2,12,6">
+            <Grid x:Name="Selectors" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto" ColumnDefinitions="2*,3*" ColumnSpacing="8">
+                <Picker x:Name="ArchivePicker" Title="{lang:Translate English='Archive'}"
+                    SelectedIndexChanged="OnArchiveChanged" AutomationId="BagArchivePicker" FontSize="14" />
+                <Picker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Select a game account'}"
+                    SelectedIndexChanged="OnAccountChanged" AutomationId="BagAccountPicker" FontSize="14" />
+            </Grid>
+            <Grid x:Name="StatusPanel" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Label x:Name="StatusLabel" Style="{StaticResource Caption}" AutomationId="BagStatus" VerticalOptions="Center" />
+                <ActivityIndicator Grid.Column="1" x:Name="Busy" WidthRequest="20" HeightRequest="20" IsVisible="False" />
+            </Grid>
+            <Label x:Name="SourceLabel" Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource Caption}" />
+            <Grid x:Name="History" Grid.Column="1" Grid.Row="3" IsVisible="False" ColumnDefinitions="*,Auto" RowDefinitions="Auto,*">
+                <Label x:Name="SnapshotHeading" Text="{lang:Translate English='Inventory snapshots'}" FontAttributes="Bold"
+                    VerticalOptions="Center" IsVisible="False" />
+                <CollectionView x:Name="Snapshots" Grid.Row="1" Grid.ColumnSpan="2" ItemTemplate="{StaticResource SnapshotCard}"
+                    HeightRequest="68" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
+                    HorizontalScrollBarVisibility="Default" AutomationId="BagSnapshots">
+                    <CollectionView.ItemsLayout><LinearItemsLayout Orientation="Horizontal" /></CollectionView.ItemsLayout>
+                </CollectionView>
+            </Grid>
+            <Grid x:Name="Browser" Grid.Column="1" Grid.Row="4" IsVisible="False" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="3">
+                <ScrollView x:Name="CategoryScroller" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="Tabs" Spacing="5" Padding="0,3" />
+                </ScrollView>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Entry x:Name="Search" Placeholder="{lang:Translate English='Search items, sets or IDs'}"
+                        FontSize="14" TextChanged="OnSearchChanged" ClearButtonVisibility="WhileEditing" AutomationId="BagSearch" />
+                    <Picker Grid.Column="1" x:Name="SortPicker" FontSize="13" WidthRequest="112"
+                        Title="{lang:Translate English='Sort by'}" SelectedIndexChanged="OnSortChanged" AutomationId="BagSort" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                    <Picker x:Name="IntervalPicker" AutomationId="BagInterval" IsVisible="False" FontSize="13"
+                        SelectedIndexChanged="OnIntervalChanged" Title="{lang:Translate English='Choose a time range'}" />
+                    <Label x:Name="ComparisonNote" Grid.Column="1" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    <HorizontalStackLayout x:Name="ChangeFilter" Grid.Column="2" IsVisible="False">
+                        <CheckBox x:Name="ChangedOnly" CheckedChanged="OnFilterChanged" AutomationId="BagChangesOnly" />
+                        <Label Text="{lang:Translate English='Changes only'}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Grid>
+                <CollectionView x:Name="Cards" Grid.Row="3" AutomationId="BagItems" ItemTemplate="{StaticResource ItemCard}"
+                    ItemSizingStrategy="MeasureFirstItem" SizeChanged="OnCardsSized" SelectionMode="None">
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout x:Name="CardLayout" Orientation="Vertical" Span="3" VerticalItemSpacing="6" HorizontalItemSpacing="6" />
+                    </CollectionView.ItemsLayout>
+                </CollectionView>
+                <Label Grid.Row="3" x:Name="NoMatches" Text="{lang:Translate English='No items match your filters.'}"
+                    VerticalOptions="Center" HorizontalOptions="Center" IsVisible="False" />
+            </Grid>
+        </Grid>
+        <Grid x:Name="Overlay" IsVisible="False" Padding="16" BackgroundColor="#80000000" AutomationId="BagItemDetails">
+            <Border Padding="16" StrokeThickness="0" StrokeShape="RoundRectangle 14" MaximumWidthRequest="510"
+                MaximumHeightRequest="680" BackgroundColor="{AppThemeBinding Light=White, Dark=#222327}">
+                <Grid RowDefinitions="*,Auto" RowSpacing="10">
+                    <ScrollView x:Name="DetailScroll">
+                        <VerticalStackLayout Spacing="10" Padding="0,0,8,0">
+                            <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
+                                <Border StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="76" VerticalOptions="Center">
+                                    <Grid>
+                                        <Image x:Name="DetailBackground" Aspect="AspectFill" />
+                                        <Label x:Name="DetailPlaceholder" FontSize="28" TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" />
+                                        <Image x:Name="DetailIcon" Aspect="AspectFit" />
+                                    </Grid>
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                    <Label x:Name="DetailName" FontSize="19" FontAttributes="Bold" MaxLines="3" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="DetailType" FontSize="13" />
+                                    <Label x:Name="DetailId" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <VerticalStackLayout x:Name="Details" Spacing="9" />
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <Button Grid.Row="1" Text="{lang:Translate English='Close'}" Clicked="OnClose" AutomationId="BagCloseDetails" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

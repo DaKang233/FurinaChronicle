@@ -115,6 +115,7 @@ public sealed partial class MainWindow
             TrayCommand.Gacha => GachaDestination,
             TrayCommand.Challenges => ChallengesDestination,
             TrayCommand.Achievements => AchievementsDestination,
+            TrayCommand.Bag => BagDestination,
             TrayCommand.Diary => DiaryDestination,
             TrayCommand.Settings => SettingsDestination,
             _ => Navigation.SelectedItem,
@@ -134,7 +135,7 @@ public sealed partial class MainWindow
 
     private bool HasPendingOperation =>
         GachaView.HasPendingOperation || archivePage?.IsBusy == true || archiveTransferPage?.IsBusy == true ||
-        switching && currentPageTag == "transfer" || achievementPage?.IsBusy == true;
+        switching && currentPageTag == "transfer" || achievementPage?.IsBusy == true || bagPage?.IsBusy == true;
 
     private void RequestExit()
     {
