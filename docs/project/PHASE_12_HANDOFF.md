@@ -1,10 +1,20 @@
 # Phase 12 开发交接
 
-交接快照：2026-12-26 03:40（Asia/Shanghai）。**`0.11.x` 仍在收尾，跨设备流程仍为 `Awaiting device evidence`；Phase 12 未验收关闭。** 工作范围和退出条件以 [Phase 12 开发规划](PHASE_12_PLAN.md)为准；本页记录停点、已有证据与接手顺序。
+交接更新于 2026-12-28。**Phase 11 已关闭，Phase 12 已验证两次真实背包观察和两端离线往返。** [退出评审](PHASE_11_EXIT_REVIEW.md)记录混合 `.fca` 双向往返、Windows Sandbox 和 Android ARM64 真机签名升级的证据。接手范围见 [Phase 12 开发规划](PHASE_12_PLAN.md)。
+
+## 当前进展
+
+开发基线为 `0.12.0 / 12.0`。Windows 国服 `7.3.0` 使用维护方 Extended 测试构建 `client561` 与内嵌 Yae.Lib `5.6.1`，从空白隔离存档实际采集。游戏内九项材料数量逐项一致，武器与圣遗物总数分别相符。冷重开后全部 4,567 行保持一致。[离线核对工具](../../eng/phase12/README.md)已验证归属未知和未装备标记的区别。
+
+[ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md) 已明确由用户逐次指定游戏账号。FC 已切换至随包内置 Yae，确认后仅助手提权，国服新同步结果 9/9。Schema 16 和 `.fca` 1.4 已实现。[验收记录](../development/PHASE_12_INVENTORY_ACCEPTANCE.md)列出双端离线、备份往返、签名构建及剩余边界。
+
+[ADR 0043](../decisions/0043-full-inventory-snapshots.md) 现已扩展至每次返回的全部物品，保留旧九项快照。Windows 可选主程序管理员启动。Schema 17 只在选中记录时加载物品明细，`.fca` 1.5 按观察分组传输。两次国服观察各 4,370 行，Android 测试仅使用合成档案。见[完整采集验收](../development/PHASE_12_INVENTORY_ACCEPTANCE.md#全部物品验收)。
+
+下文保留 2026-12-26 交接时的版本、验证记录和边界。
 
 ## 代码与发布基线
 
-- 上游 `origin/master` 已更新至 [`b78f17a`](https://github.com/DaKang233/FurinaChronicle/commit/b78f17a73f170a0378bd0dd1422f70269b31b53e)：**ADR 0041 于 2026-12-26 Accepted**，Yae 为背包首选采集路线，官方养成计算器仅作补充，其他第三方来源与背包交换暂缓；Phase 12 P1 改为“背包逻辑备份与迁移”，Schema 16 / `.fca` 1.4 须在剩余规则与格式契约确认后实施。
+- 原交接基线 [`b78f17a`](https://github.com/DaKang233/FurinaChronicle/commit/b78f17a73f170a0378bd0dd1422f70269b31b53e) 记录 **ADR 0041 于 2026-12-26 Accepted**，Yae 为背包首选采集路线，官方养成计算器仅作补充，其他第三方来源与背包交换暂缓。Phase 12 P1 改为“背包逻辑备份与迁移”，Schema 16 / `.fca` 1.4 须在剩余规则与格式契约确认后实施。
 - 在本交接分支上，`b78f17a` 之后新增：
   - `63ae9fc`：双端本机成就更正历史（存储查询、Presentation 状态、WinUI 对话框、Android 模态页、本地化、测试与 Windows UI 自动化）。
   - `912eee5`：未持久化的背包快照纯规则 `BagSnapshotComparer` 与合成测试。
@@ -27,7 +37,7 @@
 - 按 ADR 0041 与计划评审样例覆盖：同范围两次读齐的 `A −5 / B +2`；缺项、`Partial`/`Unknown`、范围不等、同 UID 跨档案、角色身份不同、未知/相等观察时间、同快照重放、独立观察相同数量、显式零与声明项缺席、非法 ID/数量/重复项、明确来源与未知观察时间。**28 项**规则用例通过。
 - **未做**：未新增 Schema 16、`.fca` 1.4、SQLite 表、UI 或导入器；单项观测差值、同次观察去重依据与首期备份格式契约仍待维护者确认。
 
-## 背包 P0 本地取证结论
+## 2026-12-26 背包 P0 源码复核
 
 来源矩阵已按本地仓库重新核对（[完整矩阵](../development/INVENTORY_SOURCE_MATRIX.md)）；详细证据报告在 `artifacts/phase12/continue-research/hutao-inventory-evidence.md`（胡桃/Yae，396 行）与 `fufu-inventory-evidence.md`（FufuLauncher，502 行），均为被忽略的本地产物，可按报告末尾 `git show` 命令复跑。本轮未读取真实账号、响应、缓存、数据库或导出，未运行注入或游戏。
 
@@ -48,16 +58,16 @@
 | WinUI 构建 | `dotnet build src/FurinaChronicle.Windows/FurinaChronicle.Windows.csproj -c Release -p:Platform=x64`：**0 警告，0 错误**。 |
 | Android 构建 | `artifacts/phase12/continue-final/android-build.log`：`net10.0-android` Release，**0 警告，0 错误**（约 2 分 46 秒）；产物在 `J:\DSH-Temp\fc-lead-android-artifacts\bin\FurinaChronicle.App\release_net10.0-android\com.dakang233.furinachronicle.app-Signed.apk`。仅本地编译，未签名发布、安装或启动模拟器。 |
 | 背包纯规则 | 28 项 `BagSnapshotRulesTests` 通过；Release 全量包含。只验证纯规则与合成输入，不代表任何真实来源已准入。 |
-| 背包 P0 本地取证 | 矩阵与两份详细报告（见上）；引用文件已与本地 HEAD blob 比对；二进制只读核对版本/长度/哈希/字符串。未做真实账号/游戏实测。 |
+| 背包 P0 本地取证（2026-12-26） | 矩阵与两份详细报告见上。当日只读核对版本、来源和二进制。次日的[真实采集和游戏内对照](../development/INVENTORY_SOURCE_MATRIX.md#实际采集和游戏内对照)另行记录。 |
 
-## 接手顺序
+## 2026-12-26 原交接顺序（前两项已由 ADR 0042 和本轮验收取代）
 
-1. **确定并验证 Yae 背包输出（P0，首选）。** 先确认是否存在合法可用、版本可校验、用户授权触发的 Yae 库存输出（当前 5.9.3 与本地默认构建均无）；若需新版本或 Furina 自建只读适配器，先评审来源、许可证、版本校验、平台与遥测退出。随后按[来源矩阵 Yae 验证清单](../development/INVENTORY_SOURCE_MATRIX.md#yae-验证清单)核对账号归属、观察时刻、`StoreType`/PACK 与 DEPOT 范围、预先声明的材料子范围、显式零与缺项、异常/截断/重放；保持现有 UIAF 成就采集回归独立。未通过的输入不得写入 `LocalCollector` 权威快照。
+1. **补齐同次观察证据（P0）**。优先核对能提供实际角色与服区、观察时刻、仓库类型与读齐依据的受支持输出。仍使用[固定九项材料](../../eng/phase12/README.md#预先声明的范围)，按 [Yae 验证清单](../development/INVENTORY_SOURCE_MATRIX.md#yae-验证清单)补测真实零值、缺项与失败保全。已有的游戏内核对发生在同步后，不能替代同次绑定。独立 UIAF 成就路径继续保留。
 2. **闭合背包剩余规则后实施持久化。** 待维护者确认：`Partial`/`Unknown` 或范围不等时是否单列单项观测差（当前纯规则只并排保留已见值，不报告范围净变化，也不给单项差）；同次观察重放的去重依据（例如来源观察 ID/内容指纹，不能用导入顺序代替观察顺序）；首期 `.fca` 1.4 与 Schema 16 的具体字段/保护契约。规则确认后按“合成闭环 → 接入已核实 Yae 来源 → 两端离线查询/差异/报告 → 逻辑备份迁移与旧包保护（1.0～1.3 缺背包不得清空目标已有记录或连带删除账号）”实施。本矩阵与纯规则不变更公开格式。
-3. **0.11.x 设备验收仍待执行。** 沿用上一交接：签名 Windows/Android 客户端的双向文件流程、Gacha Dataset 2.0/UIAF 独立入口、旧库接管与永久删除界面、Android 旧预览迁移与覆盖升级、真实采集分支与 `1034` 人工验证、Android 采集目标与本地化；以及 Android 生产签名指纹配置、公开附件重下核对。成就更正历史本轮只完成本地构建/UIA + Android 编译，签名包、Android 真机与英文界面人工复核仍待补。
+3. **跟踪 `0.11.x` 维护回归。** 按[退出评审的待验清单](PHASE_11_EXIT_REVIEW.md#转入维护的待验项目)补齐真实 `1034`、缺样本接口、分类交换剩余场景、Android 旧预览迁移及升级后原回执。下次 Android 发版时继续核对生产签名指纹和重新下载的公开附件。
 4. **辅助核验与暂缓项。** 官方养成计算器按矩阵清单做辅助对照；其他第三方背包来源、历史注入 Backpack 与 GOOD 等背包交换继续暂缓，保留调研，不进入首期验收。已关闭的 UIGF/UIAF/抽卡/挑战/札记/角色武器范围与既有 ADR 继续有效。
 
-## 已知边界
+## 2026-12-26 交接边界
 
 - 本轮未创建/推送标签或发布版本；推送仅更新 `master`，常规 CI 可能按现有工作流更新 Android 开发版，这不属于正式发布。
 - 未读取或写入真实账号、凭据、用户数据库/缓存/导出；所有新测试与 UI 自动化使用合成档案/合成输入。

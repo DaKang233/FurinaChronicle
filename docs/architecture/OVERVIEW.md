@@ -88,7 +88,7 @@ Phase 8B 先建立足以承载多个独立领域的最小共享基础，再证�
 
 ## 当前实现与目标模型
 
-当前主数据库为 **Schema 15**，实现见 [FurinaDatabase](../../src/FurinaChronicle.Infrastructure/Persistence/Sqlite/FurinaDatabase.cs)。数据库使用 `PlayerArchive → GameAccount → 领域事实`。不同档案中的账号副本可共享稳定角色身份，业务记录仍通过 `GameAccountId` 分别归属。
+当前主数据库为 **Schema 17**，实现见 [FurinaDatabase](../../src/FurinaChronicle.Infrastructure/Persistence/Sqlite/FurinaDatabase.cs)。数据库使用 `PlayerArchive → GameAccount → 领域事实`。不同档案中的账号副本可共享稳定角色身份，业务记录仍通过 `GameAccountId` 分别归属。
 
 | Schema | 主要变化 |
 |---|---|
@@ -101,6 +101,7 @@ Phase 8B 先建立足以承载多个独立领域的最小共享基础，再证�
 | 13 | `TravelersDiaryMonths` 按账号副本、角色身份和年月保存月报及两种货币的有序明细。官方和 Starward 月报各自保留可证明的字段，见 [ADR 0033](../decisions/0033-travelers-diary.md) 和 [ADR 0037](../decisions/0037-windows-third-party-import.md)。 |
 | 14 | 成就按账号副本、角色身份和成就 ID 隔离。删除记录会清理从属的本机更正日志。空库和旧库都不预填未完成状态，见 [ADR 0035](../decisions/0035-achievement-records.md) 和 [ADR 0036](../decisions/0036-achievement-archive.md)。 |
 | 15 | `GachaRecords` 增加可空的 `ScheduleId` 和 `IsUp`。祈愿和颂愿共用原神账号副本。祈愿记录键不变，颂愿记录键采用 `ugc:` 加原始 ID，按卡池声明区分系统。见 [ADR 0038](../decisions/0038-genshin-odes.md)。 |
+| 16 | `BagSnapshots` 按账号副本与观察 ID 保存材料观察，绑定角色身份。按观察时刻排序，不回填历史。见 [ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md)。 |
 
 迁移保留已有记录和有效引用，旧数据未知来源仍为 `Unknown`，缺失的观察、采集、导入时间和批次保持为空。旧账号只延续可证实的占位或未解析原因。不得从账号创建或升级时间推算游戏历史，也不补造旧库没有的领域事实或恢复点。
 

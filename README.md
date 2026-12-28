@@ -7,6 +7,7 @@ FurinaChronicle 是适用于 Windows 和 Android 的原神个人历史档案应�
 - 记录祈愿和颂愿，查看抽卡明细、保底间隔、统计和日历。
 - 回看角色与装备、深境螺旋、幻想真境剧诗和幽境危战，并在游戏历程中查看关键节点。
 - 管理成就和旅行者札记，查看原石、摩拉收入明细与日历。
+- 从 0.12 开发版起，Windows 内置 Yae 采集成就和背包。两端可按分类查看物品及装备详情，多选快照比较数量、等级和词条，并导出 Markdown。
 - 支持 UIGF、UIAF 和 `.fca` 档案备份与恢复。Windows 支持从胡桃、Starward 和 FufuLauncher 导入记录。
 - 提供简体中文和英语界面，以及可选的本地会话管理和 AI 档案分析。
 
@@ -21,6 +22,6 @@ FurinaChronicle 是适用于 Windows 和 Android 的原神个人历史档案应�
 
 ## 协议与贡献者
 
-代码采用 [MIT 协议](LICENSE.txt)。第三方组件见[第三方声明](THIRD-PARTY-NOTICES.txt)。
+FC 主程序采用 [MIT 协议](LICENSE.txt)。随 Windows 版提供的独立提权采集组件遵循 GPL-3.0，详见[第三方声明](THIRD-PARTY-NOTICES.txt)。
 
 [贡献者名单](https://github.com/DaKang233/FurinaChronicle/graphs/contributors) · [开发与贡献](docs/development/GETTING_STARTED.md)

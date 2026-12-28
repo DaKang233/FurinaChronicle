@@ -4,6 +4,8 @@
 
 修改代码前阅读[项目宪章](../project/PROJECT_CHARTER.md)、[数据原则](../principles/DATA_PRINCIPLES.md)和[仓库指南](../../AGENTS.md)。按职责拆分提交，通过 GitHub Pull Request 提出更改。
 
+Windows 还需要 PowerShell 7、稳定版 .NET 11 SDK（11.0.101 或同系列更新版）、Visual Studio 的 C++ 桌面生成工具和 Windows SDK，以单独编译 Native AOT 采集组件。主程序与测试仍由根目录 `global.json` 选择 .NET 10。首次 Windows 构建获取并校验固定的 Yae 源码归档和 Yae.Lib 5.6.1 包，后续按输入增量构建。详见[组件构建说明](../../eng/windows/EmbeddedYae/README.md)。终端用户无需安装开发工具。
+
 ## 测试与构建
 
 ```powershell

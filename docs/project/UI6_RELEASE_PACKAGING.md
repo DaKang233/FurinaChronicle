@@ -62,7 +62,11 @@ Windows CI 的 `FurinaChronicle-windows-win-x64-<commit>` 同时包含主程序 
 
 `$publicDirectory` 需要包含 `Dakang233-Root-CA.cer`、`Dakang233-Code-Signing-Issuing-CA-01.cer` 和 `Dakang233-FurinaChronicle-Windows.cer`。外部签名命令接受一个 PE 文件路径（包括 NSIS 生成的临时卸载程序），用 Windows 终端证书原地签名，嵌入中间证书，验证成功后返回 0。私钥由本机签名服务或命令管理，不能放进发布目录或仓库。
 
-脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途。签名主程序和项目 DLL 后，将已签名主程序复制到导入入口，再签名卸载与安装程序。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
+脚本先在内存证书库测试指纹匹配、授权前无写入、重复检测和代码签名用途。签名主程序、项目 DLL 和 `EmbeddedYae/FurinaChronicle.Yae.exe` 后，将已签名主程序复制到导入入口，再签名卸载与安装程序。仅采集助手要求提升权限。签名版 ZIP 和安装包使用同一份程序文件，生成内外两层 `SHA256SUMS.txt`。该签名步骤独立于默认 CI。
+
+发布与安装包脚本使用 Windows SDK 的 `mt.exe` 提取成品清单。[权限检查脚本](../../eng/windows/Test-WindowsExecutionLevels.ps1)要求主程序、导入工具和安装程序均为 `asInvoker`，只有背包与成就采集助手为 `requireAdministrator`，并检查所有程序均未启用 `uiAccess`。可对解压后的签名目录再次运行 `./eng/windows/Test-WindowsExecutionLevels.ps1 -Directory $payload -Installer $installer`。
+
+检查 `EmbeddedYae` 四项内容齐全，包含助手、`YaeAchievementLib.dll`、`LICENSE` 和 `Yae-source.zip`。运行时不下载采集程序。卸载前先检查主程序、导入工具及采集助手是否仍在使用，卸载后确认文档目录内档案保留。
 
 ## 安装与升级
 

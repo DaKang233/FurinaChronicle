@@ -134,7 +134,7 @@ AI 定向测试与人工/服务验收见 [AI 接入验收](AI_ANALYSIS_ACCEPTANC
 
 - 为同一账号准备跨年、闰日、未采集月、采集时未结束的月份和整月零收入样本。逐项核对原石和摩拉的覆盖范围、合计、收入天数、笔数和单日最高金额。确认两图各自分级，未覆盖和零收入可区分。
 - 在官方当地时间午夜前后分别放入明细，同一秒放入多笔相同奖励。切换设备时区后仍按原日期分组。按日查看超过一页的记录，核对翻页、切换币种、来源筛选和清除日期。整月 Markdown 应保留筛选之外的明细。
-- 依次切换年份、月份和同 UID 的其他档案，检查图表及日期条件。重采后检查月报替换，数据库重开及 Archive 1.3 往返后逐日比较两种货币的金额、笔数和覆盖状态。另测 1.1、1.2 旧包读取和 1.0 未覆盖札记时的保留规则。
+- 依次切换年份、月份和同 UID 的其他档案，检查图表及日期条件。重采后检查月报替换，数据库重开及 Archive 1.4 往返后逐日比较两种货币的金额、笔数和覆盖状态。另测 1.1、1.2 旧包读取和 1.0 未覆盖札记时的保留规则。
 - Windows 验证悬停提示、点击、窄窗口和深浅主题。Android 验证横向滑动、点按和按日期选择，确认两端图标和币种对应。
 
 回归入口包括 `DiaryCalendarTests`、`TravelersDiaryHistoryTests` 和 `ArchiveSemanticComparerTests.SelectedArchivePreservesEachRewardAndDistributionAcrossTwoReopenedDatabases`。
@@ -185,6 +185,19 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 
 第三方挑战先验证单期完整性，再验证跨来源判重。旧剧诗缺省值仅对符合时段的普通幕放行，祝福说明只允许本地已包含来源的全部引用。反向导入或角色、助演次数、效果正文、时段不同时仍须保留冲突。跳过和冲突不改变原始指纹。
 
+## Phase 12 背包来源
+
+[材料核对工具](../../eng/phase12/README.md)只用于离线对照。FC 直接使用随 Windows 包交付的 [Embedded Yae](../../eng/windows/EmbeddedYae/README.md)。组件依赖、授权和实测范围见[验收记录](PHASE_12_INVENTORY_ACCEPTANCE.md)。
+
+```powershell
+dotnet test src/FurinaChronicle.Tests -c Release --filter "FullyQualifiedName~Bag|FullyQualifiedName~Inventory|FullyQualifiedName~EmbeddedYae|FullyQualifiedName~BackpackInspection|FullyQualifiedName~ArchiveSemanticComparerTests|FullyQualifiedName~PlanArchiveRestoreTests|FullyQualifiedName~ArchivePackageCodecTests"
+```
+
+- 使用合成输入覆盖同 UID 跨档案、未确认、取消、过期目标、请求不匹配、截断、重复、缺项与非法数量。同一观察重放无新增，内容不一致须冲突。比较完整、部分及不可排序的观察，分别检查 Markdown 和两端页面。
+- 真实采集须经授权。隔离档案内先选择账号，核对确认窗口。检查默认普通权限下仅助手请求 UAC。另测管理员直接启动、启用和关闭下次启动提权、用户取消后普通启动。按[来源矩阵](INVENTORY_SOURCE_MATRIX.md#yae-验证清单)检查数量与观察时刻，分开记录历史库复核、游戏内对照和实际采集。不要在仓库或日志中留存个人快照。
+- 验证 Schema 15、16 → 17、迁移中断回滚、冷开、`.fca` 1.5 导出、预览、恢复、重放和跨端往返。1.4 只替换旧九项快照，1.0～1.3 不覆盖背包，均验证未覆盖记录和所属账号得到保留。
+- 准备同名不同实例、重复强化、未知词条、到期信息及单边条目。验证多选起止、相邻区间、相同时刻不推断顺序，损坏或错序的数据页须在恢复前拒绝。
+
 ## Windows 游戏程序路径
 
 使用与第三方导入相同的隔离环境验证保存、切换、重开和移除路径。脚本仅使用占位文件，在 Yae 对话框中核对客户端后取消，不启动游戏或采集程序。
@@ -201,7 +214,7 @@ dotnet test src/FurinaChronicle.Tests/FurinaChronicle.Tests.csproj -c Release --
 ./eng/windows/Test-WindowsAchievements.ps1 -Executable ./artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe
 ~~~
 
-重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.3 的兼容性。脚本在编辑后打开本机更正历史，核对前后状态、进度与来源并关闭对话框。Android 另用隔离模拟器验证成就列表、编辑和本机更正历史。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
+重点检查 UIAF 的同 ID 冲突、手动更正、同 UID 多副本隔离、提交后重开、过滤后的全量导出及 .fca 1.0 至 1.4 的兼容性。脚本在编辑后打开本机更正历史，核对前后状态、进度与来源并关闭对话框。Android 另用隔离模拟器验证成就列表、编辑和本机更正历史。真实采集需要用户授权，禁止把真实导出、账号或采集日志用于回归样本。
 
 ## 双系统抽卡与 Windows 采集选择
 
@@ -214,7 +227,7 @@ $exe = './artifacts/windows-winui/win-x64/FurinaChronicle.Windows.exe'
 ./eng/windows/Test-WindowsGachaSystems.ps1 -Executable $exe -Theme Dark
 ~~~
 
-另用合成数据核对 UIGF 4.2、抽卡分类 ZIP 2.0 和全备份 1.3 在两系统同号时的导入、重开、重复导入和再次导出。确认首段展示含第一抽，间隔统计逐账号逐池排除首段。实机文件交换与单机测试分开记录，见[当前证据](../project/DEVELOPMENT_STATUS.md#验证记录)。
+另用合成数据核对 UIGF 4.2、抽卡分类 ZIP 2.0 和全备份 1.4 在两系统同号时的导入、重开、重复导入和再次导出。确认首段展示含第一抽，间隔统计逐账号逐池排除首段。实机文件交换与单机测试分开记录，见[当前证据](../project/DEVELOPMENT_STATUS.md#验证记录)。
 
 ## 应用语言
 

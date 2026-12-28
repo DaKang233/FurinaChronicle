@@ -29,7 +29,7 @@
 - Windows 抽卡页使用 `GachaReadOnlyState` 与 `GachaSelectionPreferences`，在本机 `gacha-selection.json` 中保存最后一个档案及每个档案的上次账号。隔离宿主使用各自的设置目录。未传入选择存储的预览实例只在内存中保存选择。详见 [WinUI 抽卡页选择恢复](WINUI_GACHA_SELECTION.md)。
 - Android 抽卡页使用 `ArchiveSelectionService` 和本机 Preferences 恢复档案与账号并处理失效选择。档案管理页维护独立选择。
 - 切换祈愿与颂愿改变抽卡记录的查询范围。两者属于同一原神账号副本，切换系统不会新建账号或改变通行证。
-- 通行证和角色的选择用于取得数据。Windows 可在采集前临时改选，Android 各页对目标副本的要求不同，见[数据采集](DATA_ACQUISITION.md)。这些偏好和页面选择均不进入逻辑备份。
+- 两端均使用登录页所选通行证和角色作为默认采集目标，可配置采集前临时改选。业务页面浏览范围保持独立，见[数据采集](DATA_ACQUISITION.md)。这些偏好和页面选择均不进入逻辑备份。
 
 未来业务页如果需要跨启动恢复选择，应使用页面或领域专属的持久化键，不能复用一个全局“当前账号”键来耦合所有页面。
 

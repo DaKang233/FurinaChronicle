@@ -1,14 +1,72 @@
 # 背包来源与范围核对矩阵（Phase 12 P0）
 
-状态：Draft（调研进行中），2026-12-26。对应 [Phase 12 开发规划](../project/PHASE_12_PLAN.md#phase-12-工作顺序) P0 与 [ADR 0041（Accepted）](../decisions/0041-inventory-bag-snapshots-and-diff.md)。
+2026-12-28 更新。**FC 已按 [ADR 0043](../decisions/0043-full-inventory-snapshots.md) 验证两次完整返回集合。** 每份 4,370 条。归属由玩家逐次确认，时间为 FC 接收观察的时刻，保留未知种类与数量。详见[全部物品验收](PHASE_12_INVENTORY_ACCEPTANCE.md#全部物品验收)。以下原 P0 核对只覆盖预先声明的材料和来源研究。
 
-本表按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 区分文档契约、源码可证能力与端到端实测。胡桃重制版、FufuLauncher 的公开仓库已移除，改用本地 Git 提交与文件位置引用；表中版本是公开版本或源码基线，不是本机安装版本。第三方本地模型的字段不外推为**背包文件**的字段，也不借用祈愿或成就的字段。“未证实”不是功能不存在。本轮未读取真实账号响应、本机数据库、缓存或用户导出文件，P0 实测仍待补齐。维护者已接受来源方向：Yae 优先作为背包事实采集来源，经独立验收后才视为相应范围的权威本地观察；养成计算器仅作为补充来源，须独立证明实际持有事实。其他第三方来源与背包交换暂缓，既有矩阵保留调研证据，不进入首期验收。不因来源优先级推定完整度、账号或数量。
+2026-12-27 更新。**Windows 国服九项养成材料已完成数量对照与 FC 内置采集验证。** 账号由玩家逐次指定，观察时间由 FC 记录。详见 [P0 判定](#p0-判定)、[ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md) 与[背包验收记录](PHASE_12_INVENTORY_ACCEPTANCE.md)。
 
-本轮（2026-12-26）按本地提交复核了 Yae、胡桃内嵌 Yae 与 FufuLauncher 三段证据，固定基线如下；引用路径的行号均可在对应检出中用 `git show <提交>:<路径>` 复核。
+本表按 [ADR 0032](../decisions/0032-official-api-record-completeness.md) 区分文档契约、源码可证能力、历史库和端到端实测。源码基线与实际运行版本分别记录。第三方本地模型的字段不外推为背包文件字段，也不借用祈愿或成就的数据证明库存归属。Yae 为首选采集来源，经独立验收后才视为相应范围的权威本地观察。养成计算器仅作补充，须独立证明实际持有数量。其他第三方来源与背包交换暂缓。
+
+2026-12-26 的源码复核采用以下基线。行号可在对应检出中用 `git show <提交>:<路径>` 复核。
 
 - `SnapHutaoRemasteringProject/Snap.Hutao.Remastered` @ `4492c1e4ef71a4345fb964d612605af73c1f4c93`；同一目录下 `SnapHutaoRemasteringProject/Yae` @ `143b0827e017974491f8521799e0c267eab25a6f`（`AppVersionName=5.9.3`，`Yae.Lib` 项目版本 5.6.1）。
 - `DaKang233/FufuLauncher` @ `3d32d3dc5be792b7bacec53b2bc7b6013e5df704`（现行 fork）；`FufuLauncher/FufuLauncher` @ `1f9e009bb0bd1e3134a608728b40019f5f5742fa`（旧仓；背包相关文件与 fork 逐字节相同）。历史注入 Backpack 以 `bcf0fc8d` 固定核心实现、以移除前最终提交 `da1bd01c^` = `7279a7016019232985a66509a10c53a383904c77` 固定全部行为，`da1bd01c` 移除。
-- 二进制只读核对：Furina 当前集成的 `YaeAchievement 5.9.3`（本机缓存副本 SHA-256 `3D76AD87…` 与 `WindowsYaeCollector` 固定值一致）以及本机安装的胡桃 `YaeAchievementLib.dll` 等，仅比对版本、长度、哈希与字符串，未运行注入或游戏，不替代授权实测。
+- 独立版基线。旧适配器使用的 `YaeAchievement 5.9.3`（本机缓存 SHA-256 `3D76AD87…`）与胡桃本地库仅用于对照。现行 [Embedded Yae](../../eng/windows/EmbeddedYae/README.md) 以固定源码和依赖构建，随 Windows 包交付。
+
+## Extended 实测
+
+2026-12-27，Windows x64，国服官方客户端 `7.3.0`。经用户授权，从 Extended「背包物品」页选择「通过 Embedded Yae 同步」。每套构建使用独立目录和空白背包存档，未导入用户账号。Yae 遥测退出标志已存在。安装包在打包模式下忽略测试目录，因此首次采用与已安装 [Extended 2.1.6.0](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Static/releases/tag/v2.1.6.0) 的 815 个运行文件逐一比对一致的发布目录副本。后续构建均未覆盖安装。全程未切换账号。
+
+### 版本和输出
+
+| 路径 | 核对结果 |
+|---|---|
+| [独立版 YaeAchievement 5.9.3](https://github.com/HolographicHat/Yae/releases/tag/5.9.3) | 重新取得的 EXE 为 15,650,304 字节，SHA-256 为 `3D76AD87D88E6F6FD4DD55C1CAB550EFB684DC19E145114549D317F9C1654316`，与 FC 固定值相符。[导出列表](https://github.com/HolographicHat/Yae/blob/5.9.3/YaeAchievement/src/Export.cs)中的本地目标 7 产出 UIAF 成就。5.3.0 和 5.8.0 源码中的库存 JSON 写入分别受 `DEBUG`、`DEBUG_EX` 控制。没有确认可用于发行版的库存文件目标。 |
+| Extended 2.1.6.0 内嵌库 | 运行目录 `YaeAchievementLib.dll` 的版本为 `5.5.0.0`，产品提交 `04a8b973`，SHA-256 为 `03CA64C077E4A26BAFE7149FE587BD574C77F69AACEB5A3DF454B15FBFDA6AF3`。此次核对的是 Extended 随附版本。独立版 EXE、[NuGet 库](https://www.nuget.org/packages/Yae.Lib/5.5.0)和其他缓存 DLL 分别编号。 |
+| [Extended 2.1.7.0](https://github.com/SnapHutaoExtended/Snap.Hutao.Extended.Static/releases/tag/v2.1.7.0) | 使用签名有效的 MSIX，文件 SHA-256 为 `B4FD4FBCBE578F45F33D0A90F7B043AE819A1ABB428658CEB1B5D077DE77E686`，与 GitHub 正式附件一致。未覆盖安装。另建独立目录，核对活动库指向测试目录。随附的内嵌库与 2.1.6.0 逐字节一致。 |
+| 维护方测试构建 `client561` | 标题仍为 `2.1.7.0`。实测主程序集 SHA-256 为 `7CD422E8C22B2A731550F2603A0C81ADD8017AB5D23B1F78EB85D49A55C2CD68`。`YaeAchievementLib.dll` 产品版本 `5.6.1+143b0827`，SHA-256 为 `F8D2B54206B67B874B7A45D2DEEB699551D57C7057E26D437A01CDC861EBB635`。发布目录、测试运行目录和 [NuGet 包](https://www.nuget.org/packages/Yae.Lib/5.6.1)的 x64 DLL 一致。此次使用整套测试构建。 |
+| 正式版背包页 | 本地 Extended 源码 `ef293cd04` 与主程序集标识的 `7997453d5` 在下列采集相关文件一致。`Service/Yae/YaeService.cs` 的 `GetPlayerStoreResultAsync` 返回内存对象 `PlayerStoreResult`，包括背包数据、可选角色数据和玩家属性。`Service/Backpack/BackpackService.cs` 经 `Service/Yae/PlayerStore/PlayerStoreParser.cs` 将结果交给本地背包存档。另一路养成计划使用内存 UIIF。两条路径都没有提供本次可直接验证的 FC 背包交换文件。 |
+| 类型和缺失信息 | 材料读取 `ItemId` 和 `Material.count`，家具另取数量，武器和圣遗物按实例存储。玩家属性会派生额外货币行，未知类型也可能退回数量 1。存档行无法还原所有原始类型。顶层整数被跳过，结果未携带可核实的 `StoreType`、枚举终点、游戏角色身份或观察时刻。 |
+
+### 库内零值的边界
+
+Extended 的 `StoreData.proto` 对 `Material.count` 使用普通 `uint32`，生成的 `Material` 只有 `Count`，没有 `HasCount`。按 [Protobuf 字段存在性规则](https://protobuf.dev/programming-guides/field_presence/)，这个字段省略时读到的也是 0。核对工具可区分数据库缺行、已存 0 和已存正数。即使库中存了 0，也要有独立依据才能认定游戏明确给出了零持有量。
+
+### 实际采集和游戏内对照
+
+**测试构建 `client561` 配合 Yae.Lib 5.6.1 同步成功。** 以下时刻均为北京时间（UTC+08:00）。[九项材料和一项额外对照](../../eng/phase12/README.md#预先声明的范围)在读取数量前已固定，未根据返回结果更换。
+
+| 核对项 | 结果与边界 |
+|---|---|
+| 采集 | 05:08:17.966 发起，05:08:18 国服进程启动。05:08:58 观察到库文件写入，05:09:04 确认游戏已经退出，Extended 提示物品同步成功、未取得装备角色。只有操作时间区间，不能用文件时刻填 `ObservedAt`。 |
+| 角色 | 另获授权后 05:10:26 正常启动同一国服客户端，核对游戏内 UID 与指定天空岛角色相符，期间不换号、不领取或消耗，05:17:06 正常退出。此次核对发生在同步之后。采集存档本身没有 UID、服区或 FC 账号绑定，隔离库的登录用户和游戏账号表均为空。 |
+| 材料 | 三种角色经验书、三种精锻矿、三种「自由」天赋书每项各一行正数，三项达到千级。游戏界面与隔离库 **9/9 数量一致**。精锻矿在游戏的「武器」页末尾，另六项在「养成道具」页。Extended 将九项都列在「养成道具」。以官方 Item ID 核对，分类位置不参与身份判断。 |
+| 缺失对照 | `104104` 璀璨原钻缺行，游戏养成道具页也未见其明确数量。未证明零持有，不能用来验收真实零值。 |
+| 数据构成 | 共 4,567 行、2,662 个不同物品编号。2,190 行无实例标识，按本机 CHS 目录核对为材料 1,418、家具 719、`BeyondItem` 5、目录未收录 48。无重复非实例编号，未发现类别与字段形态冲突。范围外未识别项单列。 |
+| 装备 | 游戏页签显示 304 把武器、2,073 件圣遗物，与目录和实例数分别一致，2,377 个实例标识互异。各行 `EquippedAvatarId` 均为 `NULL`。本次只能核实总数，尚未验证逐件属性、装备角色或跨次实例稳定性。 |
+| 冷重开 | 退出 Extended 后再打开同一隔离存档，全量比对背包存档与物品表各列，4,567 行无变化，SQLite 完整性和外键检查通过。重开前后 Extended 界面与存档的九项数量均相符。此项只验证来源存档。 |
+| 反向对照 | 在同一隔离库上仅改变核对输入。一项错误、一项未填、尝试将缺行对照认作零时，核对工具均返回 1。负数和提前结束输入均返回 2。源表全列保持不变。 |
+
+在 Extended 源码 `95e697cee1c24f0521e1633dca3b7b8321c58a66` 中，`BackpackRepository` 可在本轮缺少装备角色时保留同一存档、同一物品编号与实例标识的唯一旧归属。核对工具分列已存角色、未装备标记和未知。即使已有角色编号，也不能断言它来自本轮。装备所属角色与玩家游戏账号是两种不同身份。
+
+### 早期构建与旧库对照
+
+1. **在线请求**。北京时间 03:50:29、03:54:08 两次由 2.1.6.0 从空测试存档发起。获取国服版本配置时出现 HTTP 502，随后显示 `ArgumentNullException (fieldId)`。04:32:44 发现公开版本请求已恢复 HTTP 200 和 JSON。分别冷启动 2.1.6.0 和 2.1.7.0，在 04:33:50、04:36:38 再次发起，两版仍报告 `fieldId` 为空。四次均停在游戏启动前，两个测试库的背包表各有 0 行。服务恢复响应不能证明客户端已接受该版本的配置，也不能产生空背包事实。
+2. **开发中构建**。用户允许使用维护方的 Extended 测试构建。另建空存档，核对宿主程序集 SHA-256 为 `56968E110755B1FB2EB578B96A010063EB987B2689D927164EA77237D64A348F`，其内嵌库与正式版相同。04:38:34 发起同步，随后国服游戏启动，约 04:40:21 观察到游戏退出、背包页提示「背包物品同步失败」。退出后 `backpack_items` 仍为空，未取得本次角色、材料或数量。该结果仅限此构建，现有证据不足以区分采集、解析或后续处理故障。
+3. **已有背包数据**。在隔离副本中检查一个旧胡桃存档，共 4,697 行、2,574 个物品编号。交叉核对本机同套游戏元数据的 `Weapon.Id` 和 `Reliquary.Ids`，426 把武器和 2,141 件圣遗物均匹配，2,567 个实例标识互不重复。其余 2,130 行无实例标识，1,366 行匹配材料目录、714 行匹配家具目录、5 行匹配 `BeyondItem`、45 行未匹配。目录类别与字段形态冲突 0 行。没有将无实例行统一当成材料，也未据此断言版本、账号、全量或跨次实例稳定性。
+4. **数量**。在读取结果前已固定[九项材料和额外对照](../../eng/phase12/README.md#预先声明的范围)。旧库中 8 项各有一条正数记录，其中 4 项达到千级。`104001` 和对照 `104104` 缺行，数量未知。另一个养成表中有 5 项重叠，3 项数量一致，无法确认同账号同一时刻，不补缺。将这八项及各一件装备放进独立的验证存档，Extended 的「养成道具」页 8/8 数量与副本一致，武器与圣遗物各显示一张卡片。合成样本中，0 和 1 均不显示数字，2 及以上才显示数量。界面空白不能证明为零。
+5. **保护**。原胡桃库、Extended 正式库与待导入库的文件哈希在检查前后一致。只保留汇总和结构结论，未将账号标识、原始行、凭据或游戏响应写入报告和测试。
+
+### P0 判定
+
+**通过范围仅限[预定九项养成材料](../../eng/phase12/README.md#预先声明的范围)。** 前述 Extended 与游戏界面逐项核对，证明了同一角色当时的九项数量。Extended 的已有数据库不提供 FC 本次采集所需的观察边界，正式流程不读取该库。
+
+### FC 内置 Yae 实测
+
+在独立档案中从普通权限 WinUI 发起国服 7.3.0 采集。未选账号时不能开始。确认页展示目标档案、角色、UID、服区和客户端。关闭未启动游戏或助手，记录数仍为零。确认后只有随包助手提升权限，收到本次回复后写入 1 份快照，9 个 ID 均有明确数量。备份再导入另一隔离库后，账号、快照 ID、两种时刻、范围和逐项数量一致。此轮验证了 FC 的采集与保存，游戏内数量对照属于前一次 Extended 试验。
+
+- **归属**由用户确认。助手没有回传 UID，FC 在提交前重验所选档案、账号和角色身份。玩家仍须核对实际登录角色。
+- **时间**取 FC 读到本次同步结果时的带偏移本地时刻，首次入库时间另记。禁止以文件时间、重开或导入先后推断。
+- **覆盖**按预定 ID 逐项判定。九项齐备才可计算同范围净变化。缺项不补零，部分范围仅显示双方明确列出的单项观测差。整包仓库类型、未持有项和所有物品的枚举终点仍无证明，不能外推至全背包。
 
 ## 1. 来源能力矩阵
 
@@ -18,8 +76,9 @@
 | 官方养成计算器 `sync/avatar/list` | 当前国服详情路径按需取得角色突破和计算器的天赋、武器、圣遗物附属证据；不覆盖战绩里的装备事实。 | 同一 UID、区服按角色 `id` 关联；附属装备的整数 `id` 不作为背包实例 ID。 | 现有响应模型无持有材料或全仓库数量字段。 | 校验唯一角色 ID；收到 `total` 后核对后续页一致、累计数匹配；没有 `total` 时读到短页。未读齐不使用该批补充证据。终点只针对计算器角色列表。 | 随角色观察保存独立证据；缺字段、`null` 或补充失败不填零，明确突破 0 保留。 | [官方字段覆盖](OFFICIAL_API_FIELD_COVERAGE.md#米游社角色详情字段清单)及[分页实现](../../src/FurinaChronicle.Infrastructure/HistoryDomains/Collecting/HoYoGameRecordCharacterWeaponSource.Ascension.cs#L41-L86)。源码已核对，不代表其他计算器入口的能力。 |
 | 官方养成计算器 `v3/batch_compute` | 胡桃以角色和武器的养成需求调用计算器，为养成计划填充材料参考量；FufuLauncher 现行「我的背包」也以最大化养成需求调用；不是角色列表或仓库枚举接口。 | 请求绑定所选 UID、区服；`overall_consume` 按材料整数 `id`，不证明武器或圣遗物实例。Fufu 的 `avatar/list`、`weapon/list` 只带登录 Cookie、不带所选 UID，且不核验响应归属。 | 胡桃以 `num - lack_num` 替换选中计划库存；Fufu 对取回的角色固定 `1→90`、技能 `1→10`、每武器类别首把武器 `1→90` 后取 `OwnedCount = num - lack_num` 且只保留正数。两者都把需求投影当持有量：需求封顶、未需求条目不可见；`available_material`、`has_user_info`、`items` 均未被使用，语义待实测。 | 请求以养成目标生成需求，`overall_consume` 只含需求相关项；无分页、总数或上限校验，零持有、未需求与缺项不可区分；不能证明任何预先声明子范围读齐。Fufu 只取各列表第 1 页（`size=1000`）、不读 `total`、不翻页。 | 无已核实的观察时间字段；缺组、不带账号的响应和明确的 `lack_num: 0` 不能当成零库存。Fufu 的 `LastUpdateTime` 是本机缓存写入时刻，成功刷新与编辑目标都会重写，不是观察时间。 | [本地胡桃调用链](#胡桃重制版)与 [FufuLauncher 现行路径](#fufulauncher)均将其作为需求参考/投影。按 ADR 0041 仅作补充核验：须独立证明实际持有量及归属、时间、范围，不得以需求投影覆盖 Yae 已核实库存；尚未接入 Furina。 |
 | 其他官方战绩 / 网页入口 | 本轮未证实能返回持有材料、未装备武器或未装备圣遗物清单的入口。旅行者札记证实的是收入流水，不是余额或库存。 | 背包身份未知。 | 背包数量及实例标识未知。 | 未证实可枚举的仓库范围或分页终点。 | 背包观察时点与合法空值未知。 | [札记采集范围](../architecture/DATA_ACQUISITION.md#旅行者札记)；有新入口时按 ADR 0032 分服区、权限和版本取证。 |
-| **Yae（首选路线）**：Furina 当前集成 5.9.3 与本地 Yae 源码 | Furina 当前 [Windows 采集适配器](../../src/FurinaChronicle.Windows/Composition/WindowsYaeCollector.cs)固定 5.9.3，只接收 UIAF v1.1 成就。本地 Yae 源码在独立 CLI 的 `#if STORE_DATA` 分支含 `PlayerStoreNotify`/`PlayerPropNotify` 解析代码，理论上可读取商店包 `Item`（Material、Equip、Furniture、BeyondMaterial、Facility、VirtualItem）及 10 个货币属性；该分支默认未编译，无库存导出目标，`store_data.json` 写入被注释。胡桃内嵌路径不经过该解析器。 | UIAF 的 `id` 是成就 ID。`PlayerStoreNotify` 的 `Item` 只有 `item_id`、`guid` 与 detail，不含 UID/区服；独立 CLI 不记录所选账号、区服与包内身份。 | UIAF 是成就进度，不是物品数量。`STORE_DATA` 分支的 `Material.count`、`Furniture.count`、`VirtualItem.count` 等字段存在，`Equip` 带 `guid` 与等级/精炼/词条字段；但独立 CLI 为启发式解析（把顶层 `<10` varint 当 `StoreType`、其余当 `WeightLimit`，`ItemList` 逐项追加），未产出可交付样本，跨观察实例稳定性未证实。当前 5.9.3 发布二进制未发现 `PlayerStoreNotify`、`store_raw_data.bin`、`store_data.json` 字符串（有 `PlayerPropNotify`、`YaeAchievementPipe`、`uiaf-`），与未启用 `STORE_DATA` 的源码一致。 | UIAF 仅成就。`STORE_DATA` 分支没有导出目标、结束标记、分页或总数/重量一致性校验；`PlayerStoreNotify.OnReceive` 返回 `true`，首包后即取消订阅；`StoreType` 只在启发式解析内部，无输出，不能声明 PACK/DEPOT 范围或读齐。 | UIAF 导出时间是导出时刻，非库存观察。`STORE_DATA` 分支无观察时间字段；`PlayerPropNotify.OnFinish` 仅在 `STORE_DATA && !PUBLISH_AOT` 时追加虚拟货币（201、202、203、204、206、207），缺属性时按 0 计算，发布产物未启用。 | Yae 是 ADR 0041 指定的首选路线，但**当前没有已核实的库存输出契约**：Furina 固定 5.9.3 只产出 UIAF；本地源码的 `STORE_DATA` 分支是未完成实验，需另行确定合法可用版本/输出入口并通过 [Yae 验证清单](#yae-验证清单)。不得用当前成就输出冒充库存，也不得把胡桃内嵌路径或源码实验分支当成 Yae 已可用输出。 |
-| Snap.Hutao.Remastered：内嵌 Yae | 仅 Windows 提权 + 开启 Island 时，由胡桃新启动游戏进程（`800×450` 窗口化）并注入通用 `Yae.Lib`；背包页订阅 `StoreCmdId`（另加 `AvatarCmdId`）与全部属性后刷新当前选中的本地背包档案；养成页另有只订阅 `StoreCmdId` 的材料路径。背包页按 detail 入库武器、圣遗物、材料、家具等，但本地元数据不识别的条目不显示；养成路径只消费 `Material` 条目并额外合成摩拉。 | 本地自由命名的档案桶（`BackpackArchive.InnerId`、`Name`、`IsSelected`）+ 整数 `ItemId`，名称只用于显示；档案、物品、`PlayerStoreResult` 与内存 UIIF 均无 UID、区服或游戏账号。启动前的当前用户/UID 与所选 `GameAccount` 只用于登录（非 Hoyolab 写注册表；Hoyolab 取 auth ticket；Bilibili 分支直接返回不校验），捕获后不核验实际登录身份；写入目标是 UI 当前选中的档案，不构成可证明的账号归属。 | 仅 `Material.count` 与 `Furniture.count` 真实读取；`Equip` 固定 `Count=1`，武器/圣遗物写入 `Guid`、等级、精炼/主词条等，但 `Guid` 仅对 Equip 写入，跨观察稳定性未证实；`BeyondMaterial`、`Facility`、`VirtualItem`、缺失/未知 detail 一律落为 `Count=1`，真实 count 被丢弃；材料/家具等 `Guid=0`；无去重。货币是属性推导：背包路径只加 6 种正数虚拟货币（201/202/203/204/206/207），养成路径无条件合成 202 摩拉（属性缺失时显式 0）；均为派生值，非包内原值。内存 UIIF `v1.0` 仅含 `material`/`equip`/`furniture`，无 `guid`、锁定、装备者等字段。 | 每个 cmdId 只接受第一个响应包：背包路径最多拿到一个 `StoreCmdId` 响应（另可有一个 Avatar 包），养成路径只拿一个 Store 响应；无分页、总数或 `WeightLimit` 校验。`StoreData.proto` 只有 `StoreType`（PACK=1/DEPOT=2）枚举而无 `PlayerStoreNotify` 消息；解析器丢弃全部顶层 varint，`StoreType`/`WeightLimit` 无业务引用、无落库字段，无法区分背包与仓库，也不证明两者都取到，范围不可声明确认。背包路径对非法 protobuf 或空列表保留旧档案，但非空且未知 detail 时仍以 `Count=1` 覆盖；养成路径对空列表/全未知 detail 仍返回非 null UIIF，会先删除项目全部 `inventory_items` 再插入（两次独立调用、非事务），清空旧库存。 | `BackpackArchive`、`BackpackItem`、`InventoryItem` 与对应建表 SQL 均无任何时间列；背包路径不构造 UIIF，也无生成时间。养成路径的 `export_timestamp` 只在内存 UIIF 中，是解析时 `UtcNow` 的 Unix 秒，不落盘、不导出、无偏移且未填 `export_app_version`，不能当观察时刻。`Material.count=0` 可作为显式 0 保留，但缺项/空列表不等于 0；例外是养成路径属性缺失时仍写入 `202` 摩拉 `0`。各属性最后观察值不保证同一时刻，不能视为同一观察瞬间的余额。 | [本地胡桃与 Yae 源码](#胡桃重制版)证实采集协议、解析、整档案/整项目替换与内存 UIIF 形状；未发现用户可选背包/UIIF 文件导入导出、剪贴板或第三方入口（`GetPlayerStoreBytesAsync`、`UIIFInfo.CreateForExport`、`UIIF.IsCurrentVersionSupported` 均无调用；`BackpackArchivePickerDialog` 只列本地 SQLite 档案）。`STORE_DATA` 只是 Yae 独立 CLI 默认未启用的编译分支，不进入 `Yae.Lib`；胡桃内嵌为通用 `Yae.Lib` + 胡桃自有请求/服务端/解析器。本机二进制仅辅助确认安装版 `YaeAchievementLib.dll` 为通用转发器（5.5.0.0，哈希与 NuGet 5.5.0 DLL 不同）且安装版主程序集含刷新/解析代码标识，不证明运行成功。不满足 ADR 0032 准入，可作 Yae 路线反例与验证参照。 |
+| **FC 内置 Yae** | [Windows 适配器](../../src/FurinaChronicle.Windows/Composition/WindowsYaeCollector.cs) 与[专用构建](../../eng/windows/EmbeddedYae/README.md)，5.9.3 源码及 Yae.Lib 5.6.1。背包与 UIAF 成就按用途分开请求。 | 用户确认的档案内游戏账号，来源不回传 UID。 | 仅约定的九个官方材料 ID 及持有数量。 | 单次请求、一次结果。校验请求、来源进程、载荷类型、长度和唯一 ID。读齐只覆盖预定九项。 | FC 接收新结果时记录。无法识别来源默认零与缺值，不作零值观察。 | 国服 7.3.0 实测九项读齐，见 [ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md)。 |
+| [Snap.Hutao.Extended 测试构建](#实际采集和游戏内对照) | Windows 国服 `7.3.0`，Yae.Lib `5.6.1`，经授权从背包页取得物品与装备。 | 本地 `ArchiveId`，无同次 UID、服区或 FC 账号绑定。 | 预先声明的 9 个材料 ID 各一行，游戏数量逐项一致。装备实例总数相符，归属未知。 | 背包表不含 `PACK` / `DEPOT` 或枚举终点。 | 可确定操作区间，无法由库恢复 `ObservedAt`。缺行不推断为零。已完成数量核对，未允许 FC 自动入库。 |
+| Snap.Hutao.Remastered：内嵌 Yae | 仅 Windows 提权 + 开启 Island 时，由胡桃新启动游戏进程（`800×450` 窗口化）并注入通用 `Yae.Lib`；背包页订阅 `StoreCmdId`（另加 `AvatarCmdId`）与全部属性后刷新当前选中的本地背包档案；养成页另有只订阅 `StoreCmdId` 的材料路径。背包页按 detail 入库武器、圣遗物、材料、家具等，但本地元数据不识别的条目不显示；养成路径只消费 `Material` 条目并额外合成摩拉。 | 本地自由命名的档案桶（`BackpackArchive.InnerId`、`Name`、`IsSelected`）+ 整数 `ItemId`，名称只用于显示；档案、物品、`PlayerStoreResult` 与内存 UIIF 均无 UID、区服或游戏账号。启动前的当前用户/UID 与所选 `GameAccount` 只用于登录（非 Hoyolab 写注册表；Hoyolab 取 auth ticket；Bilibili 分支直接返回不校验），捕获后不核验实际登录身份；写入目标是 UI 当前选中的档案，不构成可证明的账号归属。 | 仅 `Material.count` 与 `Furniture.count` 真实读取；`Equip` 固定 `Count=1`，武器/圣遗物写入 `Guid`、等级、精炼/主词条等，但 `Guid` 仅对 Equip 写入，跨观察稳定性未证实；`BeyondMaterial`、`Facility`、`VirtualItem`、缺失/未知 detail 一律落为 `Count=1`，真实 count 被丢弃；材料/家具等 `Guid=0`；无去重。货币是属性推导：背包路径只加 6 种正数虚拟货币（201/202/203/204/206/207），养成路径无条件合成 202 摩拉（属性缺失时写入默认 0）；均为派生值，非包内原值。内存 UIIF `v1.0` 仅含 `material`/`equip`/`furniture`，无 `guid`、锁定、装备者等字段。 | 每个 cmdId 只接受第一个响应包：背包路径最多拿到一个 `StoreCmdId` 响应（另可有一个 Avatar 包），养成路径只拿一个 Store 响应；无分页、总数或 `WeightLimit` 校验。`StoreData.proto` 只有 `StoreType`（PACK=1/DEPOT=2）枚举而无 `PlayerStoreNotify` 消息；解析器丢弃全部顶层 varint，`StoreType`/`WeightLimit` 无业务引用、无落库字段，无法区分背包与仓库，也不证明两者都取到，范围不可声明确认。背包路径对非法 protobuf 或空列表保留旧档案，但非空且未知 detail 时仍以 `Count=1` 覆盖；养成路径对空列表/全未知 detail 仍返回非 null UIIF，会先删除项目全部 `inventory_items` 再插入（两次独立调用、非事务），清空旧库存。 | `BackpackArchive`、`BackpackItem`、`InventoryItem` 与对应建表 SQL 均无任何时间列；背包路径不构造 UIIF，也无生成时间。养成路径的 `export_timestamp` 只在内存 UIIF 中，是解析时 `UtcNow` 的 Unix 秒，不落盘、不导出、无偏移且未填 `export_app_version`，不能当观察时刻。解析后的 `Material.count=0` 无法区分省略与明示零，但缺项/空列表不等于 0；例外是养成路径属性缺失时仍写入 `202` 摩拉 `0`。各属性最后观察值不保证同一时刻，不能视为同一观察瞬间的余额。 | [本地胡桃与 Yae 源码](#胡桃重制版)证实采集协议、解析、整档案/整项目替换与内存 UIIF 形状；未发现用户可选背包/UIIF 文件导入导出、剪贴板或第三方入口（`GetPlayerStoreBytesAsync`、`UIIFInfo.CreateForExport`、`UIIF.IsCurrentVersionSupported` 均无调用；`BackpackArchivePickerDialog` 只列本地 SQLite 档案）。`STORE_DATA` 只是 Yae 独立 CLI 默认未启用的编译分支，不进入 `Yae.Lib`；胡桃内嵌为通用 `Yae.Lib` + 胡桃自有请求/服务端/解析器。本机二进制仅辅助确认安装版 `YaeAchievementLib.dll` 为通用转发器（5.5.0.0，哈希与 NuGet 5.5.0 DLL 不同）且安装版主程序集含刷新/解析代码标识，不证明运行成功。不满足 ADR 0032 准入，可作 Yae 路线反例与验证参照。 |
 | Starward | [0.19.6 公开发行版](https://github.com/Scighost/Starward/releases/tag/0.19.6)；未证实有背包文件交换。 | 背包文件身份未证实。 | 背包文件数量和实例标识未证实。 | 祈愿文件与本地札记数据库均不能证明背包覆盖。 | 背包文件观察时间与合法空值未证实。 | 上游合并的 [#1903](https://github.com/Scighost/Starward/pull/1903)证实 UIGF v4.2 祈愿导入与导出；Furina 已有的札记数据库迁移不是上游公开背包交换。第三方来源与背包交换暂缓，仅留作调研。 |
 | FufuLauncher 现行「我的背包」 | 现行 fork 与旧仓背包代码逐字节相同；仅 `ServerType=="cn"`（天空岛/世界树）的登录账号可刷新，OS 被拒。按所选角色显示 `overall_consume` 中 `num−lack_num>0` 的**需求投影**（材料），不是持有量或仓库枚举；不请求/消费未装备武器、圣遗物实例；可另设本地 `TargetCount` 目标，与计算需求无关。 | 缓存路径按所选角色 `region+game_uid`；仅 `batch_compute` 请求体显式带 `region`/`uid`，`avatar/list`、`weapon/list` 仅带登录 Cookie 且响应不核验归属。缓存 JSON 内无 UID、区服、登录账号或档案字段；同一 UID 在不同 Furina 档案副本之间不隔离，不能当 Furina 档案内账号身份。条目用整数 `Id`，无类别、正整数或去重校验。 | `OwnedCount = num−lack_num`（int，仅保留 >0），在 `num=需求量、lack_num=max(0, 需求−持有)` 假设下为 `min(持有, 需求)`：需求封顶的投影，不能当持有量或精确下界。`TargetCount` 是本地用户目标，同角色刷新按 `Id` 保留，条目不在新投影中即丢失；无稳定实例标识。 | 角色列表 `page=1,size=1000,is_all=true`，武器列表 `page=1,size=1000,weapon_levels=1..5`，均只取一页、不读 `total`、不翻页；跳过旅行者与无 `max_level>1` 技能的角色，每武器类别只取首把；目标固定 `1→90`、`1→10`、`1→90`。`overall_consume` 只含需求项，零持有/未需求/缺项不可区分，不证明任何子范围读齐，不能判 `Complete`；`retcode 0` + 空 `overall_consume` 会以 `Items:[]` 覆盖旧缓存并写新时间。 | `LastUpdateTime` 是本地 `DateTimeOffset.Now` 的缓存保存时刻：成功刷新或编辑 `TargetCount` 都会重写，加载/失败不改，写失败被空 catch 吞掉；无 TTL，有缓存不自动刷新；不是服务端时间或观察时间。失败/取消保留旧缓存；零/缺项不产生零。 | 现行 `InventoryWindow` 无背包文件导入/导出，只有内部 JSON 缓存；UIGF/UIAF 与背包无关。README 的“背包仓库：浏览武器、圣遗物与材料”与现行源码不符（历史 Backpack 已移除），不作能力证据。第三方来源暂缓，仅作需求投影反例与辅助核验，不进入首期验收；[Fufu 验证项](#fufulauncher-现行路径验证项)见下。 |
 | FufuLauncher 历史 Backpack 注入（已移除） | `b84c8a65` 引入，`da1bd01c` 移除；提权启动帮助进程并注入仓库外 `modules/backpack.dll`（全历史、工作树与 Git 对象均无该 DLL/源码/构建步骤），经全局命名管道 `ky3-backpack` 接收 `weapon`/`artifact`/`material`/`prop` 四类事件；可显示武器、圣遗物、材料、食物、小道具、个人资产。仅 Windows x64 + 管理员提权 + 游戏本体；现行 HEAD 仅余 `--backpack-elevated-inject` 与启动注入残留死代码。 | 包、模型、DB 均无 UID、区服、登录账号或时间；`backpack.db` 为每 Windows 用户全局库（`AppPaths.DataDir/Backpack/backpack.db`），跨账号/跨区服/跨档案不隔离；`guid` 只作武器/圣遗物 DB 主键。 | `material.count`（ulong）、`prop.value`（long）；`weapon`/`artifact` 有 `guid` 实例键但未证实跨观察稳定；`material.name/category` 不参与显示/存储；无数值、唯一性或分类校验；缺项目录项在 UI 显示为 0。 | 无枚举总数、结束标记或覆盖声明；`weapon`/`artifact` 每包整表 `DELETE` 后插入（空数组清空全表）；`material`/`prop` 合并只增改、不删缺失行；`Task.Run` 解析后按调度应用，顺序不保证；首个被应用的事件即触发 `KillLaunchedGame`；无法证明读齐，跨会话/账号混合。 | 包与 DB 无时间；仅状态栏显示接收时 `DateTime.Now HH:mm:ss`；导出 `ExportedAt=DateTime.UtcNow` 是导出时刻；无 `ObservedAt`；缺项 UI 显示 0，不能区分未知与零。 | 移除前最终状态 `da1bd01c^`；`da1bd01c` 提交信息只有「移除Backpack」，无原因/Issue。`22bb2563` 窗口化时曾加入私有 `.json` 导入/导出（`BackpackExportSnapshot`，无版本/身份/范围/观察时间；导入只查非 null 即写库，清空武器/圣遗物并合并材料），随移除消失；不是标准格式，也不纳入 ADR 0041 首期。明确**不采纳、不接入、不恢复**。 |
@@ -37,14 +96,14 @@
 现有[物品历史模型](../../src/FurinaChronicle.Core/Inventory/ItemHistoryModels.cs)已经承载了 **角色（`Character = 1`）** 和 **武器（`Weapon = 2`）** 的状态观察（见 [ADR 0016](../decisions/0016-character-weapon-observations-and-acquisitions.md)），并区分集合覆盖与条目字段覆盖。
 
 - 已装备武器与圣遗物继续归属角色详情观察，**不能**上推为完整仓库。
-- Phase 12 新增的「背包快照」应聚焦**可堆叠物品（首期建议 `Material`）**，与现有角色/武器观察保持清晰的类别边界，避免混淆「装备快照」与「仓库总数」。
-- 胡桃内嵌 Yae 的 `BackpackItem`/内存 UIIF、Fufu 历史管道事件与私有导出 JSON 都不能直接映射为 Furina 的 `GameAccountId` 归属或 `DataCompleteness`；Yae 路线也须先证明账号、时间与范围后才可录入 `LocalCollector`。
+- [背包快照](../../src/FurinaChronicle.Core/Inventory/BagMaterials.cs)独立承载可堆叠材料，使用官方物品 ID 并保留观察范围。
+- 胡桃、Fufu 等第三方模型不直接映射为 FC 的账号归属或覆盖状态。FC 内置采集仅将本次确认后的新结果标为 `LocalCollector`。
 
 ## 3. 首批候选类别评估
 
 | 候选类别 | 身份稳定性 | 比较复杂度 | 依赖实例 ID | 建议 |
 |---|---|---|---|---|
-| **堆叠材料（`Material`）** | 可按官方整数 Item ID 计数；Yae 的 `Item.item_id` 与 `Material.count` 是首选路线待核实的原始字段 | 低（同档案账号、同类别与身份口径、同一范围已读齐且时序可信时可计算 `after - before`） | 否（仅按 ID 计数） | **首选候选**；须用明确版本、用户授权的 Yae 观察或合成样本验证，不能视为真实来源已准入。 |
+| **堆叠材料（`Material`）** | 按官方整数 Item ID 计数。 | 低，要求同一档案内账号、类别和身份口径，时间有序。 | 否 | **已接入预定九项**，其他范围需独立验证。 |
 | 全量武器（`Weapon`） | 中（类型 ID 稳定，但跨工具缺乏统一实例 ID） | 高（升级/精炼/消耗无法仅靠数量追踪） | 是（需区分同型号多把武器） | 列为 P2，后续在有可靠实例标识来源后再扩展；胡桃 `Guid`/Fufu 历史 `guid` 均未证明跨观察稳定，不据此解锁。 |
 | 全量圣遗物（`Artifact`） | 低（副词条随机、无跨工具统一实例 ID） | 很高（等级、强化次数、锁定、装备归属） | 是 | 列为 P2，待有可靠来源后再评估。 |
 
@@ -54,7 +113,7 @@
 
 ### Yae（首选路线）
 
-本地 `SnapHutaoRemasteringProject/Yae` 源码提交 `143b0827e017974491f8521799e0c267eab25a6f`（`AppVersionName="5.9.3"`、`AppVersionCode=254`；csproj `FileVersion/AssemblyVersion=5.9.0`；`Yae.Lib` 项目版本 5.6.1）。Furina 当前 [WindowsYaeCollector](../../src/FurinaChronicle.Windows/Composition/WindowsYaeCollector.cs) 固定 5.9.3 发布包（大小 `15,650,304`、SHA-256 `3D76AD87D88E6F6FD4DD55C1CAB550EFB684DC19E145114549D317F9C1654316`），只读取 `uiaf-*.json`。本机缓存的 5.9.3 可执行文件哈希与该固定值一致；只读字符串核对未发现 `PlayerStoreNotify`、`store_raw_data.bin`、`store_data.json`（有 `PlayerPropNotify`、`YaeAchievementPipe`、`uiaf-`），与源码默认未启用 `STORE_DATA` 一致（Native AOT 可能裁剪名称，字符串只作辅助）。
+本地 `SnapHutaoRemasteringProject/Yae` 源码提交 `143b0827e017974491f8521799e0c267eab25a6f`（`AppVersionName="5.9.3"`、`AppVersionCode=254`；csproj `FileVersion/AssemblyVersion=5.9.0`；`Yae.Lib` 项目版本 5.6.1）。FC 旧适配器曾固定 5.9.3 发布包（大小 `15,650,304`、SHA-256 `3D76AD87D88E6F6FD4DD55C1CAB550EFB684DC19E145114549D317F9C1654316`），只读取 `uiaf-*.json`。本机缓存的 5.9.3 可执行文件哈希与该固定值一致；只读字符串核对未发现 `PlayerStoreNotify`、`store_raw_data.bin`、`store_data.json`（有 `PlayerPropNotify`、`YaeAchievementPipe`、`uiaf-`），与源码默认未启用 `STORE_DATA` 一致（Native AOT 可能裁剪名称，字符串只作辅助）。
 
 - 独立 CLI 的 `PlayerStoreNotify.cs` 整文件位于 `#if STORE_DATA`，`NativeLibrary.cs` 的 Store 包订阅同样受该符号控制；受版本控制的 csproj、工作流与可见历史构建文件均未定义 `STORE_DATA`，独立 CLI 也没有库存导出目标：`store_data.json` 写入被注释，`Export.cs` 只有成就导出。即使手工启用，`PlayerPropNotify.OnFinish` 还要求 `!PUBLISH_AOT`，而默认发布为 AOT。
 - `Yae.Lib` 与实际发布 5.9.3 二进制不包含库存解析器：它只是通用包/属性转发器，按请求的 cmdId 转发首个响应并把玩家属性更新推给宿主。胡桃内嵌路径使用这套通用转发器自行请求、解析；该路径不是 Yae 库存输出。
@@ -159,16 +218,16 @@ FufuLauncher/Views/Model/BackpackWindow.xaml（da1bd01c^）:472–485         �
 
 ## 5. 核对结论与后续前置条件
 
-1. 优先验证 **Yae** 的材料采集结果是否可由用户授权取得，且版本、输出契约、账号归属、实际持有量、观察时间及预先声明的子范围可复核。通过验收后作为该范围的权威库存事实来源，保留 `LocalCollector` 来源；验证前不自动准入为权威库存快照。**当前已核实的 Yae 5.9.3 只产出 UIAF 成就，本地源码的 `STORE_DATA` 是默认未编译、无导出目标的实验分支**；因此下一步先确定合法可用的 Yae 背包版本与输出入口，再执行 [Yae 验证清单](#yae-验证清单)，不得把成就输出、源码实验分支或胡桃内嵌实现当成 Yae 已可用库存输出。
+1. [Extended 测试构建](#实际采集和游戏内对照)验证九项数量。[FC 内置采集](#fc-内置-yae-实测)另行验证账号确认、本次新结果、观察时间和限定范围。下列取证项用于扩展范围或接入其他来源。
 2. 官方养成计算器仅作补充：胡桃与 FufuLauncher 都把 `num - lack_num` 当作养成需求投影使用，不能据此认定实际持有量；只有独立验证实际持有量且归属、时间与范围明确的事实才可补充 Yae 未覆盖子范围，并保留独立来源；不得覆盖 Yae 已核实库存。FufuLauncher 现行路径仅作为需求投影反例与补充核验参照；其历史注入 Backpack 已移除、无源码/DLL、提权注入且无身份/时间/覆盖，明确不采纳。Starward、GOOD 及其他第三方背包交换暂缓，保留调研供后续评审。
 3. 外部输入要区分生成工具、所属档案内账号、实际观察时刻（无证据则未知）、导入时刻、来源声明与已核实覆盖。缺项、空组或跨工具不匹配的身份都不能推断为数量归零或已消耗。只凭导入次序不能判定先后；需求变化会让投影变化，不能用作库存历史比较。
-4. 下一批仍待执行的验收：
-   - **Yae（首选）**：先确定合法可用版本/构建及库存输出契约（当前 5.9.3 无库存输出；若需新版本或适配器须单独评审来源、版本校验与平台），再按 [Yae 验证清单](#yae-验证清单)用授权账号核对账号归属、观察时刻、PACK/DEPOT 范围、预先声明的材料子范围、显式零与缺项、异常/截断与重放。只评估实际取得并校验的输出；取消、解析失败、未证实语义的空组或身份不明不得写入新快照。留存最小脱敏结构、版本、时间和范围证据，不留凭据、个人标识或数据库。
+4. 待验项目
+   - **Yae**。补查其他服区、游戏版本和真实零值。若扩展至完整分类，再按[Yae 验证清单](#yae-验证清单)核实仓库类型、枚举终点和覆盖。
    - **内嵌 Yae / 胡桃**：可作 Yae 路线的协议对照（通用 `Yae.Lib` 转发、首包确认、`StoreType` 丢失等），但当前不满足 ADR 0032 的 `Complete` 准入，不接入权威快照；若将来重新评估，须先补齐账号绑定、观察时刻与 PACK/DEPOT 范围/读齐证明。
    - **FufuLauncher**：现行仅按 F1–F6（见下文）核对 `num`/`lack_num`/`available_material`/`items`/`has_user_info` 语义与账号绑定；在证明实际持有事实前不得作持有量或差异依据。历史注入路径不启动、不复现、不接入。
    - **养成计算器**：将[养成计算器验证清单](#养成计算器验证清单)用于辅助核验，核对官方响应与已核实 Yae 观察（保持实际持有量不变、改变需求）；另确认不同服区、权限及版本，不把需求投影当成权威库存。
    - **后续暂缓项（不纳入首期验收）**：若将来重新评估 GOOD 材料导入，先构造 v2／v3 合成文件及 v1 不含材料对照；记录具体生产者、版本和往返是否保留材料。验证版本化 `MaterialKey` ↔ 官方 Item ID 映射（未映射项不猜身份）、显式零、缺失组、空映射、`null`、重复键和非法数量（负数、非整数、超出承载范围）。这是候选校验要求，不是声称 GOOD Schema 本身已拒绝这些值。
-   - 身份、覆盖、差异与备份须遵循已接受的 [ADR 0041](../decisions/0041-inventory-bag-snapshots-and-diff.md)；单项观测差值、去重依据与首期备份格式契约在实施前单独确认；本矩阵不变更公开格式或持久化契约。
+   - 观察、差值、去重及备份按 [ADR 0041](../decisions/0041-inventory-bag-snapshots-and-diff.md) 与 [ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md) 执行。
 
 ### FufuLauncher 现行路径验证项
 
@@ -188,11 +247,11 @@ FufuLauncher 属暂缓的第三方来源，以下只用于将来重新评估其�
 
 | 对照样例 | 要验证的行为 | 无法证实时的处理 |
 |---|---|---|
-| 合法可用版本与输出入口 | 核对实际运行的是哪个 Yae 版本/构建（SHA-256、平台）、以何目标/参数启动、输出文件或只读探针的位置与格式；当前 Furina 5.9.3 只产出 `uiaf-*.json`，本地 `STORE_DATA` 分支无库存导出目标。若引入新版本/适配器，先固定其版本校验与输出契约。 | 无库存输出或无固定版本校验时，Yae 路线不成立；不得用 UIAF 成就、源码实验分支或胡桃内嵌结果替代。 |
-| 账号归属 | 用授权账号启动，记录启动时选择的账号/区服及游戏内实际登录身份；检查输出是否含 UID/区服（`PlayerStoreNotify` 的 `Item` 不含）；切换账号、退出登录、Hoyolab 与非 Hoyolab/Bilibili、国服/国际服分别验证。 | 无法独立绑定到 Furina 档案内 `GameAccountId` 时，不得作为 `LocalCollector` 权威快照；最多保留为用户声明或未知归属，不参与差异。 |
-| 观察时刻 | 记录一次捕获的开始/结束本机时间（UTC 与偏移）、包接收时刻及输出生成时刻；对照游戏内实际变化，检查是否存在游戏/服务端时间字段。 | 无可核实观察时刻时记 `ObservedAt` 未知；不得把导出时间、文件修改时间或解析时间当作观察时刻，也不得据导入顺序判定先后。 |
-| 预先声明的材料子范围是否读齐 | 固定 5–10 个材料 Item ID（含一个数量 0/不持有、一个大量堆叠、一个当前未需求）；保持游戏内持有不变执行捕获，对照游戏内可见数量与该包解析结果；确认 `StoreType`（PACK/DEPOT）、条目总数/重量或其它读齐证据，检查重复 ID、显式零与缺项。 | 缺 `StoreType`、仅首包、无总量/条目校验或任一对照不符 → 最多 `Partial`/`Unknown`；不得声明该子范围或全仓 `Complete`，不计算范围净增减。 |
-| 异常、截断、重放 | 合成/受控输入覆盖空包、截断、结构漂移、未知 detail、重复/非法 ID、缺失或越界数量、多个 Store 包与首包确认、取消/超时/失败；同一有效输入重放与两次独立观察分别验证。 | 任何字段/结构不明或部分解析的批次整批拒绝并保留旧快照；不按零补齐、不跳过坏行、不覆盖旧数据；同次观察去重依据待确认，独立观察不因数量相同而合并。 |
+| 可用版本与输出入口 | 记录 FC 随附的 Yae 源码版本、依赖、目标与确认流程，核对发布包和结果类型。 | 禁止用独立版 UIAF、已有缓存或第三方存档代替本次背包采集。 |
+| 账号归属 | 逐次核对所选账号与实际角色，分别测试切换账号、失效目标和不同服区。 | 用户未确认、目标失效或已知冲突时不得入库。没有来源 UID 时不得声称自动识别。 |
+| 观察时刻 | 比较确认、收到有效结果和首次入库的带偏移时刻。 | 仅本次新结果采用 FC 读取时刻。来源历史缺失观察时刻时不反推。 |
+| 声明范围 | 逐项核对九个材料 ID，覆盖重复、缺项、默认零等情况。扩大范围前核实仓库类型、条目总数与终点。 | 缺项不填零。九项读齐仅对这九项有效，不能声明整个仓库读齐。 |
+| 异常、截断、重放 | 合成/受控输入覆盖空包、截断、结构漂移、未知 detail、重复/非法 ID、缺失或越界数量、多个 Store 包与首包确认、取消/超时/失败；同一有效输入重放与两次独立观察分别验证。 | 任何字段/结构不明或部分解析的批次整批拒绝并保留旧快照；不按零补齐、不跳过坏行、不覆盖旧数据；同账号同观察 ID 同内容重放为 NoOp，异内容冲突，独立观察不因数量相同而合并。 |
 | 辅助计算器与 Yae 对照 | 保持游戏内持有不变，改变养成目标的需求量；对照 `num`、`lack_num`、`available_material`、`items`、`has_user_info` 的变化，确认 `num - lack_num` 是否随需求变化；同时比对已核实的 Yae 材料数量。 | 需求变化导致差值变化时不得作持有量；缺组、`null`、空数组与明确零分别保留含义；不得以计算器结果覆盖 Yae 已核实库存。 |
 | 平台、版本与授权边界 | 记录 Windows 版本、游戏版本、服务区、是否提权/注入或独立运行、用户明确触发与取消、遥测退出设置；其他平台或未验证游戏版本不自动沿用。 | 未覆盖的平台/服区/版本逐项保留未验证；不得外推；不后台自动采集，不将凭据或原始包写入日志、文档或样本。 |
 
