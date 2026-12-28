@@ -98,6 +98,7 @@ public sealed class OdeGachaRoundTripTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("ALTER TABLE GachaRecords DROP COLUMN ScheduleId");
             raw.Execute("ALTER TABLE GachaRecords DROP COLUMN IsUp");
             raw.Execute("PRAGMA user_version=14");

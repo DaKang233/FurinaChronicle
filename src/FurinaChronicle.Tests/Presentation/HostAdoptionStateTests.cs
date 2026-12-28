@@ -20,6 +20,7 @@ public sealed class HostAdoptionStateTests
         using var fixture = new AdoptionFixture();
         using (var connection = new SQLiteConnection(fixture.DatabasePath))
         {
+            connection.Execute("DROP TABLE BagSnapshots");
             connection.Execute("DROP TABLE AchievementCorrections");
             connection.Execute("DROP TABLE AchievementRecords");
             if (sourceVersion == 12) connection.Execute("DROP TABLE TravelersDiaryMonths");

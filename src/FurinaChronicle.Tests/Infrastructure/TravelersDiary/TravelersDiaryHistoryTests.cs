@@ -37,6 +37,7 @@ public sealed class TravelersDiaryHistoryTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("DROP TABLE AchievementCorrections");
             raw.Execute("DROP TABLE AchievementRecords");
             raw.Execute("DROP TABLE TravelersDiaryMonths");
@@ -88,6 +89,7 @@ public sealed class TravelersDiaryHistoryTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("DROP TABLE AchievementCorrections");
             raw.Execute("DROP TABLE AchievementRecords");
             raw.Execute("DROP TABLE TravelersDiaryMonths");

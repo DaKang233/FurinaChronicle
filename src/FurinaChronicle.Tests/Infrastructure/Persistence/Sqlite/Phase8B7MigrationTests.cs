@@ -563,6 +563,7 @@ public sealed class Phase8B7MigrationTests
             raw.Execute("DROP TABLE ArchiveRestoreReceiptArchives;");
             raw.Execute("DROP TABLE ArchiveRestoreReceipts;");
             raw.Execute("DROP TABLE PortableApplicationSettings;");
+            raw.Execute("DROP TABLE BagSnapshots;");
             raw.Execute("PRAGMA user_version = 6;");
         }
 

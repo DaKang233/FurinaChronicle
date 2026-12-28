@@ -3,13 +3,15 @@
 
 using System.Diagnostics;
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Infrastructure.Inventory;
 using SQLite;
 
 namespace FurinaChronicle.Infrastructure.Persistence.Sqlite;
 
 public sealed class FurinaDatabase : IAsyncDisposable
 {
-    public const int CurrentSchemaVersion = OdeSchemaVersion;
+    public const int CurrentSchemaVersion = 17;
+    private const int BagSchemaVersion = 16;
     private const int OdeSchemaVersion = 15;
     private const int AchievementSchemaVersion = 14;
     private const int TravelersDiarySchemaVersion = 13;
@@ -192,17 +194,30 @@ public sealed class FurinaDatabase : IAsyncDisposable
                         throw new InvalidDataException($"Schema {schemaVersion} contains an unexpected achievement table.");
                     CreateAchievementTables(connection);
                     AddOdeColumns(connection);
+                    CreateBagTable(connection);
                     cancellationToken.ThrowIfCancellationRequested();
                     connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
                 });
             }
-            else if (applicationId == CurrentApplicationId && schemaVersion == AchievementSchemaVersion)
+            else if (applicationId == CurrentApplicationId && schemaVersion == BagSchemaVersion)
+            {
+                await ValidateSchemaAsync(cancellationToken, schemaVersion);
+                await Connection.RunInTransactionAsync(connection =>
+                {
+                    AddInventoryHeaders(connection, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
+                });
+            }
+            else if (applicationId == CurrentApplicationId && schemaVersion is AchievementSchemaVersion or OdeSchemaVersion)
             {
                 await ValidateSchemaAsync(cancellationToken, schemaVersion);
                 await Connection.RunInTransactionAsync(connection =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    AddOdeColumns(connection);
+                    if (schemaVersion == AchievementSchemaVersion) AddOdeColumns(connection);
+                    CreateBagTable(connection);
+                    cancellationToken.ThrowIfCancellationRequested();
                     connection.Execute($"PRAGMA user_version = {CurrentSchemaVersion};");
                 });
             }
@@ -603,6 +618,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
         CreateTravelersDiaryTable(connection);
         CreateAchievementTables(connection);
         AddOdeColumns(connection);
+        CreateBagTable(connection);
         connection.Execute(
             $"PRAGMA user_version = {CurrentSchemaVersion};");
     }
@@ -627,6 +643,45 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 PRIMARY KEY (GameAccountId, RoleIdentityId, YearMonth)
             );
             """);
+
+    private static void AddInventoryHeaders(SQLiteConnection connection, CancellationToken token)
+    {
+        connection.Execute("ALTER TABLE BagSnapshots ADD COLUMN Category INTEGER NOT NULL DEFAULT 1 CHECK(Category IN (1, 2))");
+        connection.Execute("ALTER TABLE BagSnapshots ADD COLUMN EntryCount INTEGER NOT NULL DEFAULT 1 CHECK(EntryCount BETWEEN 1 AND 100000)");
+        connection.Execute("ALTER TABLE BagSnapshots ADD COLUMN OffsetMinutes INTEGER NOT NULL DEFAULT 0 CHECK(OffsetMinutes BETWEEN -840 AND 840)");
+        foreach (var row in connection.Query<BagRow>("SELECT * FROM BagSnapshots"))
+        {
+            token.ThrowIfCancellationRequested();
+            var value = row.ToSnapshot(legacy: true);
+            connection.Execute("""
+                UPDATE BagSnapshots SET EntryCount = ?, OffsetMinutes = ?
+                WHERE GameAccountId = ? AND SnapshotId = ?
+                """, value.Items.Count, (int)value.ObservedAt!.Value.Offset.TotalMinutes, row.GameAccountId, row.SnapshotId);
+        }
+    }
+
+    private static void CreateBagTable(SQLiteConnection connection)
+    {
+        if (connection.ExecuteScalar<int>(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'BagSnapshots' COLLATE NOCASE") != 0)
+            throw new InvalidDataException("Unexpected bag table before Schema 16.");
+        connection.Execute("""
+            CREATE TABLE BagSnapshots (
+                GameAccountId TEXT NOT NULL REFERENCES GameAccounts(Id) ON DELETE CASCADE,
+                RoleIdentityId TEXT NOT NULL REFERENCES GameRoleIdentities(Id),
+                SnapshotId TEXT NOT NULL,
+                ObservedUtcTicks INTEGER NOT NULL,
+                Payload TEXT NOT NULL,
+                Category INTEGER NOT NULL DEFAULT 1 CHECK(Category IN (1, 2)),
+                EntryCount INTEGER NOT NULL DEFAULT 1 CHECK(EntryCount BETWEEN 1 AND 100000),
+                OffsetMinutes INTEGER NOT NULL DEFAULT 0 CHECK(OffsetMinutes BETWEEN -840 AND 840),
+                PRIMARY KEY (GameAccountId, SnapshotId)
+            );
+            """);
+        connection.Execute("""
+            CREATE INDEX IX_BagSnapshots_AccountTime ON BagSnapshots(GameAccountId, ObservedUtcTicks DESC);
+            """);
+    }
 
     private static void CreateAchievementTables(SQLiteConnection connection)
     {
@@ -1078,6 +1133,16 @@ public sealed class FurinaDatabase : IAsyncDisposable
                 ["GameAccountId", "RoleIdentityId", "YearMonth", "FetchedUtcTicks", "Payload"],
                 cancellationToken);
         }
+        if (schemaVersion >= BagSchemaVersion)
+        {
+            await ValidateTableColumnsAsync(
+                "BagSnapshots",
+                schemaVersion == BagSchemaVersion
+                    ? ["GameAccountId", "RoleIdentityId", "SnapshotId", "ObservedUtcTicks", "Payload"]
+                    : ["GameAccountId", "RoleIdentityId", "SnapshotId", "ObservedUtcTicks", "Payload",
+                        "Category", "EntryCount", "OffsetMinutes"],
+                cancellationToken);
+        }
         if (schemaVersion >= AchievementSchemaVersion)
         {
             await ValidateTableColumnsAsync(
@@ -1347,6 +1412,7 @@ public sealed class FurinaDatabase : IAsyncDisposable
             CreateArchiveReplaceTables(connection);
             CreateTravelersDiaryTable(connection);
             CreateAchievementTables(connection);
+            CreateBagTable(connection);
 
             connection.Execute(
                 """

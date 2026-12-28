@@ -26,6 +26,7 @@ public sealed class AchievementSchemaMigrationTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("DROP TABLE AchievementCorrections");
             raw.Execute("DROP TABLE AchievementRecords");
             if (version == 12) raw.Execute("DROP TABLE TravelersDiaryMonths");
@@ -77,6 +78,7 @@ public sealed class AchievementSchemaMigrationTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("DROP TABLE AchievementCorrections");
             raw.Execute("DROP TABLE AchievementRecords");
             raw.Execute($"CREATE TABLE {unexpected}(Dummy INTEGER)");
@@ -106,6 +108,7 @@ public sealed class AchievementSchemaMigrationTests
         await db.Database.DisposeAsync();
         using (var raw = db.OpenRawConnection())
         {
+            raw.Execute("DROP TABLE BagSnapshots");
             raw.Execute("DROP TABLE AchievementCorrections");
             if (missingTable != "AchievementCorrections") raw.Execute("DROP TABLE AchievementRecords");
             if (version == 13) raw.Execute("DROP TABLE TravelersDiaryMonths");

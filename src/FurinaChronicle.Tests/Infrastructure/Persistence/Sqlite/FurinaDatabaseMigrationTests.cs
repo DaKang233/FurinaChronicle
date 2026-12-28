@@ -197,6 +197,7 @@ public sealed class FurinaDatabaseMigrationTests
             legacy.Execute("DROP TABLE ArchiveRestoreReceipts;");
             legacy.Execute("DROP TABLE PortableApplicationSettings;");
             DropVersionTenGachaColumns(legacy);
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 7;");
         }
 
@@ -348,6 +349,7 @@ public sealed class FurinaDatabaseMigrationTests
                 sourceAccountId.ToString("D"),
                 archiveId.ToString("D"),
                 accountId.ToString("D"));
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 8;");
         }
 
@@ -385,6 +387,7 @@ public sealed class FurinaDatabaseMigrationTests
         using (SQLiteConnection legacy = fixture.OpenRawConnection())
         {
             DropVersionTenGachaColumns(legacy);
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 9;");
         }
 
@@ -713,6 +716,7 @@ public sealed class FurinaDatabaseMigrationTests
             legacy.Execute("DROP TABLE DomainPortableReceipts;");
             legacy.Execute("DROP TABLE ArchiveDomainRevisions;");
             legacy.Execute("DROP TABLE ArchiveDomainFacts;");
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 5;");
         }
 
@@ -964,6 +968,7 @@ public sealed class FurinaDatabaseMigrationTests
                     uid: "old-unresolved", region: GameServerRegion.Unknown,
                     id: unresolvedId)));
             legacy.Execute("ALTER TABLE GameAccounts DROP COLUMN UnresolvedReason;");
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 10;");
         }
 
@@ -1006,6 +1011,7 @@ public sealed class FurinaDatabaseMigrationTests
                 SqliteRepositoryTestContext.CreateArchive("keep on failure")));
             legacy.Execute("ALTER TABLE GameAccounts DROP COLUMN UnresolvedReason;");
             legacy.Execute("ALTER TABLE GameAccounts DROP COLUMN IsPlaceholder;");
+            legacy.Execute("DROP TABLE BagSnapshots;");
             legacy.Execute("PRAGMA user_version = 10;");
         }
         await using (FurinaDatabase database = fixture.OpenDatabase())
@@ -1077,6 +1083,7 @@ public sealed class FurinaDatabaseMigrationTests
                 "ArchiveRestoreReceiptArchives",
                 "ArchiveRestoreReceipts",
                 "ArchiveUndoSettings",
+                "BagSnapshots",
                 "ChronicleEntries",
                 "ChronicleGenerations",
                 "ChronicleScopeStates",
