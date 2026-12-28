@@ -76,8 +76,26 @@ Game artwork belongs to the respective rights holders, independently of the
 metadata licenses. Icon names are taken from the Snap.Metadata catalog.
 Source: https://static.snaphutaorp.org/static/raw/AchievementIcon/
 
-YaeAchievement is an optional, separately distributed Windows application.
-Source and license: https://github.com/HolographicHat/Yae/tree/5.9.3
+Genshin Impact offline inventory catalog and item icons
+Names, descriptions and artwork belong to their respective rights holders.
+The bundled indexes and reduced-size icons are built from public game data.
+No player inventory is used to generate these resources.
+Snap.Metadata — Genshin CHS and EN, local catalog revision
+07e4cee547cf2552e7de1c1caa0bf6c81b529e66 (see license above).
+Supplementary material, facility and special weapon tables and text maps
+https://github.com/DimbreathBot/AnimeGameData/tree/660786898272e87b5c80560aa4b1e0f6b7cd908c
+Sources for icons include Snap.Hutao.Extended static assets,
+https://enka.network/ui/ and https://gi.yatta.moe/assets/UI/
+The offline generator and rebuild instructions are in eng/metadata/.
+Item grouping follows Snap.Hutao.Extended, Copyright (c) DGP Studio,
+distributed under the MIT License.
+
+The Windows package includes a separate Embedded Yae collection helper.
+It is a modified build of Yae with Yae.Lib 5.6.1 (GPL-3.0-only, HoloHat).
+License and corresponding
+source for the helper are in EmbeddedYae/LICENSE and EmbeddedYae/Yae-source.zip.
+Source: https://github.com/HolographicHat/Yae/tree/143b0827e017974491f8521799e0c267eab25a6f
+Package: https://www.nuget.org/packages/Yae.Lib/5.6.1
 
 The MIT License text for KaTeX, QRCoder, Snap.Metadata, and Genshin Data is reproduced below:
 

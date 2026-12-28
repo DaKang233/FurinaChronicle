@@ -1,4 +1,26 @@
-# 卡池事件内置数据更新
+# 离线元数据更新
+
+## 背包图鉴
+
+应用仓库中已包含两份构建结果，普通编译不需要下载资源或安装图像工具。`Export-BagCatalog.cs` 是仅在刷新图鉴时运行的 .NET 10 文件应用。以 Windows x64 运行，使用 Magick.NET 15.1.2 将通用图标缩为 96 像素内的索引 PNG。所有输入来自物品表，禁止根据用户背包生成下载清单。
+
+| 参数 | 内容 |
+|---|---|
+| 1 | Snap.Metadata 的 `Genshin` 目录，包含 `CHS` 和 `EN`。当前使用发布目录快照 `07e4cee547cf2552e7de1c1caa0bf6c81b529e66`。 |
+| 2 | 静态资源 `raw` 目录。按文件名与物品表关联，不使用物品显示名称。 |
+| 3 | 空输出目录。 |
+| 4 | [AnimeGameData 固定版本](https://github.com/DimbreathBot/AnimeGameData/tree/660786898272e87b5c80560aa4b1e0f6b7cd908c) 的补充表，放在同一目录。取 `ExcelBinOutput` 下 Material、BeyondHallFacility 和 TpsWeapon 三个 `*ExcelConfigData.json`，以及 `TextMap` 下 `TextMapCHS.json`、`TextMapEN.json`、`TextMap_MediumCHS.json` 和 `TextMap_MediumEN.json`。 |
+| 5 及以后 | 可选的其他 PNG 目录。先使用前面的图标。包括 Enka 公用装备图标和 Yatta 的 `assets/UI/`、`assets/UI/furniture/`、`assets/UI/monster/`。 |
+
+```powershell
+dotnet run --file eng/metadata/Export-BagCatalog.cs -- $genshin $raw $emptyOutput $supplement $additionalIcons
+Copy-Item "$emptyOutput/genshin-bag*.v1.zip" src/FurinaChronicle.Infrastructure/Metadata/Assets/ -Force
+dotnet test src/FurinaChronicle.Tests -c Release --filter "FullyQualifiedName~Bag|FullyQualifiedName~Inventory"
+```
+
+更新时须同时替换 `genshin-bag.v1.zip` 和 `genshin-bag-icons.v1.zip`。同一物品 ID 优先使用当前语言的主表，再尝试补表和另一种语言。武器突破图缺失时使用原图。不能匹配图标时使用分类符号，不发起运行时下载。更新特殊武器的 ID 或持有上限时须复核 [ADR 0043](../../docs/decisions/0043-full-inventory-snapshots.md) 及备份 Schema。
+
+## 卡池事件内置数据更新
 
 `src/FurinaChronicle.Infrastructure/Gacha/Metadata/Assets/genshin-gacha-events.v1.json` 是应用的离线卡池事件基线，不应手工编辑。当前基线来自 Snap.Metadata 简体中文 `Genshin/CHS/GachaEvent.json`，只声明适用于国服官方服和 B 服。
 

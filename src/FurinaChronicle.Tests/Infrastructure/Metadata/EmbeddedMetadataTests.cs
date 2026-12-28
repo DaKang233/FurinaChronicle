@@ -13,6 +13,8 @@ public sealed class EmbeddedMetadataTests
         string[] files =
         [
             EmbeddedMetadata.Achievements,
+            EmbeddedMetadata.BagCatalog,
+            EmbeddedMetadata.BagIcons,
             EmbeddedMetadata.DisplayNames,
             EmbeddedMetadata.GachaEvents,
             EmbeddedMetadata.GachaItems,
