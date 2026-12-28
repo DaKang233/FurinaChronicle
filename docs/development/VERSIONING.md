@@ -15,8 +15,8 @@ Major.Minor.Patch.Build
 项目规划标签独立保存：
 
 ```text
-Version    = 0.11.0.<commit-count>
-PhaseLabel = 11.0
+Version    = 0.12.0.<commit-count>
+PhaseLabel = 12.0
 Commit     = <short-sha>
 ```
 
@@ -34,13 +34,13 @@ Commit     = <short-sha>
 
 ## 人工维护的唯一来源
 
-仓库根目录的 [Version.props](../../Version.props) 是人工维护的版本来源。下例为进入 Phase 11 时的默认值，省略条件属性。
+仓库根目录的 [Version.props](../../Version.props) 是人工维护的版本来源。下例为进入 Phase 12 时的默认值，省略条件属性。
 
 ```xml
 <FurinaVersionMajor>0</FurinaVersionMajor>
-<FurinaVersionMinor>11</FurinaVersionMinor>
+<FurinaVersionMinor>12</FurinaVersionMinor>
 <FurinaVersionPatch>0</FurinaVersionPatch>
-<FurinaPhaseLabel>11.0</FurinaPhaseLabel>
+<FurinaPhaseLabel>12.0</FurinaPhaseLabel>
 ```
 
 `build/FurinaVersion.targets` 只读取这些值，并解析 Git 或 CI 显式输入；不得回写 `Version.props`。
@@ -76,7 +76,7 @@ Phase 8 内的映射可以为：
 
 因此 `8B.x` 与 `8C.x` 不复用 `Major.Minor.Patch`。`Patch` 不要求与 PhaseLabel 最后一段相等；映射一旦发布，只能向前增加，不能重编号历史。
 
-Phase 9、10 和 11 的起始版本依次为 `0.9.0`、`0.10.0` 和 `0.11.0`。大阶段切换保留 Git 构建号的连续性，不随 Patch 重置。数据库及公开交换格式各自独立编号。
+Phase 9、10、11 和 12 的起始版本依次为 `0.9.0`、`0.10.0`、`0.11.0` 和 `0.12.0`。大阶段切换保留 Git 构建号的连续性，不随 Patch 重置。数据库及公开交换格式各自独立编号。
 
 ## Git 派生规则
 

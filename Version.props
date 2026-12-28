@@ -11,9 +11,9 @@
   -->
   <PropertyGroup>
     <FurinaVersionMajor Condition="'$(FurinaVersionMajor)' == ''">0</FurinaVersionMajor>
-    <FurinaVersionMinor Condition="'$(FurinaVersionMinor)' == ''">11</FurinaVersionMinor>
-    <FurinaVersionPatch Condition="'$(FurinaVersionPatch)' == ''">2</FurinaVersionPatch>
-    <FurinaPhaseLabel Condition="'$(FurinaPhaseLabel)' == ''">11.0</FurinaPhaseLabel>
+    <FurinaVersionMinor Condition="'$(FurinaVersionMinor)' == ''">12</FurinaVersionMinor>
+    <FurinaVersionPatch Condition="'$(FurinaVersionPatch)' == ''">0</FurinaVersionPatch>
+    <FurinaPhaseLabel Condition="'$(FurinaPhaseLabel)' == ''">12.0</FurinaPhaseLabel>
 
     <FurinaVersionPrefix>$(FurinaVersionMajor).$(FurinaVersionMinor).$(FurinaVersionPatch)</FurinaVersionPrefix>
     <FurinaRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</FurinaRepositoryRoot>
