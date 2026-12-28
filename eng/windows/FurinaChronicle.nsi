@@ -56,7 +56,7 @@ LangString AlreadyInstalled ${LANG_ENGLISH} "This version is already installed. 
 LangString TrustPrompt ${LANG_ENGLISH} "Setup requires you to trust Dakang233 Root CA. It will add this certificate to the current user's Trusted Root Certification Authorities store and restrict its use to code signing. Windows will also trust other code signed by this CA. The trust setting remains after you uninstall FurinaChronicle.$\r$\n$\r$\nVerify the root certificate's SHA-256 fingerprint through an independent channel.$\r$\n${ROOT_SHA256}$\r$\n$\r$\nDo you agree to install the root certificate and continue? Choose No to exit Setup."
 LangString TrustFailed ${LANG_ENGLISH} "Setup could not verify Dakang233 Root CA or the installer signature. Check the certificate fingerprint, the system clock, and the Windows trust policy."
 LangString DestinationNotEmpty ${LANG_ENGLISH} "Choose an empty folder to avoid overwriting existing files."
-LangString CloseHosts ${LANG_ENGLISH} "Close FurinaChronicle and Third-Party Import, then try again."
+LangString CloseHosts ${LANG_ENGLISH} "Close FurinaChronicle, Third-Party Import and Embedded Yae, then try again."
 LangString CloseApp ${LANG_ENGLISH} "Close FurinaChronicle, then try again."
 LangString LanguageWriteFailed ${LANG_ENGLISH} "Setup could not save the language preference. You can choose a language in FurinaChronicle Settings."
 
@@ -67,7 +67,7 @@ LangString AlreadyInstalled ${LANG_SIMPCHINESE} "此版本已安装。请先卸�
 LangString TrustPrompt ${LANG_SIMPCHINESE} "安装需要信任 Dakang233 Root CA。该证书将添加到当前用户的受信任根证书库，仅用于代码签名。其他由此 CA 签发的代码签名也会受到信任，卸载应用后仍保留此设置。$\r$\n$\r$\n请通过独立渠道核对根证书 SHA-256 指纹。$\r$\n${ROOT_SHA256}$\r$\n$\r$\n是否同意安装此根证书并继续？选择“否”将退出安装。"
 LangString TrustFailed ${LANG_SIMPCHINESE} "无法确认 Dakang233 Root CA 或安装程序签名。请检查证书指纹、系统时间与 Windows 信任策略。安装已停止。"
 LangString DestinationNotEmpty ${LANG_SIMPCHINESE} "请选择空目录，避免覆盖已有文件。"
-LangString CloseHosts ${LANG_SIMPCHINESE} "请退出 FurinaChronicle 和第三方导入程序后重试。"
+LangString CloseHosts ${LANG_SIMPCHINESE} "请退出 FurinaChronicle、第三方导入程序和 Embedded Yae 后重试。"
 LangString CloseApp ${LANG_SIMPCHINESE} "请退出 FurinaChronicle 后重试。"
 LangString LanguageWriteFailed ${LANG_SIMPCHINESE} "安装程序无法保存语言偏好。可在 FurinaChronicle 的设置中选择语言。"
 
@@ -266,6 +266,7 @@ Section "Uninstall"
     Abort
   !insertmacro CheckHostAvailable "${APP}"
   !insertmacro CheckHostAvailable "FurinaChronicle.Importer.exe"
+  !insertmacro CheckHostAvailable "EmbeddedYae\FurinaChronicle.Yae.exe"
   Delete "$INSTDIR\${APP}"
   IfFileExists "$INSTDIR\${APP}" 0 +3
     MessageBox MB_ICONSTOP "$(CloseApp)" /SD IDOK

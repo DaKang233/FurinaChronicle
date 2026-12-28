@@ -91,7 +91,7 @@ try {
     }
     foreach ($file in @($entry, 'FurinaChronicle.Windows.dll', 'FurinaChronicle.Core.dll',
         'FurinaChronicle.Infrastructure.dll', 'FurinaChronicle.Services.dll', 'FurinaChronicle.Presentation.dll',
-        'FurinaChronicle.Markdown.dll')) {
+        'FurinaChronicle.Markdown.dll', 'EmbeddedYae\FurinaChronicle.Yae.exe')) {
         Invoke-PackageSigner (Join-Path $payload $file)
     }
     Copy-Item -LiteralPath (Join-Path $payload $entry) -Destination $importer -Force
@@ -113,6 +113,7 @@ try {
     & $compiler /V2 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" "/DOUTPUT=$installer" "/DAPP_ICON=$icon" "/DPAYLOAD=$payload" "/DREMOVE_LIST=$removeList" "/DSIGNER=$signCommand" (Join-Path $PSScriptRoot 'windows/FurinaChronicle.nsi')
     if ($LASTEXITCODE) { throw 'NSIS packaging failed.' }
     Invoke-PackageSigner $installer
+    & (Join-Path $PSScriptRoot 'windows/Test-WindowsExecutionLevels.ps1') -Directory $payload -Installer $installer
     [IO.Compression.ZipFile]::CreateFromDirectory($payload, "$payload.zip")
     Write-Checksums $release
     Write-Host "Verified Windows release $release"

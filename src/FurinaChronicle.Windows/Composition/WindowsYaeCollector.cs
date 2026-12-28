@@ -1,135 +1,166 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Text.Json;
+using System.ComponentModel;
 using System.Diagnostics;
-using System.Security.Cryptography;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.EmbeddedYae;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Achievements;
+using FurinaChronicle.Services.Inventory;
+using Microsoft.Win32.SafeHandles;
 
 namespace FurinaChronicle.Windows.Composition;
 
-// Optional upstream desktop exporter. Use only its published CLI and a per-launch local file.
-// This release maps export destination 7 to UIAF. Other releases must be reviewed independently.
-public sealed class WindowsYaeCollector(string directory)
+public sealed class WindowsYaeCollector
 {
     public const string Version = "5.9.3";
-    public const string Release = "https://github.com/HolographicHat/Yae/releases/tag/5.9.3";
-    private const string Download = "https://github.com/HolographicHat/Yae/releases/download/5.9.3/YaeAchievement.exe";
-    private const string ExpectedSha256 = "3D76AD87D88E6F6FD4DD55C1CAB550EFB684DC19E145114549D317F9C1654316";
-    private const int ExpectedSize = 15_650_304;
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(2) };
+    public const string LibraryVersion = "5.6.1";
+    private static readonly SemaphoreSlim Gate = new(1, 1);
 
     public static string CheckGame(string game, bool mainland)
     {
-        game = WindowsGamePaths.RequireExecutable(game, mainland);
+        try { game = WindowsGamePaths.RequireExecutable(game, mainland); }
+        catch (InvalidDataException)
+        {
+            throw new InvalidDataException(AppLanguage.Text("The selected game client is missing or does not match the account region."));
+        }
         string config = Path.Combine(Path.GetDirectoryName(game)!, "config.ini");
         string? version = File.Exists(config)
             ? File.ReadLines(config).FirstOrDefault(line => line.StartsWith("game_version=", StringComparison.Ordinal))?
                 .Split('=', 2)[1].Trim()
             : null;
         if (version != "7.3.0")
-            throw new InvalidDataException("此版本的 Yae 适配器只核对过原神 7.3.0，其他版本请先使用 UIAF 导入。");
+            throw new InvalidDataException(AppLanguage.Text("Embedded Yae requires Genshin Impact 7.3.0."));
         return version;
     }
 
-    private async Task<string> GetToolAsync(CancellationToken token)
+    public async Task<AchievementCapture> CollectAchievementsAsync(string game, bool mainland,
+        CancellationToken cancellationToken)
     {
-        string cache = Path.Combine(directory, "tools", Version);
-        Directory.CreateDirectory(cache);
-        string tool = Path.Combine(cache, "YaeAchievement.exe");
-        if (!File.Exists(tool))
-        {
-            string staging = Path.Combine(cache, $"{Guid.NewGuid():N}.download");
-            try
-            {
-                using var response = await Client.GetAsync(Download, HttpCompletionOption.ResponseHeadersRead, token);
-                response.EnsureSuccessStatusCode();
-                if (response.Content.Headers.ContentLength is long size && size != ExpectedSize)
-                    throw new InvalidDataException("Yae 下载大小与目标版本不符。");
-                await response.Content.LoadIntoBufferAsync(ExpectedSize, token);
-                byte[] bytes = await response.Content.ReadAsByteArrayAsync(token);
-                if (bytes.Length != ExpectedSize || Convert.ToHexString(SHA256.HashData(bytes)) != ExpectedSha256)
-                    throw new InvalidDataException("Yae 下载校验失败。");
-                await File.WriteAllBytesAsync(staging, bytes, token);
-                File.Move(staging, tool);
-            }
-            finally { File.Delete(staging); }
-        }
-        return tool;
+        string version = CheckGame(game, mainland);
+        var capture = await RequestAsync(game, YaeRequest.Achievements, cancellationToken);
+        return new(capture.Data, Version, version);
     }
 
-    public async Task<AchievementCapture> CollectAchievementsAsync(
-        string game, bool mainland, CancellationToken cancellationToken)
+    public IBagCaptureSource ForBag(string game) => new BagSource(game);
+
+    private sealed class BagSource(string game) : IBagCaptureSource
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        string gameVersion = CheckGame(game, mainland);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(TimeSpan.FromMinutes(10));
-        var token = limit.Token;
+        public async Task<CapturedBag> CollectAsync(BagCollectionTarget target, CancellationToken token)
+        {
+            if (!target.IsValid) throw new InvalidOperationException();
+            CheckGame(game, target.Account.RoleIdentity!.NaturalIdentity.GameBiz == GenshinGameRoleIdentity.MainlandGameBiz);
+            var result = await RequestAsync(game, YaeRequest.Inventory, token);
+            var inventory = await Task.Run(() => DecodeInventory(result.Data), token);
+            return new(result.ReadAt, [], Inventory: inventory);
+        }
+    }
+
+    internal static BagInventory DecodeInventory(ReadOnlySpan<byte> data)
+    {
         try
         {
-            string tool = await GetToolAsync(token);
-            await using var executable = File.Open(tool, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (executable.Length != ExpectedSize ||
-                Convert.ToHexString(await SHA256.HashDataAsync(executable, token)) != ExpectedSha256)
-                throw new InvalidDataException("本地 Yae 与已核对的版本不符，已停止采集。");
+            var payload = EmbeddedBagPayload.Decode(data);
+            if (payload.StoreType != 1 || payload.Count != payload.Entries.Length ||
+                payload.Entries.Any(item => item is null || item.Quantity == 0)) throw InvalidResult();
+            return new(payload.Entries.Select(BagInventory.ResolveInstance).ToArray());
+        }
+        catch (Exception ex) when (ex is ArgumentException or JsonException) { throw InvalidResult(); }
+    }
 
-            // The upstream opt-out is shared by stand-alone Yae installations.
-            string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Yae");
-            Directory.CreateDirectory(data);
-            string optOut = Path.Combine(data, "DISABLE_TELEMETRY");
-            if (!File.Exists(optOut)) File.Create(optOut).Dispose();
+    private static async Task<(byte[] Data, DateTimeOffset ReadAt)> RequestAsync(string game, YaeRequest kind,
+        CancellationToken cancellationToken)
+    {
+        if (!await Gate.WaitAsync(0, cancellationToken))
+            throw new InvalidOperationException(AppLanguage.Text("Another Embedded Yae collection is in progress."));
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(15));
+            var token = timeout.Token;
+            Guid run = Guid.NewGuid();
+            var start = CreateRequest(game, run, kind);
+            using var pipe = new NamedPipeServerStream(EmbeddedYaeResponse.PipeName(run), PipeDirection.In, 1,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
 
-            string run = Directory.CreateDirectory(Path.Combine(directory, "sessions", Guid.NewGuid().ToString("N"))).FullName;
-            var start = new ProcessStartInfo(tool) { UseShellExecute = true, WorkingDirectory = run };
-            start.ArgumentList.Add("--game");
-            start.ArgumentList.Add(game);
-            start.ArgumentList.Add("--target");
-            start.ArgumentList.Add("7");
+            // Shell execution may block while Windows prompts for consent. Keep the UI thread available.
+            using var process = await Task.Run(() => Process.Start(start), token) ?? throw InvalidResult();
+            Task exit = process.WaitForExitAsync(token);
+            Task connected = pipe.WaitForConnectionAsync(token);
+            await Task.WhenAny(exit, connected);
             token.ThrowIfCancellationRequested();
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("未能启动 Yae。");
-            return new(await WaitForOutputAsync(run, process, token), Version, gameVersion);
+            if (exit.IsCompleted && !connected.IsCompleted) throw Failed(process.ExitCode);
+            await connected;
+            if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint sender) || sender != process.Id)
+                throw InvalidResult();
+            byte[] data;
+            try { data = await EmbeddedYaeResponse.ReadAsync(pipe, run, kind, token); }
+            catch (InvalidDataException) { throw InvalidResult(); }
+            DateTimeOffset readAt = TimeProvider.System.GetLocalNow();
+            await exit;
+            token.ThrowIfCancellationRequested();
+            if (process.ExitCode != 0) throw Failed(process.ExitCode);
+            return (data, readAt);
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException(cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException("等待 Yae 超时，未导入数据。");
+            throw new TimeoutException(AppLanguage.Text("The collection timed out. No data was saved."));
         }
+        catch (Win32Exception)
+        {
+            throw new InvalidDataException(AppLanguage.Text("Embedded Yae could not start. Repair the Windows installation and try again."));
+        }
+        catch (IOException) { throw InvalidResult(); }
+        finally { Gate.Release(); }
     }
 
-    private static async Task<byte[]> WaitForOutputAsync(string run, Process process, CancellationToken token)
+    internal static ProcessStartInfo CreateRequest(string game, Guid run, YaeRequest kind)
     {
-        while (true)
+        string directory = Path.Combine(AppContext.BaseDirectory, "EmbeddedYae");
+        var start = new ProcessStartInfo(Path.Combine(directory, "FurinaChronicle.Yae.exe"))
         {
-            token.ThrowIfCancellationRequested();
-            string[] results = Directory.GetFiles(run, "uiaf-*.json");
-            if (results.Length > 1) throw new InvalidDataException("本次采集出现多份 UIAF，无法确定目标。");
-            if (results.Length == 1)
-            {
-                var info = new FileInfo(results[0]);
-                if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > UiafCodec.MaxBytes)
-                    throw new InvalidDataException("Yae 输出的文件无效。");
-                byte[]? bytes = null;
-                try
-                {
-                    if (info.Length > 0)
-                    {
-                        await using (var stream = info.Open(FileMode.Open, FileAccess.Read, FileShare.None))
-                        {
-                            if (stream.Length > UiafCodec.MaxBytes) throw new InvalidDataException("Yae 输出超过限制。");
-                            bytes = new byte[stream.Length];
-                            await stream.ReadExactlyAsync(bytes, token);
-                        }
-                    }
-                }
-                catch (IOException) when (!process.HasExited) { bytes = null; }
-                if (bytes is not null)
-                {
-                    info.Delete();
-                    return bytes;
-                }
-            }
-            if (process.HasExited)
-                throw new InvalidDataException("Yae 已退出，未取得新的成就文件。请查看采集器提示。");
-            await Task.Delay(350, token);
-        }
+            WorkingDirectory = directory,
+            UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            Verb = "runas",
+        };
+        start.ArgumentList.Add(kind switch
+        {
+            YaeRequest.Inventory => "inventory",
+            YaeRequest.Achievements => "achievements",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        });
+        start.ArgumentList.Add(run.ToString("N"));
+        start.ArgumentList.Add(WindowsGamePaths.RequireExecutable(game));
+        return start;
     }
+
+    private static InvalidDataException InvalidResult() =>
+        new(AppLanguage.Text("Embedded Yae did not return a valid result for this request. No data was saved."));
+
+    private static InvalidDataException Failed(int code) => code switch
+    {
+        30 => new(AppLanguage.Text("Check the game publisher and repair the Embedded Yae components.")),
+        31 or 32 or 33 => new(AppLanguage.Text("Yae could not verify the inventory. No snapshot was saved.")),
+        35 => new(AppLanguage.Text("Embedded Yae needs a newer version. Update FurinaChronicle.")),
+        36 => new(AppLanguage.Text("Embedded Yae could not complete collection. Check the client and network, then try again.")),
+        37 => new(AppLanguage.Text("Could not retrieve the Embedded Yae configuration. Check the network and try again.")),
+        114514 => new(AppLanguage.Text("The game closed before collection was complete. No data was saved.")),
+        302 => new(AppLanguage.Text("Another Embedded Yae collection is in progress.")),
+        _ => InvalidResult(),
+    };
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
 }

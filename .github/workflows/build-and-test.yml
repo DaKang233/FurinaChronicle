@@ -82,6 +82,7 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+          dotnet-version: '11.0.101'
 
       - name: Publish the Windows host (WinUI 3, unpackaged, self-contained)
         shell: pwsh

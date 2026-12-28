@@ -28,6 +28,25 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <EmbeddedYaeRoot>$(MSBuildThisFileDirectory)..\..\artifacts\embedded-yae\package</EmbeddedYaeRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Inventory\EmbeddedBagPayload.cs" Link="Inventory\EmbeddedBagPayload.cs" />
+    <Compile Include="..\Shared\Inventory\EmbeddedYaeResponse.cs" Link="Inventory\EmbeddedYaeResponse.cs" />
+    <EmbeddedYaeInput Include="..\..\eng\windows\EmbeddedYae\*;..\Shared\Inventory\*.cs;..\FurinaChronicle.Core\Inventory\BagEntry.cs" />
+    <EmbeddedYaeFile Include="$(EmbeddedYaeRoot)\FurinaChronicle.Yae.exe;$(EmbeddedYaeRoot)\YaeAchievementLib.dll;$(EmbeddedYaeRoot)\LICENSE;$(EmbeddedYaeRoot)\Yae-source.zip" />
+    <None Include="@(EmbeddedYaeFile)" Link="EmbeddedYae\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="BuildEmbeddedYae" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="@(EmbeddedYaeInput)" Outputs="@(EmbeddedYaeFile)">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)..\..\eng\windows\EmbeddedYae\Build-EmbeddedYae.ps1&quot; -OutputDirectory &quot;$(EmbeddedYaeRoot)&quot;" />
+    <Touch Files="@(EmbeddedYaeFile)" />
+  </Target>
+
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <Content Include="Assets\AppIcon\FurinaChronicle.ico"

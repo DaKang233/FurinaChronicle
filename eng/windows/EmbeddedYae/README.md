@@ -1,0 +1,7 @@
+# FurinaChronicle Embedded Yae
+
+This Windows component runs in a separate process. FC normally starts with standard permissions. Windows users can enable administrator startup in Settings. The integrated executable is a modified build of [Yae](https://github.com/HolographicHat/Yae/tree/143b0827e017974491f8521799e0c267eab25a6f) with [Yae.Lib 5.6.1](https://www.nuget.org/packages/Yae.Lib/5.6.1). The upstream copyright and GPL-3.0-only license apply to the combined helper. See the accompanying LICENSE and Yae-source.zip.
+
+FC embeds the local export path, and uses the packaged library. It disables telemetry, cached observations, raw file output and executable updates. The user selects an account and client and approves collection in FC. Only a single result can return to that FC request. Inventory output includes every returned PACK row and explicitly observed virtual balances. FC keeps stack quantities, available instance identifiers, weapon and artifact fields, and unknown rows. It never assigns zero to missing quantities. Achievement output uses UIAF 1.1. The helper still checks version information and configuration online and can close the game.
+
+To rebuild, extract Yae-source.zip, enter its source directory with PowerShell 7 and run `.\Build-EmbeddedYae.ps1 -OutputDirectory .\out` using the .NET 11.0.101 or newer 11.0 SDK, Windows SDK and Visual Studio C++ build tools. The script verifies the supplied upstream archive, applies the changes to a private build tree, and restores the pinned dependencies. It never changes an existing Yae installation.

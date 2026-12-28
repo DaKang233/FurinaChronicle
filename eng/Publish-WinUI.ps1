@@ -93,12 +93,23 @@ foreach ($extension in 'exe', 'pri') {
     }
 }
 
+$embedded = Join-Path $outputPath 'EmbeddedYae'
+foreach ($file in @('FurinaChronicle.Yae.exe', 'YaeAchievementLib.dll', 'LICENSE', 'Yae-source.zip')) {
+    $expected = Join-Path $repositoryRoot "artifacts/embedded-yae/package/$file"
+    if ((Get-FileHash -LiteralPath (Join-Path $embedded $file)).Hash -ne (Get-FileHash -LiteralPath $expected).Hash) {
+        throw "Unexpected Embedded Yae component: $file"
+    }
+}
+
+& (Join-Path $PSScriptRoot 'windows/Test-WindowsExecutionLevels.ps1') -Directory $outputPath
+
 $buildInfo = @(
     "Product: FurinaChronicle"
     "Host: FurinaChronicle.Windows (WinUI 3, default Windows host)"
     "Version: $versionPrefix (Phase $phaseLabel)"
     "Commit: $commit"
     "Third-party import: FurinaChronicle.Importer.exe"
+    "Embedded Yae: EmbeddedYae\FurinaChronicle.Yae.exe (on demand, UAC), library 5.6.1, source and license included"
     "Configuration: $Configuration"
     "Runtime: $Runtime"
     "Packaging: unpackaged, self-contained"
