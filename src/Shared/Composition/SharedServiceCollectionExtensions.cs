@@ -9,7 +9,9 @@ using FurinaChronicle.Infrastructure.Gacha.Metadata.Localization;
 using FurinaChronicle.Infrastructure.Gacha.Metadata.Persistence;
 using FurinaChronicle.Infrastructure.HistoryDomains.Collecting;
 using FurinaChronicle.Infrastructure.HistoryDomains.Portable;
+using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Infrastructure.Passport;
+using FurinaChronicle.Services.Inventory;
 using FurinaChronicle.Infrastructure.Persistence.Sqlite;
 using FurinaChronicle.Infrastructure.TravelersDiary;
 using FurinaChronicle.Presentation.Ai;
@@ -93,6 +95,8 @@ internal static class SharedServiceCollectionExtensions
         services.AddTransient<TravelersDiaryState>();
         services.AddSingleton<AchievementCatalog>(_ => EmbeddedAchievementCatalog.Instance);
         services.AddTransient<AchievementState>();
+        services.AddSingleton<IBagCatalog, EmbeddedBagCatalog>();
+        services.AddTransient<BagHistoryState>();
     }
 
     private static void AddAiServices(IServiceCollection services)

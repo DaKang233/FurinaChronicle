@@ -28,6 +28,7 @@ using FurinaChronicle.Services.HistoryDomains;
 using FurinaChronicle.Services.HistoryDomains.Collecting;
 using FurinaChronicle.Services.HistoryDomains.Portable;
 using FurinaChronicle.Services.Passport;
+using FurinaChronicle.Services.Inventory;
 using FurinaChronicle.Services.TravelersDiary;
 using FurinaChronicle.Tests.Infrastructure.Persistence.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,7 +50,7 @@ public sealed class SharedServiceRegistrationTests
     {
         var services = new ServiceCollection();
         services.AddSharedServices();
-        AssertUnique(services, 35);
+        AssertUnique(services, 37);
 
         // Database ownership and the choice of credential store belong to the host.
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(SqliteGachaAtomicChangeStore) ||
@@ -63,6 +64,7 @@ public sealed class SharedServiceRegistrationTests
         Assert.Same(TimeProvider.System, clock.ImplementationInstance);
 
         AssertBindings(services, ServiceLifetime.Singleton,
+            (typeof(IBagCatalog), typeof(EmbeddedBagCatalog)),
             (typeof(IArchiveDomainPortableFileService), typeof(ArchiveDomainPortableFileService)),
             (typeof(ISettingsHistoryPort), typeof(ServiceSettingsHistoryPort)),
             (typeof(EmbeddedGachaEventCatalog), typeof(EmbeddedGachaEventCatalog)),
@@ -86,6 +88,7 @@ public sealed class SharedServiceRegistrationTests
             (typeof(HoYoLabPassportLoginService), typeof(HoYoLabPassportLoginService)),
             (typeof(TravelersDiaryState), typeof(TravelersDiaryState)),
             (typeof(AchievementState), typeof(AchievementState)),
+            (typeof(BagHistoryState), typeof(BagHistoryState)),
             (typeof(AiAttachmentReader), typeof(AiAttachmentReader)),
             (typeof(AiSettingsState), typeof(AiSettingsState)),
             (typeof(IAiReadOnlyToolRunner), typeof(AiArchiveToolRunner)),
@@ -100,7 +103,7 @@ public sealed class SharedServiceRegistrationTests
         var services = new ServiceCollection();
         services.AddSharedServices();
         services.AddSharedGachaMetadata();
-        AssertUnique(services, 39);
+        AssertUnique(services, 41);
         AssertBindings(services, ServiceLifetime.Singleton,
             (typeof(GachaMetadataDatabase), typeof(GachaMetadataDatabase)),
             (typeof(IGachaLocalizationSource), typeof(EmbeddedGachaLocalizationSource)),
@@ -146,7 +149,7 @@ public sealed class SharedServiceRegistrationTests
         // otherwise be hidden by last-registration-wins resolution.
         services.AddSingleton<IGachaEventCatalog>(sp => sp.GetRequiredService<EmbeddedGachaEventCatalog>());
         services.AddSingleton<IDomainMetadataService, EmbeddedDisplayNames>();
-        AssertUnique(services, 37);
+        AssertUnique(services, 39);
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         Assert.Null(provider.GetService<GachaMetadataDatabase>());
         Assert.Null(provider.GetService<IGachaLocalizationSource>());
