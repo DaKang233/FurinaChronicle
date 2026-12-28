@@ -49,7 +49,7 @@ public sealed record ArchiveDomainPortablePackage(
             FormatMinor is 0 or 1 && ContainsCharacterDetails(Accounts) &&
             (FormatMinor == 1 || !ContainsCharacterEnhancements(Accounts)),
         2 => DatasetKind == ArchiveDomainDatasetKind.ChallengeHistory &&
-            FormatMinor is >= 0 and <= 4 && FormatMinor >= MinimumChallengeMinor(Accounts),
+            FormatMinor is >= 0 and <= 5 && FormatMinor >= MinimumChallengeMinor(Accounts),
         _ => false,
     };
 
@@ -62,6 +62,7 @@ public sealed record ArchiveDomainPortablePackage(
             .Any(entry => entry.CharacterDetail?.HasEnhancementData == true);
 
     public static int MinimumChallengeMinor(IEnumerable<ArchiveDomainPortableAccount> accounts) =>
+        accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.TheaterStatistics?.DetailProgress is not null) ? 5 :
         accounts.SelectMany(account => account.ChallengeObservations).Any(observation => observation.HasExtendedSeasonDetails) ? 4 :
         ContainsTheaterBuffDetails(accounts) ? 3 : ContainsStygianDetails(accounts) ? 2 : ContainsTheaterDetails(accounts) ? 1 : 0;
 

@@ -9,7 +9,7 @@
 | 跨应用交换抽卡 | UIGF 4.2 | 原神祈愿使用 `hk4e`，颂愿使用 `hk4e_ugc`，见 [ADR 0038](../decisions/0038-genshin-odes.md) |
 | 跨应用交换成就 | UIAF 1.1 | 支持 1.0、1.1，来源与手动更正规则见 [ADR 0035](../decisions/0035-achievement-records.md) |
 | [抽卡分类迁移](GACHA_PORTABLE_SUPPORT.md) | [Gacha Portable 2.0](GACHA_PORTABLE_V2.md) | [1.x](GACHA_PORTABLE_V1.md) 按祈愿读取。应用保存为 `.zip`，仓库的 [1.0](examples/gacha-portable-1.0.fcgp) 和 [2.0](examples/gacha-portable-2.0.fcgp) 合成示例使用 `.fcgp` 后缀 |
-| [角色与武器、挑战分类迁移](ARCHIVE_DOMAIN_HISTORY_SUPPORT.md) | Portable JSON 按字段分别最高 2.1 和 2.4 | 旧观察可保留原字段。分类包和完整备份子数据集的编号各自独立 |
+| [角色与武器、挑战分类迁移](ARCHIVE_DOMAIN_HISTORY_SUPPORT.md) | Portable JSON 按字段分别最高 2.1 和 2.5 | 旧观察可保留原字段。分类包和完整备份子数据集的编号各自独立 |
 | [完整逻辑备份与恢复](ARCHIVE_V1_PROPOSED.md) | Archive 1.5（`.fca`） | 读取 1.0～1.5。1.1 起覆盖[札记](../decisions/0034-travelers-diary-archive.md)，1.2 起覆盖[成就](../decisions/0036-achievement-archive.md)，1.3 起覆盖颂愿，1.4 起覆盖[九项材料](../decisions/0042-confirmed-bag-capture-and-archive.md)，1.5 起覆盖[全部背包物品](../decisions/0043-full-inventory-snapshots.md)。旧包缺省领域保留目标数据 |
 
 Furina 专用格式目前供应用内部使用。双端早期文件往返验收只覆盖当时的版本。公开发布前仍须按[兼容策略](../principles/COMPATIBILITY_POLICY.md)验证新版文件。近期进展见[开发进度](../project/DEVELOPMENT_STATUS.md)。

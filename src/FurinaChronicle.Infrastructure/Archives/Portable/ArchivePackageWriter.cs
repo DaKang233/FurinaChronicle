@@ -520,6 +520,8 @@ public sealed class ArchivePackageWriter(ArchivePortableLimits? limits = null)
                 observations));
         }
         string version = accounts.SelectMany(account => account.ChallengeObservations)
+            .Any(observation => observation.TheaterStatistics?.DetailProgress is not null) ? "1.6" :
+            accounts.SelectMany(account => account.ChallengeObservations)
             .Any(observation => observation.HasExtendedSeasonDetails) ? "1.5" :
             accounts.SelectMany(account => account.ChallengeObservations)
             .Any(observation => observation.HasTheaterBuffDetails) ? "1.4" :

@@ -30,7 +30,8 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         Assert.Equal(withEffectReference ? 4 : 3, package.FormatMinor);
         Assert.Equal(!withEffectReference, (package with { FormatMinor = 3 }).SupportsVersion());
         Assert.True((package with { FormatMinor = 4 }).SupportsVersion());
-        foreach (int minor in new[] { 0, 1, 2, 5 })
+        Assert.True((package with { FormatMinor = 5 }).SupportsVersion());
+        foreach (int minor in new[] { 0, 1, 2, 6 })
             Assert.False((package with { FormatMinor = minor }).SupportsVersion());
         await using var target = await PortableContext.CreateAsync();
         var plan = await target.Files.PlanAsync(package);

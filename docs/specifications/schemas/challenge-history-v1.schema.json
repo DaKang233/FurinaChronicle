@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.dakang233.com/schemas/furina-challenge-history/1/dataset.schema.json",
-  "title": "Furina challenge history Portable 1.x / 2.0 / 2.1 / 2.2 / 2.3 / 2.4 (internal)",
+  "title": "Furina challenge history Portable 1.x / 2.0 / 2.1 / 2.2 / 2.3 / 2.4 / 2.5 (internal)",
   "type": "object",
   "required": [
     "format",
@@ -77,7 +77,8 @@
                   1,
                   2,
                   3,
-                  4
+                  4,
+                  5
                 ]
               }
             }
@@ -430,7 +431,7 @@
                 "const": 2
               },
               "format_minor": {
-                "const": 4
+                "enum": [4, 5]
               }
             }
           },
@@ -442,6 +443,36 @@
                     "challenge_observations": {
                       "items": {
                         "$ref": "#/$defs/before_2_4_observation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "format_major": { "const": 2 },
+              "format_minor": { "const": 5 }
+            }
+          },
+          "else": {
+            "properties": {
+              "accounts": {
+                "items": {
+                  "properties": {
+                    "challenge_observations": {
+                      "items": {
+                        "properties": {
+                          "theater_statistics": {
+                            "properties": {
+                              "detail_progress": false,
+                              "overview_medal_flags": false
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -1335,7 +1366,19 @@
         },
         "detail_counters": {
           "$ref": "#/$defs/theater_detail_counters"
+        },
+        "detail_progress": {
+          "$ref": "#/$defs/theater_detail_progress"
+        },
+        "overview_medal_flags": {
+          "type": "array",
+          "items": { "enum": [0, 1] },
+          "minItems": 1
         }
+      },
+      "dependentRequired": {
+        "overview_medal_flags": ["detail_progress"],
+        "detail_progress": ["detail_counters"]
       },
       "additionalProperties": false
     },
@@ -1886,6 +1929,22 @@
             "string",
             "null"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "theater_detail_progress": {
+      "type": "object",
+      "required": ["max_round_id", "tarot_finished_count"],
+      "properties": {
+        "difficulty": { "type": ["integer", "null"], "minimum": 1 },
+        "max_round_id": { "type": "integer", "minimum": 1 },
+        "tarot_finished_count": { "type": "integer", "minimum": 0 },
+        "heraldry": { "type": ["integer", "null"], "minimum": 0 },
+        "medal_stage_ids": {
+          "type": ["array", "null"],
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
         }
       },
       "additionalProperties": false

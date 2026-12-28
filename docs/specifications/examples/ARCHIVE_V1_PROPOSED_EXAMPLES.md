@@ -87,6 +87,23 @@ checksums.sha256
 
 挑战条目本身使用 `format_version = "1.5"`、`archive_reference` 和 `accounts[].account_reference`。观察位于 `accounts[].challenge_observations[]`，其中 `mode` 为 `"imaginarium_theater"`，`completeness` 为 `"complete"`。分类文件的数字枚举和 `package` 外层不能直接复制到 Archive。
 
+## C03 挑战子数据集 1.6
+
+[剧诗独立详情进度示例](challenge-history-v2-5-theater-progress.json)的本期总览达到普通第 10 幕、圣牌 2，逐幕记录对应普通第 8 幕、圣牌 1。沿用 C02 的条目路径与枚举规则，描述符和条目同时声明 1.6。外层 Archive 仍为 1.5。
+
+```json
+{
+  "kind": "challenge-history",
+  "format": "furina-domain-history",
+  "format_version": "1.6",
+  "required": true,
+  "paths": ["datasets/domain/00000000-0000-0000-0000-000000000101/challenge-history.v1.json"],
+  "record_counts": { "facts": 1, "revisions": 0 }
+}
+```
+
+观察中同时保留 `theater_statistics.overview_medal_flags` 和 `theater_statistics.detail_progress`，可按 9 场实战和总览的 4 个获奖位置分别复核。[最小示例](challenge-history-v2-5-minimum.json)没有提供两份奖章列表，因此不写出这两组标记。
+
 恢复后应同时保留赛季奖章数 1 和详情计数中的 0，首幕角色元素为 `Hydro`、祝福总等级为 2，效果引用 ID 为 11。若将描述符和条目同时降为 1.4 并重算校验和，Reader 仍须在写入前拒绝。仅含旧字段的文件继续按原最低版本导出。
 
 三种模式的自动化往返样例见 [PlanArchiveRestoreTests.ChallengeCoverage.cs](../../../src/FurinaChronicle.Tests/Services/Archives/Portable/PlanArchiveRestoreTests.ChallengeCoverage.cs)，覆盖深渊结算与地脉异常、剧诗祝福与详情计数、危战关卡名称和阵容元素。

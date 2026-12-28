@@ -399,7 +399,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                                 ranking.Entries.Select(entry => $"角色 {EscapeMarkdown(entry.AvatarId)} = {entry.Value.ToString(CultureInfo.InvariantCulture)}")));
                     }
                     if (observation.TheaterStatistics is { } theaterStatistics)
-                        await WriteTheaterSummaryAsync(destination, theaterStatistics);
+                        await WriteTheaterSummaryAsync(destination, observation, theaterStatistics);
                     foreach (SpiralAbyssFloorResult floor in
                              observation.SpiralAbyssFloors)
                     {
@@ -438,8 +438,8 @@ public sealed partial class ArchiveDomainPortableFileService(
                         await WriteStygianDetailsAsync(destination, observation);
                         continue;
                     }
-                    if (observation.Difficulty is not null ||
-                        observation.MedalCount is not null)
+                    if (observation.TheaterStatistics is null &&
+                        (observation.Difficulty is not null || observation.MedalCount is not null))
                     {
                         await destination.WriteLineAsync(
                             $"  - 难度 {observation.Difficulty?.ToString() ?? "未知"}，" +
@@ -1038,7 +1038,9 @@ public sealed partial class ArchiveDomainPortableFileService(
         TheaterAvatarStatisticWire? MaxDefeat, TheaterAvatarStatisticWire? MaxDamage,
         TheaterAvatarStatisticWire? MaxTakeDamage, string? TotalCoinsConsumed,
         TheaterAvatarStatisticWire[]? ShortestAvatars,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TheaterDetailCounters? DetailCounters = null)
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TheaterDetailCounters? DetailCounters = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TheaterDetailProgressWire? DetailProgress = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? OverviewMedalFlags = null)
     {
         public static TheaterStatisticsWire FromDomain(TheaterStatistics value) =>
             new(value.MaxRoundId, value.Heraldry, value.CoinCount, value.AvatarBonusCount,
@@ -1047,7 +1049,8 @@ public sealed partial class ArchiveDomainPortableFileService(
                 TheaterAvatarStatisticWire.FromDomain(value.MaxDefeat),
                 TheaterAvatarStatisticWire.FromDomain(value.MaxDamage),
                 TheaterAvatarStatisticWire.FromDomain(value.MaxTakeDamage), value.TotalCoinsConsumed,
-                value.ShortestAvatars.Select(item => TheaterAvatarStatisticWire.FromDomain(item)!).ToArray(), value.DetailCounters);
+                value.ShortestAvatars.Select(item => TheaterAvatarStatisticWire.FromDomain(item)!).ToArray(), value.DetailCounters,
+                TheaterDetailProgressWire.FromDomain(value.DetailProgress), value.OverviewMedalFlags?.ToArray());
 
         public TheaterStatistics ToDomain() =>
             new(MaxRoundId, Heraldry, CoinCount, AvatarBonusCount, RentCount, TarotFinishedCount,
@@ -1055,7 +1058,19 @@ public sealed partial class ArchiveDomainPortableFileService(
                 (BackupAvatars ?? []).Select(ChallengeParticipantWire.ToDomainChecked).ToArray(),
                 MaxDefeat?.ToDomain(), MaxDamage?.ToDomain(), MaxTakeDamage?.ToDomain(),
                 TotalCoinsConsumed, (ShortestAvatars ?? []).Select(item => item?.ToDomain()
-                    ?? throw new InvalidDataException("A Theater statistic cannot be null.")).ToArray(), DetailCounters);
+                    ?? throw new InvalidDataException("A Theater statistic cannot be null.")).ToArray(), DetailCounters,
+                DetailProgress?.ToDomain(), OverviewMedalFlags);
+    }
+
+    private sealed record TheaterDetailProgressWire(int? Difficulty, [property: JsonRequired] int MaxRoundId,
+        [property: JsonRequired] int TarotFinishedCount,
+        int? Heraldry, string[]? MedalStageIds)
+    {
+        public static TheaterDetailProgressWire? FromDomain(TheaterDetailProgress? value) => value is null ? null :
+            new(value.Difficulty, value.MaxRoundId, value.TarotFinishedCount, value.Heraldry, value.MedalStageIds?.ToArray());
+
+        public TheaterDetailProgress ToDomain() =>
+            new(Difficulty, MaxRoundId, TarotFinishedCount, Heraldry, MedalStageIds);
     }
 
     private sealed record TheaterAvatarStatisticWire(ChallengeParticipantWire Participant, string? Value)

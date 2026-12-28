@@ -45,16 +45,27 @@ public sealed partial class ArchiveDomainPortableFileService
         }
     }
 
-    private static async Task WriteTheaterSummaryAsync(TextWriter destination, TheaterStatistics statistics)
+    private static async Task WriteTheaterSummaryAsync(TextWriter destination,
+        ChallengeObservation observation, TheaterStatistics statistics)
     {
+        await destination.WriteLineAsync($"  - 本期总览 · 难度 {observation.Difficulty} · 普通幕奖章 {observation.MedalCount}");
+        if (statistics.TarotFinishedCount > 0 && TheaterCoverage.CountOverviewMedals(observation) is int total)
+            await destination.WriteLineAsync($"  - 含圣牌的奖章总数 {total}");
         if (statistics.MaxRoundId is int round) await destination.WriteLineAsync($"  - 最高幕次：{round}");
         if (statistics.Heraldry is int heraldry) await destination.WriteLineAsync($"  - 演出徽记：{heraldry}");
         if (statistics.CoinCount is int coins) await destination.WriteLineAsync($"  - 消耗「幻剧之花」：{coins}");
         if (statistics.AvatarBonusCount is int bonus) await destination.WriteLineAsync($"  - 场外声援：{bonus}");
         if (statistics.RentCount is int rents) await destination.WriteLineAsync($"  - 助演次数：{rents}");
         if (statistics.TarotFinishedCount is int tarot) await destination.WriteLineAsync($"  - 完成圣牌挑战：{tarot}");
-        if (statistics.TotalUseTime is int seconds) await destination.WriteLineAsync($"  - 演出总时长：{seconds} 秒");
         if (statistics.MedalRounds.Count > 0) await destination.WriteLineAsync("  - 获奖章幕次：" + string.Join("、", statistics.MedalRounds));
+        if (statistics.DetailProgress is { } detail)
+        {
+            await destination.WriteLineAsync($"  - 逐幕记录 · 第 {detail.MaxRoundId} 幕 · 圣牌 {detail.TarotFinishedCount}");
+            if (detail.Difficulty is int difficulty) await destination.WriteLineAsync($"    - 难度 {difficulty}");
+            if (detail.Heraldry is int emblem) await destination.WriteLineAsync($"    - 演出徽记 {emblem}");
+            if (statistics.DetailCounters?.MedalCount is int medals) await destination.WriteLineAsync($"    - 奖章 {medals}");
+        }
+        if (statistics.TotalUseTime is int seconds) await destination.WriteLineAsync($"  - 演出总时长：{seconds} 秒");
         if (statistics.TotalCoinsConsumed is { } consumed) await destination.WriteLineAsync("  - 消耗「幻剧之花」（战斗统计）：" + EscapeMarkdown(consumed));
         if (statistics.BackupAvatars.Count > 0) await destination.WriteLineAsync("  - 候补角色：" + string.Join("、", statistics.BackupAvatars.Select(DescribeParticipant)));
         if (statistics.ShowBattleStats == false)

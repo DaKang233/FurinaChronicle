@@ -1,0 +1,89 @@
+{
+  "format": "furina-domain-history",
+  "package": {
+    "dataset_kind": 2,
+    "format_major": 2,
+    "format_minor": 5,
+    "package_fingerprint": "f22d298420985bbb0026fe3e495f355151b2abb06c446ca3c05a77656ef49da5",
+    "source_archive_id": "00000000-0000-0000-0000-000000000101",
+    "source_archive_name": "Synthetic Theater progress",
+    "exported_at": "2026-11-07T04:05:06Z",
+    "accounts": [
+      {
+        "source_account_id": "00000000-0000-0000-0000-000000000102",
+        "role_identity": {
+          "id": "3d2436bc-41eb-5cb4-85fa-364e4a08603b",
+          "natural_identity": {
+            "game_biz": "hk4e_cn",
+            "server": "cn_gf01",
+            "uid": "100000001"
+          }
+        },
+        "item_observations": [],
+        "manual_acquisitions": [],
+        "manual_revisions": [],
+        "challenge_observations": [
+          {
+            "observation_id": "00000000-0000-0000-0000-000000000104",
+            "game_account_id": "00000000-0000-0000-0000-000000000102",
+            "mode": 2,
+            "season_id": "37",
+            "period_start": "2026-11-01T00:00:00Z",
+            "period_end": "2026-12-01T00:00:00Z",
+            "completeness": 2,
+            "spiral_abyss_floors": [],
+            "provenance": {
+              "origin": 6,
+              "timestamps": {
+                "observed_at": "2026-11-07T04:00:00Z",
+                "fetched_at": null,
+                "imported_at": null
+              },
+              "source": {
+                "provider": "synthetic-theater-fixture",
+                "source_record_id": null,
+                "source_snapshot_id": null
+              },
+              "acquisition_batch_id": null
+            },
+            "stages": [
+              {
+                "stage_id": "1",
+                "score": 1,
+                "completed_at": {
+                  "kind": 1,
+                  "start": "2026-11-07T03:59:50Z",
+                  "precision": 1
+                },
+                "participants": [
+                  {
+                    "id": "10000089",
+                    "name": null,
+                    "level": 90,
+                    "rarity": 5,
+                    "icon_url": null
+                  }
+                ],
+                "buffs": [],
+                "enemies": []
+              }
+            ],
+            "difficulty": 4,
+            "medal_count": 1,
+            "theater_statistics": {
+              "max_round_id": 2,
+              "tarot_finished_count": 0,
+              "detail_counters": {
+                "medal_count": 1
+              },
+              "detail_progress": {
+                "max_round_id": 1,
+                "tarot_finished_count": 0
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

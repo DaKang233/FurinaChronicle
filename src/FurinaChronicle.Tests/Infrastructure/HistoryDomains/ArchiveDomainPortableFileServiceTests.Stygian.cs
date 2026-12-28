@@ -35,7 +35,8 @@ public sealed partial class ArchiveDomainPortableFileServiceTests
         }
         Assert.False((package with { FormatMinor = 1 }).SupportsVersion());
         Assert.False((package with { FormatMinor = 0 }).SupportsVersion());
-        Assert.False((package with { FormatMinor = 5 }).SupportsVersion());
+        Assert.True((package with { FormatMinor = 5 }).SupportsVersion());
+        Assert.False((package with { FormatMinor = 6 }).SupportsVersion());
         await using var target = await PortableContext.CreateAsync();
         var plan = await target.Files.PlanAsync(package);
         Assert.Equal(ChangeExecutionStatus.Applied,
