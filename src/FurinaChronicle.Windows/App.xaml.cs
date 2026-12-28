@@ -47,6 +47,11 @@ public partial class App : Application
         var paths = new WindowsPaths();
         bool import = string.Equals(Path.GetFileName(Environment.ProcessPath),
             "FurinaChronicle.Importer.exe", StringComparison.OrdinalIgnoreCase);
+        if (!import && WindowsElevation.RelaunchOrStop(paths, SingleInstanceGuard.TryRestoreOpenWindow))
+        {
+            Environment.Exit(0);
+            return;
+        }
         singleInstance = SingleInstanceGuard.TryAcquire(paths.DataRoot, import);
         if (singleInstance is null)
         {

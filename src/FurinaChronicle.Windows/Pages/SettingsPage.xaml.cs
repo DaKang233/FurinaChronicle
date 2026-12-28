@@ -147,6 +147,7 @@ public sealed partial class SettingsPage : UserControl
             AskPassportSwitch.IsOn = passports.AlwaysAsk;
             RenderLogonSetting();
             StartToTraySwitch.IsOn = traySettings.StartToTray;
+            AdministratorSwitch.IsOn = traySettings.RunAsAdministrator;
             CloseToTraySwitch.IsOn = traySettings.CloseToTray;
             DataRootText.Text = snapshot.DataRootPath;
             DatabasePathText.Text = snapshot.DatabasePath;
@@ -199,6 +200,7 @@ public sealed partial class SettingsPage : UserControl
         {
             if (ReferenceEquals(sender, StartAtLogonSwitch)) traySettings.StartAtLogon = StartAtLogonSwitch.IsOn;
             else if (ReferenceEquals(sender, StartToTraySwitch)) traySettings.StartToTray = StartToTraySwitch.IsOn;
+            else if (ReferenceEquals(sender, AdministratorSwitch)) traySettings.RunAsAdministrator = AdministratorSwitch.IsOn;
             else if (ReferenceEquals(sender, CloseToTraySwitch)) traySettings.CloseToTray = CloseToTraySwitch.IsOn;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)

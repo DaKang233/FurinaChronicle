@@ -36,12 +36,23 @@ public sealed class SingleInstanceGuard : IDisposable
         }
     }
 
-    public static SingleInstanceGuard? TryAcquire(string dataRoot, bool import = false)
+    private static string GetInstanceName(string dataRoot)
     {
         string fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot));
         string key = Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(fullRoot.ToLowerInvariant())));
-        string name = $@"Local\FurinaChronicle.WinUI.{key}";
+        return $@"Local\FurinaChronicle.WinUI.{key}";
+    }
+
+    internal static bool TryRestoreOpenWindow(string dataRoot)
+    {
+        try { return TryActivate(GetInstanceName(dataRoot), import: false); }
+        catch (Exception ex) when (IsIpcError(ex)) { return false; }
+    }
+
+    public static SingleInstanceGuard? TryAcquire(string dataRoot, bool import = false)
+    {
+        string name = GetInstanceName(dataRoot);
         try
         {
             var mutex = new Mutex(initiallyOwned: true, name, out bool createdNew);

@@ -25,7 +25,10 @@ public sealed class WindowsTraySettings(WindowsPaths paths)
     private static readonly string Command = $"\"{Executable}\"";
     private readonly WindowsBooleanPreference closeToTray = new(paths, "close-to-tray.json");
     private readonly WindowsBooleanPreference startToTray = new(paths, "start-to-tray.json");
+    private readonly WindowsBooleanPreference administrator = new(paths, "run-as-administrator.json");
     private readonly WindowsBooleanPreference simulatedStartup = new(paths, "preview-start-at-logon.json");
+
+    public bool RunAsAdministrator { get => administrator.Value; set => administrator.Value = value; }
 
     public bool CloseToTray { get => closeToTray.Value; set => closeToTray.Value = value; }
 

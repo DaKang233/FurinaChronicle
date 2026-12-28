@@ -26,6 +26,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -61,6 +62,15 @@
                         OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnWindowSettingToggled"
                         AutomationProperties.Name="{loc:Text Value='Hide in the system tray when closing the window'}"
                         AutomationProperties.AutomationId="SettingsCloseToTray" />
+                    <StackPanel Grid.Row="3" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{loc:Text Value='Run as administrator on startup'}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:Text Value='Windows will request permission at the next launch. Cancel to continue with standard permissions.'}"
+                            FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="AdministratorSwitch" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center"
+                        OnContent="{loc:Text Value='On'}" OffContent="{loc:Text Value='Off'}" Toggled="OnWindowSettingToggled"
+                        AutomationProperties.Name="{loc:Text Value='Run as administrator on startup'}"
+                        AutomationProperties.AutomationId="SettingsAdministrator" />
                 </Grid>
             </Border>
 
