@@ -1,16 +1,22 @@
 # Archive v1 内部契约示例
 
+## 背包快照
+
+[原版九项材料](archive-bag-snapshots-history-v1.json) 为一行，适用 Archive 1.4 和 1.5。[全部物品](archive-bag-snapshots-history-v1.1.json) 以 JSON 数组展示一个分组。Archive 1.5 实际写入时每个元素单独一行并以 LF 结束。第一行声明 9 个来源条目，第二行从 0 起列出这 9 个条目，包含未知、特殊武器、到期日、日程和重复的副属性。两份示例组合成三行时，描述符中 `snapshots` 必须是 2。见[背包格式](../ARCHIVE_V1_PROPOSED.md#背包快照)。
+
 状态：Accepted review fixture；不是可导入生产库的已发布样本
 
 这些示例固定审查语义，不固定 ZIP 字节顺序。当前版本由正式 Writer 在测试期间生成并由正式 Reader 重新读取。兼容性测试另保留由旧签名版本的 Writer 生成的 [1.0 合成备份](archive-1.0-legacy.fca)，含一条抽卡记录。合并、账号替换和整档替换均须保留目标札记。
+
+Archive 1.4 新增[材料快照示例](archive-bag-snapshots-history-v1.json)和[单行 Schema](../schemas/archive-bag-snapshots-v1.schema.json)。`declared_item_ids` 为完整声明范围，`materials` 仅列实际观察。快照 ID 跨端保留，档案、账号和角色引用按目录重绑定。兼容载荷 1.0～1.3 均缺省该领域。
 
 Archive 1.2 增加[成就单行示例](archive-achievements-history-v1.json)，由[成就 Schema](../schemas/archive-achievements-v1.schema.json)约束。示例保留原始进度、本地采集的两个版本、完成和记录时间各自的时区偏移。[手动成就示例](archive-achievements-manual-history-v1.json)使用来源 6，两个版本字段均为空，只含当前值。1.0 和 1.1 的恢复不能清空本地成就。
 
 Archive 1.1 增加[札记单行示例](archive-travelers-diary-history-v1.json)，由[札记 Schema](../schemas/archive-travelers-diary-v1.schema.json)约束。示例含两笔同秒相同的原石奖励及两笔来源编号相同而描述不同的摩拉奖励。
 
-Archive 1.2 在含有 Starward 月报时使用[札记数据集 1.1](../schemas/archive-travelers-diary-v1.1.schema.json)。[Starward 示例](archive-travelers-diary-starward-history-v1.1.json)沿用相同的明细和原石分布，记录带偏移的导入时间，并将未知的统计日、采集时间、当日及前日金额保留为 `null`。同包中的官方月报仍按原示例写入。
+Archive 1.2 起，在含有 Starward 月报时使用[札记数据集 1.1](../schemas/archive-travelers-diary-v1.1.schema.json)。[Starward 示例](archive-travelers-diary-starward-history-v1.1.json)沿用相同的明细和原石分布，记录带偏移的导入时间，并将未知的统计日、采集时间、当日及前日金额保留为 `null`。同包中的官方月报仍按原示例写入。
 
-Archive 1.3 使用 [Gacha history 1.1](../schemas/archive-gacha-history-v1.1.schema.json)。[非标准颂愿示例](archive-gacha-history-v1.1.json)中，物品名称未知，保留原始子池、期次、UP 标记和时间偏移。同账号的祈愿 `43` 和颂愿 `ugc:43` 可以同时存在。
+Archive 1.3 起使用 [Gacha history 1.1](../schemas/archive-gacha-history-v1.1.schema.json)。[非标准颂愿示例](archive-gacha-history-v1.1.json)中，物品名称未知，保留原始子池、期次、UP 标记和时间偏移。同账号的祈愿 `43` 和颂愿 `ugc:43` 可以同时存在。
 
 ## M01：最小完整逻辑 Archive
 

@@ -69,4 +69,4 @@ Windows 第三方导入和第三方札记的兼容边界见 [ADR 0037](0037-wind
 
 默认历程的三类挑战战绩、魔神任务完成成就和投影刷新见 [ADR 0040](0040-chronicle-game-milestones.md)。
 
-背包独立快照、覆盖与差异判定见 [ADR 0041](0041-inventory-bag-snapshots-and-diff.md)，2026-12-26 维护者确认 Accepted：首期 Yae 为优先权威库存事实采集路线（实际能力与覆盖须验收），官方养成计算器仅补充，其他第三方来源及背包交换暂缓；剩余具体规则与预计 Schema 16 / `.fca` 1.4 契约单独闭合。
+背包快照与 Yae 优先路线见 [ADR 0041](0041-inventory-bag-snapshots-and-diff.md)。采集前用户确认账号、九项观察范围、单项差值、Schema 16 和 Archive 1.4 见 [ADR 0042](0042-confirmed-bag-capture-and-archive.md)。全部背包条目、装备实例、Archive 1.5 和 Windows 启动权限见 [ADR 0043](0043-full-inventory-snapshots.md)。

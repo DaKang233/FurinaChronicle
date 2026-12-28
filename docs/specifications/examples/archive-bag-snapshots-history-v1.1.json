@@ -1,0 +1,154 @@
+[
+  {
+    "snapshot": {
+      "archive_reference": "10000000-0000-0000-0000-000000000001",
+      "account_reference": "10000000-0000-0000-0000-000000000002",
+      "role_identity_reference": "10000000-0000-0000-0000-000000000003",
+      "snapshot_id": "30000000-0000-0000-0000-000000000002",
+      "category": 2,
+      "declared_item_ids": [],
+      "origin": 5,
+      "coverage": 1,
+      "observed_at": "2026-08-09T12:34:45.1234567+08:00",
+      "imported_at": "2026-08-09T10:20:00.0000000+05:45",
+      "materials": []
+    },
+    "entry_count": 9
+  },
+  {
+    "snapshot_id": "30000000-0000-0000-0000-000000000002",
+    "first_index": 0,
+    "entries": [
+      {
+        "kind": 0,
+        "item_id": 990001,
+        "instance_id": "111",
+        "quantity": null,
+        "weapon": null,
+        "artifact": null,
+        "expiry": null
+      },
+      {
+        "kind": 1,
+        "item_id": 104001,
+        "instance_id": "112",
+        "quantity": 30,
+        "weapon": null,
+        "artifact": null,
+        "expiry": {
+          "kind": 2,
+          "configured": true,
+          "date": 1800000000,
+          "delay_weeks": 0,
+          "countdown": 0,
+          "schedule": []
+        }
+      },
+      {
+        "kind": 2,
+        "item_id": 11510,
+        "instance_id": "18446744073709551615",
+        "quantity": 1,
+        "weapon": {
+          "level": 90,
+          "experience": 16,
+          "promotion": 6,
+          "locked": true,
+          "ousia": false,
+          "affixes": [
+            {
+              "id": 111510,
+              "value": 2
+            }
+          ]
+        },
+        "artifact": null,
+        "expiry": null
+      },
+      {
+        "kind": 3,
+        "item_id": 77544,
+        "instance_id": "114",
+        "quantity": 1,
+        "weapon": null,
+        "artifact": {
+          "level": 21,
+          "experience": 13,
+          "promotion": 0,
+          "locked": false,
+          "marked": true,
+          "main_property": 10001,
+          "rolls": [
+            501201,
+            501221,
+            501201
+          ],
+          "purchased": [
+            20
+          ],
+          "definite": [
+            501021
+          ]
+        },
+        "expiry": null
+      },
+      {
+        "kind": 4,
+        "item_id": 360001,
+        "instance_id": "115",
+        "quantity": 9,
+        "weapon": null,
+        "artifact": null,
+        "expiry": null
+      },
+      {
+        "kind": 5,
+        "item_id": 250001,
+        "instance_id": "116",
+        "quantity": 5,
+        "weapon": null,
+        "artifact": null,
+        "expiry": {
+          "kind": 4,
+          "configured": true,
+          "date": 0,
+          "delay_weeks": 0,
+          "countdown": 0,
+          "schedule": [
+            {
+              "id": 1800000001,
+              "value": 5
+            }
+          ]
+        }
+      },
+      {
+        "kind": 6,
+        "item_id": 351101,
+        "instance_id": "117",
+        "quantity": 1,
+        "weapon": null,
+        "artifact": null,
+        "expiry": null
+      },
+      {
+        "kind": 7,
+        "item_id": 201,
+        "instance_id": null,
+        "quantity": 4294967296,
+        "weapon": null,
+        "artifact": null,
+        "expiry": null
+      },
+      {
+        "kind": 8,
+        "item_id": 224001,
+        "instance_id": "118",
+        "quantity": 1,
+        "weapon": null,
+        "artifact": null,
+        "expiry": null
+      }
+    ]
+  }
+]

@@ -5,7 +5,7 @@
 | 当前能力 | 角色与武器 | 周期挑战 |
 |---|---|---|
 | 输入与查询 | 米游社详情、HoYoLAB 概况、装备汇总、手工获取及历史比较 | 三种模式均有正式采集和历史页，Windows 另支持[第三方导入](../decisions/0037-windows-third-party-import.md) |
-| 持久化 | 主库 Schema 15，事实与修订使用 `ArchiveDomainFacts` 和 `ArchiveDomainRevisions` | 同左。保留历史观察，只用合格快照展示和分析 |
+| 持久化 | 主库 Schema 17，事实与修订使用 `ArchiveDomainFacts` 和 `ArchiveDomainRevisions` | 同左。保留历史观察，只用合格快照展示和分析 |
 | 分类导出 | [基础观察 1.0、详情 2.0、强化信息 2.1](CHARACTER_WEAPON_HISTORY_V1.md) | [基础观察 1.1、扩展详情 2.0～2.4](CHALLENGE_HISTORY_V1.md)，旧 1.0 可读 |
 | Archive 子数据集 | 1.0、1.5、1.6 | 1.0～1.5 |
 | 证据范围 | [角色详情验收](../development/CHARACTER_DETAILS_ACCEPTANCE.md) | [挑战整期验收](../development/CHALLENGE_SEASON_ACCEPTANCE.md) |

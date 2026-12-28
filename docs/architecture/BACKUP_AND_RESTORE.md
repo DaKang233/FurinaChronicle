@@ -23,15 +23,17 @@ checksums.sha256
 
 ## 版本与覆盖范围
 
-[版本分派](../../src/FurinaChronicle.Services/Archives/Portable/ArchiveVersionDispatcher.cs)接受 Archive 1.0、1.1、1.2 和 1.3。容器版本与内部数据集版本分开校验。旧包未覆盖的领域保留本地事实，不能按空集替换。
+[版本分派](../../src/FurinaChronicle.Services/Archives/Portable/ArchiveVersionDispatcher.cs)接受 Archive 1.0～1.5。容器版本与内部数据集版本分开校验。旧包未覆盖的领域保留本地事实，不能按空集替换。
 
-默认写出 Archive 1.3。可标准化的祈愿和颂愿分别写入同一账号 UIGF 的 `hk4e` 和 `hk4e_ugc`。Gacha history 1.1 将扩展信息关联到标准记录，同时承载无法标准化的事实和修订。恢复 1.0～1.2 时保留本地颂愿及其修订，拒绝连带删除含有这些数据的账号。见 [ADR 0038](../decisions/0038-genshin-odes.md)。
+默认写出 Archive 1.5。按账号写入 `datasets/bag-snapshots.v1.ndjson`，保留观察 ID、角色身份、范围、数量、来源和时刻。合并时同账号同观察 ID 同内容跳过，内容不同报告冲突。1.0～1.3 未覆盖背包，1.4 只覆盖原九项材料。范围替换不得删除未覆盖的快照或连带删除其账号。1.5 使用背包数据集 1.1，分页传输装备、堆叠物品和未知类型，读取全部数据页后按观察验证。见 [ADR 0043](../decisions/0043-full-inventory-snapshots.md)。
+
+自 Archive 1.3 起，可标准化的祈愿和颂愿分别写入同一账号 UIGF 的 `hk4e` 和 `hk4e_ugc`。Gacha history 1.1 将扩展信息关联到标准记录，同时承载无法标准化的事实和修订。恢复 1.0～1.2 时保留本地颂愿及其修订，拒绝连带删除含有这些数据的账号。见 [ADR 0038](../decisions/0038-genshin-odes.md)。
 
 Archive 1.2 起，包含每个账号的已保存成就记录，保留进度、状态、时间、来源和版本。手动成就保留当前值和来源。更正前后快照只存于本机，恢复实际替换或删除成就时一并清除。合并时按账号及成就编号判断冲突。明确替换时预览将移除的本地记录。恢复 1.0、1.1 时保留本地成就，拒绝连带删除含成就的账号。见 [ADR 0036](../decisions/0036-achievement-archive.md)。
 
 Archive 1.1 起，包含范围内每个账号的全部旅行者札记月报和逐笔收入，离线恢复后可按原明细重算摩拉分布。合并时同月内容不同会报告冲突。选择札记领域替换会按备份重建该账号的所有月份，预览列明将移除的本地月份。旧版 1.0 没有札记覆盖，保留已有记录，并阻止会连带删除札记的账号移除。独立 Portable 仍不含札记，Markdown 月报仅供阅读。见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
-导出范围内存在 Starward 月报时写札记子数据集 1.1，否则写 1.0。仅 Archive 1.2 和 1.3 允许该子数据集采用 1.1。第三方月报保留来源和导入时刻，官方统计日、采集时间、当日和前日金额保持未知，见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
+导出范围内存在 Starward 月报时写札记子数据集 1.1，否则写 1.0。Archive 1.2～1.5 允许该子数据集采用 1.1。第三方月报保留来源和导入时刻，官方统计日、采集时间、当日和前日金额保持未知，见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
 
 ## 设置分类
 

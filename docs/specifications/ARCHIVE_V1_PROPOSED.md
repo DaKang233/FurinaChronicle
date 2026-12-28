@@ -4,7 +4,7 @@
 
 格式标识：`furina-archive`
 
-当前写入 1.3，可读取 1.0、1.1、1.2 和 1.3。颂愿扩展见 [ADR 0038](../decisions/0038-genshin-odes.md)。成就扩展见 [ADR 0036](../decisions/0036-achievement-archive.md)。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
+当前写入 1.5，可读取 1.0、1.1、1.2、1.3、1.4 和 1.5。全背包见 [ADR 0043](../decisions/0043-full-inventory-snapshots.md)，原九项范围见 [ADR 0042](../decisions/0042-confirmed-bag-capture-and-archive.md)。颂愿扩展见 [ADR 0038](../decisions/0038-genshin-odes.md)。成就扩展见 [ADR 0036](../decisions/0036-achievement-archive.md)。札记扩展见 [ADR 0034](../decisions/0034-travelers-diary-archive.md)。
 
 ## 用途
 
@@ -20,7 +20,7 @@ Archive v1 在 Windows 与 Android 之间迁移已支持领域的逻辑事实和
 - `checksums.sha256` 按路径 Ordinal 升序列出除自身外的每个条目，格式为小写十六进制 SHA-256、两个空格和路径，以 LF 结尾。
 - 校验和只用于损坏检测，不证明作者、可信来源或文件新旧。
 
-1.3 布局
+1.5 布局
 
 ```text
 manifest.json
@@ -31,11 +31,12 @@ datasets/domain/<archive_ref>/character-weapon-history.v1.json
 datasets/domain/<archive_ref>/challenge-history.v1.json
 datasets/travelers-diary.v1.ndjson
 datasets/achievements.v1.ndjson
+datasets/bag-snapshots.v1.ndjson
 settings/portable.v1.json
 checksums.sha256
 ```
 
-Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目，1.2 起还必须声明并写入成就条目。没有对应记录时条目长度为零。空档案和空账号仍由 catalog 表达。
+Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目，1.2 起必须声明并写入成就条目，1.4 起必须声明并写入背包快照条目。没有对应记录时条目长度为零。空档案和空账号仍由 catalog 表达。
 
 ## manifest.json
 
@@ -44,11 +45,11 @@ Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目�
 ```json
 {
   "format": "furina-archive",
-  "format_version": "1.3",
+  "format_version": "1.5",
   "generated_at": "2026-10-23T12:00:00+00:00",
   "generator": {
     "app": "FurinaChronicle",
-    "app_version": "0.8.10.180",
+    "app_version": "0.12.0.501",
     "phase": "8C.1",
     "commit": "0000000",
     "source_platform": "windows"
@@ -96,6 +97,16 @@ Manifest 声明实际存在的条目。1.1 起必须声明并写入札记条目�
       "required": true,
       "paths": ["datasets/achievements.v1.ndjson"],
       "record_counts": { "records": 0 },
+      "uncompressed_length": 0
+    },
+    {
+      "dataset_reference": "bag-snapshots",
+      "kind": "bag-snapshots",
+      "format": "furina-bag-snapshots",
+      "format_version": "1.1",
+      "required": true,
+      "paths": ["datasets/bag-snapshots.v1.ndjson"],
+      "record_counts": { "snapshots": 0 },
       "uncompressed_length": 0
     },
     {
@@ -175,7 +186,7 @@ Catalog 是父对象和包内引用的唯一真相：
 
 `history.v1.ndjson` 中的 `standard_extension` 与其使用 `account_ref + external_record_id` 一一关联，保存原始时间和来源；它不是第二条事实。
 
-Archive 1.3 固定配套 Gacha history 1.1。祈愿写入 `hk4e`，同一账号有可标准化的颂愿时另写 `hk4e_ugc`。两区段分别按同一账号内的标准扩展顺序关联，各自校验 UID。颂愿在标准载荷内使用原始数字 ID、`op_gacha_type`、`schedule_id` 和可选的 `is_up`。对应历史行的 `external_record_id` 为 `ugc:` 加原始 ID，祈愿键保持原样。同号记录可以共存。
+Archive 1.3～1.5 固定配套 Gacha history 1.1。祈愿写入 `hk4e`，同一账号有可标准化的颂愿时另写 `hk4e_ugc`。两区段分别按同一账号内的标准扩展顺序关联，各自校验 UID。颂愿在标准载荷内使用原始数字 ID、`op_gacha_type`、`schedule_id` 和可选的 `is_up`。对应历史行的 `external_record_id` 为 `ugc:` 加原始 ID，祈愿键保持原样。同号记录可以共存。
 
 未解析账号或缺少标准必填名称等字段的颂愿走 `nonstandard_current`。此类记录以及修订的 before、after 保存 `gacha_type` 原始子池、`uigf_gacha_type` 归一池、`schedule_id` 和可空整数 `is_up`。见[历史行 Schema](schemas/archive-gacha-history-v1.1.schema.json)和[合成示例](examples/archive-gacha-history-v1.1.json)。
 
@@ -221,8 +232,8 @@ Archive 1.2 的成就数据集覆盖所选档案中的全部已保存记录。�
 
 | Archive 版本 | 所选档案中的札记 | 数据集版本 | 单行示例 |
 |---|---|---|---|
-| 1.1、1.2、1.3 | 无记录或仅有官方月报 | [1.0](schemas/archive-travelers-diary-v1.schema.json) | [官方月报](examples/archive-travelers-diary-history-v1.json) |
-| 1.2、1.3 | 至少一份 Starward 月报，可与官方月报混合 | [1.1](schemas/archive-travelers-diary-v1.1.schema.json) | [Starward 月报](examples/archive-travelers-diary-starward-history-v1.1.json) |
+| 1.1～1.5 | 无记录或仅有官方月报 | [1.0](schemas/archive-travelers-diary-v1.schema.json) | [官方月报](examples/archive-travelers-diary-history-v1.json) |
+| 1.2～1.5 | 至少一份 Starward 月报，可与官方月报混合 | [1.1](schemas/archive-travelers-diary-v1.1.schema.json) | [Starward 月报](examples/archive-travelers-diary-starward-history-v1.1.json) |
 
 读取时拒绝不符合上表的版本组合和未知的必需版本。迁移旧包时，沿用官方月报原有的字段、观察语义及语义摘要。详见 [ADR 0037](../decisions/0037-windows-third-party-import.md)。
 
@@ -232,6 +243,37 @@ Archive 1.2 的成就数据集覆盖所选档案中的全部已保存记录。�
 - Starward 月报由必填的 `starward_imported_at` 标明来源和首次导入时间，保留七位小数和偏移。该时间随恢复和再次导出原样保留。上述四个官方观察字段必须显式为 `null`。省略、填零或混入官方观察值均会导致校验失败。
 - `sources` 保留原石官方来源。两种币种的 `entries` 按原顺序和出现次数保存，明细逐币种加总及原石分类加总须分别与月报一致。摩拉分布按来源编号与描述重算。同秒同额奖励不去重。
 - 1.0 包不得出现该数据集。读取旧版时保留“未覆盖札记”的信息，不能生成清空本地札记的操作。1.1 起缺失必需条目时直接拒绝。覆盖范围内的替换遵循[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
+
+## 背包快照
+
+Archive 1.4 和 1.5 必须声明唯一的 `bag-snapshots` 并包含 `datasets/bag-snapshots.v1.ndjson`，精确匹配数据集 1.0 和 1.1。文件为 UTF-8 NDJSON，每行以 LF 结束。空数据集使用零字节条目。`record_counts.snapshots` 只统计快照数。全部行仍受全局单行、条目、领域记录数和展开上限约束。
+
+### 九项材料
+
+两个版本都可保存一行一份的九项材料观察，单行最多 16 KiB。见 [1.0 Schema](schemas/archive-bag-snapshots-v1.schema.json) 和[示例](examples/archive-bag-snapshots-history-v1.json)。
+
+| 字段 | 约束 |
+|---|---|
+| `archive_reference`、`account_reference`、`role_identity_reference` | 必须同时匹配目录中已解析的档案内账号与角色。导入时按目录重绑定，禁止凭显示名称、客户端路径或同 UID 合并档案。 |
+| `snapshot_id` | 新观察生成非空 UUID，导入导出保持不变。包内同一账号不得重复。 |
+| `category`、`declared_item_ids` | 类别 1 为材料。范围固定为 `104001–104003`、`104011–104013`、`104301–104303` 的九个官方十进制 ID 字符串，每项声明一次。 |
+| `origin`、`coverage` | 来源 5 为本地采集。覆盖 2 表示九项均明确，覆盖 1 保留 1～8 项，拒绝空观察。仅对所声明的范围有效。 |
+| `observed_at`、`imported_at` | 分别为 FC 收到本次结果的时间和首次入库时间，保留原始偏移，不随导入重置。 |
+| `materials` | 每项由 `item_id` 和整数 `quantity` 组成。ID 属于声明范围且唯一，数量范围 0～4,294,967,295。缺项未知，只有明确记录的零可以保留。 |
+
+### 全背包
+
+数据集 1.1 可混排材料观察和完整的 PACK 分组，见[逐行 Schema](schemas/archive-bag-snapshots-v1.1.schema.json) 和[一组物品示例](examples/archive-bag-snapshots-history-v1.1.json)。示例的外层数组只用于展示，文件中逐个写入数组元素，每个对象一行。
+
+- 首行字段为 `snapshot` 和 `entry_count`，最多 16 KiB。快照沿用上表的归属、ID、来源和时间，`category=2`，`declared_item_ids` 与 `materials` 均为空数组。总行项数为 1～100,000。整组包含换行在内最多 32 MiB。
+- 后续紧邻的数据页包含同一 `snapshot_id`、从 0 连续累加的 `first_index` 和 1～64 个 `entries`，单页默认上限 128 KiB。读满声明数量才能进入下一份观察。禁止交叉、重叠、跳页和截断。
+- 条目必填 `kind`、`item_id`、`instance_id`、`quantity`。物品 ID 为正 uint32。非空实例 ID 为无前导零的正 uint64 十进制字符串，快照内唯一。数量为非负 uint32，虚拟资源上限为 int64 最大值。缺失值写 null。0 未识别类型只允许未知数量。1 材料，4 摆设，5 千星奇域物品，6 设施，7 虚拟资源。到期信息只适用于 1 和 5，保留倒计时、延迟周数、日期和日程的原始业务值。
+- 2 武器和 3 圣遗物逐实例计一件，分别携带 `weapon` 或 `artifact`。保留等级、经验、突破、锁定，武器始基力标志和精炼映射，圣遗物标记、主属性和三组有序词条。圣遗物原始等级等于显示等级加一。保留重复强化词条，映射键不能重复。8 特殊武器仅限 ADR 0043 已确认的十个 ID，要求非空实例 ID、每种最多一个、数量为一，无普通装备字段。
+- 仅当返回条目的数量和装备实例都可确认时写 `coverage=2`，其余为 1。未出现的条目不能据此补零。每个观察的 ID、归属、时刻、覆盖及全部条目参与核对。数据集中不保存派生属性、显示名称或图片。
+
+### 读取与合并
+
+导入前校验引用、计数、类型、版本、覆盖与数量的一致性。以目标账号副本和快照 ID 判重。相同内容跳过，不同内容产生阻断冲突。相同数量的不同观察分别保留。传输内容排除差值、用户凭据、程序路径、运行期请求 ID 和第三方缓存。
 
 ## portable settings v1
 
@@ -309,7 +351,8 @@ Validate requested scope
 
 ## 版本派发
 
-- Archive Reader 仅接受精确版本 1.0、1.1、1.2 和 1.3，未知版本在载荷读取和数据库写入前拒绝。
+- Archive Reader 仅接受精确版本 1.0、1.1、1.2、1.3、1.4 和 1.5，未知版本在载荷读取和数据库写入前拒绝。
+- `ArchiveVersionDispatcher.IncludesBagSnapshots` 与 `ArchiveBagCodec.ResolveDataset` 将 1.0～1.3 迁移为未覆盖背包的视图。旧包夹带背包声明或条目以及 1.4、1.5 缺少声明或条目均拒绝。1.4 只覆盖九项材料，不允许删除本地全背包快照或其所属账号。缺省范围保护见[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
 - `ArchiveVersionDispatcher.IncludesOdes` 将 1.0～1.2 的 Gacha history 1.0 迁移为只覆盖祈愿的暂存视图，旧记录的期次和 UP 字段缺省为 null。拒绝不匹配的历史版本或在旧版中夹带颂愿。旧包的替换边界见[范围替换规范](ARCHIVE_SCOPED_REPLACE_V1.md)。
 - Dataset 各自派发版本；未知必需 Dataset 拒绝。
 - 未知可选 Dataset 经完整路径／长度／哈希检查后报告 `UnsupportedOptionalDataset`，默认不进入恢复。
