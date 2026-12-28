@@ -24,6 +24,7 @@ public enum BagComparisonBlockers
     OrderNotProven = 1 << 7,
     MissingBeforeValue = 1 << 8,
     MissingAfterValue = 1 << 9,
+    OpenInventory = 1 << 10,
 }
 
 public sealed record BagComparisonResult(
@@ -34,6 +35,10 @@ public sealed record BagComparisonResult(
 {
     /// <summary>True only when every ADR 0041 condition for a reliable range net change holds.</summary>
     public bool IsReliable => Blockers == BagComparisonBlockers.None;
+
+    /// <summary>Pairwise differences only. Never combine these into a range total.</summary>
+    public IReadOnlyDictionary<BagItemId, long> ObservedItemChanges { get; init; } =
+        ReadOnlyDictionary<BagItemId, long>.Empty;
 }
 
 /// <summary>
@@ -50,6 +55,7 @@ public static class BagSnapshotComparer
         ArgumentNullException.ThrowIfNull(after);
 
         BagComparisonBlockers blockers = BagComparisonBlockers.None;
+        if (before.Inventory is not null || after.Inventory is not null) blockers |= BagComparisonBlockers.OpenInventory;
         if (before.SnapshotId == after.SnapshotId) blockers |= BagComparisonBlockers.SameObservation;
         if (before.GameAccountId != after.GameAccountId) blockers |= BagComparisonBlockers.DifferentAccount;
         if (before.GameRoleIdentityId != after.GameRoleIdentityId) blockers |= BagComparisonBlockers.DifferentRoleIdentity;
@@ -79,7 +85,19 @@ public static class BagSnapshotComparer
         var afterObserved = new ReadOnlyDictionary<BagItemId, long>(
             after.Quantities.ToDictionary(pair => pair.Key, pair => pair.Value));
         if (blockers != BagComparisonBlockers.None)
-            return new(blockers, beforeObserved, afterObserved, ReadOnlyDictionary<BagItemId, long>.Empty);
+        {
+            const BagComparisonBlockers invalidPair = BagComparisonBlockers.SameObservation |
+                BagComparisonBlockers.DifferentAccount | BagComparisonBlockers.DifferentRoleIdentity |
+                BagComparisonBlockers.DifferentCategory | BagComparisonBlockers.OrderNotProven;
+            var differences = (blockers & invalidPair) != 0
+                ? ReadOnlyDictionary<BagItemId, long>.Empty
+                : new ReadOnlyDictionary<BagItemId, long>(beforeObserved.Keys.Intersect(afterObserved.Keys)
+                    .ToDictionary(id => id, id => afterObserved[id] - beforeObserved[id]));
+            return new(blockers, beforeObserved, afterObserved, ReadOnlyDictionary<BagItemId, long>.Empty)
+            {
+                ObservedItemChanges = differences,
+            };
+        }
 
         var changes = new Dictionary<BagItemId, long>();
         foreach (BagItemId itemId in before.Scope.DeclaredItemIds)

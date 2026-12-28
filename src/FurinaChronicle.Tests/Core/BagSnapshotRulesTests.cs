@@ -49,6 +49,7 @@ public sealed class BagSnapshotRulesTests
         var result = BagSnapshotComparer.Compare(before, after);
 
         Assert.True(result.IsReliable);
+        Assert.Empty(result.ObservedItemChanges);
         Assert.Equal(BagComparisonBlockers.None, result.Blockers);
         Assert.Equal(-5, result.ScopeNetChanges[Id(1001)]);
         Assert.Equal(2, result.ScopeNetChanges[Id(1002)]);
@@ -63,6 +64,30 @@ public sealed class BagSnapshotRulesTests
     }
 
     [Fact]
+    public void IncompleteScopesOnlyShowPairedValuesWhenTimeAndOwnerAreTrusted()
+    {
+        var first = Snapshot(observedAt: Earlier, items: [(1001, 5), (1002, 0)]);
+        var second = Snapshot(scope: Scope(1001, 1002, 1003, 1004), observedAt: Later,
+            completeness: DataCompleteness.Partial, items: [(1001, 0), (1002, 3), (1003, 7)]);
+        var result = BagSnapshotComparer.Compare(first, second);
+        Assert.False(result.IsReliable);
+        Assert.Empty(result.ScopeNetChanges);
+        Assert.Equal(2, result.ObservedItemChanges.Count);
+        Assert.Equal(-5L, result.ObservedItemChanges[Id(1001)]);
+        Assert.Equal(3L, result.ObservedItemChanges[Id(1002)]);
+        Assert.Empty(BagSnapshotComparer.Compare(second, first).ObservedItemChanges);
+        foreach (var invalid in new[]
+        {
+            Snapshot(account: AccountB, items: [(1001, 1)]),
+            Snapshot(role: RoleB, items: [(1001, 1)]),
+            Snapshot(unknownObserved: true, items: [(1001, 1)]),
+            Snapshot(observedAt: Later, items: [(1001, 1)]),
+            Snapshot(snapshotId: second.SnapshotId, items: [(1001, 1)]),
+        })
+            Assert.Empty(BagSnapshotComparer.Compare(invalid, second).ObservedItemChanges);
+    }
+
+    [Fact]
     public void MissingItemOnEitherSideIsNotTreatedAsZero()
     {
         BagSnapshot before = Snapshot(observedAt: Earlier, items: [(1001, 8), (1002, 4)]);
@@ -72,6 +97,7 @@ public sealed class BagSnapshotRulesTests
 
         Assert.False(result.IsReliable);
         Assert.True(result.Blockers.HasFlag(BagComparisonBlockers.MissingAfterValue));
+        Assert.Equal(-5L, Assert.Single(result.ObservedItemChanges).Value);
         Assert.Equal(8, result.BeforeObserved[Id(1001)]);
         Assert.Equal(3, result.AfterObserved[Id(1001)]);
         Assert.Equal(4, result.BeforeObserved[Id(1002)]);

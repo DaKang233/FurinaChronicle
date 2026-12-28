@@ -10,6 +10,7 @@ namespace FurinaChronicle.Core.Inventory;
 public enum BagItemCategory
 {
     Material = 1,
+    Pack = 2,
 }
 
 /// <summary>
@@ -50,7 +51,7 @@ public sealed record BagSnapshotItem
 }
 
 /// <summary>
-/// The verified target subrange of a snapshot. The first bag phase declares an explicit set of
+/// The declared target subrange of a snapshot. The first bag phase declares an explicit set of
 /// Material item IDs; completeness applies only to that declared set.
 /// </summary>
 public sealed record BagSnapshotScope : IEquatable<BagSnapshotScope>
@@ -60,8 +61,8 @@ public sealed record BagSnapshotScope : IEquatable<BagSnapshotScope>
         if (!Enum.IsDefined(category)) throw new ArgumentOutOfRangeException(nameof(category));
         ArgumentNullException.ThrowIfNull(declaredItemIds);
         BagItemId[] ids = declaredItemIds.ToArray();
-        if (ids.Length == 0)
-            throw new ArgumentException("A bag snapshot scope must declare at least one item.", nameof(declaredItemIds));
+        if ((category == BagItemCategory.Pack) != (ids.Length == 0))
+            throw new ArgumentException("Only material scopes must declare item IDs.", nameof(declaredItemIds));
         if (ids.Any(id => id is null))
             throw new ArgumentException("A bag snapshot scope cannot declare a null item ID.", nameof(declaredItemIds));
         if (ids.Distinct().Count() != ids.Length)
@@ -103,7 +104,8 @@ public sealed record BagSnapshot
         DataOrigin origin,
         DateTimeOffset? observedAt,
         DateTimeOffset importedAt,
-        IEnumerable<BagSnapshotItem> items)
+        IEnumerable<BagSnapshotItem> items,
+        BagInventory? inventory = null)
     {
         if (snapshotId == Guid.Empty)
             throw new ArgumentException("Bag snapshot ID cannot be empty.", nameof(snapshotId));
@@ -125,6 +127,10 @@ public sealed record BagSnapshot
         if (normalized.Select(item => item.ItemId).Distinct().Count() != normalized.Length)
             throw new ArgumentException("A bag snapshot cannot contain duplicate item IDs.", nameof(items));
 
+        if ((scope.Category == BagItemCategory.Pack) != (inventory is not null) ||
+            (inventory is not null && (normalized.Length != 0 || completeness != inventory.Coverage)))
+            throw new ArgumentException("Snapshot coverage does not match the inventory.", nameof(inventory));
+        Inventory = inventory;
         SnapshotId = snapshotId;
         GameAccountId = gameAccountId;
         GameRoleIdentityId = gameRoleIdentityId;
@@ -157,6 +163,9 @@ public sealed record BagSnapshot
 
     public DateTimeOffset ImportedAt { get; }
 
+    public BagInventory? Inventory { get; }
+
+    /// <summary>Explicit quantities for the legacy material scope only.</summary>
     public IReadOnlyList<BagSnapshotItem> Items { get; }
 
     /// <summary>Explicit observed quantities only; absent IDs are not present here.</summary>
