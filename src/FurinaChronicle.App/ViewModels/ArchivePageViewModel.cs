@@ -60,7 +60,7 @@ public partial class ArchivePageViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisplayedStatusMessage))]
-    public partial string StatusMessage { get; set; } = "正在加载档案。";
+    public partial string StatusMessage { get; set; } = AppLanguage.Text("Loading archives.");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDeletionInProgress))]
@@ -107,8 +107,8 @@ public partial class ArchivePageViewModel(
             await LoadArchivesCoreAsync(archiveId);
             await LoadAccountsCoreAsync(accountId);
             StatusMessage = SelectedArchive is null
-                ? "当前没有档案。"
-                : $"已加载档案“{SelectedArchive.Name}”。";
+                ? AppLanguage.Text("No archives yet.")
+                : AppLanguage.Format($"Loaded archive '{SelectedArchive.Name}'.");
         });
     }
 
@@ -119,8 +119,8 @@ public partial class ArchivePageViewModel(
             SelectedArchive = archive;
             await LoadAccountsCoreAsync();
             StatusMessage = archive is null
-                ? "请先选择档案。"
-                : $"已选择档案“{archive.Name}”。";
+                ? AppLanguage.Text("Select an archive first.")
+                : AppLanguage.Format($"Selected archive '{archive.Name}'.");
         });
     }
 
@@ -129,15 +129,15 @@ public partial class ArchivePageViewModel(
         if (account is not null &&
             account.PlayerArchiveId != SelectedArchive?.Id)
         {
-            ErrorMessage = "所选账号不属于当前档案。";
+            ErrorMessage = AppLanguage.Text("The selected account does not belong to the current archive.");
             return;
         }
 
         SelectedAccount = account;
         ErrorMessage = null;
         StatusMessage = account is null
-            ? "当前档案尚未选择账号。"
-            : $"已选择账号 {account.Uid}。";
+            ? AppLanguage.Text("No account is selected in this archive.")
+            : AppLanguage.Format($"Selected account {account.Uid}.");
     }
 
     public async Task CreateArchiveAsync(string name)
@@ -148,7 +148,7 @@ public partial class ArchivePageViewModel(
                 await createPlayerArchive.ExecuteAsync(name);
             await LoadArchivesCoreAsync(archive.Id);
             await LoadAccountsCoreAsync();
-            StatusMessage = $"已创建档案“{archive.Name}”。";
+            StatusMessage = AppLanguage.Format($"Created archive '{archive.Name}'.");
         });
     }
 
@@ -158,7 +158,7 @@ public partial class ArchivePageViewModel(
         {
             if (SelectedArchive is null)
             {
-                throw new InvalidOperationException("请先选择要重命名的档案。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an archive to rename."));
             }
 
             PlayerArchive archive = await renamePlayerArchive.ExecuteAsync(
@@ -166,7 +166,7 @@ public partial class ArchivePageViewModel(
                 name);
             await LoadArchivesCoreAsync(archive.Id);
             await LoadAccountsCoreAsync(SelectedAccount?.Id);
-            StatusMessage = $"已将档案重命名为“{archive.Name}”。";
+            StatusMessage = AppLanguage.Format($"Renamed the archive to '{archive.Name}'.");
         });
     }
 
@@ -176,7 +176,7 @@ public partial class ArchivePageViewModel(
         {
             if (SelectedArchive is null)
             {
-                throw new InvalidOperationException("请先选择要删除的档案。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an archive to delete."));
             }
 
             string archiveName = SelectedArchive.Name;
@@ -188,8 +188,8 @@ public partial class ArchivePageViewModel(
             // Selection is by stable archive id; after a delete the page falls back
             // explicitly instead of silently keeping a stale selection.
             StatusMessage = SelectedArchive is null
-                ? $"已删除档案“{archiveName}”；当前没有剩余档案。"
-                : $"已删除档案“{archiveName}”；已回退到“{SelectedArchive.Name}”。";
+                ? AppLanguage.Format($"Deleted archive '{archiveName}'. No archives remain.")
+                : AppLanguage.Format($"Deleted archive '{archiveName}' and selected '{SelectedArchive.Name}'.");
         }, permanentDeletionMessage: AppLanguage.Text("Permanently deleting the archive…"));
     }
 
@@ -199,7 +199,7 @@ public partial class ArchivePageViewModel(
         {
             if (SelectedArchive is null)
             {
-                throw new InvalidOperationException("请先选择档案。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an archive first."));
             }
 
             string displayName = string.IsNullOrWhiteSpace(NewAccountDisplayName)
@@ -215,7 +215,7 @@ public partial class ArchivePageViewModel(
             NewAccountUid = string.Empty;
             SelectedServerRegion = GameServerRegion.Unknown;
             NewAccountDisplayName = null;
-            StatusMessage = $"已创建账号 {account.Uid}。";
+            StatusMessage = AppLanguage.Format($"Created account {account.Uid}.");
         });
     }
 
@@ -227,7 +227,7 @@ public partial class ArchivePageViewModel(
         {
             if (SelectedAccount is null)
             {
-                throw new InvalidOperationException("请先选择要编辑的账号。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an account to edit."));
             }
 
             string previousUid = SelectedAccount.Uid;
@@ -243,7 +243,7 @@ public partial class ArchivePageViewModel(
                 finalName);
 
             await LoadAccountsCoreAsync(account.Id);
-            StatusMessage = $"已编辑账号 {previousUid}。";
+            StatusMessage = AppLanguage.Format($"Updated account {previousUid}.");
         });
     }
 
@@ -253,14 +253,14 @@ public partial class ArchivePageViewModel(
         {
             if (SelectedAccount is null)
             {
-                throw new InvalidOperationException("请先选择要删除的账号。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an account to delete."));
             }
 
             string uid = SelectedAccount.Uid;
             await deleteGameAccount.ExecuteAsync(SelectedAccount.Id, progress: progress);
             SelectedAccount = null;
             await LoadAccountsCoreAsync();
-            StatusMessage = $"已删除账号 {uid}。";
+            StatusMessage = AppLanguage.Format($"Deleted account {uid}.");
         }, permanentDeletionMessage: AppLanguage.Text("Permanently deleting the game account…"));
     }
 
@@ -355,7 +355,7 @@ public partial class ArchivePageViewModel(
         }
         catch (OperationCanceledException)
         {
-            ErrorMessage = "操作已取消。";
+            ErrorMessage = AppLanguage.Text("Operation canceled.");
         }
         catch (Exception exception)
         {

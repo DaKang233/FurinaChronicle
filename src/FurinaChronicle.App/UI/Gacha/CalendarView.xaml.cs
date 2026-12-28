@@ -4,6 +4,7 @@
 using System.ComponentModel;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Localization;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace FurinaChronicle.App.UI.Gacha;
@@ -106,7 +107,7 @@ public partial class CalendarView : ContentView
         changingYear = false;
         PreviousYear.IsEnabled = !model.IsBusy && year > 1;
         NextYear.IsEnabled = !model.IsBusy && year < 9998;
-        YearSummary.Text = $"{year} 年 · 共 {map.TotalPulls} 抽 · {map.ActiveDays} 个活跃日";
+        YearSummary.Text = AppLanguage.Format($"{year} · Pulls: {map.TotalPulls} · Active days: {map.ActiveDays}");
         SelectedDay.Text = "";
         HeatmapGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(22)));
         for (int week = 0; week < map.Weeks; week++)
@@ -125,7 +126,7 @@ public partial class CalendarView : ContentView
                 StrokeShape = new RoundRectangle { CornerRadius = 3 }, StrokeThickness = 0,
                 AutomationId = $"GachaCalendarDay{day.Date:yyyyMMdd}",
             };
-            SemanticProperties.SetDescription(cell, $"{day.Label}，{day.HighRanks}");
+            SemanticProperties.SetDescription(cell, $"{day.Label} · {day.HighRanks}");
             var tap = new TapGestureRecognizer();
             tap.Tapped += (_, _) =>
             {
@@ -146,18 +147,18 @@ public partial class CalendarView : ContentView
                 SelectedDay.Text = $"{day.Label} · {day.HighRanks}";
             }
             if (day.Date.Day != 1) continue;
-            var label = new Label { Text = $"{day.Date.Month}月", FontSize = 10, Margin = new Thickness(0, 4, 0, 0) };
+            var label = new Label { Text = AppLanguage.Culture.DateTimeFormat.GetAbbreviatedMonthName(day.Date.Month), FontSize = 10, Margin = new Thickness(0, 4, 0, 0) };
             HeatmapGrid.Add(label, day.Week + 1, 7);
             Grid.SetColumnSpan(label, Math.Min(4, map.Weeks - day.Week));
         }
         Legend.Children.Clear();
-        Legend.Children.Add(new Label { Text = "少", FontSize = 11 });
+        Legend.Children.Add(new Label { Text = AppLanguage.Text("Less"), FontSize = 11 });
         for (int i = 0; i <= 5; i++)
             Legend.Children.Add(new Border
             {
                 WidthRequest = 12, HeightRequest = 12, BackgroundColor = DayColor(i), StrokeThickness = 0,
                 StrokeShape = new RoundRectangle { CornerRadius = 2 }, VerticalOptions = LayoutOptions.Center,
             });
-        Legend.Children.Add(new Label { Text = "多", FontSize = 11 });
+        Legend.Children.Add(new Label { Text = AppLanguage.Text("More"), FontSize = 11 });
     }
 }

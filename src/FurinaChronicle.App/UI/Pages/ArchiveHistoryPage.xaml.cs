@@ -136,7 +136,7 @@ public partial class ArchiveHistoryPage : ContentPage
             ChangeExecutionStatus.Applied =>
                 AppLanguage.Format($"Operation applied to {result.AffectedRecordCount} records."),
             ChangeExecutionStatus.AlreadyCommitted =>
-                "此操作此前已经提交，未重复写入。",
+                AppLanguage.Text("This operation was already committed. No duplicate changes were made."),
             ChangeExecutionStatus.NoOp =>
                 AppLanguage.Text("No changes to save."),
             ChangeExecutionStatus.Conflict =>

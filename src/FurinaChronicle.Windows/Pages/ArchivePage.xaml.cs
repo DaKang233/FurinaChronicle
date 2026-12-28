@@ -66,8 +66,8 @@ public sealed partial class ArchivePage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Archive,
                 "archive-load",
-                "档案读取失败",
-                "档案与账号暂未载入；可重试。",
+                AppLanguage.Text("Could not load archives"),
+                AppLanguage.Text("Archives and accounts could not be loaded. Try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -82,7 +82,7 @@ public sealed partial class ArchivePage : UserControl
             ArchiveList.ItemsSource = snapshot.Archives;
             ArchiveList.SelectedItem = snapshot.Archives.FirstOrDefault(
                 archive => archive.Id == snapshot.SelectedArchiveId);
-            SelectedArchiveText.Text = snapshot.SelectedArchive?.Name ?? "未选择档案";
+            SelectedArchiveText.Text = snapshot.SelectedArchive?.Name ?? AppLanguage.Text("No archive selected");
             AccountRow[] rows = snapshot.Accounts
                 .Select(account => new AccountRow(
                     account,
@@ -128,9 +128,8 @@ public sealed partial class ArchivePage : UserControl
             snapshot.Unresolved
                 .Take(5)
                 .Select(item =>
-                    $"· {item.PlayerArchiveName} · UID {item.Uid}：" +
-                    ManagementTexts.UnresolvedReasonLabel(item.Reason)));
-        return $"身份待确认：{snapshot.UnresolvedCount} 个账号副本。请编辑账号补全 UID/区服，或删除后重新添加。" +
+                    AppLanguage.Format($"· {item.PlayerArchiveName} · UID {item.Uid}: {ManagementTexts.UnresolvedReasonLabel(item.Reason)}")));
+        return AppLanguage.Format($"Account copies with unresolved identities: {snapshot.UnresolvedCount}. Edit the UID and server region, or remove and add the account again.") +
             (string.IsNullOrWhiteSpace(details) ? string.Empty : Environment.NewLine + details);
     }
 
@@ -151,7 +150,7 @@ public sealed partial class ArchivePage : UserControl
     private async void OnCreateArchive(object sender, RoutedEventArgs e)
     {
         if (IsBusy) return;
-        string? name = await PromptAsync("创建档案", "请输入档案名称（由服务校验精确同名与长度）。", string.Empty);
+        string? name = await PromptAsync(AppLanguage.Text("Create archive"), AppLanguage.Text("Enter an archive name."), string.Empty);
         if (name is null) return;
         await ExecuteAsync(AppLanguage.Text("New archive"), NotificationTaskKeys.ArchiveCreate, _ => state.CreateArchiveAsync(name));
     }
@@ -161,7 +160,7 @@ public sealed partial class ArchivePage : UserControl
         if (IsBusy) return;
         PlayerArchive? selected = state.Snapshot.SelectedArchive;
         if (selected is null) return;
-        string? name = await PromptAsync("重命名档案", "请输入新的档案名称。", selected.Name);
+        string? name = await PromptAsync(AppLanguage.Text("Rename archive"), AppLanguage.Text("Enter the new archive name."), selected.Name);
         if (name is null) return;
         await ExecuteAsync(AppLanguage.Text("Rename"), NotificationTaskKeys.ArchiveRename, _ => state.RenameArchiveAsync(name));
     }
@@ -172,9 +171,9 @@ public sealed partial class ArchivePage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "永久删除档案",
-            PrimaryButtonText = "永久删除档案",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Permanently delete archive"),
+            PrimaryButtonText = AppLanguage.Text("Permanently delete archive"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
@@ -194,12 +193,12 @@ public sealed partial class ArchivePage : UserControl
     {
         if (IsBusy || state.Snapshot.SelectedArchiveId is null) return;
         AccountDialogResult? input = await ShowAccountDialogAsync(
-            "添加游戏账号",
+            AppLanguage.Text("Add game account"),
             uid: string.Empty,
             region: GameServerRegion.ChinaOfficial,
             displayName: string.Empty,
             allowIdentityEdit: true,
-            primaryText: "添加");
+            primaryText: AppLanguage.Text("Add"));
         if (input is null) return;
         await ExecuteAsync(AppLanguage.Text("Add account"), NotificationTaskKeys.ArchiveAccountAdd,
             _ => state.AddAccountAsync(input.Uid, input.Region, input.DisplayName));
@@ -217,12 +216,12 @@ public sealed partial class ArchivePage : UserControl
         if (row is null) return;
         bool resolved = row.Account.RoleIdentity is not null;
         AccountDialogResult? input = await ShowAccountDialogAsync(
-            resolved ? "编辑游戏账号（已解析身份）" : "编辑游戏账号（身份待确认）",
+            resolved ? AppLanguage.Text("Edit game account (identity resolved)") : AppLanguage.Text("Edit game account (identity unresolved)"),
             row.Account.Uid,
             row.Account.ServerRegion,
             row.Account.DisplayName ?? string.Empty,
             allowIdentityEdit: !resolved,
-            primaryText: "保存");
+            primaryText: AppLanguage.Text("Save"));
         if (input is null) return;
         await ExecuteAsync(AppLanguage.Text("Edit account"), NotificationTaskKeys.ArchiveAccountEdit,
             _ => state.UpdateAccountAsync(
@@ -237,9 +236,9 @@ public sealed partial class ArchivePage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "永久删除游戏账号",
-            PrimaryButtonText = "永久删除账号",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Permanently delete game account"),
+            PrimaryButtonText = AppLanguage.Text("Permanently delete account"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
@@ -326,7 +325,7 @@ public sealed partial class ArchivePage : UserControl
                 NotificationCategory.Archive,
                 "archive",
                 operation,
-                "操作未完成；可重试或检查当前档案。",
+                AppLanguage.Text("The operation could not be completed. Try again or check the current archive."),
                 DiagnosticSeverity.Error,
                 exception)
             {
@@ -365,15 +364,15 @@ public sealed partial class ArchivePage : UserControl
         var input = new TextBox
         {
             Text = initialValue,
-            Header = "名称",
+            Header = AppLanguage.Text("Name"),
             MaxLength = 50
         };
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = title,
-            PrimaryButtonText = "确定",
-            CloseButtonText = "取消",
+            PrimaryButtonText = AppLanguage.Text("OK"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -399,14 +398,14 @@ public sealed partial class ArchivePage : UserControl
     {
         var uidBox = new TextBox
         {
-            Header = "UID（9～10 位数字）",
+            Header = AppLanguage.Text("UID (9–10 digits)"),
             Text = uid,
             MaxLength = 10,
             IsEnabled = allowIdentityEdit
         };
         var regionBox = new ComboBox
         {
-            Header = "区服",
+            Header = AppLanguage.Text("Server region"),
             ItemsSource = Regions,
             DisplayMemberPath = nameof(RegionOption.Label),
             SelectedItem = Regions.FirstOrDefault(option => option.Region == region) ?? Regions[0],
@@ -414,7 +413,7 @@ public sealed partial class ArchivePage : UserControl
         };
         var displayBox = new TextBox
         {
-            Header = "备注（可留空）",
+            Header = AppLanguage.Text("Note (optional)"),
             Text = displayName,
             MaxLength = 50
         };
@@ -423,7 +422,7 @@ public sealed partial class ArchivePage : UserControl
             XamlRoot = XamlRoot,
             Title = title,
             PrimaryButtonText = primaryText,
-            CloseButtonText = "取消",
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             Content = new StackPanel
             {
@@ -433,8 +432,8 @@ public sealed partial class ArchivePage : UserControl
                     new TextBlock
                     {
                         Text = allowIdentityEdit
-                            ? "身份待确认账号可用 UID 与区服修复；保存后由服务重新解析角色身份。"
-                            : "已解析身份账号只能修改备注；UID 与区服由账号身份确定，服务会拒绝改变已解析身份。",
+                            ? AppLanguage.Text("Enter the UID and server region to resolve this account's identity.")
+                            : AppLanguage.Text("You can edit the note. The UID and server region are fixed for a resolved account."),
                         TextWrapping = TextWrapping.Wrap
                     },
                     uidBox,

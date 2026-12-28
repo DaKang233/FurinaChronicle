@@ -200,7 +200,7 @@ public partial class OverviewPageViewModel(
             CoverageNotes.Add(
                 AppLanguage.Text("Open Chronicle to review events in order."));
             CoverageNotes.Add(
-                AppLanguage.Text("Open Data for characters, weapons, challenges, and Traveler’s Diary."));
+                AppLanguage.Text("Open Data for characters, weapons, challenges, achievements, bag history, and Traveler’s Diary."));
 
             StatusMessage = archives.Count == 0
                 ? AppLanguage.Text("Open Archives to create or import an archive.")

@@ -6,6 +6,7 @@ using FurinaChronicle.Infrastructure.Gacha.Exporting;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Infrastructure.Gacha.Uigf.V4_2;
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Services.Gacha.Exporting;
 using Microsoft.UI.Xaml;
@@ -18,9 +19,9 @@ public sealed partial class GachaPage
 {
     private static readonly (string Name, string Extension, GachaTableFormat? Table)[] ExportFormats =
     [
-        ("UIGF 4.2（抽卡数据）", ".json", null),
-        ("CSV（可读表格）", ".csv", GachaTableFormat.Csv),
-        ("XLSX（可读表格）", ".xlsx", GachaTableFormat.Xlsx)
+        ("UIGF 4.2 (gacha data)", ".json", null),
+        ("CSV (readable table)", ".csv", GachaTableFormat.Csv),
+        ("XLSX (readable table)", ".xlsx", GachaTableFormat.Xlsx)
     ];
     private CancellationTokenSource? exportCancellation;
     private Task? exportTask;
@@ -83,7 +84,7 @@ public sealed partial class GachaPage
             PublishProgress(taskKey, "导出抽卡数据", "请选择保存位置…");
             StorageFile? destination = await filePicker!.PickSaveFileAsync(
                 $"FurinaChronicle-Gacha-{DateTime.Today:yyyyMMdd}",
-                chosen.Name,
+                AppLanguage.Text(chosen.Name),
                 chosen.Extension);
             if (destination is null)
             {

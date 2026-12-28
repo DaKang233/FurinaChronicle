@@ -401,8 +401,8 @@ SToken：不在界面显示。</value>
   <data name="9 or 10 digits" xml:space="preserve">
     <value>9 或 10 位数字</value>
   </data>
-  <data name="A .fca backup includes archives, accounts, current records and revisions. Restore by merging or replacing a selected scope. Version 1.2 includes achievements and all saved diary months and income entries. Older backups leave local achievements and diary entries outside their scope intact. Portable files cover selected categories. Markdown is for reading. Credentials are excluded." xml:space="preserve">
-    <value>.fca 包含档案、账号、当前记录和修订，可合并或按范围替换恢复。1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。分类 Portable 只覆盖所选类别，Markdown 仅供阅读。备份不包含凭据。</value>
+  <data name="A .fca backup includes archives, accounts, current records and revisions. Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope. Portable files cover selected categories. Markdown is for reading. Credentials are excluded." xml:space="preserve">
+    <value>完整备份包含档案、游戏账号、当前记录和修订历史。.fca 1.5 版包含祈愿、颂愿、成就、旅行者札记的月报和逐笔收入，以及全部物品和旧版九项材料两种背包快照。恢复旧备份时，保留备份未覆盖的本地数据。分类包仅含所选类别，Markdown 仅供阅读。备份不含凭据。</value>
   </data>
   <data name="A complete gacha link must begin with https://. No records were saved." xml:space="preserve">
     <value>抽卡链接必须是以 https:// 开头的完整地址。未写入任何数据。</value>
@@ -1829,11 +1829,6 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Close the MAUI or WinUI app using this database and try again." xml:space="preserve">
     <value>请关闭正在使用此数据库的 MAUI 或 WinUI 宿主，然后重试。</value>
-  </data>
-  <data name="Close the game first and confirm that the client version is 7.3.0. On first use, the app downloads and verifies the standalone YaeAchievement {0} tool from GitHub.&#xA;&#xA;" xml:space="preserve">
-    <value>请先关闭游戏，确认客户端版本为 7.3.0。首次使用将从 GitHub 下载并校验第三方独立程序 YaeAchievement {0}。
-
-</value>
   </data>
   <data name="Close the older MAUI app before opening the same database with WinUI. No changes were saved." xml:space="preserve">
     <value>请先完全关闭旧 MAUI 宿主；WinUI 与 MAUI 不可同时打开同一数据库。未写入任何数据。</value>
@@ -3872,11 +3867,6 @@ SToken：不在界面显示。</value>
   <data name="FurinaChronicle could not continue. Your local records are unchanged." xml:space="preserve">
     <value>应用无法继续运行；本地数据未被修改。</value>
   </data>
-  <data name="FurinaChronicle sets the shared local Yae telemetry opt-out. Yae may keep a local cache. Canceling stops the wait and leaves Yae running.&#xA;&#xA;" xml:space="preserve">
-    <value>本应用会设置本机 Yae 共用的遥测禁用标记。Yae 可能保留本地缓存。取消等待不会关闭外部程序。
-
-</value>
-  </data>
   <data name="FurinaChronicle · Fatal error" xml:space="preserve">
     <value>FurinaChronicle · 致命错误</value>
   </data>
@@ -4888,7 +4878,7 @@ SToken：不在界面显示。</value>
     <value>险恶</value>
   </data>
   <data name="Merge" xml:space="preserve">
-    <value>Scoped Replace（明确范围替换）</value>
+    <value>合并</value>
   </data>
   <data name="Merge (add or merge records)" xml:space="preserve">
     <value>Merge（补充/合并）</value>
@@ -5535,8 +5525,8 @@ SToken：不在界面显示。</value>
   <data name="Open Chronicle to review events in order." xml:space="preserve">
     <value>游戏历程：从底部“游戏历程”进入，按时间回顾领域事件。</value>
   </data>
-  <data name="Open Data for characters, weapons, challenges, and Traveler’s Diary." xml:space="preserve">
-    <value>从底部“数据”查看角色与武器、周期挑战和旅行者札记。</value>
+  <data name="Open Data for characters, weapons, challenges, achievements, bag history, and Traveler’s Diary." xml:space="preserve">
+    <value>从底部「数据」查看角色与武器、周期挑战、成就、背包记录和旅行者札记。</value>
   </data>
   <data name="Open Data · Gacha" xml:space="preserve">
     <value>打开数据 · 抽卡</value>
@@ -5843,9 +5833,6 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Preparing UIAF import…" xml:space="preserve">
     <value>准备导入 UIAF…</value>
-  </data>
-  <data name="Preparing Yae. Follow its instructions to enter the game. Cancel stops the wait." xml:space="preserve">
-    <value>正在准备 Yae，请按采集器提示进入游戏。取消只会停止等待。</value>
   </data>
   <data name="Preparing local data." xml:space="preserve">
     <value>正在准备本地数据。</value>
@@ -7708,6 +7695,9 @@ SToken：不在界面显示。</value>
   <data name="The archive or account changed. Select it again." xml:space="preserve">
     <value>当前档案或账号已变更，请重新选择。</value>
   </data>
+  <data name="The archive or gacha settings changed. Start the refresh again." xml:space="preserve">
+    <value>档案或抽卡设置已变更，请重新发起刷新。</value>
+  </data>
   <data name="The archive or shared identity mapping still conflicts. Select a different destination and preview again." xml:space="preserve">
     <value>档案或共享身份映射仍存在冲突，请更换目标后重新预览。</value>
   </data>
@@ -9133,17 +9123,14 @@ SToken：不在界面显示。</value>
   <data name="Verifying deletion markers and restoring the records in one transaction." xml:space="preserve">
     <value>正在按精确 Tombstone 版本重新验证并原子提交。</value>
   </data>
-  <data name="Version 1.2 backups include all achievement records, saved Traveler’s Diary summaries, and income entries. Restoring an older backup preserves achievements and diary entries outside its scope." xml:space="preserve">
-    <value>.fca 1.2 版包含成就记录和旅行者札记的全部已保存月报及逐笔收入。恢复旧备份时保留未覆盖的本地成就和札记。</value>
+  <data name="Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope." xml:space="preserve">
+    <value>.fca 1.5 版包含祈愿、颂愿、成就、旅行者札记的月报和逐笔收入，以及全部物品和旧版九项材料两种背包快照。恢复旧备份时，保留备份未覆盖的本地数据。</value>
   </data>
   <data name="Version {0} · " xml:space="preserve">
     <value>版本 {0} · </value>
   </data>
   <data name="Victories: {0}" xml:space="preserve">
     <value>胜利次数：{0}</value>
-  </data>
-  <data name="View Yae release notes" xml:space="preserve">
-    <value>查看 Yae 发布说明</value>
   </data>
   <data name="View data and evidence" xml:space="preserve">
     <value>置顶/取消置顶</value>
@@ -9250,11 +9237,6 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Writing {0} new records and " xml:space="preserve">
     <value>正在以单一事务写入 {0} 条新增记录、</value>
-  </data>
-  <data name="Yae checks for updates online, launches the game and writes achievements locally. Enter the world with the current account and choose No if asked to reuse previous data. Yae may close the game after collection.&#xA;&#xA;" xml:space="preserve">
-    <value>Yae 会联网检查更新，启动游戏并将成就写入本地。请使用当前账号进入世界，如提示使用上次数据，请选「否」。采集结束后 Yae 可能自动关闭游戏。
-
-</value>
   </data>
   <data name="Yae {0} · Genshin Impact {1}" xml:space="preserve">
     <value>Yae {0} · 原神 {1}</value>
@@ -10058,5 +10040,828 @@ SToken：不在界面显示。</value>
   </data>
   <data name="The target account changed. Open the achievement again." xml:space="preserve">
     <value>目标账号已变化，请重新打开该成就。</value>
+  </data>
+  <data name="AI analysis" xml:space="preserve">
+    <value>AI 分析</value>
+  </data>
+  <data name="Account copies with unresolved identities: {0}. Edit the UID and server region, or remove and add the account again." xml:space="preserve">
+    <value>身份待确认：{0} 个账号副本。请编辑账号补全 UID 和区服，或删除后重新添加。</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>添加</value>
+  </data>
+  <data name="Advanced field options" xml:space="preserve">
+    <value>高级字段选项</value>
+  </data>
+  <data name="Another change history operation is still in progress." xml:space="preserve">
+    <value>另一项修改历史操作仍在执行。</value>
+  </data>
+  <data name="Archive: {0}&#10;All records for the selected accounts will be exported. The export uses available item names and translations on this device." xml:space="preserve">
+    <value>档案：{0}
+导出勾选账号的完整记录；页面筛选和分页不限制导出范围。未缓存的翻译保留已有名称，不联网获取。</value>
+  </data>
+  <data name="Archives and accounts could not be loaded. Try again." xml:space="preserve">
+    <value>档案与账号暂未载入；可重试。</value>
+  </data>
+  <data name="CSV (readable table)" xml:space="preserve">
+    <value>CSV（可读表格）</value>
+  </data>
+  <data name="Choose View revisions to load the selected operation's revisions." xml:space="preserve">
+    <value>点击“查看所选操作修订”加载修订内容。</value>
+  </data>
+  <data name="Clear selection" xml:space="preserve">
+    <value>清空选择</value>
+  </data>
+  <data name="Compatibility preset" xml:space="preserve">
+    <value>兼容预设</value>
+  </data>
+  <data name="Connection succeeded. Available models: {0}. No archive data was sent." xml:space="preserve">
+    <value>连接成功，可用模型 {0} 个；没有发送档案资料。</value>
+  </data>
+  <data name="Continue to save" xml:space="preserve">
+    <value>继续保存</value>
+  </data>
+  <data name="Could not load archives" xml:space="preserve">
+    <value>档案读取失败</value>
+  </data>
+  <data name="Could not load operation history" xml:space="preserve">
+    <value>操作历史读取失败</value>
+  </data>
+  <data name="Created account {0}." xml:space="preserve">
+    <value>已创建账号 {0}。</value>
+  </data>
+  <data name="Deleted account {0}." xml:space="preserve">
+    <value>已删除账号 {0}。</value>
+  </data>
+  <data name="Deleted archive '{0}' and selected '{1}'." xml:space="preserve">
+    <value>已删除档案“{0}”；已回退到“{1}”。</value>
+  </data>
+  <data name="Deleted archive '{0}'. No archives remain." xml:space="preserve">
+    <value>已删除档案“{0}”；当前没有剩余档案。</value>
+  </data>
+  <data name="Edit game account (identity resolved)" xml:space="preserve">
+    <value>编辑游戏账号（已解析身份）</value>
+  </data>
+  <data name="Edit game account (identity unresolved)" xml:space="preserve">
+    <value>编辑游戏账号（身份待确认）</value>
+  </data>
+  <data name="Empty hk4e_ugc for compatibility" xml:space="preserve">
+    <value>空 hk4e_ugc 兼容节点</value>
+  </data>
+  <data name="Enter an integer from 0 to 1,000." xml:space="preserve">
+    <value>请输入 0～1000 的整数。</value>
+  </data>
+  <data name="Enter the UID and server region to resolve this account's identity." xml:space="preserve">
+    <value>身份待确认账号可用 UID 与区服修复；保存后由服务重新解析角色身份。</value>
+  </data>
+  <data name="Enter the new archive name." xml:space="preserve">
+    <value>请输入新的档案名称。</value>
+  </data>
+  <data name="Entire archive (all accounts)" xml:space="preserve">
+    <value>整个档案（全部账号）</value>
+  </data>
+  <data name="Export gacha data" xml:space="preserve">
+    <value>导出抽卡数据</value>
+  </data>
+  <data name="Exports wishes and odes for the selected accounts. Optional fields apply to wishes. Odes always include required fields such as period, banner, item, and rarity." xml:space="preserve">
+    <value>导出所选账号的祈愿和颂愿。以下可选字段适用于祈愿，颂愿会始终保留期次、卡池、物品和星级等必要字段。</value>
+  </data>
+  <data name="File format" xml:space="preserve">
+    <value>文件格式</value>
+  </data>
+  <data name="Loaded archive '{0}'." xml:space="preserve">
+    <value>已加载档案“{0}”。</value>
+  </data>
+  <data name="Loaded gacha revisions ({0})." xml:space="preserve">
+    <value>已加载 {0} 条 Gacha 修订。</value>
+  </data>
+  <data name="Loading archives." xml:space="preserve">
+    <value>正在加载档案。</value>
+  </data>
+  <data name="Loading change history." xml:space="preserve">
+    <value>正在加载修改历史。</value>
+  </data>
+  <data name="Minimal preset" xml:space="preserve">
+    <value>最小预设</value>
+  </data>
+  <data name="Note (optional)" xml:space="preserve">
+    <value>备注（可留空）</value>
+  </data>
+  <data name="Operation history could not be loaded. Try again." xml:space="preserve">
+    <value>操作历史暂未载入；可重试。</value>
+  </data>
+  <data name="Permanently delete account" xml:space="preserve">
+    <value>永久删除账号</value>
+  </data>
+  <data name="Permanently delete archive" xml:space="preserve">
+    <value>永久删除档案</value>
+  </data>
+  <data name="Permanently delete game account" xml:space="preserve">
+    <value>永久删除游戏账号</value>
+  </data>
+  <data name="Recent operations for archive '{0}': {1}. Undo applies to the latest eligible operation." xml:space="preserve">
+    <value>档案“{0}”最近 {1} 项操作；撤销仅作用于最新可撤销项。</value>
+  </data>
+  <data name="Restore defaults" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="Select a scope to prepare data. The model service is contacted when you confirm sending." xml:space="preserve">
+    <value>选择范围后准备资料；仅在确认发送时联系模型服务。</value>
+  </data>
+  <data name="Select an account to delete." xml:space="preserve">
+    <value>请先选择要删除的账号。</value>
+  </data>
+  <data name="Select an account to edit." xml:space="preserve">
+    <value>请先选择要编辑的账号。</value>
+  </data>
+  <data name="Select an archive to delete." xml:space="preserve">
+    <value>请先选择要删除的档案。</value>
+  </data>
+  <data name="Select an archive to rename." xml:space="preserve">
+    <value>请先选择要重命名的档案。</value>
+  </data>
+  <data name="Select an operation first." xml:space="preserve">
+    <value>请先选择一项操作。</value>
+  </data>
+  <data name="Select an operation to inspect its revisions." xml:space="preserve">
+    <value>请选择一项操作查看修订。</value>
+  </data>
+  <data name="Selected archive '{0}'." xml:space="preserve">
+    <value>已选择档案“{0}”。</value>
+  </data>
+  <data name="Server region" xml:space="preserve">
+    <value>区服</value>
+  </data>
+  <data name="Start a chat or attach archive data for game analysis." xml:space="preserve">
+    <value>可直接聊天；需要游戏分析时附加档案资料。</value>
+  </data>
+  <data name="Tables use fixed columns for pulls, archive and account identity, source, collection time, and export notes." xml:space="preserve">
+    <value>表格包含抽卡字段、档案与账号身份、来源、采集时间及导出说明；使用固定列结构。</value>
+  </data>
+  <data name="The AI operation could not be completed. Check the selected scope, configuration, or local storage." xml:space="preserve">
+    <value>AI 功能操作未完成，请检查所选范围、配置或本地存储。</value>
+  </data>
+  <data name="The operation could not be completed. Try again or check the current archive." xml:space="preserve">
+    <value>操作未完成；可重试或检查当前档案。</value>
+  </data>
+  <data name="The selected account does not belong to the current archive." xml:space="preserve">
+    <value>所选账号不属于当前档案。</value>
+  </data>
+  <data name="The undo operation returned no result." xml:space="preserve">
+    <value>撤销操作未返回结果。</value>
+  </data>
+  <data name="There are no archives to select." xml:space="preserve">
+    <value>当前没有可选择的档案。</value>
+  </data>
+  <data name="This operation contains character, weapon, or challenge revisions ({0}). Open the corresponding pages for details." xml:space="preserve">
+    <value>此操作包含 {0} 条角色、武器或挑战修订。请前往对应页面查看详情。</value>
+  </data>
+  <data name="This operation has no retained revisions to display." xml:space="preserve">
+    <value>此操作没有保留可显示的事实修订内容。</value>
+  </data>
+  <data name="This operation was already committed. No duplicate changes were made." xml:space="preserve">
+    <value>此操作此前已经提交，未重复写入。</value>
+  </data>
+  <data name="UID (9–10 digits)" xml:space="preserve">
+    <value>UID（9～10 位数字）</value>
+  </data>
+  <data name="UIGF 4.2 (gacha data)" xml:space="preserve">
+    <value>UIGF 4.2（抽卡数据）</value>
+  </data>
+  <data name="Undo history limit set to {0}." xml:space="preserve">
+    <value>撤销保留次数已设为 {0}。</value>
+  </data>
+  <data name="Undo history limit set to {0}. Older undo entries removed: {1}." xml:space="preserve">
+    <value>撤销保留次数已设为 {0}，并清理了 {1} 份较早撤销材料。</value>
+  </data>
+  <data name="Undo latest eligible operation" xml:space="preserve">
+    <value>撤销最新可撤销操作</value>
+  </data>
+  <data name="Undo operation" xml:space="preserve">
+    <value>撤销操作</value>
+  </data>
+  <data name="Updated account {0}." xml:space="preserve">
+    <value>已编辑账号 {0}。</value>
+  </data>
+  <data name="XLSX (readable table)" xml:space="preserve">
+    <value>XLSX（可读表格）</value>
+  </data>
+  <data name="You can edit the note. The UID and server region are fixed for a resolved account." xml:space="preserve">
+    <value>已解析身份账号只能修改备注；UID 与区服由账号身份确定，服务会拒绝改变已解析身份。</value>
+  </data>
+  <data name="{0} · Pulls: {1} · Active days: {2}" xml:space="preserve">
+    <value>{0} 年 · 共 {1} 抽 · {2} 个活跃日</value>
+  </data>
+  <data name="· {0} · UID {1}: {2}" xml:space="preserve">
+    <value>· {0} · UID {1}：{2}</value>
+  </data>
+  <data name="Archive evidence attached: {0}." xml:space="preserve">
+    <value>已附加资料：{0} 项证据。</value>
+  </data>
+  <data name="Created a copy to edit. The original chat is saved." xml:space="preserve">
+    <value>已创建编辑副本，原会话仍在本机。</value>
+  </data>
+  <data name="Deleted the selected local chat." xml:space="preserve">
+    <value>已删除选中本地会话。</value>
+  </data>
+  <data name="Generating response…" xml:space="preserve">
+    <value>正在生成…</value>
+  </data>
+  <data name="Generation stopped or reached its time limit. The response is incomplete." xml:space="preserve">
+    <value>已停止或达到本轮时限，当前结果未完成。</value>
+  </data>
+  <data name="Local save failed. Keep the app open and check storage." xml:space="preserve">
+    <value>本地保存失败，请勿关闭应用并检查存储。</value>
+  </data>
+  <data name="Model analysis complete. Use the source records to verify claims." xml:space="preserve">
+    <value>模型分析完成。请以来源记录核对结论。</value>
+  </data>
+  <data name="Model changed. Chat history is saved. Review the recipient before sending again." xml:space="preserve">
+    <value>已切换模型。历史保留，下次发送前仍需审查接收方。</value>
+  </data>
+  <data name="Model settings saved." xml:space="preserve">
+    <value>模型配置已保存。</value>
+  </data>
+  <data name="New chat created." xml:space="preserve">
+    <value>新对话已创建。</value>
+  </data>
+  <data name="Opened a saved chat. No message was sent." xml:space="preserve">
+    <value>已打开本地会话，尚未发送。</value>
+  </data>
+  <data name="Read-only queries this turn: {0}. {1}" xml:space="preserve">
+    <value>本轮只读工具 {0} 次：{1}</value>
+  </data>
+  <data name="Running a local read-only query ({0}/{1})…" xml:space="preserve">
+    <value>正在执行本地只读查询（{0}/{1}）…</value>
+  </data>
+  <data name="Start a chat or attach files and archive data. You can review the request before sending." xml:space="preserve">
+    <value>直接聊天，或附加文件和档案资料。发送前可审查。</value>
+  </data>
+  <data name="The model reached its output limit. The response is incomplete." xml:space="preserve">
+    <value>已达到模型输出上限，结果不完整。</value>
+  </data>
+  <data name="The model request could not finish. Check the service or local storage." xml:space="preserve">
+    <value>模型调用未完成，请检查服务或本地存储。</value>
+  </data>
+  <data name="The previous provider or model was removed. Select another profile to send a message." xml:space="preserve">
+    <value>原供应商或模型配置已删除，请重新选择后发送。</value>
+  </data>
+  <data name="The previous provider or model was removed. The chat is saved. Select another profile to send a message." xml:space="preserve">
+    <value>原供应商或模型配置已删除。会话仍在本机，请重新选择后发送。</value>
+  </data>
+  <data name="The previous response was interrupted. You can regenerate it." xml:space="preserve">
+    <value>上次生成已中断。可以重新生成。</value>
+  </data>
+  <data name="The response cites evidence IDs that were not provided." xml:space="preserve">
+    <value>含未提供的证据编号。</value>
+  </data>
+  <data name="The response is incomplete." xml:space="preserve">
+    <value>响应未完成。</value>
+  </data>
+  <data name="Unreadable chat files: {0}. The original files were kept." xml:space="preserve">
+    <value>{0} 个聊天文件不可读取，未覆盖原文件。</value>
+  </data>
+  <data name="{0} · Review image privacy" xml:space="preserve">
+    <value>{0} · 待确认图片隐私</value>
+  </data>
+  <data name="AID {0}" xml:space="preserve">
+    <value>AID {0}</value>
+  </data>
+  <data name="Always choose the collection account" xml:space="preserve">
+    <value>采集前始终选择账号</value>
+  </data>
+  <data name="Ask for a passport and character before each signed-in collection." xml:space="preserve">
+    <value>每次通过登录账号采集前询问通行证和角色。</value>
+  </data>
+  <data name="Check that the archive still exists and resolve any account with the same UID in Archives and accounts." xml:space="preserve">
+    <value>请在「档案与账号」中确认档案仍存在，并补全任何相同 UID 账号的身份。</value>
+  </data>
+  <data name="Choose the passport and character for this collection. Your default selection stays the same." xml:space="preserve">
+    <value>选择本次采集使用的通行证和角色。默认选择保持不变。</value>
+  </data>
+  <data name="Could not load game characters. Check your sign-in or select another passport." xml:space="preserve">
+    <value>未能载入游戏角色。请检查登录状态或选择其他通行证。</value>
+  </data>
+  <data name="HoYoverse Passport" xml:space="preserve">
+    <value>HoYoverse 通行证</value>
+  </data>
+  <data name="If records are found, a new archive will be created to save them." xml:space="preserve">
+    <value>找到可保存的记录后，将一并创建新档案。</value>
+  </data>
+  <data name="Loading game characters…" xml:space="preserve">
+    <value>正在载入游戏角色…</value>
+  </data>
+  <data name="Lv. {0}" xml:space="preserve">
+    <value>{0} 级</value>
+  </data>
+  <data name="No signed-in passport supports this collection. Check Accounts." xml:space="preserve">
+    <value>没有可用于此项采集的已登录通行证，请检查「登录账号」。</value>
+  </data>
+  <data name="Select a game account" xml:space="preserve">
+    <value>选择游戏账号</value>
+  </data>
+  <data name="The selected passport or character no longer supports this collection. Refresh it in Accounts." xml:space="preserve">
+    <value>所选通行证或角色已失效或不支持此项采集，请在「登录账号」刷新资料或重新选择。</value>
+  </data>
+  <data name="UID {0}" xml:space="preserve">
+    <value>UID {0}</value>
+  </data>
+  <data name="miHoYo Passport" xml:space="preserve">
+    <value>米哈游通行证</value>
+  </data>
+  <data name="This backup predates bag snapshots. Restore will keep local bag snapshots." xml:space="preserve">
+    <value>此版本的备份不含背包快照。恢复时会保留本地背包快照。</value>
+  </data>
+  <data name="This backup contains {0:N0} bag snapshots." xml:space="preserve">
+    <value>此备份包含 {0:N0} 份背包快照。</value>
+  </data>
+  <data name="Replacing the entire archive would delete an account with bag snapshots that this backup cannot restore. Merge or narrow the selection." xml:space="preserve">
+    <value>替换整个档案会删除含有背包快照的账号，此备份无法恢复这些快照。请改用合并或缩小替换范围。</value>
+  </data>
+  <data name="Bag snapshot {0} has different data under the same ID. Review the target account before replacing its bag history." xml:space="preserve">
+    <value>背包快照 {0} 的内容与本地同 ID 快照不同。请在替换背包历史前核对目标账号。</value>
+  </data>
+  <data name="The bag snapshot requires a game account linked to a character. Check the account mapping." xml:space="preserve">
+    <value>背包快照需要关联游戏角色。请检查账号映射。</value>
+  </data>
+  <data name="This will remove {0:N0} bag snapshots for account {1} in archive '{2}'." xml:space="preserve">
+    <value>将从档案「{2}」的账号 {1} 移除 {0:N0} 份背包快照。</value>
+  </data>
+  <data name="Bag snapshots" xml:space="preserve">
+    <value>背包快照</value>
+  </data>
+  <data name="Replacing bag history removes local snapshots in scope that are absent from the backup." xml:space="preserve">
+    <value>替换背包历史时，所选范围内未包含在备份中的本地快照将被移除。</value>
+  </data>
+  <data name="Bag snapshot protection" xml:space="preserve">
+    <value>背包快照保护</value>
+  </data>
+  <data name="Character EXP, weapon enhancement ores and Freedom talent books · 9 materials" xml:space="preserve">
+    <value>角色经验书、武器精锻矿和「自由」天赋书 · 共 9 项</value>
+  </data>
+  <data name="Local Yae observation. The player selected the game account. Times show when FurinaChronicle read each result." xml:space="preserve">
+    <value>本地 Yae 采集，账号由玩家指定。观察时间为 FurinaChronicle 读取本次新结果的时间。</value>
+  </data>
+  <data name="#{0} · {1} · {2}/9" xml:space="preserve">
+    <value>第 {0} 次 · {1} · {2}/9</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>变化</value>
+  </data>
+  <data name="Create an archive to view bag history." xml:space="preserve">
+    <value>请先创建档案，再查看背包记录。</value>
+  </data>
+  <data name="This archive has no linked Genshin Impact game accounts." xml:space="preserve">
+    <value>此档案中没有已关联角色的原神游戏账号。</value>
+  </data>
+  <data name="Select a game account to view its bag history." xml:space="preserve">
+    <value>请选择游戏账号，查看该账号的背包记录。</value>
+  </data>
+  <data name="There are no bag snapshots for this account." xml:space="preserve">
+    <value>此账号还没有背包快照。</value>
+  </data>
+  <data name="All 9 materials have recorded quantities." xml:space="preserve">
+    <value>已读齐 9 项材料的持有量。</value>
+  </data>
+  <data name="{0}/9 materials recorded. {1} missing quantities remain unknown." xml:space="preserve">
+    <value>已记录 {0}/9 项材料。缺少的 {1} 项数量未知。</value>
+  </data>
+  <data name="Saved {0}." xml:space="preserve">
+    <value>入库时间为 {0}。</value>
+  </data>
+  <data name="Select a snapshot with an earlier observation to compare quantities." xml:space="preserve">
+    <value>所选快照没有时间更早的记录，暂时无法比较。</value>
+  </data>
+  <data name="Net change" xml:space="preserve">
+    <value>净变化</value>
+  </data>
+  <data name="Both snapshots cover all 9 materials. Net changes apply only to these materials." xml:space="preserve">
+    <value>两次均读齐 9 项材料，净变化仅适用于这 9 项。</value>
+  </data>
+  <data name="Item difference" xml:space="preserve">
+    <value>单项观测差</value>
+  </data>
+  <data name="Coverage is incomplete. Differences are shown only for items recorded both times and do not represent net changes for the full range." xml:space="preserve">
+    <value>范围未读齐。仅列出两次都有明确数量的单项观测差，不代表范围净变化。</value>
+  </data>
+  <data name="Wanderer's Advice" xml:space="preserve">
+    <value>流浪者的经验</value>
+  </data>
+  <data name="Adventurer's Experience" xml:space="preserve">
+    <value>冒险家的经验</value>
+  </data>
+  <data name="Hero's Wit" xml:space="preserve">
+    <value>大英雄的经验</value>
+  </data>
+  <data name="Enhancement Ore" xml:space="preserve">
+    <value>精锻用杂矿</value>
+  </data>
+  <data name="Fine Enhancement Ore" xml:space="preserve">
+    <value>精锻用良矿</value>
+  </data>
+  <data name="Mystic Enhancement Ore" xml:space="preserve">
+    <value>精锻用魔矿</value>
+  </data>
+  <data name="Teachings of Freedom" xml:space="preserve">
+    <value>「自由」的教导</value>
+  </data>
+  <data name="Guide to Freedom" xml:space="preserve">
+    <value>「自由」的指引</value>
+  </data>
+  <data name="Philosophies of Freedom" xml:space="preserve">
+    <value>「自由」的哲学</value>
+  </data>
+  <data name="Bag history" xml:space="preserve">
+    <value>背包记录</value>
+  </data>
+  <data name="Missing quantities are unknown. Use a full backup (.fca) to transfer history." xml:space="preserve">
+    <value>未读到的数量未知。请使用完整备份（.fca）迁移历史。</value>
+  </data>
+  <data name="Material" xml:space="preserve">
+    <value>材料</value>
+  </data>
+  <data name="Earlier" xml:space="preserve">
+    <value>较早</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>选中</value>
+  </data>
+  <data name="All snapshots" xml:space="preserve">
+    <value>全部快照</value>
+  </data>
+  <data name="Quantity" xml:space="preserve">
+    <value>数量</value>
+  </data>
+  <data name="Data · Bag" xml:space="preserve">
+    <value>数据 · 背包</value>
+  </data>
+  <data name="Compare weapons, artifacts, materials and other items offline. Import snapshots from a Windows backup (.fca)." xml:space="preserve">
+    <value>离线查看和比较武器、圣遗物、材料等背包物品。可从 Windows 完整备份（.fca）导入快照。</value>
+  </data>
+  <data name="Open bag history" xml:space="preserve">
+    <value>打开背包记录</value>
+  </data>
+  <data name="Prepare collection…" xml:space="preserve">
+    <value>准备采集…</value>
+  </data>
+  <data name="Selected snapshot" xml:space="preserve">
+    <value>查看快照</value>
+  </data>
+  <data name="Compare with" xml:space="preserve">
+    <value>对比快照</value>
+  </data>
+  <data name="No earlier observation" xml:space="preserve">
+    <value>暂无更早的观察</value>
+  </data>
+  <data name="Loading bag history…" xml:space="preserve">
+    <value>正在加载背包记录…</value>
+  </data>
+  <data name="Could not read local bag history. Reload and check the selected account." xml:space="preserve">
+    <value>无法读取本地背包记录。请重新加载并检查所选账号。</value>
+  </data>
+  <data name="Bag snapshot saved." xml:space="preserve">
+    <value>已保存背包快照。</value>
+  </data>
+  <data name="The snapshot was saved. Reload to see it." xml:space="preserve">
+    <value>快照已保存。请重新加载查看。</value>
+  </data>
+  <data name="Collection canceled. No snapshot was saved." xml:space="preserve">
+    <value>采集已取消，未保存快照。</value>
+  </data>
+  <data name="Could not save a bag snapshot. Check the source and the selected game account." xml:space="preserve">
+    <value>无法保存背包快照。请检查数据来源和所选游戏账号。</value>
+  </data>
+  <data name="Bag history exported as Markdown." xml:space="preserve">
+    <value>背包记录已导出为 Markdown。</value>
+  </data>
+  <data name="Check that Genshin Impact is signed in to this character. Yae does not report the UID. FurinaChronicle will save the result to the account above." xml:space="preserve">
+    <value>请确认原神当前登录的角色与上方账号一致。Yae 不返回 UID，采集结果将归入上方账号。</value>
+  </data>
+  <data name="Confirm the destination" xml:space="preserve">
+    <value>确认背包采集归属</value>
+  </data>
+  <data name="Could not select the file. Try again." xml:space="preserve">
+    <value>无法选择文件，请重试。</value>
+  </data>
+  <data name="Save to archive “{0}”" xml:space="preserve">
+    <value>将保存到档案「{0}」</value>
+  </data>
+  <data name="Select a game account and confirm the destination before collecting with Embedded Yae." xml:space="preserve">
+    <value>请先选择游戏账号，确认保存位置后使用内置 Yae 采集。</value>
+  </data>
+  <data name="Waiting for Embedded Yae. Enter the world with the selected character." xml:space="preserve">
+    <value>正在等待内置 Yae 采集，请使用所选角色进入世界。</value>
+  </data>
+  <data name="Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. Only the collection helper requests administrator permission." xml:space="preserve">
+    <value>FC 已内置 Yae {0}。请先关闭原神 7.3.0。只有采集辅助程序会请求管理员权限。</value>
+  </data>
+  <data name="The helper checks configuration online, launches the game and may close it after collection. Enter the world with the character above. Telemetry is disabled." xml:space="preserve">
+    <value>辅助程序将联网检查配置、启动游戏，采集后可能自动关闭游戏。请使用上方角色进入世界。已关闭遥测。</value>
+  </data>
+  <data name="Canceling stops the wait and prevents saving. It does not stop the game or the helper." xml:space="preserve">
+    <value>取消后将停止等待并放弃保存，游戏和辅助程序仍可能继续运行。</value>
+  </data>
+  <data name="Review the target account and changes in the preview before saving." xml:space="preserve">
+    <value>保存前请在预览中核对目标账号和变更。</value>
+  </data>
+  <data name="Choose the correct game client · {0}" xml:space="preserve">
+    <value>请选择正确的游戏客户端 · {0}</value>
+  </data>
+  <data name="Embedded Yae requires Genshin Impact 7.3.0." xml:space="preserve">
+    <value>当前内置 Yae 仅支持原神 7.3.0。</value>
+  </data>
+  <data name="Another Embedded Yae collection is in progress." xml:space="preserve">
+    <value>已有一项 Yae 采集正在进行。</value>
+  </data>
+  <data name="The collection timed out. No data was saved." xml:space="preserve">
+    <value>采集超时，未保存数据。</value>
+  </data>
+  <data name="Embedded Yae did not return a valid result for this request. No data was saved." xml:space="preserve">
+    <value>内置 Yae 未返回本次采集的有效结果，未保存数据。</value>
+  </data>
+  <data name="Check the game publisher and repair the Embedded Yae components." xml:space="preserve">
+    <value>请检查游戏客户端的发布者签名，并修复内置 Yae 组件。</value>
+  </data>
+  <data name="Yae could not verify material quantities in the bag. No snapshot was saved." xml:space="preserve">
+    <value>Yae 无法确认背包中的材料数量，未保存快照。</value>
+  </data>
+  <data name="Embedded Yae needs a newer version. Update FurinaChronicle." xml:space="preserve">
+    <value>内置 Yae 版本过旧，请更新 FurinaChronicle。</value>
+  </data>
+  <data name="Embedded Yae could not complete collection. Check the client and network, then try again." xml:space="preserve">
+    <value>内置 Yae 未能完成采集。请检查游戏客户端和网络后重试。</value>
+  </data>
+  <data name="Embedded Yae could not start. Repair the Windows installation and try again." xml:space="preserve">
+    <value>无法启动内置 Yae，请修复 Windows 版 FC 的安装后重试。</value>
+  </data>
+  <data name="The selected game client is missing or does not match the account region." xml:space="preserve">
+    <value>所选游戏客户端不存在或与账号服区不匹配。</value>
+  </data>
+  <data name="Could not retrieve the Embedded Yae configuration. Check the network and try again." xml:space="preserve">
+    <value>内置 Yae 未能取得在线配置，请检查网络后重试。</value>
+  </data>
+  <data name="The game closed before collection was complete. No data was saved." xml:space="preserve">
+    <value>游戏在采集完成前退出，未保存数据。</value>
+  </data>
+  <data name="Enhancement materials" xml:space="preserve">
+    <value>养成道具</value>
+  </data>
+  <data name="History comparison" xml:space="preserve">
+    <value>历史对比</value>
+  </data>
+  <data name="Sort by" xml:space="preserve">
+    <value>排序方式</value>
+  </data>
+  <data name="Search by material name or ID" xml:space="preserve">
+    <value>搜索材料名称或 ID</value>
+  </data>
+  <data name="No matching materials." xml:space="preserve">
+    <value>没有匹配的材料。</value>
+  </data>
+  <data name="Character EXP material · {0:N0} EXP each" xml:space="preserve">
+    <value>角色经验素材 · 每份 {0:N0} 点经验</value>
+  </data>
+  <data name="Weapon enhancement ore · {0:N0} EXP each" xml:space="preserve">
+    <value>武器强化素材 · 每份 {0:N0} 点经验</value>
+  </data>
+  <data name="Character Talent Material" xml:space="preserve">
+    <value>角色天赋素材</value>
+  </data>
+  <data name="Observed {0}." xml:space="preserve">
+    <value>观察时间为 {0}。</value>
+  </data>
+  <data name="Quantity · {0}" xml:space="preserve">
+    <value>持有量 · {0}</value>
+  </data>
+  <data name="The material was not reported. Its quantity is unknown." xml:space="preserve">
+    <value>本次未读到该材料，持有量未知。</value>
+  </data>
+  <data name="Material details" xml:space="preserve">
+    <value>材料详情</value>
+  </data>
+  <data name="Run as administrator on startup" xml:space="preserve">
+    <value>启动时以管理员身份运行</value>
+  </data>
+  <data name="Windows will request permission at the next launch. Cancel to continue with standard permissions." xml:space="preserve">
+    <value>下次启动时 Windows 将请求管理员权限。取消后会以普通权限继续启动。</value>
+  </data>
+  <data name="Yae could not verify the inventory. No snapshot was saved." xml:space="preserve">
+    <value>Yae 无法核实背包数据，未保存快照。</value>
+  </data>
+  <data name="Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. The collection helper requires administrator permission." xml:space="preserve">
+    <value>已内置 Yae {0}。请先关闭原神 7.3.0。采集助手需要管理员权限。</value>
+  </data>
+  <data name="Collect all returned inventory items, including weapons, artifacts, quest items, materials, furnishings and currencies." xml:space="preserve">
+    <value>采集本次返回的全部背包物品，包括武器、圣遗物、任务道具、材料、摆设及货币。</value>
+  </data>
+  <data name="Waiting for Embedded Yae. Click to enter with the selected character." xml:space="preserve">
+    <value>正在等待内置 Yae，请核对角色后在原神中点击进入。</value>
+  </data>
+  <data name="The helper checks configuration online, launches the game and may close it after collection. Select Click to Begin on the title screen. Telemetry is disabled." xml:space="preserve">
+    <value>助手会联网检查配置并启动游戏，采集后可能自动关闭游戏。请在标题界面点击进入。遥测已关闭。</value>
+  </data>
+  <data name="Earlier only" xml:space="preserve">
+    <value>仅较早可见</value>
+  </data>
+  <data name="Later only" xml:space="preserve">
+    <value>仅较晚可见</value>
+  </data>
+  <data name="Instance unknown" xml:space="preserve">
+    <value>实例未知</value>
+  </data>
+  <data name="Lv. {0} · R{1}" xml:space="preserve">
+    <value>Lv.{0} · 精{1}</value>
+  </data>
+  <data name="Development Items" xml:space="preserve">
+    <value>养成道具</value>
+  </data>
+  <data name="Food" xml:space="preserve">
+    <value>食物</value>
+  </data>
+  <data name="Materials" xml:space="preserve">
+    <value>材料</value>
+  </data>
+  <data name="Gadgets" xml:space="preserve">
+    <value>小道具</value>
+  </data>
+  <data name="Quest Items" xml:space="preserve">
+    <value>任务道具</value>
+  </data>
+  <data name="Precious Items" xml:space="preserve">
+    <value>贵重物品</value>
+  </data>
+  <data name="Furnishings" xml:space="preserve">
+    <value>摆设</value>
+  </data>
+  <data name="Miliastra" xml:space="preserve">
+    <value>千星奇域</value>
+  </data>
+  <data name="Other" xml:space="preserve">
+    <value>其他</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>等级</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>锁定</value>
+  </data>
+  <data name="Marked" xml:space="preserve">
+    <value>标记</value>
+  </data>
+  <data name="Refinement Rank" xml:space="preserve">
+    <value>精炼等级</value>
+  </data>
+  <data name="Ascension" xml:space="preserve">
+    <value>突破</value>
+  </data>
+  <data name="EXP" xml:space="preserve">
+    <value>经验值</value>
+  </data>
+  <data name="Arkhe · Ousia" xml:space="preserve">
+    <value>始基力 · 荒性</value>
+  </data>
+  <data name="Adeptal Energy" xml:space="preserve">
+    <value>洞天仙力</value>
+  </data>
+  <data name="Stack" xml:space="preserve">
+    <value>分组持有量</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>到期时间</value>
+  </data>
+  <data name="Countdown" xml:space="preserve">
+    <value>倒计时</value>
+  </data>
+  <data name="Delay (weeks)" xml:space="preserve">
+    <value>延后周数</value>
+  </data>
+  <data name="Affix {0}" xml:space="preserve">
+    <value>词条 {0}</value>
+  </data>
+  <data name="Inactive" xml:space="preserve">
+    <value>未生效</value>
+  </data>
+  <data name="Selected affixes" xml:space="preserve">
+    <value>指定词条</value>
+  </data>
+  <data name="Main stat" xml:space="preserve">
+    <value>主属性</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Instance ID · {0}" xml:space="preserve">
+    <value>实例 ID · {0}</value>
+  </data>
+  <data name="Affix IDs" xml:space="preserve">
+    <value>词条 ID</value>
+  </data>
+  <data name="No quantity was reported for this item." xml:space="preserve">
+    <value>本次未读到该物品的持有量。</value>
+  </data>
+  <data name="{0}-Piece Set" xml:space="preserve">
+    <value>{0} 件套</value>
+  </data>
+  <data name="{0:N0} entries" xml:space="preserve">
+    <value>{0:N0} 条物品</value>
+  </data>
+  <data name="{0}/9 materials" xml:space="preserve">
+    <value>材料 {0}/9</value>
+  </data>
+  <data name="Weapons, artifacts and inventory items" xml:space="preserve">
+    <value>武器、圣遗物及背包物品</value>
+  </data>
+  <data name="Select a snapshot to view its items." xml:space="preserve">
+    <value>请选择一份快照查看物品。</value>
+  </data>
+  <data name="{0:N0} entries · {1}" xml:space="preserve">
+    <value>{0:N0} 条物品 · {1}</value>
+  </data>
+  <data name="{0:N0} with unknown quantities or instances" xml:space="preserve">
+    <value>{0:N0} 条数量或实例未知</value>
+  </data>
+  <data name="These observations share a timestamp. No chronological difference is available." xml:space="preserve">
+    <value>所选快照的观察时间相同，无法判断先后变化。</value>
+  </data>
+  <data name="Select more snapshots to compare their items." xml:space="preserve">
+    <value>多选快照可对比前后变化。</value>
+  </data>
+  <data name="Only shared amounts and matching equipment are compared. One-sided entries do not prove a gain or loss." xml:space="preserve">
+    <value>仅对比双方均有明确数量的物品和能匹配的装备。单侧可见不代表获得或消耗。</value>
+  </data>
+  <data name="Inventory snapshots" xml:space="preserve">
+    <value>采集快照</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>最新</value>
+  </data>
+  <data name="Compare" xml:space="preserve">
+    <value>对比</value>
+  </data>
+  <data name="Changes only" xml:space="preserve">
+    <value>仅看变化</value>
+  </data>
+  <data name="Search items, sets or IDs" xml:space="preserve">
+    <value>搜索物品、套装或 ID</value>
+  </data>
+  <data name="No items match your filters." xml:space="preserve">
+    <value>没有符合筛选条件的物品。</value>
+  </data>
+  <data name="Item details" xml:space="preserve">
+    <value>物品详情</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>较晚</value>
+  </data>
+  <data name="All items" xml:space="preserve">
+    <value>全部物品</value>
+  </data>
+  <data name="Source details" xml:space="preserve">
+    <value>来源详情</value>
+  </data>
+  <data name="Select snapshots" xml:space="preserve">
+    <value>选择快照</value>
+  </data>
+  <data name="Transfer inventory snapshots from Windows using a full backup (.fca)." xml:space="preserve">
+    <value>可通过完整备份（.fca）从 Windows 迁移背包快照。</value>
+  </data>
+  <data name="Choose a time range" xml:space="preserve">
+    <value>选择对比区间</value>
+  </data>
+  <data name="Collect inventory…" xml:space="preserve">
+    <value>采集背包…</value>
+  </data>
+  <data name="Backpack" xml:space="preserve">
+    <value>背包</value>
+  </data>
+  <data name="Snapshot selection" xml:space="preserve">
+    <value>快照选择</value>
+  </data>
+  <data name="View details" xml:space="preserve">
+    <value>查看详情</value>
+  </data>
+  <data name="Details changed" xml:space="preserve">
+    <value>属性变化</value>
+  </data>
+  <data name="Could not display item details." xml:space="preserve">
+    <value>无法显示物品详情。</value>
+  </data>
+  <data name="Special weapon" xml:space="preserve">
+    <value>特殊武器</value>
+  </data>
+  <data name="Miliastra facility" xml:space="preserve">
+    <value>千星奇域设施</value>
+  </data>
+  <data name="One instance was observed. Level and enhancement details were not provided." xml:space="preserve">
+    <value>已观测到一件武器，来源未提供等级和强化详情。</value>
+  </data>
+  <data name="Previous categories" xml:space="preserve">
+    <value>向左查看类别</value>
+  </data>
+  <data name="Next categories" xml:space="preserve">
+    <value>向右查看类别</value>
   </data>
 </root>

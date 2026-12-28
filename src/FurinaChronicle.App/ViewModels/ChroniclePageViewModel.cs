@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Achievements;
 using FurinaChronicle.Services.Archives;
@@ -100,7 +101,7 @@ public partial class ChroniclePageViewModel : ObservableObject
     public partial string? EmptyMessage { get; set; }
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "正在载入游戏历程…";
+    public partial string StatusMessage { get; set; } = AppLanguage.Text("Loading timeline…");
 
     public bool CanLoadMore => !IsBusy && state.Snapshot.HasMore;
 

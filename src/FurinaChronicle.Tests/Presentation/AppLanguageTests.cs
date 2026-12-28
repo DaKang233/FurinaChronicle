@@ -46,6 +46,14 @@ public sealed class AppLanguageTests
         Assert.Equal(expected, AppLanguage.Text("Settings", CultureInfo.GetCultureInfo(language)));
 
     [Fact]
+    public void ChineseBackupLabelsDistinguishMergeFromScopedReplace()
+    {
+        var chinese = CultureInfo.GetCultureInfo("zh-Hans");
+        Assert.Equal("合并", AppLanguage.Text("Merge", chinese));
+        Assert.NotEqual(AppLanguage.Text("Scoped Replace", chinese), AppLanguage.Text("Merge", chinese));
+    }
+
+    [Fact]
     public void UsesChineseWhenTheEnglishSatelliteIsUnavailable()
     {
         var source = typeof(AppLanguage).Assembly.Location;

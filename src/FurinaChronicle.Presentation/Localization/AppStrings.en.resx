@@ -401,8 +401,8 @@ This request includes UIDs for the entire archive. Explicit consent is required.
   <data name="9 or 10 digits" xml:space="preserve">
     <value>9 or 10 digits</value>
   </data>
-  <data name="A .fca backup includes archives, accounts, current records and revisions. Restore by merging or replacing a selected scope. Version 1.2 includes achievements and all saved diary months and income entries. Older backups leave local achievements and diary entries outside their scope intact. Portable files cover selected categories. Markdown is for reading. Credentials are excluded." xml:space="preserve">
-    <value>A .fca backup includes archives, accounts, current records and revisions. Restore by merging or replacing a selected scope. Version 1.2 includes achievements and all saved diary months and income entries. Older backups leave local achievements and diary entries outside their scope intact. Portable files cover selected categories. Markdown is for reading. Credentials are excluded.</value>
+  <data name="A .fca backup includes archives, accounts, current records and revisions. Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope. Portable files cover selected categories. Markdown is for reading. Credentials are excluded." xml:space="preserve">
+    <value>A .fca backup includes archives, accounts, current records and revisions. Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope. Portable files cover selected categories. Markdown is for reading. Credentials are excluded.</value>
   </data>
   <data name="A complete gacha link must begin with https://. No records were saved." xml:space="preserve">
     <value>A complete gacha link must begin with https://. No records were saved.</value>
@@ -1829,11 +1829,6 @@ Latest 5-star pulls:
   </data>
   <data name="Close the MAUI or WinUI app using this database and try again." xml:space="preserve">
     <value>Close the MAUI or WinUI app using this database and try again.</value>
-  </data>
-  <data name="Close the game first and confirm that the client version is 7.3.0. On first use, the app downloads and verifies the standalone YaeAchievement {0} tool from GitHub.&#xA;&#xA;" xml:space="preserve">
-    <value>Close the game first and confirm that the client version is 7.3.0. On first use, the app downloads and verifies the standalone YaeAchievement {0} tool from GitHub.
-
-</value>
   </data>
   <data name="Close the older MAUI app before opening the same database with WinUI. No changes were saved." xml:space="preserve">
     <value>Close the older MAUI app before opening the same database with WinUI. No changes were saved.</value>
@@ -3872,11 +3867,6 @@ Latest 5-star pulls:
   <data name="FurinaChronicle could not continue. Your local records are unchanged." xml:space="preserve">
     <value>FurinaChronicle could not continue. Your local records are unchanged.</value>
   </data>
-  <data name="FurinaChronicle sets the shared local Yae telemetry opt-out. Yae may keep a local cache. Canceling stops the wait and leaves Yae running.&#xA;&#xA;" xml:space="preserve">
-    <value>FurinaChronicle sets the shared local Yae telemetry opt-out. Yae may keep a local cache. Canceling stops the wait and leaves Yae running.
-
-</value>
-  </data>
   <data name="FurinaChronicle · Fatal error" xml:space="preserve">
     <value>FurinaChronicle · Fatal error</value>
   </data>
@@ -5535,8 +5525,8 @@ Collected {1:MM-dd HH:mm}</value>
   <data name="Open Chronicle to review events in order." xml:space="preserve">
     <value>Open Chronicle to review events in order.</value>
   </data>
-  <data name="Open Data for characters, weapons, challenges, and Traveler’s Diary." xml:space="preserve">
-    <value>Open Data for characters, weapons, challenges, and Traveler’s Diary.</value>
+  <data name="Open Data for characters, weapons, challenges, achievements, bag history, and Traveler’s Diary." xml:space="preserve">
+    <value>Open Data for characters, weapons, challenges, achievements, bag history, and Traveler’s Diary.</value>
   </data>
   <data name="Open Data · Gacha" xml:space="preserve">
     <value>Open Data · Gacha</value>
@@ -5843,9 +5833,6 @@ Collected {1:MM-dd HH:mm}</value>
   </data>
   <data name="Preparing UIAF import…" xml:space="preserve">
     <value>Preparing UIAF import…</value>
-  </data>
-  <data name="Preparing Yae. Follow its instructions to enter the game. Cancel stops the wait." xml:space="preserve">
-    <value>Preparing Yae. Follow its instructions to enter the game. Cancel stops the wait.</value>
   </data>
   <data name="Preparing local data." xml:space="preserve">
     <value>Preparing local data.</value>
@@ -7708,6 +7695,9 @@ New records: {2:N0}, with {3}.
   <data name="The archive or account changed. Select it again." xml:space="preserve">
     <value>The archive or account changed. Select it again.</value>
   </data>
+  <data name="The archive or gacha settings changed. Start the refresh again." xml:space="preserve">
+    <value>The archive or gacha settings changed. Start the refresh again.</value>
+  </data>
   <data name="The archive or shared identity mapping still conflicts. Select a different destination and preview again." xml:space="preserve">
     <value>The archive or shared identity mapping still conflicts. Select a different destination and preview again.</value>
   </data>
@@ -9133,17 +9123,14 @@ The operation fails without writing if any record has changed.</value>
   <data name="Verifying deletion markers and restoring the records in one transaction." xml:space="preserve">
     <value>Verifying deletion markers and restoring the records in one transaction.</value>
   </data>
-  <data name="Version 1.2 backups include all achievement records, saved Traveler’s Diary summaries, and income entries. Restoring an older backup preserves achievements and diary entries outside its scope." xml:space="preserve">
-    <value>Version 1.2 backups include all achievement records, saved Traveler’s Diary summaries, and income entries. Restoring an older backup preserves achievements and diary entries outside its scope.</value>
+  <data name="Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope." xml:space="preserve">
+    <value>Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope.</value>
   </data>
   <data name="Version {0} · " xml:space="preserve">
     <value>Version {0} · </value>
   </data>
   <data name="Victories: {0}" xml:space="preserve">
     <value>Victories: {0}</value>
-  </data>
-  <data name="View Yae release notes" xml:space="preserve">
-    <value>View Yae release notes</value>
   </data>
   <data name="View data and evidence" xml:space="preserve">
     <value>View data and evidence</value>
@@ -9250,11 +9237,6 @@ The operation fails without writing if any record has changed.</value>
   </data>
   <data name="Writing {0} new records and " xml:space="preserve">
     <value>Writing {0} new records and </value>
-  </data>
-  <data name="Yae checks for updates online, launches the game and writes achievements locally. Enter the world with the current account and choose No if asked to reuse previous data. Yae may close the game after collection.&#xA;&#xA;" xml:space="preserve">
-    <value>Yae checks for updates online, launches the game and writes achievements locally. Enter the world with the current account and choose No if asked to reuse previous data. Yae may close the game after collection.
-
-</value>
   </data>
   <data name="Yae {0} · Genshin Impact {1}" xml:space="preserve">
     <value>Yae {0} · Genshin Impact {1}</value>
@@ -10057,5 +10039,828 @@ Previous record: {2} · {3} {4} {5}</value>
   </data>
   <data name="The target account changed. Open the achievement again." xml:space="preserve">
     <value>The target account changed. Open the achievement again.</value>
+  </data>
+  <data name="AI analysis" xml:space="preserve">
+    <value>AI analysis</value>
+  </data>
+  <data name="Account copies with unresolved identities: {0}. Edit the UID and server region, or remove and add the account again." xml:space="preserve">
+    <value>Account copies with unresolved identities: {0}. Edit the UID and server region, or remove and add the account again.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Advanced field options" xml:space="preserve">
+    <value>Advanced field options</value>
+  </data>
+  <data name="Another change history operation is still in progress." xml:space="preserve">
+    <value>Another change history operation is still in progress.</value>
+  </data>
+  <data name="Archive: {0}&#10;All records for the selected accounts will be exported. The export uses available item names and translations on this device." xml:space="preserve">
+    <value>Archive: {0}
+All records for the selected accounts will be exported. The export uses available item names and translations on this device.</value>
+  </data>
+  <data name="Archives and accounts could not be loaded. Try again." xml:space="preserve">
+    <value>Archives and accounts could not be loaded. Try again.</value>
+  </data>
+  <data name="CSV (readable table)" xml:space="preserve">
+    <value>CSV (readable table)</value>
+  </data>
+  <data name="Choose View revisions to load the selected operation's revisions." xml:space="preserve">
+    <value>Choose View revisions to load the selected operation's revisions.</value>
+  </data>
+  <data name="Clear selection" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="Compatibility preset" xml:space="preserve">
+    <value>Compatibility preset</value>
+  </data>
+  <data name="Connection succeeded. Available models: {0}. No archive data was sent." xml:space="preserve">
+    <value>Connection succeeded. Available models: {0}. No archive data was sent.</value>
+  </data>
+  <data name="Continue to save" xml:space="preserve">
+    <value>Continue to save</value>
+  </data>
+  <data name="Could not load archives" xml:space="preserve">
+    <value>Could not load archives</value>
+  </data>
+  <data name="Could not load operation history" xml:space="preserve">
+    <value>Could not load operation history</value>
+  </data>
+  <data name="Created account {0}." xml:space="preserve">
+    <value>Created account {0}.</value>
+  </data>
+  <data name="Deleted account {0}." xml:space="preserve">
+    <value>Deleted account {0}.</value>
+  </data>
+  <data name="Deleted archive '{0}' and selected '{1}'." xml:space="preserve">
+    <value>Deleted archive '{0}' and selected '{1}'.</value>
+  </data>
+  <data name="Deleted archive '{0}'. No archives remain." xml:space="preserve">
+    <value>Deleted archive '{0}'. No archives remain.</value>
+  </data>
+  <data name="Edit game account (identity resolved)" xml:space="preserve">
+    <value>Edit game account (identity resolved)</value>
+  </data>
+  <data name="Edit game account (identity unresolved)" xml:space="preserve">
+    <value>Edit game account (identity unresolved)</value>
+  </data>
+  <data name="Empty hk4e_ugc for compatibility" xml:space="preserve">
+    <value>Empty hk4e_ugc for compatibility</value>
+  </data>
+  <data name="Enter an integer from 0 to 1,000." xml:space="preserve">
+    <value>Enter an integer from 0 to 1,000.</value>
+  </data>
+  <data name="Enter the UID and server region to resolve this account's identity." xml:space="preserve">
+    <value>Enter the UID and server region to resolve this account's identity.</value>
+  </data>
+  <data name="Enter the new archive name." xml:space="preserve">
+    <value>Enter the new archive name.</value>
+  </data>
+  <data name="Entire archive (all accounts)" xml:space="preserve">
+    <value>Entire archive (all accounts)</value>
+  </data>
+  <data name="Export gacha data" xml:space="preserve">
+    <value>Export gacha data</value>
+  </data>
+  <data name="Exports wishes and odes for the selected accounts. Optional fields apply to wishes. Odes always include required fields such as period, banner, item, and rarity." xml:space="preserve">
+    <value>Exports wishes and odes for the selected accounts. Optional fields apply to wishes. Odes always include required fields such as period, banner, item, and rarity.</value>
+  </data>
+  <data name="File format" xml:space="preserve">
+    <value>File format</value>
+  </data>
+  <data name="Loaded archive '{0}'." xml:space="preserve">
+    <value>Loaded archive '{0}'.</value>
+  </data>
+  <data name="Loaded gacha revisions ({0})." xml:space="preserve">
+    <value>Loaded gacha revisions ({0}).</value>
+  </data>
+  <data name="Loading archives." xml:space="preserve">
+    <value>Loading archives.</value>
+  </data>
+  <data name="Loading change history." xml:space="preserve">
+    <value>Loading change history.</value>
+  </data>
+  <data name="Minimal preset" xml:space="preserve">
+    <value>Minimal preset</value>
+  </data>
+  <data name="Note (optional)" xml:space="preserve">
+    <value>Note (optional)</value>
+  </data>
+  <data name="Operation history could not be loaded. Try again." xml:space="preserve">
+    <value>Operation history could not be loaded. Try again.</value>
+  </data>
+  <data name="Permanently delete account" xml:space="preserve">
+    <value>Permanently delete account</value>
+  </data>
+  <data name="Permanently delete archive" xml:space="preserve">
+    <value>Permanently delete archive</value>
+  </data>
+  <data name="Permanently delete game account" xml:space="preserve">
+    <value>Permanently delete game account</value>
+  </data>
+  <data name="Recent operations for archive '{0}': {1}. Undo applies to the latest eligible operation." xml:space="preserve">
+    <value>Recent operations for archive '{0}': {1}. Undo applies to the latest eligible operation.</value>
+  </data>
+  <data name="Restore defaults" xml:space="preserve">
+    <value>Restore defaults</value>
+  </data>
+  <data name="Select a scope to prepare data. The model service is contacted when you confirm sending." xml:space="preserve">
+    <value>Select a scope to prepare data. The model service is contacted when you confirm sending.</value>
+  </data>
+  <data name="Select an account to delete." xml:space="preserve">
+    <value>Select an account to delete.</value>
+  </data>
+  <data name="Select an account to edit." xml:space="preserve">
+    <value>Select an account to edit.</value>
+  </data>
+  <data name="Select an archive to delete." xml:space="preserve">
+    <value>Select an archive to delete.</value>
+  </data>
+  <data name="Select an archive to rename." xml:space="preserve">
+    <value>Select an archive to rename.</value>
+  </data>
+  <data name="Select an operation first." xml:space="preserve">
+    <value>Select an operation first.</value>
+  </data>
+  <data name="Select an operation to inspect its revisions." xml:space="preserve">
+    <value>Select an operation to inspect its revisions.</value>
+  </data>
+  <data name="Selected archive '{0}'." xml:space="preserve">
+    <value>Selected archive '{0}'.</value>
+  </data>
+  <data name="Server region" xml:space="preserve">
+    <value>Server region</value>
+  </data>
+  <data name="Start a chat or attach archive data for game analysis." xml:space="preserve">
+    <value>Start a chat or attach archive data for game analysis.</value>
+  </data>
+  <data name="Tables use fixed columns for pulls, archive and account identity, source, collection time, and export notes." xml:space="preserve">
+    <value>Tables use fixed columns for pulls, archive and account identity, source, collection time, and export notes.</value>
+  </data>
+  <data name="The AI operation could not be completed. Check the selected scope, configuration, or local storage." xml:space="preserve">
+    <value>The AI operation could not be completed. Check the selected scope, configuration, or local storage.</value>
+  </data>
+  <data name="The operation could not be completed. Try again or check the current archive." xml:space="preserve">
+    <value>The operation could not be completed. Try again or check the current archive.</value>
+  </data>
+  <data name="The selected account does not belong to the current archive." xml:space="preserve">
+    <value>The selected account does not belong to the current archive.</value>
+  </data>
+  <data name="The undo operation returned no result." xml:space="preserve">
+    <value>The undo operation returned no result.</value>
+  </data>
+  <data name="There are no archives to select." xml:space="preserve">
+    <value>There are no archives to select.</value>
+  </data>
+  <data name="This operation contains character, weapon, or challenge revisions ({0}). Open the corresponding pages for details." xml:space="preserve">
+    <value>This operation contains character, weapon, or challenge revisions ({0}). Open the corresponding pages for details.</value>
+  </data>
+  <data name="This operation has no retained revisions to display." xml:space="preserve">
+    <value>This operation has no retained revisions to display.</value>
+  </data>
+  <data name="This operation was already committed. No duplicate changes were made." xml:space="preserve">
+    <value>This operation was already committed. No duplicate changes were made.</value>
+  </data>
+  <data name="UID (9–10 digits)" xml:space="preserve">
+    <value>UID (9–10 digits)</value>
+  </data>
+  <data name="UIGF 4.2 (gacha data)" xml:space="preserve">
+    <value>UIGF 4.2 (gacha data)</value>
+  </data>
+  <data name="Undo history limit set to {0}." xml:space="preserve">
+    <value>Undo history limit set to {0}.</value>
+  </data>
+  <data name="Undo history limit set to {0}. Older undo entries removed: {1}." xml:space="preserve">
+    <value>Undo history limit set to {0}. Older undo entries removed: {1}.</value>
+  </data>
+  <data name="Undo latest eligible operation" xml:space="preserve">
+    <value>Undo latest eligible operation</value>
+  </data>
+  <data name="Undo operation" xml:space="preserve">
+    <value>Undo operation</value>
+  </data>
+  <data name="Updated account {0}." xml:space="preserve">
+    <value>Updated account {0}.</value>
+  </data>
+  <data name="XLSX (readable table)" xml:space="preserve">
+    <value>XLSX (readable table)</value>
+  </data>
+  <data name="You can edit the note. The UID and server region are fixed for a resolved account." xml:space="preserve">
+    <value>You can edit the note. The UID and server region are fixed for a resolved account.</value>
+  </data>
+  <data name="{0} · Pulls: {1} · Active days: {2}" xml:space="preserve">
+    <value>{0} · Pulls: {1} · Active days: {2}</value>
+  </data>
+  <data name="· {0} · UID {1}: {2}" xml:space="preserve">
+    <value>· {0} · UID {1}: {2}</value>
+  </data>
+  <data name="Archive evidence attached: {0}." xml:space="preserve">
+    <value>Archive evidence attached: {0}.</value>
+  </data>
+  <data name="Created a copy to edit. The original chat is saved." xml:space="preserve">
+    <value>Created a copy to edit. The original chat is saved.</value>
+  </data>
+  <data name="Deleted the selected local chat." xml:space="preserve">
+    <value>Deleted the selected local chat.</value>
+  </data>
+  <data name="Generating response…" xml:space="preserve">
+    <value>Generating response…</value>
+  </data>
+  <data name="Generation stopped or reached its time limit. The response is incomplete." xml:space="preserve">
+    <value>Generation stopped or reached its time limit. The response is incomplete.</value>
+  </data>
+  <data name="Local save failed. Keep the app open and check storage." xml:space="preserve">
+    <value>Local save failed. Keep the app open and check storage.</value>
+  </data>
+  <data name="Model analysis complete. Use the source records to verify claims." xml:space="preserve">
+    <value>Model analysis complete. Use the source records to verify claims.</value>
+  </data>
+  <data name="Model changed. Chat history is saved. Review the recipient before sending again." xml:space="preserve">
+    <value>Model changed. Chat history is saved. Review the recipient before sending again.</value>
+  </data>
+  <data name="Model settings saved." xml:space="preserve">
+    <value>Model settings saved.</value>
+  </data>
+  <data name="New chat created." xml:space="preserve">
+    <value>New chat created.</value>
+  </data>
+  <data name="Opened a saved chat. No message was sent." xml:space="preserve">
+    <value>Opened a saved chat. No message was sent.</value>
+  </data>
+  <data name="Read-only queries this turn: {0}. {1}" xml:space="preserve">
+    <value>Read-only queries this turn: {0}. {1}</value>
+  </data>
+  <data name="Running a local read-only query ({0}/{1})…" xml:space="preserve">
+    <value>Running a local read-only query ({0}/{1})…</value>
+  </data>
+  <data name="Start a chat or attach files and archive data. You can review the request before sending." xml:space="preserve">
+    <value>Start a chat or attach files and archive data. You can review the request before sending.</value>
+  </data>
+  <data name="The model reached its output limit. The response is incomplete." xml:space="preserve">
+    <value>The model reached its output limit. The response is incomplete.</value>
+  </data>
+  <data name="The model request could not finish. Check the service or local storage." xml:space="preserve">
+    <value>The model request could not finish. Check the service or local storage.</value>
+  </data>
+  <data name="The previous provider or model was removed. Select another profile to send a message." xml:space="preserve">
+    <value>The previous provider or model was removed. Select another profile to send a message.</value>
+  </data>
+  <data name="The previous provider or model was removed. The chat is saved. Select another profile to send a message." xml:space="preserve">
+    <value>The previous provider or model was removed. The chat is saved. Select another profile to send a message.</value>
+  </data>
+  <data name="The previous response was interrupted. You can regenerate it." xml:space="preserve">
+    <value>The previous response was interrupted. You can regenerate it.</value>
+  </data>
+  <data name="The response cites evidence IDs that were not provided." xml:space="preserve">
+    <value>The response cites evidence IDs that were not provided.</value>
+  </data>
+  <data name="The response is incomplete." xml:space="preserve">
+    <value>The response is incomplete.</value>
+  </data>
+  <data name="Unreadable chat files: {0}. The original files were kept." xml:space="preserve">
+    <value>Unreadable chat files: {0}. The original files were kept.</value>
+  </data>
+  <data name="{0} · Review image privacy" xml:space="preserve">
+    <value>{0} · Review image privacy</value>
+  </data>
+  <data name="AID {0}" xml:space="preserve">
+    <value>AID {0}</value>
+  </data>
+  <data name="Always choose the collection account" xml:space="preserve">
+    <value>Always choose the collection account</value>
+  </data>
+  <data name="Ask for a passport and character before each signed-in collection." xml:space="preserve">
+    <value>Ask for a passport and character before each signed-in collection.</value>
+  </data>
+  <data name="Check that the archive still exists and resolve any account with the same UID in Archives and accounts." xml:space="preserve">
+    <value>Check that the archive still exists and resolve any account with the same UID in Archives and accounts.</value>
+  </data>
+  <data name="Choose the passport and character for this collection. Your default selection stays the same." xml:space="preserve">
+    <value>Choose the passport and character for this collection. Your default selection stays the same.</value>
+  </data>
+  <data name="Could not load game characters. Check your sign-in or select another passport." xml:space="preserve">
+    <value>Could not load game characters. Check your sign-in or select another passport.</value>
+  </data>
+  <data name="HoYoverse Passport" xml:space="preserve">
+    <value>HoYoverse Passport</value>
+  </data>
+  <data name="If records are found, a new archive will be created to save them." xml:space="preserve">
+    <value>If records are found, a new archive will be created to save them.</value>
+  </data>
+  <data name="Loading game characters…" xml:space="preserve">
+    <value>Loading game characters…</value>
+  </data>
+  <data name="Lv. {0}" xml:space="preserve">
+    <value>Lv. {0}</value>
+  </data>
+  <data name="No signed-in passport supports this collection. Check Accounts." xml:space="preserve">
+    <value>No signed-in passport supports this collection. Check Accounts.</value>
+  </data>
+  <data name="Select a game account" xml:space="preserve">
+    <value>Select a game account</value>
+  </data>
+  <data name="The selected passport or character no longer supports this collection. Refresh it in Accounts." xml:space="preserve">
+    <value>The selected passport or character no longer supports this collection. Refresh it in Accounts.</value>
+  </data>
+  <data name="UID {0}" xml:space="preserve">
+    <value>UID {0}</value>
+  </data>
+  <data name="miHoYo Passport" xml:space="preserve">
+    <value>miHoYo Passport</value>
+  </data>
+  <data name="This backup predates bag snapshots. Restore will keep local bag snapshots." xml:space="preserve">
+    <value>This backup predates bag snapshots. Restore will keep local bag snapshots.</value>
+  </data>
+  <data name="This backup contains {0:N0} bag snapshots." xml:space="preserve">
+    <value>This backup contains {0:N0} bag snapshots.</value>
+  </data>
+  <data name="Replacing the entire archive would delete an account with bag snapshots that this backup cannot restore. Merge or narrow the selection." xml:space="preserve">
+    <value>Replacing the entire archive would delete an account with bag snapshots that this backup cannot restore. Merge or narrow the selection.</value>
+  </data>
+  <data name="Bag snapshot {0} has different data under the same ID. Review the target account before replacing its bag history." xml:space="preserve">
+    <value>Bag snapshot {0} has different data under the same ID. Review the target account before replacing its bag history.</value>
+  </data>
+  <data name="The bag snapshot requires a game account linked to a character. Check the account mapping." xml:space="preserve">
+    <value>The bag snapshot requires a game account linked to a character. Check the account mapping.</value>
+  </data>
+  <data name="This will remove {0:N0} bag snapshots for account {1} in archive '{2}'." xml:space="preserve">
+    <value>This will remove {0:N0} bag snapshots for account {1} in archive '{2}'.</value>
+  </data>
+  <data name="Bag snapshots" xml:space="preserve">
+    <value>Bag snapshots</value>
+  </data>
+  <data name="Replacing bag history removes local snapshots in scope that are absent from the backup." xml:space="preserve">
+    <value>Replacing bag history removes local snapshots in scope that are absent from the backup.</value>
+  </data>
+  <data name="Bag snapshot protection" xml:space="preserve">
+    <value>Bag snapshot protection</value>
+  </data>
+  <data name="Character EXP, weapon enhancement ores and Freedom talent books · 9 materials" xml:space="preserve">
+    <value>Character EXP, weapon enhancement ores and Freedom talent books · 9 materials</value>
+  </data>
+  <data name="Local Yae observation. The player selected the game account. Times show when FurinaChronicle read each result." xml:space="preserve">
+    <value>Local Yae observation. The player selected the game account. Times show when FurinaChronicle read each result.</value>
+  </data>
+  <data name="#{0} · {1} · {2}/9" xml:space="preserve">
+    <value>#{0} · {1} · {2}/9</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Create an archive to view bag history." xml:space="preserve">
+    <value>Create an archive to view bag history.</value>
+  </data>
+  <data name="This archive has no linked Genshin Impact game accounts." xml:space="preserve">
+    <value>This archive has no linked Genshin Impact game accounts.</value>
+  </data>
+  <data name="Select a game account to view its bag history." xml:space="preserve">
+    <value>Select a game account to view its bag history.</value>
+  </data>
+  <data name="There are no bag snapshots for this account." xml:space="preserve">
+    <value>There are no bag snapshots for this account.</value>
+  </data>
+  <data name="All 9 materials have recorded quantities." xml:space="preserve">
+    <value>All 9 materials have recorded quantities.</value>
+  </data>
+  <data name="{0}/9 materials recorded. {1} missing quantities remain unknown." xml:space="preserve">
+    <value>{0}/9 materials recorded. {1} missing quantities remain unknown.</value>
+  </data>
+  <data name="Saved {0}." xml:space="preserve">
+    <value>Saved {0}.</value>
+  </data>
+  <data name="Select a snapshot with an earlier observation to compare quantities." xml:space="preserve">
+    <value>Select a snapshot with an earlier observation to compare quantities.</value>
+  </data>
+  <data name="Net change" xml:space="preserve">
+    <value>Net change</value>
+  </data>
+  <data name="Both snapshots cover all 9 materials. Net changes apply only to these materials." xml:space="preserve">
+    <value>Both snapshots cover all 9 materials. Net changes apply only to these materials.</value>
+  </data>
+  <data name="Item difference" xml:space="preserve">
+    <value>Item difference</value>
+  </data>
+  <data name="Coverage is incomplete. Differences are shown only for items recorded both times and do not represent net changes for the full range." xml:space="preserve">
+    <value>Coverage is incomplete. Differences are shown only for items recorded both times and do not represent net changes for the full range.</value>
+  </data>
+  <data name="Wanderer's Advice" xml:space="preserve">
+    <value>Wanderer's Advice</value>
+  </data>
+  <data name="Adventurer's Experience" xml:space="preserve">
+    <value>Adventurer's Experience</value>
+  </data>
+  <data name="Hero's Wit" xml:space="preserve">
+    <value>Hero's Wit</value>
+  </data>
+  <data name="Enhancement Ore" xml:space="preserve">
+    <value>Enhancement Ore</value>
+  </data>
+  <data name="Fine Enhancement Ore" xml:space="preserve">
+    <value>Fine Enhancement Ore</value>
+  </data>
+  <data name="Mystic Enhancement Ore" xml:space="preserve">
+    <value>Mystic Enhancement Ore</value>
+  </data>
+  <data name="Teachings of Freedom" xml:space="preserve">
+    <value>Teachings of Freedom</value>
+  </data>
+  <data name="Guide to Freedom" xml:space="preserve">
+    <value>Guide to Freedom</value>
+  </data>
+  <data name="Philosophies of Freedom" xml:space="preserve">
+    <value>Philosophies of Freedom</value>
+  </data>
+  <data name="Bag history" xml:space="preserve">
+    <value>Bag history</value>
+  </data>
+  <data name="Missing quantities are unknown. Use a full backup (.fca) to transfer history." xml:space="preserve">
+    <value>Missing quantities are unknown. Use a full backup (.fca) to transfer history.</value>
+  </data>
+  <data name="Material" xml:space="preserve">
+    <value>Material</value>
+  </data>
+  <data name="Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>Selected</value>
+  </data>
+  <data name="All snapshots" xml:space="preserve">
+    <value>All snapshots</value>
+  </data>
+  <data name="Quantity" xml:space="preserve">
+    <value>Quantity</value>
+  </data>
+  <data name="Data · Bag" xml:space="preserve">
+    <value>Data · Bag</value>
+  </data>
+  <data name="Compare weapons, artifacts, materials and other items offline. Import snapshots from a Windows backup (.fca)." xml:space="preserve">
+    <value>Compare weapons, artifacts, materials and other items offline. Import snapshots from a Windows backup (.fca).</value>
+  </data>
+  <data name="Open bag history" xml:space="preserve">
+    <value>Open bag history</value>
+  </data>
+  <data name="Prepare collection…" xml:space="preserve">
+    <value>Prepare collection…</value>
+  </data>
+  <data name="Selected snapshot" xml:space="preserve">
+    <value>Selected snapshot</value>
+  </data>
+  <data name="Compare with" xml:space="preserve">
+    <value>Compare with</value>
+  </data>
+  <data name="No earlier observation" xml:space="preserve">
+    <value>No earlier observation</value>
+  </data>
+  <data name="Loading bag history…" xml:space="preserve">
+    <value>Loading bag history…</value>
+  </data>
+  <data name="Could not read local bag history. Reload and check the selected account." xml:space="preserve">
+    <value>Could not read local bag history. Reload and check the selected account.</value>
+  </data>
+  <data name="Bag snapshot saved." xml:space="preserve">
+    <value>Bag snapshot saved.</value>
+  </data>
+  <data name="The snapshot was saved. Reload to see it." xml:space="preserve">
+    <value>The snapshot was saved. Reload to see it.</value>
+  </data>
+  <data name="Collection canceled. No snapshot was saved." xml:space="preserve">
+    <value>Collection canceled. No snapshot was saved.</value>
+  </data>
+  <data name="Could not save a bag snapshot. Check the source and the selected game account." xml:space="preserve">
+    <value>Could not save a bag snapshot. Check the source and the selected game account.</value>
+  </data>
+  <data name="Bag history exported as Markdown." xml:space="preserve">
+    <value>Bag history exported as Markdown.</value>
+  </data>
+  <data name="Check that Genshin Impact is signed in to this character. Yae does not report the UID. FurinaChronicle will save the result to the account above." xml:space="preserve">
+    <value>Check that Genshin Impact is signed in to this character. Yae does not report the UID. FurinaChronicle will save the result to the account above.</value>
+  </data>
+  <data name="Confirm the destination" xml:space="preserve">
+    <value>Confirm the destination</value>
+  </data>
+  <data name="Could not select the file. Try again." xml:space="preserve">
+    <value>Could not select the file. Try again.</value>
+  </data>
+  <data name="Save to archive “{0}”" xml:space="preserve">
+    <value>Save to archive “{0}”</value>
+  </data>
+  <data name="Select a game account and confirm the destination before collecting with Embedded Yae." xml:space="preserve">
+    <value>Select a game account and confirm the destination before collecting with Embedded Yae.</value>
+  </data>
+  <data name="Waiting for Embedded Yae. Enter the world with the selected character." xml:space="preserve">
+    <value>Waiting for Embedded Yae. Enter the world with the selected character.</value>
+  </data>
+  <data name="Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. Only the collection helper requests administrator permission." xml:space="preserve">
+    <value>Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. Only the collection helper requests administrator permission.</value>
+  </data>
+  <data name="The helper checks configuration online, launches the game and may close it after collection. Enter the world with the character above. Telemetry is disabled." xml:space="preserve">
+    <value>The helper checks configuration online, launches the game and may close it after collection. Enter the world with the character above. Telemetry is disabled.</value>
+  </data>
+  <data name="Canceling stops the wait and prevents saving. It does not stop the game or the helper." xml:space="preserve">
+    <value>Canceling stops the wait and prevents saving. It does not stop the game or the helper.</value>
+  </data>
+  <data name="Review the target account and changes in the preview before saving." xml:space="preserve">
+    <value>Review the target account and changes in the preview before saving.</value>
+  </data>
+  <data name="Choose the correct game client · {0}" xml:space="preserve">
+    <value>Choose the correct game client · {0}</value>
+  </data>
+  <data name="Embedded Yae requires Genshin Impact 7.3.0." xml:space="preserve">
+    <value>Embedded Yae requires Genshin Impact 7.3.0.</value>
+  </data>
+  <data name="Another Embedded Yae collection is in progress." xml:space="preserve">
+    <value>Another Embedded Yae collection is in progress.</value>
+  </data>
+  <data name="The collection timed out. No data was saved." xml:space="preserve">
+    <value>The collection timed out. No data was saved.</value>
+  </data>
+  <data name="Embedded Yae did not return a valid result for this request. No data was saved." xml:space="preserve">
+    <value>Embedded Yae did not return a valid result for this request. No data was saved.</value>
+  </data>
+  <data name="Check the game publisher and repair the Embedded Yae components." xml:space="preserve">
+    <value>Check the game publisher and repair the Embedded Yae components.</value>
+  </data>
+  <data name="Yae could not verify material quantities in the bag. No snapshot was saved." xml:space="preserve">
+    <value>Yae could not verify material quantities in the bag. No snapshot was saved.</value>
+  </data>
+  <data name="Embedded Yae needs a newer version. Update FurinaChronicle." xml:space="preserve">
+    <value>Embedded Yae needs a newer version. Update FurinaChronicle.</value>
+  </data>
+  <data name="Embedded Yae could not complete collection. Check the client and network, then try again." xml:space="preserve">
+    <value>Embedded Yae could not complete collection. Check the client and network, then try again.</value>
+  </data>
+  <data name="Embedded Yae could not start. Repair the Windows installation and try again." xml:space="preserve">
+    <value>Embedded Yae could not start. Repair the Windows installation and try again.</value>
+  </data>
+  <data name="The selected game client is missing or does not match the account region." xml:space="preserve">
+    <value>The selected game client is missing or does not match the account region.</value>
+  </data>
+  <data name="Could not retrieve the Embedded Yae configuration. Check the network and try again." xml:space="preserve">
+    <value>Could not retrieve the Embedded Yae configuration. Check the network and try again.</value>
+  </data>
+  <data name="The game closed before collection was complete. No data was saved." xml:space="preserve">
+    <value>The game closed before collection was complete. No data was saved.</value>
+  </data>
+  <data name="Enhancement materials" xml:space="preserve">
+    <value>Enhancement materials</value>
+  </data>
+  <data name="History comparison" xml:space="preserve">
+    <value>History comparison</value>
+  </data>
+  <data name="Sort by" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="Search by material name or ID" xml:space="preserve">
+    <value>Search by material name or ID</value>
+  </data>
+  <data name="No matching materials." xml:space="preserve">
+    <value>No matching materials.</value>
+  </data>
+  <data name="Character EXP material · {0:N0} EXP each" xml:space="preserve">
+    <value>Character EXP material · {0:N0} EXP each</value>
+  </data>
+  <data name="Weapon enhancement ore · {0:N0} EXP each" xml:space="preserve">
+    <value>Weapon enhancement ore · {0:N0} EXP each</value>
+  </data>
+  <data name="Character Talent Material" xml:space="preserve">
+    <value>Character Talent Material</value>
+  </data>
+  <data name="Observed {0}." xml:space="preserve">
+    <value>Observed {0}.</value>
+  </data>
+  <data name="Quantity · {0}" xml:space="preserve">
+    <value>Quantity · {0}</value>
+  </data>
+  <data name="The material was not reported. Its quantity is unknown." xml:space="preserve">
+    <value>The material was not reported. Its quantity is unknown.</value>
+  </data>
+  <data name="Material details" xml:space="preserve">
+    <value>Material details</value>
+  </data>
+  <data name="Run as administrator on startup" xml:space="preserve">
+    <value>Run as administrator on startup</value>
+  </data>
+  <data name="Windows will request permission at the next launch. Cancel to continue with standard permissions." xml:space="preserve">
+    <value>Windows will request permission at the next launch. Cancel to continue with standard permissions.</value>
+  </data>
+  <data name="Yae could not verify the inventory. No snapshot was saved." xml:space="preserve">
+    <value>Yae could not verify the inventory. No snapshot was saved.</value>
+  </data>
+  <data name="Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. The collection helper requires administrator permission." xml:space="preserve">
+    <value>Embedded Yae {0} is included with FurinaChronicle. Close Genshin Impact 7.3.0 first. The collection helper requires administrator permission.</value>
+  </data>
+  <data name="Collect all returned inventory items, including weapons, artifacts, quest items, materials, furnishings and currencies." xml:space="preserve">
+    <value>Collect all returned inventory items, including weapons, artifacts, quest items, materials, furnishings and currencies.</value>
+  </data>
+  <data name="Waiting for Embedded Yae. Click to enter with the selected character." xml:space="preserve">
+    <value>Waiting for Embedded Yae. Click to enter with the selected character.</value>
+  </data>
+  <data name="The helper checks configuration online, launches the game and may close it after collection. Select Click to Begin on the title screen. Telemetry is disabled." xml:space="preserve">
+    <value>The helper checks configuration online, launches the game and may close it after collection. Select Click to Begin on the title screen. Telemetry is disabled.</value>
+  </data>
+  <data name="Earlier only" xml:space="preserve">
+    <value>Earlier only</value>
+  </data>
+  <data name="Later only" xml:space="preserve">
+    <value>Later only</value>
+  </data>
+  <data name="Instance unknown" xml:space="preserve">
+    <value>Instance unknown</value>
+  </data>
+  <data name="Lv. {0} · R{1}" xml:space="preserve">
+    <value>Lv. {0} · R{1}</value>
+  </data>
+  <data name="Development Items" xml:space="preserve">
+    <value>Development Items</value>
+  </data>
+  <data name="Food" xml:space="preserve">
+    <value>Food</value>
+  </data>
+  <data name="Materials" xml:space="preserve">
+    <value>Materials</value>
+  </data>
+  <data name="Gadgets" xml:space="preserve">
+    <value>Gadgets</value>
+  </data>
+  <data name="Quest Items" xml:space="preserve">
+    <value>Quest Items</value>
+  </data>
+  <data name="Precious Items" xml:space="preserve">
+    <value>Precious Items</value>
+  </data>
+  <data name="Furnishings" xml:space="preserve">
+    <value>Furnishings</value>
+  </data>
+  <data name="Miliastra" xml:space="preserve">
+    <value>Miliastra</value>
+  </data>
+  <data name="Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>Level</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="Marked" xml:space="preserve">
+    <value>Marked</value>
+  </data>
+  <data name="Refinement Rank" xml:space="preserve">
+    <value>Refinement Rank</value>
+  </data>
+  <data name="Ascension" xml:space="preserve">
+    <value>Ascension</value>
+  </data>
+  <data name="EXP" xml:space="preserve">
+    <value>EXP</value>
+  </data>
+  <data name="Arkhe · Ousia" xml:space="preserve">
+    <value>Arkhe · Ousia</value>
+  </data>
+  <data name="Adeptal Energy" xml:space="preserve">
+    <value>Adeptal Energy</value>
+  </data>
+  <data name="Stack" xml:space="preserve">
+    <value>Stack</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Expires</value>
+  </data>
+  <data name="Countdown" xml:space="preserve">
+    <value>Countdown</value>
+  </data>
+  <data name="Delay (weeks)" xml:space="preserve">
+    <value>Delay (weeks)</value>
+  </data>
+  <data name="Affix {0}" xml:space="preserve">
+    <value>Affix {0}</value>
+  </data>
+  <data name="Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="Selected affixes" xml:space="preserve">
+    <value>Selected affixes</value>
+  </data>
+  <data name="Main stat" xml:space="preserve">
+    <value>Main stat</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Instance ID · {0}" xml:space="preserve">
+    <value>Instance ID · {0}</value>
+  </data>
+  <data name="Affix IDs" xml:space="preserve">
+    <value>Affix IDs</value>
+  </data>
+  <data name="No quantity was reported for this item." xml:space="preserve">
+    <value>No quantity was reported for this item.</value>
+  </data>
+  <data name="{0}-Piece Set" xml:space="preserve">
+    <value>{0}-Piece Set</value>
+  </data>
+  <data name="{0:N0} entries" xml:space="preserve">
+    <value>{0:N0} entries</value>
+  </data>
+  <data name="{0}/9 materials" xml:space="preserve">
+    <value>{0}/9 materials</value>
+  </data>
+  <data name="Weapons, artifacts and inventory items" xml:space="preserve">
+    <value>Weapons, artifacts and inventory items</value>
+  </data>
+  <data name="Select a snapshot to view its items." xml:space="preserve">
+    <value>Select a snapshot to view its items.</value>
+  </data>
+  <data name="{0:N0} entries · {1}" xml:space="preserve">
+    <value>{0:N0} entries · {1}</value>
+  </data>
+  <data name="{0:N0} with unknown quantities or instances" xml:space="preserve">
+    <value>{0:N0} with unknown quantities or instances</value>
+  </data>
+  <data name="These observations share a timestamp. No chronological difference is available." xml:space="preserve">
+    <value>These observations share a timestamp. No chronological difference is available.</value>
+  </data>
+  <data name="Select more snapshots to compare their items." xml:space="preserve">
+    <value>Select more snapshots to compare their items.</value>
+  </data>
+  <data name="Only shared amounts and matching equipment are compared. One-sided entries do not prove a gain or loss." xml:space="preserve">
+    <value>Only shared amounts and matching equipment are compared. One-sided entries do not prove a gain or loss.</value>
+  </data>
+  <data name="Inventory snapshots" xml:space="preserve">
+    <value>Inventory snapshots</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>Latest</value>
+  </data>
+  <data name="Compare" xml:space="preserve">
+    <value>Compare</value>
+  </data>
+  <data name="Changes only" xml:space="preserve">
+    <value>Changes only</value>
+  </data>
+  <data name="Search items, sets or IDs" xml:space="preserve">
+    <value>Search items, sets or IDs</value>
+  </data>
+  <data name="No items match your filters." xml:space="preserve">
+    <value>No items match your filters.</value>
+  </data>
+  <data name="Item details" xml:space="preserve">
+    <value>Item details</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="All items" xml:space="preserve">
+    <value>All items</value>
+  </data>
+  <data name="Source details" xml:space="preserve">
+    <value>Source details</value>
+  </data>
+  <data name="Select snapshots" xml:space="preserve">
+    <value>Select snapshots</value>
+  </data>
+  <data name="Transfer inventory snapshots from Windows using a full backup (.fca)." xml:space="preserve">
+    <value>Transfer inventory snapshots from Windows using a full backup (.fca).</value>
+  </data>
+  <data name="Choose a time range" xml:space="preserve">
+    <value>Choose a time range</value>
+  </data>
+  <data name="Collect inventory…" xml:space="preserve">
+    <value>Collect inventory…</value>
+  </data>
+  <data name="Backpack" xml:space="preserve">
+    <value>Backpack</value>
+  </data>
+  <data name="Snapshot selection" xml:space="preserve">
+    <value>Snapshot selection</value>
+  </data>
+  <data name="View details" xml:space="preserve">
+    <value>View details</value>
+  </data>
+  <data name="Details changed" xml:space="preserve">
+    <value>Details changed</value>
+  </data>
+  <data name="Could not display item details." xml:space="preserve">
+    <value>Could not display item details.</value>
+  </data>
+  <data name="Special weapon" xml:space="preserve">
+    <value>Special weapon</value>
+  </data>
+  <data name="Miliastra facility" xml:space="preserve">
+    <value>Miliastra facility</value>
+  </data>
+  <data name="One instance was observed. Level and enhancement details were not provided." xml:space="preserve">
+    <value>One instance was observed. Level and enhancement details were not provided.</value>
+  </data>
+  <data name="Previous categories" xml:space="preserve">
+    <value>Previous categories</value>
+  </data>
+  <data name="Next categories" xml:space="preserve">
+    <value>Next categories</value>
   </data>
 </root>

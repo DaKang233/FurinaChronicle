@@ -255,11 +255,11 @@ public sealed class AchievementState(
             .AppendLine(Text("Only recorded achievements are listed. Times are shown in UTC+8. Primogem rewards come from the catalog."));
         foreach (var group in all.Where(row => row.IsRecorded).GroupBy(row => row.Definition.SeriesId))
         {
-            output.AppendLine().Append("## ").AppendLine(Cell(group.First().Definition.SeriesName)).AppendLine()
+            output.AppendLine().Append("## ").AppendLine(Cell(group.First().SeriesName)).AppendLine()
                 .AppendLine(Text("| ID | Achievement | Description | Status | Progress | Primogems | Completion time | Source |"))
                 .AppendLine("|---:|---|---|---|---:|---:|---|---|");
             foreach (var row in group)
-                output.AppendLine($"| {row.Id} | {Cell(row.Definition.Name)} | {Cell(row.Definition.Description)} | {row.StatusText} | {row.ProgressText} | {row.RewardText} | {row.TimeText} | {Cell(row.SourceText)} |");
+                output.AppendLine($"| {row.Id} | {Cell(row.Name)} | {Cell(row.Description)} | {row.StatusText} | {row.ProgressText} | {row.RewardText} | {row.TimeText} | {Cell(row.SourceText)} |");
         }
         return output.ToString();
     }

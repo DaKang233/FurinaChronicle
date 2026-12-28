@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
@@ -45,10 +46,10 @@ public partial class ArchiveHistoryPageViewModel(
     public partial int UndoLimit { get; set; } = 3;
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = "正在加载修改历史。";
+    public partial string StatusMessage { get; set; } = AppLanguage.Text("Loading change history.");
 
     [ObservableProperty]
-    public partial string RevisionStatus { get; set; } = "请选择一项操作查看修订。";
+    public partial string RevisionStatus { get; set; } = AppLanguage.Text("Select an operation to inspect its revisions.");
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
@@ -108,7 +109,7 @@ public partial class ArchiveHistoryPageViewModel(
             SelectedOperationRevisions.Clear();
             if (SelectedOperation is null)
             {
-                RevisionStatus = "请先选择一项操作。";
+                RevisionStatus = AppLanguage.Text("Select an operation first.");
                 return;
             }
 
@@ -122,7 +123,7 @@ public partial class ArchiveHistoryPageViewModel(
             }
             if (revisions.Count > 0)
             {
-                RevisionStatus = $"已加载 {revisions.Count} 条 Gacha 修订。";
+                RevisionStatus = AppLanguage.Format($"Loaded gacha revisions ({revisions.Count}).");
                 return;
             }
 
@@ -130,9 +131,8 @@ public partial class ArchiveHistoryPageViewModel(
                 await domainHistoryStore.GetDomainRevisionsAsync(
                     SelectedOperation.Item.ChangeSetId);
             RevisionStatus = domainRevisions.Count == 0
-                ? "此操作没有保留可显示的事实修订内容。"
-                : $"此操作包含 {domainRevisions.Count} 条角色、武器或挑战修订；" +
-                    "当前页面仅提供领域摘要，完整详情将在对应业务页面中呈现。";
+                ? AppLanguage.Text("This operation has no retained revisions to display.")
+                : AppLanguage.Format($"This operation contains character, weapon, or challenge revisions ({domainRevisions.Count}). Open the corresponding pages for details.");
         });
     }
 
@@ -144,14 +144,14 @@ public partial class ArchiveHistoryPageViewModel(
     {
         if (IsBusy)
         {
-            throw new InvalidOperationException("另一项修改历史操作仍在执行。");
+            throw new InvalidOperationException(AppLanguage.Text("Another change history operation is still in progress."));
         }
 
         ArchiveOperationResult? result = null;
         await ExecuteBusyAsync(async () =>
         {
             Guid archiveId = SelectedArchive?.Id ??
-                throw new InvalidOperationException("请先选择档案。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an archive first."));
             DateTimeOffset now = DateTimeOffset.Now;
             result = await operationHistoryStore.UndoLatestAsync(
                 new ArchiveUndoRequest(
@@ -165,27 +165,26 @@ public partial class ArchiveHistoryPageViewModel(
                 await LoadHistoryCoreAsync();
             }
         }, rethrow: true);
-        return result ?? throw new InvalidOperationException("撤销操作未返回结果。");
+        return result ?? throw new InvalidOperationException(AppLanguage.Text("The undo operation returned no result."));
     }
 
     public async Task SetUndoLimitAsync(int limit)
     {
         if (IsBusy)
         {
-            throw new InvalidOperationException("另一项修改历史操作仍在执行。");
+            throw new InvalidOperationException(AppLanguage.Text("Another change history operation is still in progress."));
         }
 
         await ExecuteBusyAsync(async () =>
         {
             Guid archiveId = SelectedArchive?.Id ??
-                throw new InvalidOperationException("请先选择档案。");
+                throw new InvalidOperationException(AppLanguage.Text("Select an archive first."));
             UndoLimitChangeResult result =
                 await operationHistoryStore.SetUndoLimitAsync(archiveId, limit);
             UndoLimit = result.CurrentLimit;
             StatusMessage = result.EvictedChangeSetIds.Count == 0
-                ? $"撤销保留次数已设为 {result.CurrentLimit}。"
-                : $"撤销保留次数已设为 {result.CurrentLimit}，" +
-                    $"并清理了 {result.EvictedChangeSetIds.Count} 份较早撤销材料。";
+                ? AppLanguage.Format($"Undo history limit set to {result.CurrentLimit}.")
+                : AppLanguage.Format($"Undo history limit set to {result.CurrentLimit}. Older undo entries removed: {result.EvictedChangeSetIds.Count}.");
             await LoadOperationListCoreAsync(updateStatus: false);
         }, rethrow: true);
     }
@@ -195,8 +194,8 @@ public partial class ArchiveHistoryPageViewModel(
     {
         SelectedOperationRevisions.Clear();
         RevisionStatus = value is null
-            ? "请选择一项操作查看修订。"
-            : "点击“查看所选操作修订”加载修订内容。";
+            ? AppLanguage.Text("Select an operation to inspect its revisions.")
+            : AppLanguage.Text("Choose View revisions to load the selected operation's revisions.");
     }
 
     private async Task LoadHistoryCoreAsync()
@@ -206,7 +205,7 @@ public partial class ArchiveHistoryPageViewModel(
         SelectedOperationRevisions.Clear();
         if (SelectedArchive is null)
         {
-            StatusMessage = "当前没有可选择的档案。";
+            StatusMessage = AppLanguage.Text("There are no archives to select.");
             UndoLimit = 3;
             return;
         }
@@ -236,9 +235,8 @@ public partial class ArchiveHistoryPageViewModel(
         if (updateStatus)
         {
             StatusMessage = history.Count == 0
-                ? $"档案“{SelectedArchive.Name}”尚无可显示的修改操作。"
-                : $"档案“{SelectedArchive.Name}”最近 {history.Count} 项操作；" +
-                    "撤销仅作用于最新可撤销项。";
+                ? AppLanguage.Format($"Archive '{SelectedArchive.Name}' has no operations to display.")
+                : AppLanguage.Format($"Recent operations for archive '{SelectedArchive.Name}': {history.Count}. Undo applies to the latest eligible operation.");
         }
     }
 
@@ -256,7 +254,7 @@ public partial class ArchiveHistoryPageViewModel(
         }
         catch (OperationCanceledException)
         {
-            ErrorMessage = "操作已取消。";
+            ErrorMessage = AppLanguage.Text("Operation canceled.");
             if (rethrow)
             {
                 throw;

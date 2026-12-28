@@ -92,7 +92,7 @@ public sealed class AchievementStateTests
     }
 
     [Fact]
-    public async Task BilingualSearchAndDisplayKeepSourceNamesForExportAndStableIdsForEditing()
+    public async Task BilingualSearchAndMarkdownUseLocalizedCatalogTextAndEditingKeepsStableIds()
     {
         await using var db = SqliteRepositoryTestContext.Create();
         GameAccount account = await AddArchiveAsync(db, "本地化");
@@ -117,8 +117,8 @@ public sealed class AchievementStateTests
         await state.ApplyAsync(state.PreviewEdit(row, AchievementStatus.Finished, "1", ""));
 
         string report = state.ExportMarkdown();
-        Assert.Contains("## 尘世巡游·第一辑", report);
-        Assert.Contains("| 80001 | 风与异乡人 | 使用风元素吹散一株蒲公英。 |", report);
+        Assert.Contains("## Mortal Travails: Series I", report);
+        Assert.Contains("| 80001 | The Wind and The Star Traveler | Blow seeds off a Dandelion using Anemo. |", report);
         Assert.Equal(80001, Assert.Single(UiafCodec.Read(state.ExportUiaf("1.0.0"), account.Uid, DateTimeOffset.UtcNow)).Id);
     }
 
@@ -218,7 +218,8 @@ public sealed class AchievementStateTests
         Assert.Contains(@"| 801 | 星\|光\\月 | &lt;标记&gt; \[下一行\](说明) | Claimed | 1 / 1 | 5 | 2023-11-15 06:13:20 |", report);
         Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | Incomplete | 7 / 10 |", report);
         Assert.Contains("| 803 | 同名 | 第一阶段 | Completed | 0 / 2 | 5 | Completion time unknown |", report);
-        Assert.Contains("| 990 | 未知成就 #990 |", report);
+        Assert.Contains("## Unknown series", report);
+        Assert.Contains("| 990 | Unknown achievement #990 |", report);
         Assert.Contains("Yae 2.1.0 · Genshin Impact 7.3.0", report);
         Assert.DoesNotContain("| 804 |", report);
         Assert.DoesNotContain("<标记>", report);
@@ -421,7 +422,7 @@ public sealed class AchievementStateTests
         string report = state.ExportMarkdown();
         Assert.Contains("| 802 | 每日挑战 | 完成 Test 委托 | Completed | 10 / 10 |", report);
         Assert.Contains("| 804 | 同名 | 第二阶段 | Incomplete | 3 / 4 |", report);
-        Assert.Contains("| 990 | 未知成就 #990 |", report);
+        Assert.Contains("| 990 | Unknown achievement #990 |", report);
         store.BlockReads = false;
         await state.EnterAsync();
         Assert.Equal(report, state.ExportMarkdown());

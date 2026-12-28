@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.Abstractions;
 using FurinaChronicle.Services.Gacha.Exporting;
 using Microsoft.UI.Xaml;
@@ -31,15 +32,15 @@ public sealed partial class GachaPage
 
         var language = new ComboBox
         {
-            Header = "导出语言", ItemsSource = new[] { "简体中文", "繁體中文", "English" }, SelectedIndex = 0,
+            Header = AppLanguage.Text("Export language"), ItemsSource = new[] { "简体中文", "繁體中文", "English" }, SelectedIndex = 0,
         };
         AutomationProperties.SetAutomationId(language, "GachaExportLanguage");
         var format = new ComboBox
         {
-            Header = "文件格式", ItemsSource = ExportFormats.Select(item => item.Name).ToArray(), SelectedIndex = 0,
+            Header = AppLanguage.Text("File format"), ItemsSource = ExportFormats.Select(item => AppLanguage.Text(item.Name)).ToArray(), SelectedIndex = 0,
         };
         AutomationProperties.SetAutomationId(format, "GachaExportFormat");
-        string[] labels = ["info.lang", "账号 lang", "count", "name", "item_type", "rank_type", "空 hk4e_ugc 兼容节点"];
+        string[] labels = ["info.lang", AppLanguage.Text("Account lang"), "count", "name", "item_type", "rank_type", AppLanguage.Text("Empty hk4e_ugc for compatibility")];
         CheckBox[] flags = labels.Select(label => new CheckBox { Content = label }).ToArray();
         for (int i = 0; i < flags.Length; i++)
             AutomationProperties.SetAutomationId(flags[i], $"GachaExportField{i}");
@@ -53,14 +54,14 @@ public sealed partial class GachaPage
         var advanced = new StackPanel { Spacing = 4 };
         advanced.Children.Add(new TextBlock
         {
-            Text = "导出所选账号的祈愿和颂愿。以下可选字段适用于祈愿，颂愿会始终保留期次、卡池、物品和星级等必要字段。",
+            Text = AppLanguage.Text("Exports wishes and odes for the selected accounts. Optional fields apply to wishes. Odes always include required fields such as period, banner, item, and rarity."),
             TextWrapping = TextWrapping.Wrap,
         });
         foreach (var flag in flags) advanced.Children.Add(flag);
         var presets = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        var compatible = new Button { Content = "兼容预设" };
-        var minimal = new Button { Content = "最小预设" };
-        var reset = new Button { Content = "恢复默认" };
+        var compatible = new Button { Content = AppLanguage.Text("Compatibility preset") };
+        var minimal = new Button { Content = AppLanguage.Text("Minimal preset") };
+        var reset = new Button { Content = AppLanguage.Text("Restore defaults") };
         compatible.Click += (_, _) => ApplyPreset(UigfV42ExportOptions.Compatible);
         minimal.Click += (_, _) => ApplyPreset(UigfV42ExportOptions.Minimal);
         reset.Click += (_, _) => { language.SelectedIndex = 0; ApplyPreset(UigfV42ExportOptions.Compatible); };
@@ -69,10 +70,10 @@ public sealed partial class GachaPage
         presets.Children.Add(reset);
         var uigf = new StackPanel { Spacing = 8 };
         uigf.Children.Add(presets);
-        uigf.Children.Add(new Expander { Header = "高级字段选项", Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch });
+        uigf.Children.Add(new Expander { Header = AppLanguage.Text("Advanced field options"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch });
         var tableHint = new TextBlock
         {
-            Text = "表格包含抽卡字段、档案与账号身份、来源、采集时间及导出说明；使用固定列结构。",
+            Text = AppLanguage.Text("Tables use fixed columns for pulls, archive and account identity, source, collection time, and export notes."),
             TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed,
         };
         format.SelectionChanged += (_, _) =>
@@ -82,13 +83,19 @@ public sealed partial class GachaPage
             tableHint.Visibility = isUigf ? Visibility.Collapsed : Visibility.Visible;
         };
         var quick = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (string label in new[] { "当前选择", "全选", "清空" })
+        (string Label, Func<Guid, bool> IsChecked)[] shortcuts =
+        [
+            (AppLanguage.Text("Current selection"), current.Contains),
+            (AppLanguage.Text("Select all"), _ => true),
+            (AppLanguage.Text("Clear selection"), _ => false),
+        ];
+        foreach (var (label, isChecked) in shortcuts)
         {
             var button = new Button { Content = label };
             button.Click += (_, _) =>
             {
                 foreach (var (id, check) in checks)
-                    check.IsChecked = label == "全选" || (label == "当前选择" && current.Contains(id));
+                    check.IsChecked = isChecked(id);
             };
             quick.Children.Add(button);
         }
@@ -96,7 +103,7 @@ public sealed partial class GachaPage
         var content = new StackPanel { Spacing = 10 };
         content.Children.Add(new TextBlock
         {
-            Text = $"档案：{archive}\n导出勾选账号的完整记录；页面筛选和分页不限制导出范围。未缓存的翻译保留已有名称，不联网获取。",
+            Text = AppLanguage.Format($"Archive: {archive}\nAll records for the selected accounts will be exported. The export uses available item names and translations on this device."),
             TextWrapping = TextWrapping.Wrap,
         });
         content.Children.Add(quick);
@@ -107,7 +114,7 @@ public sealed partial class GachaPage
         content.Children.Add(tableHint);
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "导出抽卡数据", PrimaryButtonText = "继续保存", CloseButtonText = "取消",
+            XamlRoot = XamlRoot, Title = AppLanguage.Text("Export gacha data"), PrimaryButtonText = AppLanguage.Text("Continue to save"), CloseButtonText = AppLanguage.Text("Cancel"),
             IsPrimaryButtonEnabled = checks.Values.Any(check => check.IsChecked == true),
             Content = new ScrollViewer { Content = content, MaxHeight = 450, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         };

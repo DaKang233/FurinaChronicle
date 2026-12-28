@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Core.Archives;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Management;
 using FurinaChronicle.Presentation.Notifications;
 using FurinaChronicle.Presentation.Diagnostics;
@@ -42,8 +43,8 @@ public sealed partial class HistoryPage : UserControl
             diagnostics.Report(new DiagnosticEvent(
                 NotificationCategory.Archive,
                 "history-load",
-                "操作历史读取失败",
-                "操作历史暂未载入；可重试。",
+                AppLanguage.Text("Could not load operation history"),
+                AppLanguage.Text("Operation history could not be loaded. Try again."),
                 DiagnosticSeverity.Error,
                 exception));
         }
@@ -102,9 +103,9 @@ public sealed partial class HistoryPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "撤销最新可撤销操作",
-            PrimaryButtonText = "撤销",
-            CloseButtonText = "取消",
+            Title = AppLanguage.Text("Undo latest eligible operation"),
+            PrimaryButtonText = AppLanguage.Text("Undo"),
+            CloseButtonText = AppLanguage.Text("Cancel"),
             DefaultButton = ContentDialogButton.Close,
             Content = new TextBlock
             {
@@ -116,7 +117,7 @@ public sealed partial class HistoryPage : UserControl
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         ArchiveHistoryActionResult result = await state.UndoLatestAsync();
         Render();
-        ReportResult("撤销操作", NotificationTaskKeys.HistoryUndo, result);
+        ReportResult(AppLanguage.Text("Undo operation"), NotificationTaskKeys.HistoryUndo, result);
     }
 
     private async void OnApplyUndoLimit(object sender, RoutedEventArgs e)
@@ -124,7 +125,7 @@ public sealed partial class HistoryPage : UserControl
         double value = UndoLimitBox.Value;
         if (double.IsNaN(value))
         {
-            UndoLimitValidation.Text = "请输入 0～1000 的整数。";
+            UndoLimitValidation.Text = AppLanguage.Text("Enter an integer from 0 to 1,000.");
             UndoLimitValidation.Visibility = Visibility.Visible;
             return;
         }
@@ -132,7 +133,7 @@ public sealed partial class HistoryPage : UserControl
         UndoLimitValidation.Visibility = Visibility.Collapsed;
         ArchiveHistoryActionResult result = await state.SetUndoLimitAsync((int)value);
         Render();
-        ReportResult("设置撤销保留次数", NotificationTaskKeys.HistoryUndoLimit, result);
+        ReportResult(AppLanguage.Text("Set undo history limit"), NotificationTaskKeys.HistoryUndoLimit, result);
     }
 
     private async void OnReload(object sender, RoutedEventArgs e) => await EnterAsync();
@@ -147,7 +148,7 @@ public sealed partial class HistoryPage : UserControl
         diagnostics.Report(new DiagnosticEvent(
             NotificationCategory.Archive,
             "history-load",
-            "操作历史读取失败",
+            AppLanguage.Text("Could not load operation history"),
             error,
             DiagnosticSeverity.Error));
     }
