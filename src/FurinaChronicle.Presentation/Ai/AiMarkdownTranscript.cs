@@ -86,16 +86,18 @@ public sealed class AiMarkdownTranscript
             string elementId = "turn-" + turn.Id.ToString("N");
             renderedTurns.TryGetValue(turn.Id, out RenderedTurn? previous);
             bool answerChanged = previous?.Answer != turn.Answer || languageChanged;
+            string status = previous?.SourceStatus == turn.Status && !languageChanged
+                ? previous.Status : AiConversationText.Status(turn.Status);
             MarkdownRenderResult answer = answerChanged
                 ? MarkdownHtml.Render(turn.Answer,
                     code => ActionUrl("copy-code", turn.Id, code.ToString(CultureInfo.InvariantCulture)),
                     AppLanguage.Text("Copy code"))
                 : previous!.Render;
-            next.Add(turn.Id, new RenderedTurn(turn.Answer, turn.Status, answer));
+            next.Add(turn.Id, new RenderedTurn(turn.Answer, turn.Status, status, answer));
 
             if (content is not null)
             {
-                AppendTurn(content, name, turn, elementId, answer.Html);
+                AppendTurn(content, name, turn, elementId, answer.Html, status);
             }
             else
             {
@@ -103,9 +105,9 @@ public sealed class AiMarkdownTranscript
                 {
                     patches.Add(new(elementId + "-answer", answer.Html));
                 }
-                if (previous?.Status != turn.Status)
+                if (previous?.Status != status)
                 {
-                    patches.Add(new(elementId + "-status", Escape(turn.Status)));
+                    patches.Add(new(elementId + "-status", Escape(status)));
                 }
             }
         }
@@ -172,7 +174,7 @@ public sealed class AiMarkdownTranscript
         return null;
     }
 
-    private void AppendTurn(StringBuilder html, string name, AiAnalysisTurn turn, string id, string answer)
+    private void AppendTurn(StringBuilder html, string name, AiAnalysisTurn turn, string id, string answer, string status)
     {
         html.Append("<article class=\"transcript-card\"><div class=\"message-label\">")
             .Append(Escape(name)).Append(" · ").Append(turn.CreatedAt.ToLocalTime().ToString("MM-dd HH:mm"))
@@ -181,14 +183,14 @@ public sealed class AiMarkdownTranscript
         foreach (AiAttachment file in turn.Attachments)
         {
             AppendAction(html, ActionUrl("attachment", turn.Id, file.Id.ToString("N")),
-                AppLanguage.Text("Attachment · ") + file.Label);
+                AppLanguage.Text("Attachment · ") + AiConversationText.Attachment(file));
         }
         AppendAction(html, ActionUrl("copy-question", turn.Id), AppLanguage.Text("Copy question"));
         AppendAction(html, ActionUrl("edit", turn.Id), AppLanguage.Text("Edit or regenerate"));
         html.Append("</div><div class=\"message-label\">").Append(Escape(AppLanguage.Text("Assistant · ") + turn.ModelLabel))
             .Append("</div><div class=\"markdown\" id=\"").Append(id).Append("-answer\">").Append(answer)
             .Append("</div><div class=\"message-status\" id=\"").Append(id).Append("-status\">")
-            .Append(Escape(turn.Status)).Append("</div><div class=\"message-actions\">");
+            .Append(Escape(status)).Append("</div><div class=\"message-actions\">");
         AppendAction(html, ActionUrl("copy-answer", turn.Id), AppLanguage.Text("Copy answer"));
         html.Append("</div></article>");
     }
@@ -204,5 +206,5 @@ public sealed class AiMarkdownTranscript
 
     private static string Escape(string text) => WebUtility.HtmlEncode(text);
 
-    private sealed record RenderedTurn(string Answer, string Status, MarkdownRenderResult Render);
+    private sealed record RenderedTurn(string Answer, string SourceStatus, string Status, MarkdownRenderResult Render);
 }

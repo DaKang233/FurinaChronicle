@@ -124,6 +124,17 @@ public sealed class AiLocalChatTests
         using var folder=new Folder();var store=new JsonAiConversationStore(folder.Path);var id=Guid.NewGuid();var now=DateTimeOffset.UtcNow;
         await store.SaveAsync(new(id,"中断测试",false,now,now,null,[new(Guid.NewGuid(),"问题","部分回答",false,"正在生成…",now,[],"synthetic")]));
         var s=await Session(new Client(),store);await s.OpenConversationAsync(id);Assert.False(s.Turns[0].Complete);Assert.Contains("中断",s.Turns[0].Status);Assert.Equal("部分回答",s.Turns[0].Answer);
+        Assert.Contains("The previous response was interrupted.", new AiMarkdownTranscript(20).Update(s));
+        Assert.Equal("正在生成…", (await store.LoadAsync(id))!.Turns[0].Status);
+    }
+
+    [Fact]
+    public void ConversationStatusLocalizesKnownNotesAndPreservesToolSummaries()
+    {
+        const string source = "模型分析完成（不是领域事实）。 含未提供的证据编号。 本轮只读工具 2 次：工具摘要 本地保存失败，请勿关闭应用并检查存储。";
+        Assert.Equal("Model analysis complete. Use the source records to verify claims. The response cites evidence IDs that were not provided. Read-only queries this turn: 2. 工具摘要 Local save failed. Keep the app open and check storage.", AiConversationText.Status(source));
+        Assert.Equal("Running a local read-only query (2/5)…", AiConversationText.Status("正在执行本地只读查询（2/5）"));
+        Assert.Equal("External provider detail", AiConversationText.Status("External provider detail"));
     }
     [Theory]
     [InlineData("{bad}")]

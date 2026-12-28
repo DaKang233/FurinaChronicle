@@ -113,7 +113,7 @@ public sealed partial class AiAnalysisPage : ContentPage
         if(rendering)return;rendering=true;
         try
         {
-            var s=state.Session;title.Text=s.Title;status.Text=state.Status+" "+s.StorageNotice;
+            var s=state.Session;title.Text=s.Title;status.Text=state.Status+" "+AiConversationText.Status(s.StorageNotice);
             contextLabel.Text=(s.SelectionMissing?AppLanguage.Text("The previous profile was deleted. Select another."):string.IsNullOrWhiteSpace(s.Settings.Model)?AppLanguage.Text("Configure a model in Settings"):s.ProviderName+" · "+s.Settings.Model)+" · "+(s.Context is {} c?AppLanguage.Format($"{c.Evidence.Count} game evidence items") :AppLanguage.Text("Chat"));
             file.IsEnabled=data.IsEnabled=send.IsEnabled=!state.IsBusy;stop.IsEnabled=state.IsBusy;
             if (renderedId != s.ConversationId)
@@ -134,7 +134,7 @@ public sealed partial class AiAnalysisPage : ContentPage
             if(pending!=pendingKey)
             {
                 pendingKey=pending;attachments.Clear();foreach(var saved in s.PendingAttachments)
-                {var row=new Grid{ColumnSpacing=4,ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};row.Add(Button(saved.Label,()=>ViewAttachment(saved)));var remove=Button(AppLanguage.Text("Remove"),()=>{s.RemoveAttachment(saved.Id);return Task.CompletedTask;});Grid.SetColumn(remove,1);row.Add(remove);attachments.Add(row);}
+                {var row=new Grid{ColumnSpacing=4,ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};row.Add(Button(AiConversationText.Attachment(saved),()=>ViewAttachment(saved)));var remove=Button(AppLanguage.Text("Remove"),()=>{s.RemoveAttachment(saved.Id);return Task.CompletedTask;});Grid.SetColumn(remove,1);row.Add(remove);attachments.Add(row);}
             }
             imageConsentRow.IsVisible=s.PendingAttachments.Any(x=>x.IsImage);imageConsent.IsChecked=s.PendingAttachments.Where(x=>x.IsImage).All(x=>x.PrivacyReviewed);
         }
@@ -151,7 +151,7 @@ public sealed partial class AiAnalysisPage : ContentPage
                 foreach(var turn in s.Turns.TakeLast(visible))
                 {
                     var card=new VerticalStackLayout{Spacing=6,Padding=10};card.Add(new Label{Text=s.Preferences.UserDisplayName+" · "+turn.CreatedAt.ToLocalTime().ToString("MM-dd HH:mm"),FontAttributes=FontAttributes.Bold});card.Add(new Label{Text=turn.Question});
-                    foreach(var saved in turn.Attachments)card.Add(Button(AppLanguage.Text("Attachment · ")+saved.Label,()=>ViewAttachment(saved)));
+                    foreach(var saved in turn.Attachments)card.Add(Button(AppLanguage.Text("Attachment · ")+AiConversationText.Attachment(saved),()=>ViewAttachment(saved)));
                     var buttons=new HorizontalStackLayout{Spacing=6};buttons.Add(Button(AppLanguage.Text("Copy prompt"),()=>Clipboard.Default.SetTextAsync(turn.Question)));buttons.Add(Button(AppLanguage.Text("Edit or retry"),async()=>{composer.Text=await s.ForkFromAsync(turn.Id);renderKey="";Render();}));card.Add(buttons);
                     card.Add(new Label{Text=AppLanguage.Text("Assistant · ")+turn.ModelLabel,FontAttributes=FontAttributes.Bold});var answer=new VerticalStackLayout{Spacing=6};card.Add(answer);var info=new Label{FontSize=11};card.Add(info);card.Add(Button(AppLanguage.Text("Copy response"),()=>Clipboard.Default.SetTextAsync(turn.Answer)));
                     bubbles[turn.Id]=(answer,info,"");messages.Add(new Border{Padding=0,Content=card,StrokeShape=new Microsoft.Maui.Controls.Shapes.RoundRectangle{CornerRadius=8}});
@@ -159,7 +159,7 @@ public sealed partial class AiAnalysisPage : ContentPage
             }
             foreach(var turn in s.Turns.TakeLast(visible))if(bubbles.TryGetValue(turn.Id,out var bubble))
             {
-                bubble.Status.Text=turn.Status;
+                bubble.Status.Text=AiConversationText.Status(turn.Status);
                 if(bubble.Text!=turn.Answer){FillMarkdown(bubble.Body,turn.Answer);bubbles[turn.Id]=(bubble.Body,bubble.Status,turn.Answer);if(follow)Dispatcher.Dispatch(async()=>await scroll.ScrollToAsync(0,messages.Height,false));}
             }
     }

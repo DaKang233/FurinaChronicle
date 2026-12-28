@@ -77,7 +77,7 @@ public sealed partial class AiPage : UserControl
         try
         {
             var s=state.Session;TitleText.Text=s.Title;ModelText.Text=s.SelectionMissing?AppLanguage.Text("The selected configuration was deleted. Choose another."):string.IsNullOrWhiteSpace(s.Settings.Model)?AppLanguage.Text("Configure a model in Settings first"):s.ProviderName+" · "+s.Settings.Model;ModelButton.IsEnabled=!state.IsBusy;
-            StatusText.Text=state.Status+" "+s.StorageNotice;
+            StatusText.Text=state.Status+" "+AiConversationText.Status(s.StorageNotice);
             SendButton.IsEnabled=FileButton.IsEnabled=DataButton.IsEnabled=!state.IsBusy;CancelButton.IsEnabled=state.IsBusy;
             ContextText.Text=s.Context is {} c?AppLanguage.Format($"{c.Evidence.Count} game evidence items attached · ")+(c.IncludesUids?AppLanguage.Text("Confirm each send that includes archive UIDs"):AppLanguage.Text("UIDs excluded")):AppLanguage.Text("General chat · No archive data attached");
             string chatKey=SearchInput.Text+string.Join("|",s.Conversations.Select(x=>$"{x.Id}:{x.Title}:{x.Pinned}:{x.Turns}"));
@@ -104,7 +104,7 @@ public sealed partial class AiPage : UserControl
                 foreach(var file in s.PendingAttachments)
                 {
                     var row=new Grid{ColumnSpacing=6};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-                    var open=Button(file.Label,()=>OpenAttachment(file));open.HorizontalAlignment=HorizontalAlignment.Stretch;row.Children.Add(open);
+                    var open=Button(AiConversationText.Attachment(file),()=>OpenAttachment(file));open.HorizontalAlignment=HorizontalAlignment.Stretch;row.Children.Add(open);
                     var remove=Button(AppLanguage.Text("Remove"),()=>{s.RemoveAttachment(file.Id);return Task.CompletedTask;});Grid.SetColumn(remove,1);row.Children.Add(remove);AttachmentsPanel.Children.Add(row);
                 }
                 ImageConsent.Visibility=s.PendingAttachments.Any(x=>x.IsImage)?Visibility.Visible:Visibility.Collapsed;
@@ -144,7 +144,7 @@ public sealed partial class AiPage : UserControl
                 card.Children.Add(new TextBlock { Text = turn.Question, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
                 foreach (var attachment in turn.Attachments)
                 {
-                    card.Children.Add(Button(AppLanguage.Text("Attachment · ") + attachment.Label, () => OpenAttachment(attachment)));
+                    card.Children.Add(Button(AppLanguage.Text("Attachment · ") + AiConversationText.Attachment(attachment), () => OpenAttachment(attachment)));
                 }
 
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -182,7 +182,7 @@ public sealed partial class AiPage : UserControl
                 continue;
             }
 
-            bubble.Status.Text = turn.Status;
+            bubble.Status.Text = AiConversationText.Status(turn.Status);
             if (bubble.Body.Text != turn.Answer)
             {
                 bubble.Body.Text = turn.Answer;
