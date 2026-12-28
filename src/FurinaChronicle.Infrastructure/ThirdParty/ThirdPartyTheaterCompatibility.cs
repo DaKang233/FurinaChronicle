@@ -43,8 +43,10 @@ internal static class ThirdPartyTheaterCompatibility
             !JsonNode.DeepEquals(flags, counters["get_medal_round_list"]))
             return json;
 
-        var ordered = new JsonObject[12];
+        var sourceIndex = new int[12];
+        Array.Fill(sourceIndex, -1);
         bool inOrder = true;
+        bool bySlot = true;
         for (int i = 0; i < rounds.Count; i++)
         {
             if (rounds[i] is not JsonObject round ||
@@ -54,12 +56,25 @@ internal static class ThirdPartyTheaterCompatibility
             var ordinal = Number(round[tarot ? "tarot_serial_no" : "round_id"]);
             if (ordinal < 1 || ordinal > (tarot ? 2 : 10)) return json;
             int slot = (int)ordinal - 1 + (tarot ? 10 : 0);
-            if (ordered[slot] is not null || Number(flags[slot]) != (earned ? 1 : 0)) return json;
-            ordered[slot] = round;
+            if (sourceIndex[slot] != -1) return json;
+            sourceIndex[slot] = i;
             inOrder &= Number(flags[i]) == (earned ? 1 : 0);
+            bySlot &= Number(flags[slot]) == (earned ? 1 : 0);
         }
 
-        if (inOrder) return json;
+        // The official Lunar reader now checks fixed slots itself. Only translate
+        // an older, fully verified vector stored in the order of play.
+        if (Number(summary["difficulty_id"]) == 5)
+        {
+            if (bySlot || !inOrder) return json;
+            var indexed = new JsonArray(sourceIndex.Select(i => flags[i]!.DeepClone()).ToArray());
+            summary["get_medal_round_list"] = indexed;
+            counters["get_medal_round_list"] = indexed.DeepClone();
+            return period.ToJsonString();
+        }
+
+        if (inOrder || !bySlot) return json;
+        var ordered = sourceIndex.Select(i => rounds[i]).ToArray();
         rounds.Clear();
         foreach (var round in ordered) rounds.Add(round);
         return period.ToJsonString();

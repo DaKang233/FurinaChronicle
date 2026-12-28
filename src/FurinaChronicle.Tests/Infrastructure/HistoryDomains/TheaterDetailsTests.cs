@@ -11,7 +11,7 @@ using FurinaChronicle.Tests.TestDoubles;
 
 namespace FurinaChronicle.Tests.Infrastructure.HistoryDomains;
 
-public sealed class TheaterDetailsTests
+public sealed partial class TheaterDetailsTests
 {
     [Fact]
     public async Task ReadsSourceCountersBackupOriginsAndExactRoundTimeWithoutTruncatingValues()
@@ -121,7 +121,7 @@ public sealed class TheaterDetailsTests
     }
 
     [Fact]
-    public async Task DetailCountersAreIndependentOfSummaryWhileProgressMustMatch()
+    public async Task DetailCountersAreIndependentButThePerformanceMustCoverItsOwnProgress()
     {
         var root = JsonNode.Parse(TheaterDetailFixture.Response)!;
         var entry = root["data"]!["data"]![0]!;
@@ -137,7 +137,122 @@ public sealed class TheaterDetailsTests
         Assert.Equal(1250, result.Snapshot.TheaterStatistics!.CoinCount);
         Assert.Equal(new TheaterDetailCounters(0, 321, 0, 1), result.Snapshot.TheaterStatistics.DetailCounters);
         detailStat["max_round_id"] = 9;
-        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, (await Read(root.ToJsonString())).Status);
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, (await Read(root.ToJsonString())).Status);
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(9, 0)]
+    [InlineData(9, 1)]
+    [InlineData(10, 1)]
+    [InlineData(10, 2)]
+    public async Task LunarMedalSlotsOnlyDescribePlayedActs(int maxRound, int tarotCount)
+    {
+        var root = TheaterDetailFixture.LunarWindow(maxRound, tarotCount);
+        var result = await Read(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        var snapshot = result.Snapshot!;
+        Assert.Equal(maxRound + tarotCount, snapshot.Stages.Count);
+        Assert.Equal(maxRound, snapshot.MedalCount);
+        Assert.Equal(maxRound + tarotCount, snapshot.TheaterStatistics!.DetailCounters!.MedalCount);
+        Assert.Equal(Enumerable.Range(1, maxRound), snapshot.TheaterStatistics.MedalRounds);
+        Assert.Equal(tarotCount, snapshot.TheaterStatistics.TarotFinishedCount);
+        Assert.Single(result.AdditionalSnapshots);
+    }
+
+    [Theory]
+    [InlineData(9, 1)]
+    [InlineData(10, 2)]
+    public async Task LunarMedalsUseActAndTarotNumbersWhenBattlesAreInterleaved(int maxRound, int tarotCount)
+    {
+        var root = TheaterDetailFixture.LunarWindow(maxRound, tarotCount);
+        var entry = root["data"]!["data"]![0]!;
+        entry["detail"]!["rounds_data"]![8]!["is_get_medal"] = false; // Arcana 1, before Act 9.
+        entry["stat"]!["get_medal_round_list"]![10] = 0;
+        entry["detail"]!["detail_stat"]!["get_medal_round_list"]![10] = 0;
+        entry["detail"]!["detail_stat"]!["medal_num"] = maxRound + tarotCount - 1;
+        var result = await Read(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        var stages = result.Snapshot!.Stages;
+        Assert.Equal(0, Assert.Single(stages, s => s.StageId == "tarot:9:1").Score);
+        Assert.Equal(1, Assert.Single(stages, s => s.StageId == "9").Score);
+        if (tarotCount == 2) Assert.Equal(1, Assert.Single(stages, s => s.StageId == "tarot:9:2").Score);
+    }
+
+    [Fact]
+    public async Task PlayedActWithoutAMedalStillRequiresItsBattleDetails()
+    {
+        var root = TheaterDetailFixture.LunarWindow();
+        var entry = root["data"]!["data"]![0]!;
+        var rounds = entry["detail"]!["rounds_data"]!.AsArray();
+        rounds[9]!["is_get_medal"] = false;
+        entry["stat"]!["medal_num"] = 8;
+        entry["stat"]!["get_medal_round_list"]![8] = 0;
+        entry["detail"]!["detail_stat"]!["medal_num"] = 9;
+        entry["detail"]!["detail_stat"]!["get_medal_round_list"]![8] = 0;
+
+        var result = await Read(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Equal(0, Assert.Single(result.Snapshot!.Stages, s => s.StageId == "9").Score);
+        Assert.Equal(Enumerable.Range(1, 8), result.Snapshot.TheaterStatistics!.MedalRounds);
+
+        rounds.RemoveAt(9);
+        var missing = await Read(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, missing.Status);
+        Assert.Null(missing.Snapshot);
+        Assert.Empty(missing.AdditionalSnapshots);
+    }
+
+    [Theory]
+    [InlineData("unplayed_act")]
+    [InlineData("unplayed_tarot")]
+    [InlineData("invalid_flag")]
+    [InlineData("wrong_medal")]
+    [InlineData("missing_serial")]
+    [InlineData("invalid_serial")]
+    [InlineData("duplicate_slot")]
+    [InlineData("other_difficulty")]
+    [InlineData("unknown_length")]
+    [InlineData("detail_disagrees")]
+    public async Task LunarSlotsRejectInconsistentEvidenceEvenWithAnOtherwiseValidSeason(string defect)
+    {
+        var root = TheaterDetailFixture.LunarWindow(tarotCount: defect == "duplicate_slot" ? 2 : 1);
+        var entry = root["data"]!["data"]![0]!;
+        var flags = entry["stat"]!["get_medal_round_list"]!.AsArray();
+        var rounds = entry["detail"]!["rounds_data"]!;
+        switch (defect)
+        {
+            case "unplayed_act": flags[9] = 1; break;
+            case "unplayed_tarot": flags[11] = 1; break;
+            case "invalid_flag": flags[9] = 2; break;
+            case "wrong_medal": rounds[8]!["is_get_medal"] = false; break;
+            case "missing_serial": rounds[8]!.AsObject().Remove("tarot_serial_no"); break;
+            case "invalid_serial": rounds[8]!["tarot_serial_no"] = 3; break;
+            case "duplicate_slot":
+                rounds[9]!["round_id"] = 8;
+                rounds[9]!["tarot_serial_no"] = 1;
+                break;
+            case "other_difficulty":
+                entry["stat"]!["difficulty_id"] = 4;
+                entry["detail"]!["detail_stat"]!["difficulty_id"] = 4;
+                break;
+            case "unknown_length": flags.Add(0); break;
+            case "detail_disagrees": entry["detail"]!["detail_stat"]!["get_medal_round_list"]![10] = 0; break;
+        }
+        if (defect != "detail_disagrees")
+            entry["detail"]!["detail_stat"]!["get_medal_round_list"] = flags.DeepClone();
+        var result = await Read(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+        Assert.Null(result.Snapshot);
+        Assert.Empty(result.AdditionalSnapshots);
+    }
+
+    [Fact]
+    public async Task LegacyMedalOrderIsNotAnAlternativeForAnOfficialLunarResponse()
+    {
+        var result = await Read(TheaterDetailFixture.LegacyLunarWindow().ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse, result.Status);
+        Assert.Null(result.Snapshot);
     }
 
     [Theory]

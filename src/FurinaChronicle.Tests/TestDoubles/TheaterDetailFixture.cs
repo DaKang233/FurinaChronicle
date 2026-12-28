@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Challenges;
 
 namespace FurinaChronicle.Tests.TestDoubles;
@@ -44,6 +45,71 @@ internal static class TheaterDetailFixture
               {"round_id":9,"is_get_medal":false,"finish_time":1794100009,"avatars":[{"avatar_id":10000093}]}]
           }}]}}
         """;
+
+    public static JsonNode LunarWindow(int maxRound = 9, int tarotCount = 1)
+    {
+        var root = JsonNode.Parse(CompleteChallengeFixture.TheaterResponse)!;
+        var current = root["data"]!["data"]![0]!;
+        var stat = current["stat"]!;
+        stat["difficulty_id"] = 5;
+        stat["max_round_id"] = maxRound;
+        stat["medal_num"] = maxRound;
+        stat["tarot_finished_cnt"] = tarotCount;
+        var flags = new JsonArray();
+        for (int act = 1; act <= 10; act++) flags.Add(act <= maxRound ? 1 : 0);
+        flags.Add(tarotCount >= 1 ? 1 : 0);
+        flags.Add(tarotCount == 2 ? 1 : 0);
+        stat["get_medal_round_list"] = flags;
+        var detail = current["detail"]!;
+        detail["detail_stat"] = stat.DeepClone();
+        detail["detail_stat"]!["medal_num"] = maxRound + tarotCount;
+
+        var rounds = detail["rounds_data"]!.AsArray();
+        for (int act = 2; act <= maxRound; act++)
+        {
+            var ordinary = rounds[0]!.DeepClone();
+            ordinary["round_id"] = act;
+            rounds.Add(ordinary);
+        }
+        // Insert the Arcana challenges immediately before the act whose number they share.
+        int sharedAct = Math.Min(9, maxRound);
+        int insertAt = sharedAct - 1;
+        for (int serial = 1; serial <= tarotCount; serial++)
+        {
+            var tarot = rounds[0]!.DeepClone();
+            tarot["round_id"] = sharedAct;
+            tarot["is_tarot"] = true;
+            tarot["tarot_serial_no"] = serial;
+            rounds.Insert(insertAt++, tarot);
+        }
+        return root;
+    }
+
+    public static JsonNode LegacyLunarWindow()
+    {
+        var root = LunarWindow(10, 2);
+        var entry = root["data"]!["data"]![0]!;
+        // Older exports can put the first Arcana result at its position in the battle list.
+        entry["detail"]!["rounds_data"]![8]!["is_get_medal"] = false;
+        entry["stat"]!["get_medal_round_list"]![8] = 0;
+        entry["detail"]!["detail_stat"]!["get_medal_round_list"]![8] = 0;
+        entry["detail"]!["detail_stat"]!["medal_num"] = 11;
+        return root;
+    }
+
+    public static JsonNode IndependentProgressWindow(int overviewAct = 10, int overviewTarot = 2,
+        int detailAct = 9, int detailTarot = 1)
+    {
+        var root = LunarWindow(detailAct, detailTarot);
+        var entry = root["data"]!["data"]![0]!;
+        var summary = LunarWindow(overviewAct, overviewTarot)["data"]!["data"]![0]!["stat"]!.DeepClone();
+        summary["heraldry"] = 5;
+        summary["medal_num"] = overviewAct - 1;
+        summary["get_medal_round_list"]![overviewAct - 1] = 0;
+        entry["stat"] = summary;
+        entry["detail"]!["detail_stat"]!["heraldry"] = 4;
+        return root;
+    }
 
     public static TheaterStatistics Statistics(int coinCount = 1250) => new(
         maxRoundId: 10, heraldry: 4, coinCount: coinCount, avatarBonusCount: 2, rentCount: 3,

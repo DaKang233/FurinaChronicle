@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 using System.Text.Json;
+using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Infrastructure.ThirdParty;
+using FurinaChronicle.Tests.TestDoubles;
 using SQLite;
 
 namespace FurinaChronicle.Tests.Infrastructure.ThirdParty;
@@ -64,6 +66,50 @@ public sealed class ThirdPartyChallengeReaderTests
         var record = Assert.Single(Assert.Single(output.Groups).Challenges);
         Assert.Equal(0, record.TheaterStatistics!.TarotFinishedCount);
         Assert.Equal("17", record.SeasonId);
+    }
+
+    [Theory]
+    [InlineData(ThirdPartySource.Hutao)]
+    [InlineData(ThirdPartySource.Starward)]
+    [InlineData(ThirdPartySource.Fufu)]
+    public async Task LunarSnapshotsSupportReservedSlotsAndLegacyRoundOrder(ThirdPartySource source)
+    {
+        var current = TheaterDetailFixture.LunarWindow()["data"]!["data"]![0]!;
+        var legacy = TheaterDetailFixture.LegacyLunarWindow()["data"]!["data"]![0]!;
+        legacy["schedule"]!["schedule_id"] = 38;
+        var output = await ReadTheaterAsync(source, (37, current.ToJsonString()), (38, legacy.ToJsonString()));
+        Assert.Empty(output.Skipped);
+        var observations = Assert.Single(output.Groups).Challenges;
+        Assert.Equal(10, Assert.Single(observations, item => item.SeasonId == "37").Stages.Count);
+        var stages = Assert.Single(observations, item => item.SeasonId == "38").Stages;
+        Assert.Equal(0, Assert.Single(stages, item => item.StageId == "tarot:9:1").Score);
+        Assert.Equal(1, Assert.Single(stages, item => item.StageId == "9").Score);
+    }
+
+    [Theory]
+    [InlineData(ThirdPartySource.Hutao)]
+    [InlineData(ThirdPartySource.Starward)]
+    [InlineData(ThirdPartySource.Fufu)]
+    public async Task OverviewAndRecordedPerformanceStaySeparateAcrossImports(ThirdPartySource source)
+    {
+        var entry = TheaterDetailFixture.IndependentProgressWindow()["data"]!["data"]![0]!;
+        if (source == ThirdPartySource.Starward)
+        {
+            // Starward's extra list columns include the Arcana results.
+            entry["max_round_id"] = 12;
+            entry["medal_num"] = 11;
+        }
+        var output = await ReadTheaterAsync(source, (37, entry.ToJsonString()));
+        Assert.Empty(output.Skipped);
+        var season = Assert.Single(Assert.Single(output.Groups).Challenges);
+        Assert.True(ChallengeSeasonCoverage.IsComplete(season));
+        Assert.Equal(10, season.TheaterStatistics!.MaxRoundId);
+        Assert.Equal(2, season.TheaterStatistics.TarotFinishedCount);
+        Assert.Equal(9, season.MedalCount);
+        Assert.Equal(11, TheaterCoverage.CountOverviewMedals(season));
+        Assert.Equal(9, season.TheaterStatistics.DetailProgress!.MaxRoundId);
+        Assert.Equal(1, season.TheaterStatistics.DetailProgress.TarotFinishedCount);
+        Assert.Equal(10, season.Stages.Count);
     }
 
     [Theory]

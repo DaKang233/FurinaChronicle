@@ -128,7 +128,7 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
             if (!hasData)
             {
                 if (candidate.HasDetailData == true || candidate.Detail?.RoundsData is { Length: > 0 } ||
-                    candidate.Stat is { MaxRoundId: > 0 } or { MedalNum: > 0 } or { TarotFinishedCnt: > 0 })
+                    HasProgress(candidate.Stat) || HasProgress(candidate.Detail?.DetailStat))
                     return new(SpiralAbyssCollectionStatus.InvalidResponse);
                 continue;
             }
@@ -146,6 +146,10 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
         return new(SpiralAbyssCollectionStatus.Received, snapshots[0])
         { AdditionalSnapshots = snapshots.Skip(1).ToArray() };
     }
+
+    private static bool HasProgress(Stat? stat) =>
+        stat is { MaxRoundId: not null and not 0 } or { MedalNum: not null and not 0 } or
+            { TarotFinishedCnt: not null and not 0 } || stat?.GetMedalRoundList?.Any(flag => flag != 0) == true;
 
     private static ChallengeModeSourceResult MapEntry(Entry entry, DateTimeOffset fetchedAt)
     {
@@ -179,10 +183,10 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
                     isEnhanced: buff.IsEnhanced));
             }
 
-            if (round.SplendourBuff?.Summary?.Description is { } summary &&
-                !string.IsNullOrWhiteSpace(summary))
+            if (round.SplendourBuff?.Summary?.Description is { } buffSummary &&
+                !string.IsNullOrWhiteSpace(buffSummary))
             {
-                buffs.Add(DescribeBuff("祝福总览", summary));
+                buffs.Add(DescribeBuff("祝福总览", buffSummary));
             }
             foreach (SplendourEntry? blessing in round.SplendourBuff?.Buffs ?? [])
             {
@@ -243,11 +247,19 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
 
         if (stages.Select(stage => stage.StageId).Distinct(StringComparer.Ordinal).Count() != stages.Count)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
-        if (entry.Stat is not { MaxRoundId: int maxRoundId, TarotFinishedCnt: int tarotCount } ||
-            stages.Count != (long)maxRoundId + tarotCount)
+        if (entry.Stat is not { MaxRoundId: > 0, TarotFinishedCnt: >= 0, DifficultyId: > 0, MedalNum: >= 0 } summary ||
+            entry.Detail is not { } performance)
             return new(SpiralAbyssCollectionStatus.IncompleteSeason);
-        TheaterStatistics? statistics = ReadStatistics(entry);
-        if (!TheaterCoverage.IsComplete(stages, statistics, entry.Stat?.DifficultyId, entry.Stat?.MedalNum))
+
+        // The overview and the recorded performance may describe different runs. Only an explicit
+        // detail boundary can replace the overview as the expected set of battles.
+        Stat? separate = HasIndependentProgress(summary, performance.DetailStat) ? performance.DetailStat : null;
+        Stat expected = separate ?? summary;
+        if (expected is not { MaxRoundId: > 0, TarotFinishedCnt: >= 0 } ||
+            stages.Count != (long)expected.MaxRoundId.Value + expected.TarotFinishedCnt.Value)
+            return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+        TheaterStatistics statistics = ReadStatistics(summary, performance, separate, stages);
+        if (!TheaterCoverage.IsComplete(stages, statistics, summary.DifficultyId, summary.MedalNum))
             return new(SpiralAbyssCollectionStatus.IncompleteSeason);
         return new(
             SpiralAbyssCollectionStatus.Received,
@@ -258,8 +270,8 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
                 ReadUnixTime(schedule.EndTime),
                 DataCompleteness.Complete,
                 stages,
-                entry.Stat?.DifficultyId,
-                entry.Stat?.MedalNum,
+                summary.DifficultyId,
+                summary.MedalNum,
                 fetchedAt,
                 statistics));
     }
@@ -284,67 +296,94 @@ public sealed class MiYouSheRoleCombatResponseReader(TimeProvider timeProvider)
             avatar.AvatarType is int type ? (ChallengeParticipantOrigin)type : null, element: avatar.Element);
     }
 
-    private static TheaterStatistics? ReadStatistics(Entry entry)
+    private static bool HasIndependentProgress(Stat summary, Stat? detail) =>
+        detail is not null && (
+            detail.MaxRoundId.HasValue && detail.MaxRoundId != summary.MaxRoundId ||
+            detail.TarotFinishedCnt.HasValue && detail.TarotFinishedCnt != summary.TarotFinishedCnt ||
+            detail.DifficultyId.HasValue && detail.DifficultyId != summary.DifficultyId ||
+            detail.Heraldry.HasValue && summary.Heraldry.HasValue && detail.Heraldry != summary.Heraldry ||
+            detail.GetMedalRoundList is { } flags && summary.GetMedalRoundList is { } other &&
+                !flags.SequenceEqual(other));
+
+    private static TheaterStatistics ReadStatistics(Stat summary, Detail performance, Stat? separate,
+        IReadOnlyList<ChallengeStageResult> stages)
     {
-        FightStatistics? fight = entry.Detail?.FightStatisic;
-        Stat? stat = entry.Stat;
-        TheaterDetailCounters? detailCounters = null;
-        if (stat is not null && entry.Detail?.DetailStat is { } detail)
+        FightStatistics? fight = performance.FightStatisic;
+        TheaterDetailCounters? detailCounters = performance.DetailStat is { } detail
+            ? new(detail.MedalNum, detail.CoinNum, detail.AvatarBonusNum, detail.RentCnt) : null;
+        TheaterDetailProgress? progress = null;
+        int[]? overviewFlags = null;
+        int[]? medals;
+        if (separate is null)
         {
-            stat = CombineProgress(stat, detail);
-            detailCounters = new(detail.MedalNum, detail.CoinNum, detail.AvatarBonusNum, detail.RentCnt);
+            medals = ReadMedals(summary.DifficultyId, summary.TarotFinishedCnt,
+                summary.GetMedalRoundList ?? performance.DetailStat?.GetMedalRoundList, performance.RoundsData!);
         }
-        bool hasTotals = stat is not null && (stat.MaxRoundId.HasValue || stat.Heraldry.HasValue ||
-            stat.CoinNum.HasValue || stat.AvatarBonusNum.HasValue || stat.RentCnt.HasValue ||
-            stat.TarotFinishedCnt.HasValue || stat.GetMedalRoundList is not null);
-        if (!hasTotals && fight is null && entry.Detail?.BackupAvatars is null) return null;
+        else
+        {
+            ReadMedals(separate.DifficultyId ?? summary.DifficultyId, separate.TarotFinishedCnt,
+                separate.GetMedalRoundList, performance.RoundsData!);
+            progress = new(separate.DifficultyId, separate.MaxRoundId!.Value, separate.TarotFinishedCnt!.Value,
+                separate.Heraldry, separate.GetMedalRoundList is null ? null :
+                    stages.Where(stage => stage.Score == 1).Select(stage => stage.StageId).ToArray());
+            overviewFlags = summary.GetMedalRoundList;
+            medals = overviewFlags is not null && (summary.TarotFinishedCnt == 0 ||
+                TheaterMedalLayout.Reserved(summary.DifficultyId, overviewFlags.Length, summary.TarotFinishedCnt) is not null)
+                ? TheaterMedalLayout.AwardedActs(overviewFlags, summary.MaxRoundId!.Value) : null;
+        }
         return new TheaterStatistics(
-            stat?.MaxRoundId, stat?.Heraldry, stat?.CoinNum, stat?.AvatarBonusNum,
-            stat?.RentCnt, stat?.TarotFinishedCnt, fight?.TotalUseTime, fight?.IsShowBattleStats,
-            ReadMedals(stat, entry.Detail?.RoundsData ?? []),
-            entry.Detail?.BackupAvatars?.Select(ReadAvatar).ToArray(),
+            summary.MaxRoundId, summary.Heraldry ?? (separate is null ? performance.DetailStat?.Heraldry : null),
+            summary.CoinNum, summary.AvatarBonusNum, summary.RentCnt, summary.TarotFinishedCnt,
+            fight?.TotalUseTime, fight?.IsShowBattleStats, medals, performance.BackupAvatars?.Select(ReadAvatar).ToArray(),
             ReadAvatarStatistic(fight?.MaxDefeatAvatar), ReadAvatarStatistic(fight?.MaxDamageAvatar),
             ReadAvatarStatistic(fight?.MaxTakeDamageAvatar), ReadTotalCoins(fight?.TotalCoinConsumed),
             (fight?.ShortestAvatarList ?? []).Select(value => ReadAvatarStatistic(value)
                 ?? throw new ArgumentException("A shortest-time avatar is missing its identity.")).ToArray(),
-            detailCounters);
+            detailCounters, progress, overviewFlags);
     }
 
-    private static Stat CombineProgress(Stat stat, Stat detail)
+    private static int[]? ReadMedals(int? difficulty, int? tarotCount, int[]? values, IReadOnlyList<Round?> rounds)
     {
-        static int? Check(int? summary, int? duplicate) =>
-            summary is not null && duplicate is not null && summary != duplicate
-                ? throw new ArgumentException("Theater statistics disagree.")
-                : summary ?? duplicate;
-        if (stat.GetMedalRoundList is { } flags && detail.GetMedalRoundList is { } other &&
-            !flags.SequenceEqual(other))
-            throw new ArgumentException("Theater medal flags disagree.");
-        return stat with
-        {
-            DifficultyId = Check(stat.DifficultyId, detail.DifficultyId),
-            MaxRoundId = Check(stat.MaxRoundId, detail.MaxRoundId),
-            Heraldry = Check(stat.Heraldry, detail.Heraldry),
-            TarotFinishedCnt = Check(stat.TarotFinishedCnt, detail.TarotFinishedCnt),
-            GetMedalRoundList = stat.GetMedalRoundList ?? detail.GetMedalRoundList,
-        };
-    }
-
-    private static int[]? ReadMedals(Stat? stat, IReadOnlyList<Round?> rounds)
-    {
-        if (stat?.GetMedalRoundList is not { } values) return null;
-        // The vector includes Tarot challenges, while medal_num and the saved
-        // act numbers count only ordinary rounds. Keep the Tarot flag on its stage.
+        if (values is null) return null;
+        // Full-size vectors are indexed by act and Arcana number. Compact lists follow battle order.
+        if (TheaterMedalLayout.Reserved(difficulty, values.Length, tarotCount) is { } layout)
+            rounds = IndexMedalSlots(rounds, layout);
         if (values.Length != rounds.Count)
             throw new ArgumentException("Theater medal flags do not cover the performance.");
         var medals = new List<int>();
         for (int index = 0; index < values.Length; index++)
         {
-            Round round = rounds[index]!;
+            if (rounds[index] is not { } round)
+            {
+                if (values[index] != 0)
+                    throw new ArgumentException("An unplayed Theater slot has a medal flag.");
+                continue;
+            }
             if (values[index] is not (0 or 1) || round.IsGetMedal != (values[index] == 1))
                 throw new ArgumentException("Theater round and medal flag disagree.");
+            // Tarot medals stay on their stages and do not count toward the ordinary total.
             if (round.IsTarot != true && values[index] == 1) medals.Add(round.RoundId!.Value);
         }
         return medals.ToArray();
+    }
+
+    private static Round?[] IndexMedalSlots(IReadOnlyList<Round?> rounds, TheaterMedalLayout layout)
+    {
+        var slots = new Round?[layout.Ordinary + layout.Tarot];
+        foreach (Round? round in rounds)
+        {
+            int index = round switch
+            {
+                { IsTarot: true, TarotSerialNo: > 0 } when round.TarotSerialNo <= layout.Tarot =>
+                    layout.Ordinary + round.TarotSerialNo.Value - 1,
+                { IsTarot: not true, RoundId: > 0 } when round.RoundId <= layout.Ordinary => round.RoundId.Value - 1,
+                _ => throw new ArgumentException("Invalid Theater medal position."),
+            };
+            if (slots[index] is not null)
+                throw new ArgumentException("Duplicate Theater medal position.");
+            slots[index] = round;
+        }
+        return slots;
     }
 
     private static TheaterAvatarStatistic? ReadAvatarStatistic(AvatarStatistic? value)

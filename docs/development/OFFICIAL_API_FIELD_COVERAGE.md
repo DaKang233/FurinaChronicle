@@ -55,14 +55,20 @@ Phase 12 另行调研的养成计算器 `v3/batch_compute` 不同于这里的 `s
 |---|---|
 | `data.tarot_card_state` | 整数 `total_num/curr_num` 与 `list[]` 的字符串 `icon/name`、布尔 `is_unlock`、整数 `unlock_num` 属于账号收集状态。检查计数，不并入某一期。 |
 | `data.data[]` | 布尔 `has_data` 和 `has_detail_data` 控制分支。有战绩须明确开放详情且存在 `stat` 与非空 `detail.rounds_data`。无战绩不得同时声称有详情或返回实际进度。`detail.lineup_link` 只作导航字符串解析。 |
-| `stat` 与 `detail.detail_stat` | 整数 `difficulty_id/max_round_id/heraldry/tarot_finished_cnt` 和整数数组 `get_medal_round_list` 两处都有时须一致。奖章向量按返回顺序核对逐幕布尔值，含圣牌幕，普通幕奖章另算。`medal_num/coin_num/avatar_bonus_num/rent_cnt` 四个整数在两处可不同，分别保存汇总和 `TheaterDetailCounters`。 |
+| `stat` 与 `detail.detail_stat` | 整数 `difficulty_id/max_round_id/heraldry/tarot_finished_cnt` 和 0/1 数组 `get_medal_round_list` 描述各自的进度。总览保留在观察及 `TheaterStatistics`，不同的演出范围写入 `DetailProgress`，同时保留总览奖章位置 `OverviewMedalFlags`。`medal_num/coin_num/avatar_bonus_num/rent_cnt` 四项在两处可不同，分别保存汇总和 `TheaterDetailCounters`。 |
 | `detail.rounds_data[]` | 正整数 `round_id`、布尔 `is_get_medal/is_tarot`、整数 `tarot_serial_no` 形成幕次结果。普通幕的 -1 序号为不适用，圣牌幕用幕号和序号区分，拒绝重复。Unix 秒 `finish_time` 保存为发生时间，`finish_date_time` 日历作校验。敌方 `enemies[]` 保存字符串 `name/icon` 和整数 `level`。 |
 | `detail.backup_avatars[]` 与每幕 `avatars[]` | 正整数 `avatar_id`、字符串 `name/element/image`、整数 `level/rarity/avatar_type` 分别随候补和出场队伍保存，来源类型保持可区分。 |
 | 每幕 `choice_cards[]/buffs[]` | 字符串 `name/desc/icon`、整数 `id`、布尔 `is_enhanced` 按类型和顺序存入结构化效果，保留兼容文本。 |
 | 每幕 `splendour_buff` | `summary.desc` 为总览文本，`total_level` 为总等级。`buffs[]` 保存字符串 `name/icon` 和整数 `level`。`level_effect[]` 的 `name/icon/desc` 及 `links` 字典进入效果详情，字典整数键必须与条目的 `id` 相同，保留引用 `name/desc`。 |
 | `detail.fight_statisic` | 沿用接口拼写。整数 `total_use_time` 与布尔 `is_show_battle_stats` 分别保存总用时和显示开关。`max_defeat_avatar/max_damage_avatar/max_take_damage_avatar/shortest_avatar_list[]` 保存角色整数 `avatar_id/rarity`、字符串 `avatar_icon` 与指标 `value`。`total_coin_consumed` 使用其 `value`。指标允许数字或字符串，规范化后保存文本，空串为零，未返回为未知。 |
 
-`TheaterCoverage` 分别核对普通幕从 1 到最大幕号连续、圣牌幕数量、各幕出场队伍和普通幕奖章数。不能按最大幕号截断列表，也不能合并同幕号的多次圣牌挑战。
+国服实测[月谕模式](../decisions/0026-spiral-abyss-battle-details.md#月谕模式进行中的奖章核对2026-12-29)在演出中途保留 12 个奖章位置。第 1～10 位对应普通幕 `round_id`，第 11～12 位对应圣牌 `tarot_serial_no` 1～2。对应同一场演出时逐一核对 `is_get_medal`，每个位置至多对应一条战绩，未上场的位置只允许零。没有圣牌战绩时兼容难度 1～4 各自的 3、6、8、10 位列表和保留 10 或 12 个位置的列表，均需逐幕核对且多余位置为零。非固定长度的逐幕列表按实际出场顺序核对。奖章位置不产生关卡。
+
+同一响应中，国服总览和逐幕演出可能各自完整但范围不同。总览的普通幕奖章数与普通幕获奖位置核对，含圣牌总数取总览中值为 1 的位置数。逐幕战绩必须覆盖详情自身明确给出的最高幕和圣牌数，核对详情奖章标记、连续普通幕、圣牌、出场队伍与结果。没有独立进度时，仍按总览完整核对。仅有概要、缺少范围证据或一处自身矛盾均不能通过。参见 [ADR 0026](../decisions/0026-spiral-abyss-battle-details.md#剧诗总览和逐幕演出分别核对2026-12-29)。
+
+本次对照本地 `Snap.Hutao`（`dc270e975`）、重制版（`4492c1e4e`）和 Extended 的 `Service/RoleCombat/RoleCombatService.cs`、`ViewModel/RoleCombat/RoleCombatView.cs` 与 `RoundView.cs`。三者均按 `has_data` 筛选、用总览显示普通幕与圣牌，用详情生成逐幕记录。
+
+Starward `7970990a` 的 [国服客户端](https://github.com/Scighost/Starward/blob/7970990a251f7dfffe3920204dda12beaa3dbf5e/src/Starward.Core/GameRecord/Genshin/HyperionGenshinClient.cs#L184-L206)和[海外客户端](https://github.com/Scighost/Starward/blob/7970990a251f7dfffe3920204dda12beaa3dbf5e/src/Starward.Core/GameRecord/Genshin/HoyolabGenshinClient.cs#L198-L202)以普通幕加圣牌计算完成场数，按总览标记统计奖章。[详情页](https://github.com/Scighost/Starward/blob/7970990a251f7dfffe3920204dda12beaa3dbf5e/src/Starward/Features/GameRecord/Genshin/ImaginariumTheaterPage.xaml#L419-L428)逐幕读取自身的获奖标记。五档容量按[展示规则](https://github.com/Scighost/Starward/blob/7970990a251f7dfffe3920204dda12beaa3dbf5e/src/Starward/Features/GameRecord/Genshin/ImaginariumTheaterPage.xaml.cs#L225-L235)建立合成覆盖，低难度和海外服未据此视为实测。
 
 ### 幽境危战
 
@@ -156,7 +162,7 @@ Phase 12 另行调研的养成计算器 `v3/batch_compute` 不同于这里的 `s
 ## 从采集到读取
 
 1. **提交前复核。** `CollectChallengeMode`、`CollectSpiralAbyss` 使用 Core 的[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据)复核每份快照。单个模式的本轮检查完成后一次提交。缺少必要明细返回 `IncompleteSeason`，结构不兼容或字段冲突受控拒绝，既有观察不被改写。
-2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战 2.4 和 Archive 必需挑战子数据集往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
+2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战最高 2.5 和 Archive 必需挑战子数据集最高 1.6 往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
 3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，[投影版本 4](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)在默认历程展示三类整期战绩。原始历史和机器导出保留未通过展示判据的观察。
 4. **让证据决定结论。** Chronicle 界面、Markdown 和 AI 资料使用具体依据与范围。旧通用置信字段保留读取兼容，AI 恢复已保存的旧资料时会去除程序生成的评级文字。抽卡区间和全途径获取仍按各自的可证明范围判断。
 
