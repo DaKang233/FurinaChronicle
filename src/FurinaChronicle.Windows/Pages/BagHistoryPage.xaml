@@ -40,7 +40,8 @@
                             <TextBlock Text="{Binding DifferenceBadge}" Foreground="White" FontWeight="SemiBold"
                                 FontSize="11" MaxWidth="102" TextTrimming="CharacterEllipsis" />
                         </Border>
-                        <Border VerticalAlignment="Bottom" Background="#A01F2530" Padding="2">
+                        <Border VerticalAlignment="Bottom" Background="#A01F2530" Padding="2"
+                            Visibility="{Binding HasStars, Converter={StaticResource Shown}}">
                             <TextBlock Text="{Binding Stars}" TextAlignment="Center" FontSize="12" Foreground="#FFFFD180" />
                         </Border>
                     </Grid>

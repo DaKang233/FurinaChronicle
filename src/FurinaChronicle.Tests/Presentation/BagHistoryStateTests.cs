@@ -5,6 +5,7 @@ using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Infrastructure.Inventory;
 using FurinaChronicle.Infrastructure.Metadata;
+using FurinaChronicle.Presentation;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Inventory;
@@ -139,6 +140,57 @@ public sealed class BagHistoryStateTests
         await state.SelectAsync([first.SnapshotId, firstOther.SnapshotId]);
         Assert.False(state.Comparing);
         Assert.All(state.Rows, row => Assert.Null(row.Row.Difference));
+    }
+
+    [Fact]
+    public async Task UnratedItemsShareTheOneStarBackgroundWithoutReceivingAStar()
+    {
+        await using var db = SqliteRepositoryTestContext.Create();
+        var owner = await AddOwner(db, "Inventory");
+        var pack = BagArchiveSample.Pack() with
+        {
+            Entries =
+            [
+                new(BagEntryKind.Material, 100001, "1", 7),
+                new(BagEntryKind.Material, 104011, "2", 8),
+                new(BagEntryKind.Unknown, 990001, "3", null),
+            ],
+        };
+        var store = new SqliteBagSnapshotStore(db.Database);
+        await store.AppendAsync(owner, pack.ToObservation(owner.Id, owner.RoleIdentity!.Id.Value));
+        var state = Open(db);
+        await state.SelectArchiveAsync(owner.PlayerArchiveId);
+        await state.SelectAccountAsync(owner.Id);
+
+        var cards = state.Items(BagCategory.All, null, BagSort.Rarity);
+        var ore = cards[0];
+        Assert.Equal("104011", ore.ItemId);
+        Assert.Equal("item_background_1.png", ore.Background);
+        Assert.True(ore.HasStars);
+        Assert.Equal("★", ore.Stars);
+        Assert.Equal("★  ID 104011", ore.DetailId);
+        Assert.Equal(0, cards.Single(card => card.ItemId == "100001").Definition!.Rarity);
+        Assert.Null(cards.Single(card => card.ItemId == "990001").Definition);
+        Assert.All(cards.Skip(1), card =>
+        {
+            Assert.Equal(0, card.Rarity);
+            Assert.Equal(ore.Background, card.Background);
+            Assert.False(card.HasStars);
+            Assert.Empty(card.Stars);
+            Assert.Equal($"ID {card.ItemId}", card.DetailId);
+        });
+    }
+
+    [Theory]
+    [InlineData(null, 1, "")]
+    [InlineData(0, 1, "")]
+    [InlineData(1, 1, "★")]
+    [InlineData(5, 5, "★★★★★")]
+    public void BothItemBackgroundStylesKeepStarsSeparateFromTheFallback(int? rarity, int background, string stars)
+    {
+        Assert.Equal($"item_background_{background}.png", ItemRarityPresentation.Background(rarity));
+        Assert.Equal($"gacha_quality_{background}.png", ItemRarityPresentation.Background(rarity, classic: true));
+        Assert.Equal(stars, ItemRarityPresentation.Stars(rarity));
     }
 
     [Fact]

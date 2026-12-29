@@ -156,7 +156,7 @@ public sealed class ChronicleEntryCard : ContentView
     {
         ImageSource source = portrait.Icon is { } uri ? ImageSource.FromUri(uri)
             : portrait.IsCharacter ? "nav_avatar.png" : "nav_weapon.png";
-        View view = portrait.IsSidePortrait || portrait.Rarity is null ? Icon(source, size)
+        View view = portrait.IsSidePortrait ? Icon(source, size)
             : new GachaItemIconView
             {
                 RankType = portrait.Rarity,

@@ -21,7 +21,6 @@ namespace FurinaChronicle.Windows.Pages;
 public sealed class ChronicleCardConverter : IValueConverter
 {
     private readonly AchievementIconConverter seriesIcons = new();
-    private readonly ItemRarityBackgroundConverter rarityBackgrounds = new();
 
     internal ChallengeArtworkSource? Artwork { get; set; }
     public Style? MetricStyle { get; set; }
@@ -72,9 +71,9 @@ public sealed class ChronicleCardConverter : IValueConverter
         bool rarity = false, bool round = false)
     {
         var tile = new Grid { Width = size, Height = size, CornerRadius = new(round ? size / 2 : 6) };
-        if (rarity && rarityBackgrounds.Convert(portrait.Rarity!, typeof(ImageSource), null!, "") is ImageSource background)
+        if (rarity)
         {
-            tile.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
+            tile.Children.Add(new Image { Source = ItemRarityBackgroundConverter.Create(portrait.Rarity), Stretch = Stretch.UniformToFill });
             tile.Children.Add(Asset("ItemRarity/ui_imgsign_itemicon.png", size));
         }
 

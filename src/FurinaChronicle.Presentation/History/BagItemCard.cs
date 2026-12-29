@@ -66,8 +66,10 @@ public sealed class BagItemCard
     public string Current { get; }
     public string Change { get; }
     public string Icon => Definition?.Icon ?? "";
-    public string Background => $"item_background_{Math.Max(1, Rarity)}.png";
-    public string Stars => new('★', Rarity);
+    public string Background => ItemRarityPresentation.Background(Rarity);
+    public bool HasStars => Rarity > 0;
+    public string Stars => ItemRarityPresentation.Stars(Rarity);
+    public string DetailId => HasStars ? $"{Stars}  ID {ItemId}" : $"ID {ItemId}";
     public uint Level => Row.Item.Weapon?.Level ?? (Row.Item.Artifact is { Level: > 0 } a ? a.Level - 1 : 0);
     public bool Locked => Row.Item.Weapon?.Locked == true || Row.Item.Artifact?.Locked == true;
     public bool Marked => Row.Item.Artifact?.Marked == true;

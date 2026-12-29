@@ -52,7 +52,7 @@
                     <Label Text="{Binding Flags}" TextColor="White" HorizontalOptions="End" VerticalOptions="Start" Margin="3" FontSize="12" />
                     <Label Text="{Binding DifferenceBadge}" IsVisible="{Binding HasDifference}" TextColor="White" BackgroundColor="#314B64"
                         FontSize="11" FontAttributes="Bold" VerticalOptions="Start" HorizontalOptions="Start" Margin="3" Padding="3,1" />
-                    <Label Text="{Binding Stars}" BackgroundColor="#99333B48" TextColor="#FFD17A"
+                    <Label Text="{Binding Stars}" IsVisible="{Binding HasStars}" BackgroundColor="#99333B48" TextColor="#FFD17A"
                         VerticalOptions="End" HorizontalTextAlignment="Center" FontSize="11" />
                     <Label Grid.Row="1" Text="{Binding Amount}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
                         FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" />

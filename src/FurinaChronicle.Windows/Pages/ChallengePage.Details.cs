@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using FurinaChronicle.Core.Challenges;
+using FurinaChronicle.Presentation;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Windows.Converters;
@@ -319,8 +320,7 @@ public sealed partial class ChallengePage
         var imageBody = new Grid { Width = size, Height = size, CornerRadius = new(5) };
         if (portrait.UseRarityBackground)
         {
-            if (new ItemRarityBackgroundConverter().Convert(portrait.Rarity!, typeof(ImageSource), null!, "") is ImageSource background)
-                imageBody.Children.Add(new Image { Source = background, Stretch = Stretch.UniformToFill });
+            imageBody.Children.Add(new Image { Source = ItemRarityBackgroundConverter.Create(portrait.Rarity), Stretch = Stretch.UniformToFill });
             imageBody.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")), Stretch = Stretch.UniformToFill });
         }
         var view = artwork.Get(portrait);
@@ -333,7 +333,8 @@ public sealed partial class ChallengePage
         if (portrait.UseRarityBackground && portrait.LevelText is { } level)
             imageBody.Children.Add(new TextBlock { Text = level, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) });
-        if (label && portrait.UseRarityBackground && portrait.Rarity is int rarity)
+        int rarity = ItemRarityPresentation.StarCount(portrait.Rarity);
+        if (label && portrait.UseRarityBackground && rarity > 0)
             imageBody.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Black), CornerRadius = new(4), Padding = new(2, 0, 2, 0), Child = Text("★" + rarity, 10) });
         if (portrait.Badge is { } badge)

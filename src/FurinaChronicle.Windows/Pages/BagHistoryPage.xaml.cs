@@ -297,12 +297,10 @@ public sealed partial class BagHistoryPage : UserControl
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             top.ColumnDefinitions.Add(new ColumnDefinition());
             var art = new Grid { Width = 80, Height = 80, CornerRadius = new CornerRadius(8) };
-            if (card.Rarity > 0)
-                art.Children.Add(new Image
-                {
-                    Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(
-                        new Uri($"ms-appx:///Assets/ItemRarity/{card.Background}")), Stretch = Stretch.UniformToFill,
-                });
+            art.Children.Add(new Image
+            {
+                Source = ItemRarityBackgroundConverter.Create(card.Rarity), Stretch = Stretch.UniformToFill,
+            });
             if (((BagIconConverter)Resources["BagIcon"]).Load(card) is { } icon)
                 art.Children.Add(new Image { Source = icon });
             else
@@ -313,7 +311,7 @@ public sealed partial class BagHistoryPage : UserControl
             Grid.SetColumn(title, 1);
             title.Children.Add(Line(card.Name, 19, true));
             title.Children.Add(Line(details.Subtitle, 13));
-            title.Children.Add(Line($"{card.Stars}  ID {card.ItemId}", 12));
+            title.Children.Add(Line(card.DetailId, 12));
             top.Children.Add(title);
             body.Children.Add(top);
             body.Children.Add(Line(details.Period, 12));

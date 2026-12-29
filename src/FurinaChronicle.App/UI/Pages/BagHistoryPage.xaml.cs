@@ -282,7 +282,7 @@ public partial class BagHistoryPage : ContentPage
             DetailIcon.Source = BagIconConverter.Image(item);
             DetailPlaceholder.Text = item.Placeholder;
             DetailName.Text = item.Name;
-            DetailId.Text = $"{item.Stars}  ID {item.ItemId}";
+            DetailId.Text = item.DetailId;
             DetailType.Text = details.Subtitle;
             Details.Children.Clear();
             Details.Children.Add(new Label { Text = details.Period, FontSize = 12, Opacity = .8 });

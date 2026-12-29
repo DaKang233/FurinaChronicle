@@ -381,16 +381,12 @@ public sealed partial class CharacterWeaponPage
     private static Grid CharacterIcon(string? icon, int? rarity, double size, string? automationId = null, string? label = null)
     {
         var tile = new Grid { Width = size, Height = size, CornerRadius = new(6), VerticalAlignment = VerticalAlignment.Top };
-        if (rarity is int quality &&
-            new ItemRarityBackgroundConverter().Convert(quality, typeof(ImageSource), null!, "") is ImageSource background)
-        {
-            var backdrop = new Image { Source = background, Stretch = Stretch.UniformToFill };
-            if (automationId is not null) AutomationProperties.SetAutomationId(backdrop, automationId);
-            if (label is not null) AutomationProperties.SetName(backdrop, label);
-            tile.Children.Add(backdrop);
-            tile.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")),
-                Stretch = Stretch.UniformToFill });
-        }
+        var backdrop = new Image { Source = ItemRarityBackgroundConverter.Create(rarity), Stretch = Stretch.UniformToFill };
+        if (automationId is not null) AutomationProperties.SetAutomationId(backdrop, automationId);
+        if (label is not null) AutomationProperties.SetName(backdrop, label);
+        tile.Children.Add(backdrop);
+        tile.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/ItemRarity/ui_imgsign_itemicon.png")),
+            Stretch = Stretch.UniformToFill });
         if (OfficialCharacterImage(icon, size) is { } image) tile.Children.Add(image);
         return tile;
     }

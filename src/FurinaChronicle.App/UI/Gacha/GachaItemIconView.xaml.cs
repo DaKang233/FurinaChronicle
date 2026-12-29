@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.Presentation;
+
 namespace FurinaChronicle.App.UI.Gacha;
 
 public partial class GachaItemIconView : ContentView
@@ -147,14 +149,7 @@ public partial class GachaItemIconView : ContentView
         set => SetValue(ShowDetailTextProperty, value);
     }
 
-    public string RarityBackgroundSource
-    {
-        get
-        {
-            int rank = RankType is >= 1 and <= 5 ? RankType.Value : 3;
-            return UseClassicBackground ? $"gacha_quality_{rank}.png" : $"item_background_{rank}.png";
-        }
-    }
+    public string RarityBackgroundSource => ItemRarityPresentation.Background(RankType, UseClassicBackground);
 
     public string? RarityOverlaySource => UseClassicBackground ? "ui_imgsign_itemicon.png" : null;
 

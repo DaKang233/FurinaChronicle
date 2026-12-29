@@ -61,7 +61,7 @@ public static class CharacterDetailPresentation
         ? new string('✦', stage.Value) + new string('✧', 6 - stage.Value)
         : stage is int number ? Format($"Ascension phase {number}") : Text("Unknown ascension");
 
-    public static string Rarity(int? rarity) => rarity is > 0 and <= 5 ? new string('★', rarity.Value) : string.Empty;
+    public static string Rarity(int? rarity) => ItemRarityPresentation.Stars(rarity);
 
     public static string StatName(int propertyId, CharacterResponseMetadata? metadata) =>
         StatLabel(propertyId, Lookup(propertyId, metadata));
