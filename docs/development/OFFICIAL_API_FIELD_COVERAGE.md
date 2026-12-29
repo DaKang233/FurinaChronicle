@@ -42,12 +42,12 @@ Phase 12 另行调研的养成计算器 `v3/batch_compute` 不同于这里的 `s
 | 路径 | 字段、类型、校验和去向 |
 |---|---|
 | `data` | 可选 `uid` 为字符串或整数，仅核对目标角色。正整数 `schedule_id` 与 Unix 秒 `start_time/end_time` 确定期次，按请求的本期或上期校验。非负整数 `total_battle_times/total_win_times/total_star`、进度 `max_floor`、布尔 `is_just_skipped_floor`、进度 `skipped_floor` 存入 `SpiralAbyssStatistics`。进度可为字符串或整数，按层和间解释，零值表示无进度。 |
-| `data.reveal_rank/defeat_rank/damage_rank/take_damage_rank/normal_skill_rank/energy_skill_rank` | 有序排行数组。正整数 `avatar_id`、非负 64 位整数 `value`、可空字符串 `avatar_icon` 和整数 `rarity` 随统计保存。 |
+| `data.reveal_rank/defeat_rank/damage_rank/take_damage_rank/normal_skill_rank/energy_skill_rank` | 有序排行数组。正整数 `avatar_id`、非负 64 位整数 `value`、可空字符串 `avatar_icon` 和整数 `rarity` 随统计保存。角色 ID 为 0 且数值为 0 或空的排行占位略过，带正数成绩的无角色记录仍拒绝。 |
 | `data.floors[]` | 整数 `index` 对应层号，`star` 与逐间星数合计核对，`max_star` 如有须为 9。`icon` 为字符串资源提示，不下载或存为玩家事实。布尔 `is_unlock`、秒数 `settle_time`、本地日历 `settle_date_time` 及字符串数组 `ley_line_disorder/ley_line_disorder_upper/ley_line_disorder_lower` 存入楼层详情。结算秒数 0 保留为占位。 |
 | `floors[].levels[]` | 整数 `index` 对应间号，`star` 为 0～3，`max_star` 如有须为 3。`top_half_floor_monster/bottom_half_floor_monster` 按半场关联，保留敌方字符串 `name/icon` 和整数 `level`。零星且无战斗的空槽不生成通关结果。 |
-| `levels[].battles[]` | `index` 为整数 1 或 2。`avatars[]` 存正整数 `id`、字符串 `name/icon`、整数 `level/rarity`。Unix 秒 `timestamp` 决定半场时间，两半场时间均有效且有序时采用下半场时间。可空 `settle_date_time` 接受六项日历对象或本地日期时间字符串，单独保存，不推定时区。 |
+| `levels[].battles[]` | `index` 为整数 1 或 2。`avatars[]` 存正整数 `id`、字符串 `name/icon`、整数 `level/rarity`。Unix 秒 `timestamp` 决定场次时间。第 1～4 层取单场时间，双半场时间均有效且有序时取下半场时间。可空 `settle_date_time` 接受六项日历对象或本地日期时间字符串，单独保存，不推定时区。结算秒数为零或缺失时，六项全零的日历视为空。明确空阵容、没有时间的空位不计实战。 |
 
-`SpiralAbyssCoverage` 按最深进度逐层逐间检查实际半场与队伍。循环层允许有明确证据的第 9 层或至第 10 层免打，核对免打星数与实战星数之和。只免打的期次即使楼层为空，也可凭免打标志、进度与星数入库。无战绩须有明确零进度、零星数、无实战及合法期次证据。重复挑战次数不能推算间数。正星但缺可靠时间可保留，零星需双半场完成时间证明。已返回的战斗时间必须在该期内。
+`SpiralAbyssCoverage` 按最深进度逐层逐间检查场次与队伍。循环层仅接受明确至第 9 或 10 层的免打，允许免打层仅有楼层汇总，重打时不重复加星。纯免打可用明确标志和最深进度，或明确免打终点、对应的最深进度和两项零次数核验。总星数须与免打相符且无实战及实际排行。无战绩须有明确零进度、零星数、无实战及合法期次证据。空字符串进度还要求已解锁且战斗和胜利次数都明确为零。重复挑战次数不能推算间数。正星但缺可靠时间可保留，零星需适用的全部场次和完成时间证明。已返回的战斗时间必须在该期内。
 
 ### 幻想真境剧诗
 
@@ -74,12 +74,12 @@ Starward `7970990a` 的 [国服客户端](https://github.com/Scighost/Starward/b
 
 | 路径 | 字段、类型、校验和去向 |
 |---|---|
-| `data.data[].single/mp` | 两个对象分别解析。布尔 `has_data` 为假时拒绝非空关卡或非零最佳成绩。为真时须有 `best` 的正整数 `difficulty/second` 和适用的 `challenge[]`，保存各自汇总及可空图标字符串 `icon`。 |
+| `data.data[].single/mp` | 两个对象分别解析。布尔 `has_data` 为假时拒绝非空关卡或非零最佳成绩。为真时须有 `best` 的非负整数 `difficulty`（0 为未评级）、正整数 `second` 和对应的 `challenge[]`，保存各自汇总及可空图标字符串 `icon`。 |
 | 各分支 `challenge[]` 与 `monster` | 关卡字符串 `name`、正整数 `second` 保存为关卡名和用时，完成时刻保持未知。强敌正整数 `monster_id` 确定新关卡身份，保留字符串 `name/icon`、整数 `level`、字符串数组 `desc`、标签数组 `tags[]` 的整数 `type` 与字符串 `desc`。同名不合并，旧关卡 ID 不改写。 |
 | `challenge[].teams[]` 与 `blings[]` | 正整数 `avatar_id`、字符串 `name/element/side_icon/image`、整数 `rarity`。头像优先侧像，其次使用图片。出场队伍另存等级 `level` 和命座 `rank`。增辉名单另存布尔 `is_plus`，只有增辉名单不生成观察。 |
 | `challenge[].best_avatar[]` | 正整数 `avatar_id`、字符串 `side_icon`、64 位整数 `dps` 和整数 `type` 保存为角色表现，角色 ID 为零且无指标的占位跳过。 |
 
-`StygianCoverage` 要求至少一个分支确有战绩。有成绩的每个分支独立核对三个不同强敌、逐关出场队伍、正用时与最佳总用时。缺少任一应有分支都不提交该批。
+`StygianCoverage` 要求至少一个分支确有战绩。单人、联机各自核对一至三关的不同强敌、出场队伍和正数用时。明确零秒、空阵容且无关名、强敌和表现的关卡空位不计入。每支逐关用时之和须等于该支正数总秒数。缺少分支或明细、只有 `0/0` 汇总及总秒数不符都不提交该批。
 
 ## 米游社角色详情字段清单
 
@@ -163,7 +163,7 @@ Starward `7970990a` 的 [国服客户端](https://github.com/Scighost/Starward/b
 
 1. **提交前复核。** `CollectChallengeMode`、`CollectSpiralAbyss` 使用 Core 的[整期判据](../specifications/CHALLENGE_HISTORY_V1.md#整期战绩判据)复核每份快照。单个模式的本轮检查完成后一次提交。缺少必要明细返回 `IncompleteSeason`，结构不兼容或字段冲突受控拒绝，既有观察不被改写。
 2. **验证离线重建。** `ChallengeSeasonCoverage` 按原有覆盖声明与同一份已存事实重新判断，旧版只有摘要的 `Complete` 无法通过。新增事实通过 SQLite 私有载荷、分类挑战最高 2.5 和 Archive 必需挑战子数据集最高 1.6 往返。合成回归检查重开、版本拒绝和恢复。不得把不同观察拼成一期。
-3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，[投影版本 4](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)在默认历程展示三类整期战绩。原始历史和机器导出保留未通过展示判据的观察。
+3. **统一战绩读取。** 当前证据、战绩页、Chronicle、Markdown 战绩报告和 AI 引用均筛选合格观察。查询在分页与计数前应用筛选。Chronicle 自投影版本 2 起排除旧缓存，版本 4 在默认历程展示三类整期战绩，[版本 5](../../src/FurinaChronicle.Services/Chronicle/ChronicleContracts.cs)按更新后的深渊和危战判据重新筛选。原始历史和机器导出保留未通过展示判据的观察。
 4. **让证据决定结论。** Chronicle 界面、Markdown 和 AI 资料使用具体依据与范围。旧通用置信字段保留读取兼容，AI 恢复已保存的旧资料时会去除程序生成的评级文字。抽卡区间和全途径获取仍按各自的可证明范围判断。
 
 ## 接口适配通则
