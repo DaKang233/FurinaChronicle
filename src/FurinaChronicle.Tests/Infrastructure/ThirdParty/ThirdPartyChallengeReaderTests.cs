@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Infrastructure.ThirdParty;
 using FurinaChronicle.Tests.TestDoubles;
@@ -11,6 +12,44 @@ namespace FurinaChronicle.Tests.Infrastructure.ThirdParty;
 
 public sealed class ThirdPartyChallengeReaderTests
 {
+    [Theory]
+    [InlineData(ThirdPartySource.Hutao)]
+    [InlineData(ThirdPartySource.Starward)]
+    public async Task AbyssPlaceholdersAndIndependentStygianRunsUseTheSameChecksAsOnline(ThirdPartySource source)
+    {
+        using var db = new SQLiteConnection(":memory:");
+        var output = new ThirdPartyBuffer(db, source, DateTimeOffset.Parse("2026-12-01T10:00:00Z"));
+        const string uid = "100000001";
+        var abyss = JsonNode.Parse(CompleteChallengeFixture.AbyssResponse)!["data"]!;
+        abyss["reveal_rank"] = new JsonArray(new JsonObject { ["avatar_id"] = 0, ["value"] = 0 });
+        var stygian = StygianDetailFixture.WithProgress(1, 2)["data"]!["data"]![0]!;
+        bool hutao = source == ThirdPartySource.Hutao;
+        string towerTable = hutao ? "spiral_abysses" : "GenshinSpiralAbyssInfo";
+        string stygianTable = hutao ? "hard_challenges" : "GenshinStygianOnslaughtInfo";
+        db.Execute($"CREATE TABLE {towerTable} (Uid, ScheduleId, {(hutao ? "SpiralAbyss" : "Value")})");
+        db.Execute($"CREATE TABLE {stygianTable} (Uid, ScheduleId, {(hutao ? "HardChallengeData" : "Value")})");
+        void AddPair()
+        {
+            db.Execute($"INSERT INTO {towerTable} VALUES (?, 901, ?)", uid, abyss.ToJsonString());
+            db.Execute($"INSERT INTO {stygianTable} VALUES (?, 5269007, ?)", uid, stygian.ToJsonString());
+        }
+        AddPair();
+        abyss["floors"]![0]!["levels"]![0]!["battles"]!.AsArray().RemoveAt(0);
+        stygian["mp"]!["challenge"]!.AsArray().RemoveAt(1);
+        AddPair();
+        Assert.True(hutao
+            ? await HutaoReader.ReadAsync(db, output, default)
+            : await StarwardReader.ReadAsync(db, output, default));
+        Assert.Equal(2, output.Skipped.Values.Sum());
+        var observations = Assert.Single(output.Groups).Challenges;
+        var tower = Assert.Single(observations, item => item.Mode == ChallengeMode.SpiralAbyss);
+        Assert.Empty(tower.SpiralAbyssStatistics!.RevealRank);
+        var run = Assert.Single(observations, item => item.Mode == ChallengeMode.StygianOnslaught);
+        Assert.Single(run.Stages);
+        Assert.Equal(2, run.MultiplayerStages.Count);
+        Assert.All(observations, item => Assert.True(ChallengeSeasonCoverage.IsComplete(item)));
+    }
+
     private static async Task<ThirdPartyBuffer> ReadTheaterAsync(
         ThirdPartySource source, params (int Season, string Json)[] periods)
     {

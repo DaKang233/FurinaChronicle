@@ -48,3 +48,15 @@
 - `ChallengeModeCollectionTests.TheaterTracksOverviewOnlyChangesAndNeverCombinesPerformancesAcrossRefreshes` 通过正式采集入口验证总览变化、单个圣牌奖章变化、重复采集、返回旧进度、上期截断以及后续刷新。重开后保留独立历史，拒绝的批次不改变当前观察。
 - `PlanArchiveRestoreTests.CollectedSeasonsRemainCompleteAfterReopenPortableAndArchiveRestore` 同时覆盖共用进度和独立进度，验证最低版本、重开、重复导入、可读报告、备份恢复和冒称旧版时拒绝。
 - 使用合成库从 Windows 导出分类挑战 2.5 与带必需挑战子数据集 1.6 的 Archive。独立 Android x64 验证程序在 API 36 模拟器上分别导入和恢复、关闭重开、构造详情并重新导出。回到 Windows 再次导入和恢复，业务摘要一致。WinUI 成品在隔离目录中首次打开和刷新后均显示两组进度及实际幕次。未验证海外服在线返回或 ARM64 真机。
+
+## 深境螺旋和幽境危战进度复核（2026-12-29）
+
+按[各模式适配范围](../specifications/CHALLENGE_HISTORY_V1.md#各模式适配范围)复核。对照胡桃 `dc270e975` 的 `SpiralAbyssView`、`HardChallengeService` 和 `DataEntryView`，以及 Starward `7970990a2` 的 `HyperionGenshinClient`、`GameRecordGenshinService` 和 `StygianOnslaughtPage`。胡桃过滤无角色的排行空位。两者按危战返回的实际关卡读取，单人及联机可独立有成绩。本项目再用各自总秒数核实明细已读齐。
+
+授权只读检查使用默认国服角色。修复前后两期深渊和两期危战均能通过，覆盖免打后实战、单人三关与联机明确无记录。只在内存中处理接口响应，未写入正式档案。以下边界使用合成样例。
+
+- `SpiralAbyssProgressTests` 遍历无免打及免打至第 9、10 层后的 51 种实战进度，每种覆盖最后一间零至三星和缺少最后一队。另测仅免打、重打、占位、零星时间和六类排行。核对免打星数只计一次。
+- `StygianDetailsTests` 覆盖单人和联机各零至三关的 16 种组合。分别检查明确无成绩、未评级但有正数成绩、只有零汇总、缺少强敌或阵容、漏关、跨分支抵消等情况。`ChallengeModeCollectionTests` 验证重复、进度变化及上期截断时的原子性。`ThirdPartyChallengeReaderTests` 使用合成胡桃和 Starward 数据库复核同一边界。
+- `PlanArchiveRestoreTests.CollectedSeasonsRemainCompleteAfterReopenPortableAndArchiveRestore` 验证双期采集、重开、分类导入、判重、备份恢复、详情与 Markdown 报告。既有字段可以承载本次进度，无需升级交换格式。
+- Windows 导出五份合成观察，覆盖深渊第一层单场零星、仅免打、免打后双半场零星、危战单人一关联机两关、仅联机一关。Android x64 独立验证程序在只读 API 36 模拟器上分别导入分类挑战 2.4 和恢复必需挑战子数据集 1.5，重开后构造详情并导出。回到 Windows 再次导入和恢复后，五份语义摘要逐一相同。
+- 在隔离目录运行 WinUI x64 Release，切换深渊的三个期次，确认单场没有额外下半，纯免打仅显示汇总，没有把空楼层列为零星。切换危战并刷新，确认单人和联机的关数、难度、总秒数分别对应当前选择。仅有联机成绩时默认显示联机，切回单人只提示一次无记录。未验证海外服在线返回、Android 客户端登录或 ARM64 真机。

@@ -44,18 +44,32 @@ public sealed partial class PlanArchiveRestoreTests
             Assert.All(original, item => Assert.Equal(mode, item.Mode));
             Assert.NotNull(Assert.Single(original.Select(item => item.Provenance.AcquisitionBatchId).Distinct()));
 
-            var account = await ImportSeasonsAsync(source, imported, independentProgress);
+            var account = await ImportSeasonsAsync(source, imported, mode, independentProgress);
             var afterImport = await ReadSeasonsAsync(imported, account);
             var actual = await RestoreSeasonsAsync(imported, restored, root, independentProgress);
             var afterRestore = await ReadSeasonsAsync(restored, actual);
             string[] expected = original.Select(ArchiveRestoreSemanticDigest.ForChallenge).ToArray();
             Assert.Equal(expected, afterImport.Select(ArchiveRestoreSemanticDigest.ForChallenge));
             Assert.Equal(expected, afterRestore.Select(ArchiveRestoreSemanticDigest.ForChallenge));
-            if (mode == ChallengeMode.ImaginariumTheater)
+            var season = afterRestore.Single(item => item.SeasonId == current);
+            var view = await HistoryObservationViewBuilder.ChallengeAsync(season, NullDomainMetadataService.Instance, "fixture");
+            if (mode == ChallengeMode.SpiralAbyss)
             {
-                var season = afterRestore.Single(item => item.SeasonId == current);
+                Assert.Equal("Stars: 18", view.StarsText);
+                Assert.Contains("Skipped to 10-3", view.Detail);
+                Assert.DoesNotContain(view.DetailSections, section => section.Kind == ChallengeSectionKind.AbyssFloor);
+            }
+            else if (mode == ChallengeMode.StygianOnslaught)
+            {
+                var stages = view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.StygianStage);
+                Assert.Single(stages, section => section.StygianRun == StygianRunKind.Solo);
+                Assert.Equal(2, stages.Count(section => section.StygianRun == StygianRunKind.CoOp));
+                Assert.Contains("75 sec", view.SecondsText);
+                Assert.Contains("225 sec", view.SecondsText);
+            }
+            else
+            {
                 Assert.Equal(independentProgress, season.TheaterStatistics!.DetailProgress is not null);
-                var view = await HistoryObservationViewBuilder.ChallengeAsync(season, NullDomainMetadataService.Instance, "fixture");
                 Assert.Equal(Enumerable.Range(1, 9).Select(i => $"Act {i}").Append("Arcana Challenge 1"),
                     view.DetailSections.Where(s => s.Kind == ChallengeSectionKind.TheaterRound).Select(s => s.Title));
                 var summary = Assert.Single(view.DetailSections, s => s.Kind == ChallengeSectionKind.TheaterSummary);
@@ -131,6 +145,13 @@ public sealed partial class PlanArchiveRestoreTests
     {
         switch (item.Mode)
         {
+            case ChallengeMode.SpiralAbyss when item.SeasonId == "901":
+                Assert.True(item.SpiralAbyssStatistics!.IsJustSkippedFloor);
+                Assert.Null(item.SpiralAbyssStatistics.SkippedFloor);
+                Assert.Equal("10-3", item.SpiralAbyssStatistics.MaxFloor);
+                Assert.Empty(item.SpiralAbyssStatistics.DamageRank);
+                Assert.Empty(Assert.Single(item.SpiralAbyssFloors).Chambers);
+                break;
             case ChallengeMode.SpiralAbyss:
                 var floor = Assert.Single(item.SpiralAbyssFloors);
                 var room = Assert.Single(floor.Chambers);
@@ -193,6 +214,13 @@ public sealed partial class PlanArchiveRestoreTests
                 Assert.Equal("icon.png", effect.IconUrl);
                 Assert.Equal(new TheaterBuffLink(11, "效果引用", "其他内容"), Assert.Single(effect.Links!));
                 break;
+            case ChallengeMode.StygianOnslaught when item.SeasonId == "5269007":
+                Assert.Equal(75, item.StygianStatistics!.SinglePlayer!.Seconds);
+                Assert.Equal(225, item.StygianStatistics.Multiplayer!.Seconds);
+                Assert.Equal("123456", Assert.Single(item.Stages).StageId);
+                Assert.Equal(new[] { "123456", "123457" }, item.MultiplayerStages.Select(stage => stage.StageId));
+                Assert.Equal(9_000_000_000L, Assert.Single(item.MultiplayerStages[0].StygianDetails!.BestAvatars).Value);
+                break;
             case ChallengeMode.StygianOnslaught:
                 Assert.False(item.StygianStatistics!.Multiplayer!.HasData);
                 Assert.Equal(180, item.StygianStatistics.SinglePlayer!.Seconds);
@@ -205,7 +233,7 @@ public sealed partial class PlanArchiveRestoreTests
     }
 
     private static async Task<Guid> ImportSeasonsAsync(SqliteDatabaseOptions source, SqliteDatabaseOptions target,
-        bool independentProgress)
+        ChallengeMode mode, bool independentProgress)
     {
         await using var origin = new FurinaDatabase(source);
         await using var destination = new FurinaDatabase(target);
@@ -225,11 +253,22 @@ public sealed partial class PlanArchiveRestoreTests
         var applied = await store.ApplyArchiveDomainPortableAsync(new ArchiveDomainPortableApplyRequest(
             OperationId.New(), package, plan, DateTimeOffset.UtcNow, "Import synthetic seasons"));
         Assert.Equal(ChangeExecutionStatus.Applied, applied.Status);
-        if (independentProgress)
+        Assert.Equal(0, (await importer.PlanAsync(package, plan.TargetArchiveId)).AddCount);
+        using var markdown = new StringWriter();
+        await importer.ExportMarkdownAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+        if (mode == ChallengeMode.SpiralAbyss)
         {
-            Assert.Equal(0, (await importer.PlanAsync(package, plan.TargetArchiveId)).AddCount);
-            using var markdown = new StringWriter();
-            await importer.ExportMarkdownAsync(plan.TargetArchiveId, ArchiveDomainDatasetKind.ChallengeHistory, markdown);
+            Assert.Contains("免打至 10-3", markdown.ToString());
+            Assert.Contains("官方总星数：18", markdown.ToString());
+            Assert.DoesNotContain("第 10 层：0 星", markdown.ToString());
+        }
+        else if (mode == ChallengeMode.StygianOnslaught)
+        {
+            Assert.Contains("单人最佳难度：6，总成绩：75 秒", markdown.ToString());
+            Assert.Contains("多人最佳难度：5，总成绩：225 秒", markdown.ToString());
+        }
+        else if (independentProgress)
+        {
             Assert.Contains("含圣牌的奖章总数 11", markdown.ToString());
             Assert.Contains("逐幕记录 · 第 9 幕 · 圣牌 1", markdown.ToString());
         }
@@ -294,10 +333,19 @@ public sealed partial class PlanArchiveRestoreTests
             bool previous = request.RequestUri!.Query.Contains("schedule_type=2", StringComparison.Ordinal);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(mode == ChallengeMode.ImaginariumTheater
-                    ? (independentProgress ? TheaterDetailFixture.IndependentProgressWindow() :
-                        TheaterDetailFixture.LunarWindow()).ToJsonString()
-                    : CompleteChallengeFixture.Response(mode, previous)),
+                Content = new StringContent(mode switch
+                {
+                    ChallengeMode.SpiralAbyss when !previous => """
+                        {"retcode":0,"data":{"schedule_id":901,"start_time":1794000000,"end_time":1795000000,
+                        "is_unlock":true,"max_floor":"10-3","total_star":18,"is_just_skipped_floor":true,
+                        "total_win_times":0,"total_battle_times":0,"damage_rank":[{"avatar_id":0,"value":0}],
+                        "floors":[{"index":10,"star":9,"levels":[]}]}}
+                        """,
+                    ChallengeMode.StygianOnslaught => StygianDetailFixture.ProgressWindow(1, 2).ToJsonString(),
+                    ChallengeMode.ImaginariumTheater => (independentProgress ? TheaterDetailFixture.IndependentProgressWindow() :
+                        TheaterDetailFixture.LunarWindow()).ToJsonString(),
+                    _ => CompleteChallengeFixture.Response(mode, previous),
+                }),
             });
         }
     }
