@@ -155,7 +155,7 @@ public partial class ChallengeHistoryPage : ContentPage
                 null => AppLanguage.Text("Initial collection completed"),
             };
             var summaries = result.ReopenedObservations.Select(observation =>
-                AppLanguage.Format($"Season {observation.SeasonId} · {observation.SpiralAbyssFloors.Sum(floor => floor.Stars)} stars"));
+                AppLanguage.Format($"Season {observation.SeasonId} · {observation.SpiralAbyssStatistics?.TotalStars ?? observation.SpiralAbyssFloors.Sum(floor => floor.Stars)} stars"));
             StatusLabel.Text = $"隔离采集已写入 · {repeat} · 重开读回 {result.ReopenedObservations.Count} 条\n" +
                 string.Join("、", summaries);
         });
@@ -197,7 +197,7 @@ public partial class ChallengeHistoryPage : ContentPage
         string summaries = string.Join(
             "、",
             result.ReopenedObservations.Select(observation =>
-                AppLanguage.Format($"{ChallengeObservationCard.ModeName(observation.Mode)} · Season {observation.SeasonId} · {observation.Stages.Count} results")));
+                AppLanguage.Format($"{ChallengeObservationCard.ModeName(observation.Mode)} · Season {observation.SeasonId} · {observation.Stages.Count + observation.MultiplayerStages.Count} results")));
         StatusLabel.Text =
             $"隔离采集已写入 · {repeat} · 重开读回 " +
             $"{result.ReopenedObservations.Count} 条\n{summaries}";

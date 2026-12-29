@@ -1359,6 +1359,9 @@ SToken：不在界面显示。</value>
   <data name="Challenge completion" xml:space="preserve">
     <value>挑战完成</value>
   </data>
+  <data name="Challenge difficulty" xml:space="preserve">
+    <value>挑战难度</value>
+  </data>
   <data name="Challenge history" xml:space="preserve">
     <value>挑战历史</value>
   </data>

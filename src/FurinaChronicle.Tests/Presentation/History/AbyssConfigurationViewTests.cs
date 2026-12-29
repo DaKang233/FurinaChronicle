@@ -16,6 +16,23 @@ public sealed class AbyssConfigurationViewTests
     private static readonly DateTimeOffset Time = new(2026, 10, 1, 12, 34, 56, TimeSpan.FromHours(8));
 
     [Fact]
+    public async Task AFirstCorridorFloorDoesNotShowAMissingSecondHalf()
+    {
+        var time = OccurrenceTime.At(Time, TimePrecision.Second);
+        var observation = new ChallengeObservation(ChallengeObservationId.New(), Guid.NewGuid(),
+            ChallengeMode.SpiralAbyss, "124", null, null, DataCompleteness.Complete,
+            [new(1, DataCompleteness.Complete, [new(1, 0, time, [new(1, time, [new("10000089", null, null, 90, 5)])])])],
+            RecordProvenance.Unknown, spiralAbyssStatistics: new(1, 1, "1-1", 0));
+        Assert.True(ChallengeSeasonCoverage.IsComplete(observation));
+        var view = await HistoryObservationViewBuilder.ChallengeAsync(observation, new Metadata(Schedule()), "合成");
+        var floor = Assert.Single(view.DetailSections, section => section.Kind == ChallengeSectionKind.AbyssFloor);
+        Assert.True(floor.IsSingleBattleFloor);
+        Assert.Empty(Assert.Single(floor.Chambers).Lower);
+        Assert.Contains("Battle details", Assert.Single(floor.Battles).Title);
+        Assert.DoesNotContain("half", floor.PlainText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ShowsConfigurationSeparateFromRecordedBattleAndKeepsOfficialSeconds()
     {
         var observation = Observation();
@@ -24,6 +41,7 @@ public sealed class AbyssConfigurationViewTests
         var floor = Assert.Single(view.DetailSections);
         Assert.Equal(ChallengeSectionKind.AbyssFloor, floor.Kind);
         Assert.Equal(12, floor.Number);
+        Assert.False(floor.IsSingleBattleFloor);
         Assert.Equal(2, floor.Chambers.Count);
         Assert.Contains(floor.Chambers[0].Upper, half => half.Groups.Any(group => group.Title == "Team"));
         Assert.Contains(floor.Chambers[0].Lower, half => half.Title.Contains("Second half"));

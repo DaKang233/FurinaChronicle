@@ -383,7 +383,8 @@ public sealed partial class ArchiveDomainPortableFileService(
                         $"{FormatSource(observation.Provenance)}");
                     if (observation.SpiralAbyssStatistics is { } statistics)
                     {
-                        if (statistics.SkippedFloor is "9" or "9-3" or "10" or "10-3") await destination.WriteLineAsync($"  - 免打至 {EscapeMarkdown(statistics.SkippedFloor)}");
+                        if (statistics.GetSkippedProgress() is { } skipped)
+                            await destination.WriteLineAsync($"  - 免打至 {EscapeMarkdown(skipped)}");
                         if (statistics.TotalBattleTimes is int battles) await destination.WriteLineAsync($"  - 战斗次数：{battles}");
                         if (statistics.TotalWinTimes is int wins) await destination.WriteLineAsync($"  - 胜利次数：{wins}");
                         if (statistics.MaxFloor is { } maxFloor) await destination.WriteLineAsync($"  - 最深进度：{EscapeMarkdown(maxFloor)}");
@@ -403,6 +404,7 @@ public sealed partial class ArchiveDomainPortableFileService(
                     foreach (SpiralAbyssFloorResult floor in
                              observation.SpiralAbyssFloors)
                     {
+                        if (floor.Chambers.Count == 0) continue;
                         await destination.WriteLineAsync(
                             $"  - 第 {floor.Floor} 层：{floor.Stars} 星");
                         if (floor.Details is { } details)
@@ -423,7 +425,8 @@ public sealed partial class ArchiveDomainPortableFileService(
                                 $"完成时间 {FormatOccurrence(chamber.CompletedAt)}");
                             foreach (SpiralAbyssBattleResult battle in chamber.Battles)
                             {
-                                string half = battle.Half == 1 ? "上半" : "下半";
+                                string half = SpiralAbyssCoverage.RequiredBattles(floor.Floor) == 1
+                                    ? "战斗" : battle.Half == 1 ? "上半" : "下半";
                                 string team = string.Join("、", battle.Participants.Select(DescribeParticipant));
                                 string enemies = string.Join("、", battle.Enemies.Select(item => EscapeMarkdown(item.Name ?? "未知")));
                                 await destination.WriteLineAsync(

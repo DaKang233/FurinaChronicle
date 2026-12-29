@@ -53,7 +53,7 @@ public sealed partial record ChallengeObservationCard
         sections.Add(new(title, lines, [])
         {
             Kind = ChallengeSectionKind.StygianSummary, Run = title, StygianRun = run,
-            Metrics = summary.HasData ? [new(AppLanguage.Text("Difficulty"), StygianDifficultyName(summary.Difficulty)),
+            Metrics = summary.HasData ? [new(AppLanguage.Text("Challenge difficulty"), StygianDifficultyName(summary.Difficulty)),
                 new(AppLanguage.Text("Best time"), summary.Seconds is int seconds ? AppLanguage.Format($"{seconds} sec") : AppLanguage.Text("Unknown"))] : [],
             HeaderArtwork = summary.HasData ? StygianDifficultyArtwork.FromSource(summary.IconUrl,
                 $"{title} · {StygianDifficultyName(summary.Difficulty)}") : null,

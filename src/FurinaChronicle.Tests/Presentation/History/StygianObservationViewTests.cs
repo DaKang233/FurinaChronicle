@@ -1,12 +1,14 @@
 ﻿// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using System.Text.Json;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Inventory;
 using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Presentation.History;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Tests.TestDoubles;
 
@@ -24,6 +26,13 @@ public sealed class StygianObservationViewTests
         Assert.Contains("Co-op total time: 240 sec", view.SecondsText);
         Assert.Contains("Dire (6)", view.DifficultyText);
         Assert.Contains("Fearless (5)", view.DifficultyText);
+        var summaries = view.DetailSections.Where(section => section.Kind == ChallengeSectionKind.StygianSummary).ToArray();
+        Assert.Equal(2, summaries.Length);
+        Assert.All(summaries, section =>
+        {
+            Assert.Equal("Challenge difficulty", section.Metrics[0].Name);
+            Assert.Equal("挑战难度", AppLanguage.Text(section.Metrics[0].Name, CultureInfo.GetCultureInfo("zh-Hans")));
+        });
         Assert.Contains("unknown", view.OccurredText);
         var single = Assert.Single(view.DetailSections, section => section.Title == "Solo · 合成关卡");
         var multiplayer = Assert.Single(view.DetailSections, section => section.Title == "Co-op · 合成关卡");

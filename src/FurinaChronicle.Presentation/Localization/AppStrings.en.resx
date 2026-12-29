@@ -1359,6 +1359,9 @@ Latest 5-star pulls:
   <data name="Challenge completion" xml:space="preserve">
     <value>Challenge completion</value>
   </data>
+  <data name="Challenge difficulty" xml:space="preserve">
+    <value>Challenge difficulty</value>
+  </data>
   <data name="Challenge history" xml:space="preserve">
     <value>Challenge history</value>
   </data>

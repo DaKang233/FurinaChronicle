@@ -53,16 +53,21 @@ public sealed partial class ChallengePage
         var floorContent = Stack(); floorContent.Children.Add(Text(floor.Title, 17, true));
         // Shared effects and configuration provenance remain visible; per-half effects belong in their columns.
         AddLines(floorContent, floor.DisplayLines);
-        var upper = Stack(); upper.Children.Add(Text("上半", 13, true)); AddLines(upper, floor.UpperEffects);
-        var lower = Stack(); lower.Children.Add(Text("下半", 13, true)); AddLines(lower, floor.LowerEffects);
-        floorContent.Children.Add(Columns(upper, lower));
+        if (!floor.IsSingleBattleFloor)
+        {
+            var upper = Stack(); upper.Children.Add(Text("上半", 13, true)); AddLines(upper, floor.UpperEffects);
+            var lower = Stack(); lower.Children.Add(Text("下半", 13, true)); AddLines(lower, floor.LowerEffects);
+            floorContent.Children.Add(Columns(upper, lower));
+        }
         foreach (var chamber in floor.Chambers)
         {
             var body = Stack();
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             title.Children.Add(Asset("Abyss/UI_Icon_Tower_Star.png", 18)); title.Children.Add(Text(chamber.Title, 13, true));
             body.Children.Add(title);
-            body.Children.Add(Columns(Half(chamber.Upper, "上半"), Half(chamber.Lower, "下半")));
+            body.Children.Add(floor.IsSingleBattleFloor
+                ? Half(chamber.Upper, AppLanguage.Text("Battle details"))
+                : Columns(Half(chamber.Upper, "上半"), Half(chamber.Lower, "下半")));
             floorContent.Children.Add(Card(body));
         }
         DetailContent.Children.Add(Card(floorContent));
@@ -177,7 +182,8 @@ public sealed partial class ChallengePage
             else AddLines(body, summary.DisplayLines);
             DetailContent.Children.Add(Card(body));
         }
-        if (stages.Length == 0) DetailContent.Children.Add(Text("暂无" + run + "关卡记录。"));
+        if (stages.Length == 0 && summary is null)
+            DetailContent.Children.Add(Text(AppLanguage.Text("No official records yet.")));
         foreach (var stage in stages)
         {
             var body = Stack();

@@ -34,7 +34,7 @@ public sealed partial record ChallengeObservationCard(
         if (observation.Mode == ChallengeMode.SpiralAbyss)
         {
             int stars = observation.SpiralAbyssStatistics?.TotalStars ?? observation.SpiralAbyssFloors.Sum(floor => floor.Stars);
-            string floors = string.Join("\n", observation.SpiralAbyssFloors.Select(floor =>
+            string floors = string.Join("\n", observation.SpiralAbyssFloors.Where(floor => floor.Chambers.Count > 0).Select(floor =>
                 AppLanguage.Format($"Floor {floor.Floor} · {floor.Stars} stars ") +
                 string.Join("  ", floor.Chambers.Select(chamber =>
                 {
@@ -42,8 +42,8 @@ public sealed partial record ChallengeObservationCard(
                     return AppLanguage.Format($"Chamber {chamber.Chamber} · {chamber.Stars} stars") +
                         (time is null ? string.Empty : $" · {time}");
                 }))));
-            if (observation.SpiralAbyssStatistics?.SkippedFloor is "9" or "9-3" or "10" or "10-3")
-                floors = AppLanguage.Format($"Skipped to {observation.SpiralAbyssStatistics.SkippedFloor}") +
+            if (observation.SpiralAbyssStatistics?.GetSkippedProgress() is { } skipped)
+                floors = AppLanguage.Format($"Skipped to {skipped}") +
                     (floors.Length == 0 ? "" : "\n" + floors);
             return new(AppLanguage.Format($"Spiral Abyss · Season {observation.SeasonId} · {stars} stars"), evidence, floors);
         }
@@ -151,6 +151,7 @@ public sealed partial record ChallengeObservationCard(
             }
             foreach (SpiralAbyssFloorResult floor in observation.SpiralAbyssFloors)
             {
+                if (floor.Chambers.Count == 0) continue;
                 AbyssFloorMetadata? layout = schedule?.Mode == observation.Mode &&
                     schedule.ScheduleId == observation.SeasonId
                     ? schedule.Abyss?.Floors.FirstOrDefault(item => item.Floor == floor.Floor) : null;
@@ -193,8 +194,8 @@ public sealed partial record ChallengeObservationCard(
     private static IReadOnlyList<string> DescribeAbyssStatistics(SpiralAbyssStatistics statistics)
     {
         var lines = new List<string>();
-        if (statistics.SkippedFloor is "9" or "9-3" or "10" or "10-3")
-            lines.Add(AppLanguage.Format($"Skipped to {statistics.SkippedFloor}") +
+        if (statistics.GetSkippedProgress() is { } skipped)
+            lines.Add(AppLanguage.Format($"Skipped to {skipped}") +
                 (statistics.IsJustSkippedFloor == true ? AppLanguage.Text(" · No battle records") : ""));
         if (statistics.TotalBattleTimes is int battles) lines.Add(AppLanguage.Format($"Battles: {battles}"));
         if (statistics.TotalWinTimes is int wins) lines.Add(AppLanguage.Format($"Victories: {wins}"));

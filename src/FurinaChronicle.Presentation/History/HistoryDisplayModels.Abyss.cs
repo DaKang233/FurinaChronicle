@@ -17,11 +17,17 @@ public sealed partial record ChallengeObservationCard
         IDomainMetadataService metadata, Dictionary<string, DomainItemMetadata?> names,
         CancellationToken cancellationToken)
     {
+        int battleCount = SpiralAbyssCoverage.RequiredBattles(floor.Floor);
         if (floor.Details?.LeyLineDisorder is { Count: > 0 } savedEffects) effects = savedEffects;
         var upper = floor.Details?.LeyLineDisorderUpper is { Count: > 0 } savedUpper
             ? savedUpper : layout?.UpperEffects ?? [];
         var lower = floor.Details?.LeyLineDisorderLower is { Count: > 0 } savedLower
             ? savedLower : layout?.LowerEffects ?? [];
+        if (battleCount == 1)
+        {
+            effects = effects.Concat(upper).ToArray();
+            upper = lower = [];
+        }
         var lines = effects.Select(HoYoDescriptionText.Plain).ToList();
         if (layout is null) lines.Add(AppLanguage.Text("Enemy configuration for this floor is unavailable for this season."));
         else
@@ -49,12 +55,13 @@ public sealed partial record ChallengeObservationCard
                 continue;
             }
             var halfDetails = new List<ChallengeCombatDetail>[] { [], [] };
-            foreach (int half in new[] { 1, 2 })
+            for (int half = 1; half <= battleCount; half++)
             {
                 SpiralAbyssBattleResult? battle = chamber?.Battles.FirstOrDefault(item => item.Half == half);
                 AbyssHalfMetadata? halfLayout = half == 1 ? chamberLayout?.Upper : chamberLayout?.Lower;
                 if (battle is null && halfLayout is null) continue;
-                string halfName = half == 1 ? AppLanguage.Text("First half") : AppLanguage.Text("Second half");
+                string halfName = battleCount == 1 ? AppLanguage.Text("Battle details") :
+                    half == 1 ? AppLanguage.Text("First half") : AppLanguage.Text("Second half");
                 var battleLines = new List<string>();
                 var richBattleLines = new List<string>();
                 if (half == 1) { battleLines.Add(title); richBattleLines.Add(title); }
@@ -63,7 +70,7 @@ public sealed partial record ChallengeObservationCard
                     battleLines.Add(AppLanguage.Format($"Result time (local) {localTime}"));
                     richBattleLines.Add(battleLines[^1]);
                 }
-                if (battle is null) { battleLines.Add(AppLanguage.Text("No battle record saved for this half.")); richBattleLines.Add(AppLanguage.Text("No battle record saved for this half.")); }
+                if (battle is null && battleCount > 1) { battleLines.Add(AppLanguage.Text("No battle record saved for this half.")); richBattleLines.Add(AppLanguage.Text("No battle record saved for this half.")); }
                 if (halfLayout?.Gadget is { } gadget)
                 {
                     richBattleLines.Add(AppLanguage.Text("Device (season configuration): ") + (gadget.Name ?? AppLanguage.Text("Unknown name")));
@@ -71,9 +78,16 @@ public sealed partial record ChallengeObservationCard
                     battleLines.Add(AppLanguage.Text("Device (season configuration): ") + HoYoDescriptionText.Plain(gadget.Name ?? AppLanguage.Text("Unknown name")));
                     if (gadget.Description is { } description) battleLines.Add(HoYoDescriptionText.Plain(description));
                 }
-                if (halfLayout is { HasEnemyData: false }) { battleLines.Add(AppLanguage.Text("Enemy configuration unavailable for this half.")); richBattleLines.Add(AppLanguage.Text("Enemy configuration unavailable for this half.")); }
-                if (halfLayout is { HasEnemyData: true, Waves.Count: 0 })
-                { battleLines.Add(AppLanguage.Text("This season configuration does not list enemies for this half.")); richBattleLines.Add(AppLanguage.Text("This season configuration does not list enemies for this half.")); }
+                if (halfLayout is { Waves.Count: 0 } or { HasEnemyData: false })
+                {
+                    string message = battleCount == 1
+                        ? AppLanguage.Text("Enemy configuration for this floor is unavailable for this season.")
+                        : halfLayout.HasEnemyData
+                            ? AppLanguage.Text("This season configuration does not list enemies for this half.")
+                            : AppLanguage.Text("Enemy configuration unavailable for this half.");
+                    battleLines.Add(message);
+                    richBattleLines.Add(message);
+                }
                 IReadOnlyList<ChallengePortraitGroup> groups = battle is null ? []
                     : await BuildPortraitGroupsAsync(battle.Participants, battle.Enemies, metadata, names, cancellationToken);
                 var halfBattle = new ChallengeCombatDetail(
@@ -113,7 +127,7 @@ public sealed partial record ChallengeObservationCard
         return new(AppLanguage.Format($"Floor {floor.Floor} · {floor.Stars} stars"), lines, rounds)
         {
             Kind = ChallengeSectionKind.AbyssFloor, Number = floor.Floor, Chambers = chamberDetails,
-            UpperEffects = upper, LowerEffects = lower,
+            IsSingleBattleFloor = battleCount == 1, UpperEffects = upper, LowerEffects = lower,
             RichLines = effects.Concat([layout is null ? AppLanguage.Text("Enemy configuration for this floor is unavailable for this season.") : AppLanguage.Text("Season configuration only. Enemies, disorders, and devices do not show battles fought or enemies defeated.")]).ToArray(),
         };
     }

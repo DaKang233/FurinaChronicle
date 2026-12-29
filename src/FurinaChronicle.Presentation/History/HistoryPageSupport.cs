@@ -240,6 +240,7 @@ public sealed record ChallengeDetailSection(
     public IReadOnlyList<string> DisplayLines => RichLines.Count > 0 ? RichLines : Lines;
     public IReadOnlyList<ChallengeMetric> Metrics { get; init; } = [];
     public IReadOnlyList<AbyssChamberDetail> Chambers { get; init; } = [];
+    public bool IsSingleBattleFloor { get; init; }
     public IReadOnlyList<string> UpperEffects { get; init; } = [];
     public IReadOnlyList<string> LowerEffects { get; init; } = [];
     public bool HasLines => Lines.Count > 0;

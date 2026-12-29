@@ -130,14 +130,15 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
                 {
                     string description = item.Mode switch
                     {
-                        ChallengeMode.SpiralAbyss => $"深境螺旋观察：星数 {item.SpiralAbyssStatistics?.TotalStars?.ToString(CultureInfo.InvariantCulture) ?? item.SpiralAbyssFloors.Sum(f => f.Stars).ToString(CultureInfo.InvariantCulture)}，已保存 {item.SpiralAbyssFloors.Count} 层。不是仅凭星数推断完成。",
+                        ChallengeMode.SpiralAbyss => $"深境螺旋观察：星数 {item.SpiralAbyssStatistics?.TotalStars?.ToString(CultureInfo.InvariantCulture) ?? item.SpiralAbyssFloors.Sum(f => f.Stars).ToString(CultureInfo.InvariantCulture)}，有实战记录的楼层 {item.SpiralAbyssFloors.Count(f => f.Chambers.Any(c => c.Battles.Count > 0))} 层。通关需有第 12 层第 3 间的结果。",
                         ChallengeMode.ImaginariumTheater => $"幻想真境剧诗观察：难度代码 {item.Difficulty?.ToString(CultureInfo.InvariantCulture) ?? "未知"}，奖章 {item.MedalCount?.ToString(CultureInfo.InvariantCulture) ?? "未知"}，已保存 {item.Stages.Count} 个阶段。",
                         _ => $"幽境危战观察：单人难度代码 {item.StygianStatistics?.SinglePlayer?.Difficulty?.ToString(CultureInfo.InvariantCulture) ?? "未知"}，最佳总用时 {item.StygianStatistics?.SinglePlayer?.Seconds?.ToString(CultureInfo.InvariantCulture) ?? "未知"} 秒；联机另存 {item.MultiplayerStages.Count} 关。发生时间未知。"
                     };
                     description += $" 期次范围 {Day(item.PeriodStart) ?? "未知"} ～ {Day(item.PeriodEnd) ?? "未知"}（不是完成时间）。";
                     var teams = item.Mode == ChallengeMode.SpiralAbyss
                         ? item.SpiralAbyssFloors.OrderByDescending(f => f.Floor).SelectMany(f => f.Chambers.SelectMany(c =>
-                            c.Battles.Select(b => (Label: $"{f.Floor}层{c.Chamber}间{b.Half}半", Members: b.Participants))))
+                            c.Battles.Select(b => (Label: SpiralAbyssCoverage.RequiredBattles(f.Floor) == 1
+                                ? $"{f.Floor}层{c.Chamber}间" : $"{f.Floor}层{c.Chamber}间{b.Half}半", Members: b.Participants))))
                         : item.Stages.Select((s, index) => (Label: $"阶段 {index + 1}", Members: s.Participants));
                     int teamIndex = 0;
                     foreach (var team in teams.Take(6))
@@ -149,8 +150,8 @@ public sealed class BuildAiContext(IPlayerArchiveRepository archives, IGameAccou
                         teamIndex++;
                     }
                     description += $" 队伍仅展示前 {teamIndex} 组，未发送敌方机制、自由文本和联机队友身份。";
-                    if (item.SpiralAbyssStatistics?.SkippedFloor is "9" or "9-3" or "10" or "10-3")
-                        description += $" 官方免打至 {item.SpiralAbyssStatistics.SkippedFloor}。";
+                    if (item.SpiralAbyssStatistics?.GetSkippedProgress() is { } skipped)
+                        description += $" 官方免打至 {skipped}。";
                     if (item.SpiralAbyssStatistics is { } abyss)
                         description += $" 官方战斗次数 {abyss.TotalBattleTimes?.ToString(CultureInfo.InvariantCulture) ?? "未知"}；胜利次数 {abyss.TotalWinTimes?.ToString(CultureInfo.InvariantCulture) ?? "未知"}。";
                     if (item.TheaterStatistics is { } theater)
