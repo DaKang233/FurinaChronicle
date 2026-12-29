@@ -80,6 +80,19 @@ public sealed record SpiralAbyssStatistics
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SkippedFloor { get; }
 
+    // Some skip-only responses give the endpoint just once. Keep both source
+    // fields intact so a later reader can independently verify the evidence.
+    public string? GetSkippedProgress() => SkippedFloor switch
+    {
+        null or "" when IsJustSkippedFloor == true => MaxFloor,
+        "" or "0" or "0-0" => null,
+        _ => SkippedFloor,
+    };
+
+    public bool HasRankings() =>
+        RevealRank.Count + DefeatRank.Count + DamageRank.Count + TakeDamageRank.Count +
+        NormalSkillRank.Count + EnergySkillRank.Count > 0;
+
     private static IReadOnlyList<SpiralAbyssRankEntry> Copy(IReadOnlyList<SpiralAbyssRankEntry>? values)
     {
         if (values?.Any(value => value is null) == true)

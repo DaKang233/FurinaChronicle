@@ -104,35 +104,39 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
             return new(SpiralAbyssCollectionStatus.ResponseRoleMismatch);
         }
         SpiralAbyssStatistics statistics = ReadStatistics(data);
+        bool hasSkip = statistics.GetSkippedProgress() is not null;
         bool hasProgress = data.TotalStar > 0 || data.TotalBattleTimes > 0 || data.TotalWinTimes > 0 ||
             data.IsJustSkippedFloor == true || statistics.MaxFloor is not (null or "0" or "0-0") ||
-            statistics.SkippedFloor is not (null or "" or "0" or "0-0") ||
-            statistics.RevealRank.Count + statistics.DamageRank.Count + statistics.DefeatRank.Count +
-            statistics.TakeDamageRank.Count + statistics.NormalSkillRank.Count + statistics.EnergySkillRank.Count > 0;
+            hasSkip || statistics.HasRankings();
         if (data.IsUnlock is false)
             return new(hasProgress || data.Floors is { Length: > 0 }
                 ? SpiralAbyssCollectionStatus.InvalidResponse : SpiralAbyssCollectionStatus.NotUnlocked);
-        if (data.ScheduleId is not > 0 || data.Floors is not { } floors)
+        // With an explicit skip endpoint the coverage check can verify an empty
+        // floor list. Missing details for any actual progress still fail below.
+        if (data.ScheduleId is not > 0 || data.Floors is null && !hasSkip)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
         DateTimeOffset? periodStart = ReadUnixTime(data.StartTime);
         DateTimeOffset? periodEnd = ReadUnixTime(data.EndTime);
         if (periodStart is null || periodEnd is null || periodStart >= periodEnd)
             return new(SpiralAbyssCollectionStatus.InvalidResponse);
 
-        var mappedFloors = new List<SpiralAbyssFloorResult>(floors.Length);
+        var mappedFloors = new List<SpiralAbyssFloorResult>();
         var seenFloors = new HashSet<int>();
-        foreach (Floor? floor in floors)
+        foreach (Floor? floor in data.Floors ?? [])
         {
-            if (floor is not { Index: int floorIndex, Levels: { } levels } ||
+            if (floor is not { Index: int floorIndex } ||
                 floorIndex is < 1 or > 12 || !seenFloors.Add(floorIndex) ||
                 floor.Star is < 0 or > 9 || floor.MaxStar is not (null or 9))
             {
                 return new(SpiralAbyssCollectionStatus.InvalidResponse);
             }
 
-            var chambers = new List<SpiralAbyssChamberResult>(levels.Length);
+            bool skipped = SpiralAbyssCoverage.IsSkippedFloor(floorIndex, statistics);
+            if (floor.Levels is null && !skipped && floor.IsUnlock != false)
+                return new(SpiralAbyssCollectionStatus.IncompleteSeason);
+            var chambers = new List<SpiralAbyssChamberResult>();
             var seenChambers = new HashSet<int>();
-            foreach (Level? level in levels)
+            foreach (Level? level in floor.Levels ?? [])
             {
                 if (level is not { Index: int chamberIndex, Star: int stars } ||
                     chamberIndex is < 1 or > 3 || !seenChambers.Add(chamberIndex) ||
@@ -143,16 +147,19 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
 
                 // Empty zero-star slots represent unplayed chambers. A reported battle
                 // still needs independent completion evidence, even when it earned no stars.
-                if (stars == 0 && level.Battles is null or { Length: 0 })
-                    continue;
                 var battles = ReadBattleDetails(level);
+                if (stars == 0 && battles.Count == 0)
+                    continue;
                 if (battles.Any(battle => battle.CompletedAt.UtcStart is { } time &&
                     (time < periodStart || time > periodEnd)))
                     return new(SpiralAbyssCollectionStatus.InvalidResponse);
                 chambers.Add(new SpiralAbyssChamberResult(
-                    chamberIndex, stars, ReadChamberCompletion(battles), battles));
+                    chamberIndex, stars, SpiralAbyssCoverage.ChamberCompletion(floorIndex, battles), battles));
             }
-            if (floor.Star is int reportedStars && reportedStars != chambers.Sum(chamber => chamber.Stars))
+            // Automatic clearance can be represented by just a floor total.
+            // The coverage check counts the credit once without inventing chambers.
+            if (floor.Star is int reportedStars && reportedStars != chambers.Sum(chamber => chamber.Stars) &&
+                !(skipped && chambers.Count == 0 && reportedStars == 9))
                 return new(SpiralAbyssCollectionStatus.IncompleteSeason);
             mappedFloors.Add(new SpiralAbyssFloorResult(floorIndex, DataCompleteness.Complete, chambers,
                 ReadFloorDetails(floor)));
@@ -161,7 +168,10 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
         string seasonId = data.ScheduleId.Value.ToString(CultureInfo.InvariantCulture);
         if (!hasProgress && mappedFloors.All(floor => floor.Chambers.Count == 0))
         {
-            if (data.TotalStar != 0 || statistics.MaxFloor is not ("0" or "0-0"))
+            bool emptyProgress = statistics.MaxFloor is "0" or "0-0" ||
+                data is { IsUnlock: true, TotalBattleTimes: 0, TotalWinTimes: 0 } &&
+                data.MaxFloor.ValueKind == JsonValueKind.String && data.MaxFloor.ValueEquals("");
+            if (data.TotalStar != 0 || !emptyProgress)
                 return new(SpiralAbyssCollectionStatus.IncompleteSeason);
             return new(SpiralAbyssCollectionStatus.Empty)
             {
@@ -190,11 +200,19 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
             data.IsJustSkippedFloor, ReadIdentifier(data.SkippedFloor));
     }
 
-    private static IReadOnlyList<SpiralAbyssRankEntry> ReadRank(Rank?[]? values) =>
-        (values ?? []).Select(value => value is { AvatarId: > 0, Value: >= 0 }
-            ? new SpiralAbyssRankEntry(value.AvatarId.Value.ToString(CultureInfo.InvariantCulture),
-                value.Value.Value, value.AvatarIcon, value.Rarity)
-            : throw new ArgumentException("An Abyss ranking entry is invalid.")).ToArray();
+    private static IReadOnlyList<SpiralAbyssRankEntry> ReadRank(Rank?[]? values)
+    {
+        var ranks = new List<SpiralAbyssRankEntry>();
+        foreach (Rank? value in values ?? [])
+        {
+            if (value is { AvatarId: 0, Value: null or 0, Rarity: null or >= 0 }) continue;
+            if (value is not { AvatarId: > 0, Value: >= 0 })
+                throw new JsonException();
+            ranks.Add(new(value.AvatarId.Value.ToString(CultureInfo.InvariantCulture),
+                value.Value.Value, value.AvatarIcon, value.Rarity));
+        }
+        return ranks;
+    }
 
     private static SpiralAbyssFloorDetails? ReadFloorDetails(Floor floor)
     {
@@ -204,7 +222,7 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
             return null;
 
         _ = ReadUnixTime(floor.SettleTime);
-        return new(floor.IsUnlock, floor.SettleTime, ReadWallTime(floor.SettleDateTime),
+        return new(floor.IsUnlock, floor.SettleTime, ReadWallTime(floor.SettleDateTime, floor.SettleTime),
             ReadDescriptions(floor.LeyLineDisorder), ReadDescriptions(floor.LeyLineDisorderUpper),
             ReadDescriptions(floor.LeyLineDisorderLower));
     }
@@ -216,22 +234,18 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
         return Array.AsReadOnly(values);
     }
 
-    private static OccurrenceTime ReadChamberCompletion(IReadOnlyList<SpiralAbyssBattleResult> battles)
-    {
-        if (battles.Count != 2 || battles[0].CompletedAt.UtcStart is not { } first ||
-            battles[1].CompletedAt.UtcStart is not { } second || first > second)
-            return OccurrenceTime.Unknown;
-        return battles[1].CompletedAt;
-    }
-
     private static IReadOnlyList<SpiralAbyssBattleResult> ReadBattleDetails(Level level)
     {
         var result = new List<SpiralAbyssBattleResult>();
+        var seen = new HashSet<int>();
         foreach (Battle? battle in level.Battles ?? [])
         {
-            if (battle is not { Index: 1 or 2 })
+            if (battle is not { Index: 1 or 2 } || !seen.Add(battle.Index.Value))
                 throw new JsonException();
             int half = battle.Index.Value;
+            string? wallTime = ReadWallTime(battle.SettleDateTime, battle.Timestamp);
+            if (battle is { Timestamp: null or 0, Avatars.Length: 0 } && wallTime is null)
+                continue;
             var participants = (battle.Avatars ?? []).Select(avatar => avatar is { Id: > 0 }
                 ? new ChallengeParticipant(avatar.Id.ToString(CultureInfo.InvariantCulture),
                     avatar.Name, avatar.Icon, avatar.Level, avatar.Rarity)
@@ -244,8 +258,7 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
             OccurrenceTime completedAt = ReadUnixTime(battle.Timestamp) is { } timestamp
                 ? OccurrenceTime.At(timestamp, TimePrecision.Second)
                 : OccurrenceTime.Unknown;
-            result.Add(new SpiralAbyssBattleResult(half, completedAt, participants, enemies,
-                ReadWallTime(battle.SettleDateTime)));
+            result.Add(new SpiralAbyssBattleResult(half, completedAt, participants, enemies, wallTime));
         }
         return result.OrderBy(battle => battle.Half).ToArray();
     }
@@ -259,7 +272,7 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
 
     // The local calendar is separate evidence. It has no offset, so it cannot
     // replace a missing battle timestamp when establishing the completion time.
-    private static string? ReadWallTime(JsonElement value)
+    private static string? ReadWallTime(JsonElement value, long? seconds)
     {
         if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
             return null;
@@ -272,6 +285,8 @@ public sealed class MiYouSheSpiralAbyssResponseReader(TimeProvider timeProvider)
             value.Deserialize<CalendarTime>(ChallengeResponseJson.Options) is not
                 { Year: int year, Month: int month, Day: int day, Hour: int hour, Minute: int minute, Second: int second })
             throw new JsonException();
+        if (seconds is null or 0 && (year, month, day, hour, minute, second) == (0, 0, 0, 0, 0, 0))
+            return null;
         return new DateTime(year, month, day, hour, minute, second)
             .ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
     }
