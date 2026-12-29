@@ -44,6 +44,31 @@ internal static class StygianDetailFixture
         }],"is_unlock":true}}
         """;
 
+    public static JsonNode WithProgress(int single, int multiplayer)
+    {
+        JsonNode root = JsonNode.Parse(Response)!;
+        SetProgress(root["data"]!["data"]![0]!["single"]!, single);
+        SetProgress(root["data"]!["data"]![0]!["mp"]!, multiplayer);
+        return root;
+    }
+
+    public static JsonNode ProgressWindow(int single, int multiplayer)
+    {
+        var root = WithProgress(single, multiplayer);
+        var previous = JsonNode.Parse(CompleteChallengeFixture.StygianResponse)!["data"]!["data"]![1]!;
+        root["data"]!["data"]!.AsArray().Add(previous.DeepClone());
+        return root;
+    }
+
+    private static void SetProgress(JsonNode run, int count)
+    {
+        var stages = run["challenge"]!.AsArray();
+        while (stages.Count > count) stages.RemoveAt(stages.Count - 1);
+        run["has_data"] = count > 0;
+        if (count == 0) run["best"] = null;
+        else run["best"]!["second"] = stages.Sum(stage => stage!["second"]!.GetValue<int>());
+    }
+
     public static string WithoutStageNames()
     {
         JsonNode root = JsonNode.Parse(Response)!;

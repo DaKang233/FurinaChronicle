@@ -1,7 +1,6 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-using System.Net;
 using System.Text.Json.Nodes;
 using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.History;
@@ -21,7 +20,7 @@ public sealed partial class ChallengeModeCollectionTests
         await using var context = SqliteRepositoryTestContext.Create();
         var target = await AddAccountAsync(context, "theater-progress");
         var clock = new TestTime();
-        var handler = new TheaterProgressHandler();
+        var handler = new ProgressHandler();
         using var client = new HttpClient(handler);
         using var source = new HoYoGameRecordChallengeModeSource(clock, client);
         var profile = new TestProfile(new PassportGameRole("hk4e_cn", "cn_gf01", target.Uid, "fixture", 60, "fixture"));
@@ -69,13 +68,5 @@ public sealed partial class ChallengeModeCollectionTests
         Assert.Null(seasons[^1].TheaterStatistics!.DetailProgress);
         Assert.Equal(seasons[^1].ObservationId,
             (await store.GetCurrentChallengeEvidenceAsync(target.Id, mode, "37"))!.ObservationId);
-    }
-
-    private sealed class TheaterProgressHandler : HttpMessageHandler
-    {
-        public string Body { get; set; } = "";
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Body) });
     }
 }

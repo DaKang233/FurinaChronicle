@@ -8,7 +8,7 @@ namespace FurinaChronicle.Core.Challenges;
 /// <summary>Validates the single and multiplayer evidence independently.</summary>
 public static class StygianCoverage
 {
-    private const int EncountersPerBestRun = 3;
+    public const int MaxEncountersPerBranch = 3;
 
     public static bool IsComplete(IReadOnlyList<ChallengeStageResult> stages,
         IReadOnlyList<ChallengeStageResult> multiplayerStages, StygianStatistics? statistics) =>
@@ -19,8 +19,9 @@ public static class StygianCoverage
     private static bool CoversRun(IReadOnlyList<ChallengeStageResult> stages, StygianRunSummary run)
     {
         if (!run.HasData) return stages.Count == 0;
-        // A zero best cannot distinguish a truncated response from a run in progress.
-        if (run is not { Difficulty: > 0, Seconds: > 0 } || stages.Count != EncountersPerBestRun)
+        // Three is the capacity of a branch. Its independent total must account for
+        // every recorded encounter, including when only one or two have been played.
+        if (run is not { Difficulty: >= 0, Seconds: > 0 } || stages.Count is < 1 or > MaxEncountersPerBranch)
             return false;
 
         var encountered = new HashSet<long>();

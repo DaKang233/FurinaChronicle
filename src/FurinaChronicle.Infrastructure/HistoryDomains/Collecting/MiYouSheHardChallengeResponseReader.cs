@@ -156,9 +156,11 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
     private static (StygianRunSummary, IReadOnlyList<ChallengeStageResult>?) ReadRun(PlayerRun run)
     {
         if (run.HasData is not bool hasData) throw new ArgumentException("A run is missing its data flag.");
+        if (run.Challenge is { Length: > StygianCoverage.MaxEncountersPerBranch })
+            return (new(hasData), null);
         if (!hasData)
         {
-            if (run.Challenge is { Length: > 0 } || run.Best?.Difficulty is not (null or 0) ||
+            if (run.Challenge?.Any(stage => !IsEmptySlot(stage)) == true || run.Best?.Difficulty is not (null or 0) ||
                 run.Best?.Second is not (null or 0))
                 throw new ArgumentException("An empty run contains results.");
             return (new(false), []);
@@ -168,6 +170,7 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
         var used = new HashSet<string>(StringComparer.Ordinal);
         foreach (Stage? challenge in run.Challenge ?? [])
         {
+            if (IsEmptySlot(challenge)) continue;
             if (challenge is null || challenge.Second is < 0 || challenge.Monster?.MonsterId is < 0)
                 throw new ArgumentException("An invalid Stygian stage was returned.");
             if (challenge.Monster is not { MonsterId: > 0 } monster)
@@ -185,7 +188,8 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
             var performances = new List<StygianAvatarPerformance>();
             foreach (BestAvatar? avatar in challenge.BestAvatar ?? [])
             {
-                if (avatar is { AvatarId: 0, Dps: null or 0, Type: null or 0 }) continue;
+                // An unfilled strongest-hit or damage slot may still carry its metric type.
+                if (avatar is { AvatarId: 0, Dps: null or 0, Type: null or 0 or 1 or 2 }) continue;
                 if (avatar is not { AvatarId: > 0 }) throw new ArgumentException("An invalid performance avatar was returned.");
                 performances.Add(new(ReadParticipant(avatar.AvatarId, null, avatar.SideIcon, null, null, null),
                     avatar.Dps, avatar.Type));
@@ -199,6 +203,12 @@ public sealed class MiYouSheHardChallengeResponseReader(TimeProvider timeProvide
         }
         return (summary, stages);
     }
+
+    // Only an explicitly empty slot is ignorable. A supplied monster, team or
+    // performance must still pass the same validation as every other encounter.
+    private static bool IsEmptySlot(Stage? stage) =>
+        stage is { Second: 0, Teams.Length: 0, Monster: null, BestAvatar: null or { Length: 0 } } &&
+        string.IsNullOrWhiteSpace(stage.Name);
 
     private static ChallengeParticipant ReadParticipant(
         long? id, string? name, string? icon, int? level, int? rarity, int? constellation, string? element = null) =>

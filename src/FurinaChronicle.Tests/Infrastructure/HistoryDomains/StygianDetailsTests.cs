@@ -105,6 +105,134 @@ public sealed class StygianDetailsTests
     }
 
     [Fact]
+    public async Task EachBranchCoversItsOwnReportedTimeAtAnyProgress()
+    {
+        for (int solo = 0; solo <= 3; solo++)
+        for (int coOp = 0; coOp <= 3; coOp++)
+        {
+            JsonNode body = StygianDetailFixture.WithProgress(solo, coOp);
+            var result = await StygianDetailFixture.ReadAsync(body.ToJsonString());
+            if (solo + coOp == 0)
+            {
+                Assert.Equal(SpiralAbyssCollectionStatus.Empty, result.Status);
+                Assert.Null(result.Snapshot);
+                continue;
+            }
+
+            Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+            var snapshot = Assert.IsType<ChallengeModeSnapshot>(result.Snapshot);
+            Assert.Equal(solo, snapshot.Stages.Count);
+            Assert.Equal(coOp, snapshot.MultiplayerStages!.Count);
+            Assert.Equal(solo > 0 ? 6 : (int?)null, snapshot.Difficulty);
+            Assert.Equal(solo > 0 ? snapshot.Stages.Sum(s => s.Score) : null, snapshot.StygianStatistics!.SinglePlayer!.Seconds);
+            Assert.Equal(coOp > 0 ? snapshot.MultiplayerStages.Sum(s => s.Score) : null, snapshot.StygianStatistics.Multiplayer!.Seconds);
+            var observation = StygianDetailFixture.Observation(Guid.NewGuid(), snapshot);
+            Assert.True(ChallengeSeasonCoverage.IsComplete(observation));
+
+            var run = body["data"]!["data"]![0]![coOp > 0 ? "mp" : "single"]!;
+            run["challenge"]!.AsArray().RemoveAt(0);
+            var truncated = await StygianDetailFixture.ReadAsync(body.ToJsonString());
+            Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, truncated.Status);
+            Assert.Null(truncated.Snapshot);
+        }
+    }
+
+    [Theory]
+    [InlineData("no_difficulty")]
+    [InlineData("no_total")]
+    [InlineData("zero_total")]
+    [InlineData("empty_team")]
+    [InlineData("no_monster")]
+    [InlineData("no_time")]
+    [InlineData("zero_time")]
+    [InlineData("cross_branch")]
+    [InlineData("extra_stage")]
+    public async Task MatchingSomeOrCombinedTotalsCannotSubstituteForOneBranch(string defect)
+    {
+        var root = StygianDetailFixture.WithProgress(1, 2);
+        var entry = root["data"]!["data"]![0]!;
+        var solo = entry["single"]!;
+        var mp = entry["mp"]!;
+        var stages = mp["challenge"]!.AsArray();
+        switch (defect)
+        {
+            case "no_difficulty": mp["best"]!.AsObject().Remove("difficulty"); break;
+            case "no_total": mp["best"]!.AsObject().Remove("second"); break;
+            case "zero_total": mp["best"]!["second"] = 0; break;
+            case "empty_team": stages[0]!["teams"] = new JsonArray(); break;
+            case "no_monster": stages[1]!.AsObject().Remove("monster"); break;
+            case "no_time": stages[1]!.AsObject().Remove("second"); break;
+            case "zero_time":
+                stages[1]!["second"] = 0;
+                mp["best"]!["second"] = 200;
+                break;
+            case "cross_branch":
+                solo["best"]!["second"] = 74;
+                mp["best"]!["second"] = 226;
+                break;
+            case "extra_stage":
+                foreach (int id in new[] { 123458, 123459 })
+                {
+                    var extra = stages[1]!.DeepClone();
+                    extra["monster"]!["monster_id"] = id;
+                    stages.Add(extra);
+                }
+                mp["best"]!["second"] = 275;
+                break;
+        }
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason, result.Status);
+        Assert.Null(result.Snapshot);
+    }
+
+    [Fact]
+    public async Task ExplicitUnrankedDifficultyWithReportedTimeIsDistinctFromNoRecord()
+    {
+        var root = StygianDetailFixture.WithProgress(1, 0);
+        var run = root["data"]!["data"]![0]!["single"]!;
+        run["best"]!["difficulty"] = 0;
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Equal(0, result.Snapshot!.Difficulty);
+        Assert.True(result.Snapshot.StygianStatistics!.SinglePlayer!.HasData);
+        Assert.False(result.Snapshot.StygianStatistics.Multiplayer!.HasData);
+        run["best"]!["second"] = 0;
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason,
+            (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Status);
+    }
+
+    [Fact]
+    public async Task OnlyExplicitEmptySlotsMayBeSkippedWithoutDiscardingAnEncounter()
+    {
+        var root = StygianDetailFixture.WithProgress(1, 0);
+        var entry = root["data"]!["data"]![0]!;
+        var empty = JsonNode.Parse("""{"second":0,"teams":[],"monster":null,"best_avatar":[]}""")!;
+        entry["mp"]!["challenge"]!.AsArray().Add(empty.DeepClone());
+        entry["single"]!["challenge"]!.AsArray().Insert(0, empty);
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Single(result.Snapshot!.Stages);
+        Assert.Empty(result.Snapshot.MultiplayerStages!);
+        empty["monster"] = new JsonObject { ["monster_id"] = 123459, ["name"] = "未核实的敌人" };
+        Assert.Equal(SpiralAbyssCollectionStatus.IncompleteSeason,
+            (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Status);
+    }
+
+    [Fact]
+    public async Task EmptyPerformanceSlotNeverBecomesAnAvatarOrHidesAnActualValue()
+    {
+        var root = StygianDetailFixture.WithProgress(1, 0);
+        var avatars = root["data"]!["data"]![0]!["single"]!["challenge"]![0]!["best_avatar"]!.AsArray();
+        avatars[0] = new JsonObject { ["avatar_id"] = 0, ["dps"] = "0", ["type"] = 1 };
+        var result = await StygianDetailFixture.ReadAsync(root.ToJsonString());
+        Assert.Equal(SpiralAbyssCollectionStatus.Received, result.Status);
+        Assert.Equal(2, Assert.Single(Assert.Single(result.Snapshot!.Stages).StygianDetails!.BestAvatars).Type);
+        avatars[0]!["dps"] = 1;
+        Assert.Equal(SpiralAbyssCollectionStatus.InvalidResponse,
+            (await StygianDetailFixture.ReadAsync(root.ToJsonString())).Status);
+    }
+
+    [Fact]
     public async Task BlingRosterAloneDoesNotCreateAnObservation()
     {
         var root = JsonNode.Parse(StygianDetailFixture.Response)!;

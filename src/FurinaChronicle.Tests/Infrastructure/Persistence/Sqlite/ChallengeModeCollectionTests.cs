@@ -357,6 +357,14 @@ public sealed partial class ChallengeModeCollectionTests
         }
     }
 
+    private sealed class ProgressHandler : HttpMessageHandler
+    {
+        public string Body { get; set; } = "";
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(Body) });
+    }
+
     private sealed class TestTime : TimeProvider
     {
         public DateTimeOffset Now { get; set; } =
