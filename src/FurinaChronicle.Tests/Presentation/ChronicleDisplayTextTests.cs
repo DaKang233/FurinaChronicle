@@ -23,10 +23,20 @@ public sealed class ChronicleDisplayTextTests
     {
         Assert.Equal("Loaded 1 timeline entry.", ChronicleStatusText.DescribeLoadState(ChronicleLoadState.Loaded, 1));
         Assert.Equal("Loaded 2 timeline entries.", ChronicleStatusText.DescribeLoadState(ChronicleLoadState.Loaded, 2));
-        var first = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(localRecordedPulls: 1));
-        var next = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(exactPity: 1));
-        Assert.Equal("1 pull from the first local record", first.PityText);
-        Assert.Equal("1 pull since the previous 5-star, including this pull", next.PityText);
+        var exact = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(localRecordedPulls: 1, exactPity: 1));
+        Assert.Equal("1 pull since the previous 5-star, including this pull", exact.PityText);
+        Assert.DoesNotContain(exact.Details, text => text.Contains("first saved pull", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1, "Local interval · 1 pull")]
+    [InlineData(46, "Local interval · 46 pulls")]
+    public void LocalIntervalExplainsTheResetInDetailsWithoutAssumingTheFirstSpan(int count, string expected)
+    {
+        var entry = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(localRecordedPulls: count));
+        Assert.Equal(expected, entry.PityText);
+        Assert.Contains(expected, entry.Details);
+        Assert.Contains("The count starts with the first saved pull in each banner group and resets after every recorded 5-star.", entry.Details);
     }
 
     [Fact]

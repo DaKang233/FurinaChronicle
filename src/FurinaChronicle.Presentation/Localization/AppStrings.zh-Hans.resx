@@ -4663,8 +4663,8 @@ SToken：不在界面显示。</value>
   <data name="Local gacha records {0}" xml:space="preserve">
     <value>抽卡记录：{0} 条（来自本地档案，不重建 Chronicle 投影）</value>
   </data>
-  <data name="Local interval: {0} pulls from the first record" xml:space="preserve">
-    <value>本地间隔 {0} 抽（首段从首条记录起算）</value>
+  <data name="Local interval · {0} pulls" xml:space="preserve">
+    <value>本地间隔 {0} 抽</value>
   </data>
   <data name="Local observation" xml:space="preserve">
     <value>本地观察</value>
@@ -11317,7 +11317,10 @@ SToken：不在界面显示。</value>
   <data name="1 pull since the previous 5-star, including this pull" xml:space="preserve">
     <value>保底：距上一个五星 1 抽（含本次五星）</value>
   </data>
-  <data name="1 pull from the first local record" xml:space="preserve">
-    <value>本地间隔 1 抽（首段从首条记录起算）</value>
+  <data name="Local interval · 1 pull" xml:space="preserve">
+    <value>本地间隔 1 抽</value>
+  </data>
+  <data name="The count starts with the first saved pull in each banner group and resets after every recorded 5-star." xml:space="preserve">
+    <value>同组卡池从首条本地记录起算，每次抽到五星后从下一抽重新计数。</value>
   </data>
 </root>

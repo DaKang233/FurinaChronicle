@@ -33,6 +33,8 @@ public sealed record ChronicleEntryDisplay
 
     public string? PityText { get; init; }
 
+    private string? LocalIntervalNote { get; init; }
+
     public string? MilestoneText { get; init; }
 
     public string? ItemText { get; init; }
@@ -74,6 +76,7 @@ public sealed record ChronicleEntryDisplay
             EvidenceText,
             EvidenceScopeText,
             PityText,
+            LocalIntervalNote,
             MilestoneText,
             CoverageNoticeText,
         }
@@ -107,6 +110,9 @@ public sealed record ChronicleEntryDisplay
             EvidenceText = AppLanguage.Format($"Evidence: {ChronicleEvidenceDisplay.DescribeReason(entry.Evidence.ReasonKey)}"),
             EvidenceScopeText = evidenceScope is null ? null : AppLanguage.Format($"Evidence scope: {evidenceScope}"),
             PityText = Pity(entry),
+            LocalIntervalNote = entry.ExactPity is null && entry.LocalRecordedPulls is not null
+                ? AppLanguage.Text("The count starts with the first saved pull in each banner group and resets after every recorded 5-star.")
+                : null,
             MilestoneText = ChronicleDisplayText.Milestone(entry.Milestone),
             ItemText = itemName,
             DomainText = AppLanguage.Format($"Category: {ChronicleDisplayText.Domain(entry.Domain)}"),
@@ -125,8 +131,8 @@ public sealed record ChronicleEntryDisplay
         }
         if (entry.LocalRecordedPulls is int local)
         {
-            if (local == 1) return AppLanguage.Text("1 pull from the first local record");
-            return AppLanguage.Format($"Local interval: {local} pulls from the first record");
+            if (local == 1) return AppLanguage.Text("Local interval · 1 pull");
+            return AppLanguage.Format($"Local interval · {local} pulls");
         }
         return null;
     }

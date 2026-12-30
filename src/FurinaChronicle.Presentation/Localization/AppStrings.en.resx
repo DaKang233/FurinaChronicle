@@ -4663,8 +4663,8 @@ Change {1:+0;-0;0}% ({2:+#,0;-#,0;0})</value>
   <data name="Local gacha records {0}" xml:space="preserve">
     <value>Local gacha records {0}</value>
   </data>
-  <data name="Local interval: {0} pulls from the first record" xml:space="preserve">
-    <value>Local interval: {0} pulls from the first record</value>
+  <data name="Local interval · {0} pulls" xml:space="preserve">
+    <value>Local interval · {0} pulls</value>
   </data>
   <data name="Local observation" xml:space="preserve">
     <value>Local observation</value>
@@ -11316,7 +11316,10 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="1 pull since the previous 5-star, including this pull" xml:space="preserve">
     <value>1 pull since the previous 5-star, including this pull</value>
   </data>
-  <data name="1 pull from the first local record" xml:space="preserve">
-    <value>1 pull from the first local record</value>
+  <data name="Local interval · 1 pull" xml:space="preserve">
+    <value>Local interval · 1 pull</value>
+  </data>
+  <data name="The count starts with the first saved pull in each banner group and resets after every recorded 5-star." xml:space="preserve">
+    <value>The count starts with the first saved pull in each banner group and resets after every recorded 5-star.</value>
   </data>
 </root>
