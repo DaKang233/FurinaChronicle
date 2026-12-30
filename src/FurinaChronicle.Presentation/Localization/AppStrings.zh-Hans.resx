@@ -39,7 +39,7 @@
   </data>
   <data name="&#xA;Game data is sent without UIDs." xml:space="preserve">
     <value>
-此次携带档案 UID，须明确同意。</value>
+本次发送的游戏资料不包含 UID。</value>
   </data>
   <data name="&#xA;Reason: {0}" xml:space="preserve">
     <value>
@@ -60,15 +60,15 @@ SToken：不在界面显示。</value>
   </data>
   <data name="&#xA;This message includes archive UIDs and requires your consent." xml:space="preserve">
     <value>
-游戏资料不发送 UID。</value>
+本次消息包含档案中的 UID，需要你明确同意才能发送。</value>
   </data>
   <data name="&#xA;This request excludes UIDs from game data." xml:space="preserve">
     <value>
-此次包含整个档案 UID，必须明确同意。</value>
+本次发送的游戏资料不包含 UID。</value>
   </data>
   <data name="&#xA;This request includes UIDs for the entire archive. Explicit consent is required." xml:space="preserve">
     <value>
-此次游戏资料不包含 UID。</value>
+本次请求包含整个档案内的 UID，需要你明确同意才能发送。</value>
   </data>
   <data name=" (code {0})" xml:space="preserve">
     <value>（业务码 {0}）</value>
@@ -760,7 +760,7 @@ SToken：不在界面显示。</value>
     <value>读取后可按账号选择抽卡记录、成就记录、挑战记录和旅行者札记。</value>
   </data>
   <data name="Agree to include UIDs and send" xml:space="preserve">
-    <value>确认发送</value>
+    <value>同意携带 UID 并发送</value>
   </data>
   <data name="All" xml:space="preserve">
     <value>全部</value>
@@ -952,7 +952,7 @@ SToken：不在界面显示。</value>
     <value>应用合并</value>
   </data>
   <data name="Apply settings from the backup" xml:space="preserve">
-    <value>应用来源可移植设置</value>
+    <value>应用备份中的设置</value>
   </data>
   <data name="Apply supported settings from backup" xml:space="preserve">
     <value>应用备份中的设置（仅白名单）</value>
@@ -976,7 +976,7 @@ SToken：不在界面显示。</value>
     <value>档案“{0}” → {1}</value>
   </data>
   <data name="Archive and account mapping" xml:space="preserve">
-    <value>档案／账号映射</value>
+    <value>档案和账号对应关系</value>
   </data>
   <data name="Archive backup exported" xml:space="preserve">
     <value>档案备份已导出</value>
@@ -1009,16 +1009,16 @@ SToken：不在界面显示。</value>
     <value>档案范围（{0}）</value>
   </data>
   <data name="Archive size {0} bytes, " xml:space="preserve">
-    <value>容器 {0} 字节，</value>
+    <value>备份大小 {0} 字节，</value>
   </data>
   <data name="Archive validation or preview failed." xml:space="preserve">
-    <value>Archive 校验或预览失败；数据库未改变。</value>
+    <value>备份校验或预览失败，数据库未改变。</value>
   </data>
   <data name="Archive verified. Select a restore mode to generate a preview." xml:space="preserve">
     <value>文件已在应用私有目录完成校验；请选择恢复方式并生成预览。</value>
   </data>
   <data name="Archive v{0}. " xml:space="preserve">
-    <value>归档 v{0}。 </value>
+    <value>备份格式 v{0}。</value>
   </data>
   <data name="Archive {0} / Account {1} (domains included in the backup)" xml:space="preserve">
     <value>档案 {0} / 账号 {1}（备份覆盖的领域）</value>
@@ -1495,7 +1495,7 @@ SToken：不在界面显示。</value>
     <value>角色 {0} 条 · 武器 {1} 条</value>
   </data>
   <data name="Chat" xml:space="preserve">
-    <value>请在设置页配置模型</value>
+    <value>普通聊天</value>
   </data>
   <data name="Chat action did not complete. Try again." xml:space="preserve">
     <value>聊天操作未完成，请重试。</value>
@@ -1624,7 +1624,7 @@ SToken：不在界面显示。</value>
     <value>未指定 Portable 导入目标档案。请重新选择目标。</value>
   </data>
   <data name="Choose a destination for the unresolved account" xml:space="preserve">
-    <value>Unresolved 来源账号必须明确映射</value>
+    <value>为身份未确定的账号选择目标</value>
   </data>
   <data name="Choose a different destination or resolve the identity conflict. No data was written." xml:space="preserve">
     <value>未写入任何数据。请更换目标或移除冲突身份后重试。</value>
@@ -1993,7 +1993,7 @@ SToken：不在界面显示。</value>
     <value>完成时间未知</value>
   </data>
   <data name="Configure a model in Settings" xml:space="preserve">
-    <value>普通聊天</value>
+    <value>请在设置页配置模型</value>
   </data>
   <data name="Configure a model in Settings first" xml:space="preserve">
     <value>请先在设置页配置模型</value>
@@ -2014,22 +2014,22 @@ SToken：不在界面显示。</value>
     <value>确认并采集</value>
   </data>
   <data name="Confirm and restore" xml:space="preserve">
-    <value>确认并执行原子恢复</value>
+    <value>确认并恢复</value>
   </data>
   <data name="Confirm archive mapping" xml:space="preserve">
     <value>需要确认档案映射</value>
   </data>
   <data name="Confirm archive merge" xml:space="preserve">
-    <value>确认 Archive Merge</value>
+    <value>确认合并档案</value>
   </data>
   <data name="Confirm data replacement" xml:space="preserve">
-    <value>确认破坏性 Scoped Replace</value>
+    <value>确认替换所选范围的数据</value>
   </data>
   <data name="Confirm database adoption or initialization before the app opens or modifies the production database." xml:space="preserve">
     <value>需要用户确认后才能接管或初始化生产数据库；在此之前不会打开/修改该库。</value>
   </data>
   <data name="Confirm each send that includes archive UIDs" xml:space="preserve">
-    <value>普通聊天 · 未附加档案数据</value>
+    <value>携带档案 UID 时，每次发送都需要确认</value>
   </data>
   <data name="Confirm if you want to restore the deleted records." xml:space="preserve">
     <value>必须由你明确确认是否重新引入；取消不会改变数据库。</value>
@@ -2071,16 +2071,16 @@ SToken：不在界面显示。</value>
     <value>只有本次明确确认才会重新引入；取消不会改变数据库。</value>
   </data>
   <data name="Confirmation applies to this preview and target version. If the target changes, create a new preview." xml:space="preserve">
-    <value>确认只适用于当前预览与当前 marker/version；目标变化后必须重新预览。</value>
+    <value>本次确认仅适用于当前预览和目标数据版本。目标数据有变化时，请重新生成预览。</value>
   </data>
   <data name="Conflicts (up to 12)" xml:space="preserve">
     <value>冲突预览（最多 12 条）：</value>
   </data>
   <data name="Conflicts {0}, deletion markers {1}." xml:space="preserve">
-    <value>冲突 {0}；Tombstone {1}。</value>
+    <value>冲突 {0}，删除标记 {1}。</value>
   </data>
   <data name="Conflicts, confirmations, and undo limits" xml:space="preserve">
-    <value>冲突、确认与撤销边界</value>
+    <value>冲突、确认与撤销限制</value>
   </data>
   <data name="Constellation details" xml:space="preserve">
     <value>命座详情</value>
@@ -2122,7 +2122,7 @@ SToken：不在界面显示。</value>
     <value>复制 Markdown 报告</value>
   </data>
   <data name="Copy all" xml:space="preserve">
-    <value>取消</value>
+    <value>复制全部</value>
   </data>
   <data name="Copy answer" xml:space="preserve">
     <value>复制回答</value>
@@ -2408,7 +2408,7 @@ SToken：不在界面显示。</value>
     <value>Portable 预览失败</value>
   </data>
   <data name="Could not preview the archive" xml:space="preserve">
-    <value>无法预览 Archive</value>
+    <value>无法预览备份</value>
   </data>
   <data name="Could not preview the correction. No changes were saved." xml:space="preserve">
     <value>无法生成纠正预览，未写入任何数据。</value>
@@ -2685,7 +2685,7 @@ SToken：不在界面显示。</value>
     <value>按来源名称新建档案</value>
   </data>
   <data name="Create an unresolved account copy" xml:space="preserve">
-    <value>创建新的 Unresolved 账号副本</value>
+    <value>新建身份待确认的账号副本</value>
   </data>
   <data name="Create and open" xml:space="preserve">
     <value>创建并使用</value>
@@ -2724,7 +2724,7 @@ SToken：不在界面显示。</value>
     <value>正在创建分类 Portable。</value>
   </data>
   <data name="Creating a consistent full archive…" xml:space="preserve">
-    <value>正在创建一致的完整逻辑 Archive。</value>
+    <value>正在创建完整备份…</value>
   </data>
   <data name="Creating a new target preserves existing archives." xml:space="preserve">
     <value>选择“创建新的目标档案”不会覆盖现有档案。</value>
@@ -2939,7 +2939,7 @@ SToken：不在界面显示。</value>
     <value>删除档案</value>
   </data>
   <data name="Delete chat" xml:space="preserve">
-    <value>查看资料与证据</value>
+    <value>删除对话</value>
   </data>
   <data name="Delete credential" xml:space="preserve">
     <value>删除凭据</value>
@@ -2951,7 +2951,7 @@ SToken：不在界面显示。</value>
     <value>删除游戏账号</value>
   </data>
   <data name="Delete local chat" xml:space="preserve">
-    <value>只删除此会话及其中的附件副本，原始文件和档案数据不受影响。</value>
+    <value>删除本地对话</value>
   </data>
   <data name="Delete local credential" xml:space="preserve">
     <value>删除本机凭据</value>
@@ -2984,7 +2984,7 @@ SToken：不在界面显示。</value>
     <value>删除登录凭据</value>
   </data>
   <data name="Delete this chat and its attachment copies? Original files and archive data are kept." xml:space="preserve">
-    <value>取消</value>
+    <value>删除这段对话及其中的附件副本？原始文件和档案资料会保留。</value>
   </data>
   <data name="Delete this credential from this device. Archives, game accounts and history are preserved." xml:space="preserve">
     <value>只删除本机的这一条登录凭据，保留档案、游戏账号和历史记录。</value>
@@ -2996,7 +2996,7 @@ SToken：不在界面显示。</value>
     <value>删除模型配置？</value>
   </data>
   <data name="Delete this profile and the key for its current address? Chats are kept. Select another provider before sending from an affected chat." xml:space="preserve">
-    <value>删除</value>
+    <value>删除此供应商配置和当前地址对应的密钥？对话会保留。继续使用受影响的对话前，请先选择其他供应商。</value>
   </data>
   <data name="Delete this provider?" xml:space="preserve">
     <value>删除供应商？</value>
@@ -3133,7 +3133,7 @@ SToken：不在界面显示。</value>
     <value>绝境</value>
   </data>
   <data name="Disable thinking for services with a thinking parameter" xml:space="preserve">
-    <value>Ollama 仅 CPU</value>
+    <value>关闭思考（仅限支持 thinking 参数的服务）</value>
   </data>
   <data name="Dismiss notification" xml:space="preserve">
     <value>移除通知</value>
@@ -3391,7 +3391,7 @@ SToken：不在界面显示。</value>
     <value>登录凭据读取异常</value>
   </data>
   <data name="Estimated database growth {0} bytes, " xml:space="preserve">
-    <value>预计额外数据库 {0} 字节；</value>
+    <value>预计数据库增加 {0} 字节，</value>
   </data>
   <data name="Estimated new accounts: {0} · Reused accounts: {1} · " xml:space="preserve">
     <value>预计：新建账号 {0}，复用账号 {1}，</value>
@@ -3481,7 +3481,7 @@ SToken：不在界面显示。</value>
     <value>导出 Markdown…</value>
   </data>
   <data name="Export Portable category" xml:space="preserve">
-    <value>导出分类 Portable</value>
+    <value>按类别导出 Portable 文件</value>
   </data>
   <data name="Export UIAF (JSON)…" xml:space="preserve">
     <value>导出 UIAF（JSON）…</value>
@@ -3499,7 +3499,7 @@ SToken：不在界面显示。</value>
     <value>导出全部档案（关闭后只导出所选档案）</value>
   </data>
   <data name="Export an archive or select one to preview." xml:space="preserve">
-    <value>可以导出或选择 Archive 文件进行预览。</value>
+    <value>可导出备份，或从文件预览恢复内容。</value>
   </data>
   <data name="Export archive as UIGF" xml:space="preserve">
     <value>导出档案 UIGF</value>
@@ -3517,7 +3517,7 @@ SToken：不在界面显示。</value>
     <value>导出档案备份（.fca）</value>
   </data>
   <data name="Export by category" xml:space="preserve">
-    <value>分类出口</value>
+    <value>分类导出</value>
   </data>
   <data name="Export canceled." xml:space="preserve">
     <value>已取消导出。</value>
@@ -3529,7 +3529,7 @@ SToken：不在界面显示。</value>
     <value>已取消选择保存位置；临时导出已清理。</value>
   </data>
   <data name="Export category as Markdown" xml:space="preserve">
-    <value>导出分类 Markdown</value>
+    <value>按类别导出 Markdown 报告</value>
   </data>
   <data name="Export complete" xml:space="preserve">
     <value>导出完成</value>
@@ -3730,7 +3730,7 @@ SToken：不在界面显示。</value>
     <value>文件：{0} · {1}</value>
   </data>
   <data name="Files or images" xml:space="preserve">
-    <value>档案资料</value>
+    <value>文件或图片</value>
   </data>
   <data name="Filter" xml:space="preserve">
     <value>筛选</value>
@@ -3832,7 +3832,7 @@ SToken：不在界面显示。</value>
     <value>FufuLauncher · 抽卡选 metadata.db，成就选 achievements.db 或 archives 下的档案，挑战选 cycle_challenge.db。分库逐次导入，未保存札记。</value>
   </data>
   <data name="Full archive" xml:space="preserve">
-    <value>完整逻辑 Archive</value>
+    <value>完整备份</value>
   </data>
   <data name="Full archive: {0} archives, " xml:space="preserve">
     <value>完整逻辑 Archive：{0} 个档案、</value>
@@ -3958,7 +3958,7 @@ SToken：不在界面显示。</value>
     <value>GeeTest 安全验证</value>
   </data>
   <data name="General chat · No archive data attached" xml:space="preserve">
-    <value>档案 UID 每次发送须确认</value>
+    <value>普通聊天 · 未附加档案资料</value>
   </data>
   <data name="Generate a new QR code" xml:space="preserve">
     <value>重新生成二维码</value>
@@ -4444,7 +4444,7 @@ SToken：不在界面显示。</value>
     <value>本次刷新获取到的物品</value>
   </data>
   <data name="Keep local settings by default. When enabled, the preview lists each settings change." xml:space="preserve">
-    <value>默认保留目标设置；开启后仍会在 Preview 中逐项列出差异。</value>
+    <value>默认保留本机设置。开启后，预览会逐项列出设置变化。</value>
   </data>
   <data name="Keep manual records" xml:space="preserve">
     <value>保留手动记录</value>
@@ -4685,7 +4685,7 @@ SToken：不在界面显示。</value>
     <value>本地记录 {0:yyyy-MM-dd HH:mm zzz} ～ {1:yyyy-MM-dd HH:mm zzz}</value>
   </data>
   <data name="Local replacement restore points" xml:space="preserve">
-    <value>设备本地 Replace 恢复点</value>
+    <value>本机的范围替换恢复点</value>
   </data>
   <data name="Local restore points (read-only)" xml:space="preserve">
     <value>设备本地恢复点（只读）</value>
@@ -4827,7 +4827,7 @@ SToken：不在界面显示。</value>
     <value>全部已读</value>
   </data>
   <data name="Markdown is a readable report and cannot be imported as a backup." xml:space="preserve">
-    <value>Markdown：供人阅读和归档，不能重新导入，也不替代逻辑 Archive。</value>
+    <value>Markdown 是供阅读的报告，无法作为备份重新导入。</value>
   </data>
   <data name="Markdown report" xml:space="preserve">
     <value>Markdown 报告内容</value>
@@ -4893,7 +4893,7 @@ SToken：不在界面显示。</value>
     <value>Merge 已提交</value>
   </data>
   <data name="Merge into existing archive" xml:space="preserve">
-    <value>Merge：补充／合并，不删除目标事实</value>
+    <value>合并，保留本地已有记录</value>
   </data>
   <data name="Merge keeps data from datasets missing in the backup. " xml:space="preserve">
     <value>Merge 边界：来源缺失的 Dataset 不会清空目标；Tombstone 独立确认；</value>
@@ -4960,7 +4960,7 @@ SToken：不在界面显示。</value>
 </value>
   </data>
   <data name="Mode: {0}. " xml:space="preserve">
-    <value>模式：{0}；</value>
+    <value>恢复方式为{0}。</value>
   </data>
   <data name="Model" xml:space="preserve">
     <value>模型</value>
@@ -5110,7 +5110,7 @@ SToken：不在界面显示。</value>
     <value>没有符合筛选条件的成就。</value>
   </data>
   <data name="No archive data is attached." xml:space="preserve">
-    <value>确定</value>
+    <value>当前对话没有附加档案资料。</value>
   </data>
   <data name="No archive or account mappings yet." xml:space="preserve">
     <value>尚无档案或账号映射。</value>
@@ -5200,7 +5200,7 @@ SToken：不在界面显示。</value>
     <value>未发现现有生产数据库；可初始化新生产库（不播种合成数据）。</value>
   </data>
   <data name="No full archive selected." xml:space="preserve">
-    <value>尚未选择完整逻辑 Archive。</value>
+    <value>尚未选择完整备份。</value>
   </data>
   <data name="No gacha records" xml:space="preserve">
     <value>无抽卡记录</value>
@@ -5260,7 +5260,7 @@ SToken：不在界面显示。</value>
     <value>当前没有设备本地 Replace 恢复点。</value>
   </data>
   <data name="No local replacement restore points." xml:space="preserve">
-    <value>当前没有设备本地 Replace 恢复点。</value>
+    <value>本机没有范围替换恢复点。</value>
   </data>
   <data name="No matching achievements" xml:space="preserve">
     <value>没有符合条件的成就</value>
@@ -5341,7 +5341,7 @@ SToken：不在界面显示。</value>
     <value>没有阻塞冲突或待确认项。</value>
   </data>
   <data name="No replacement scope was selected." xml:space="preserve">
-    <value>未选择 Replace 范围；数据库未改变。</value>
+    <value>未选择替换范围，数据库未改变。</value>
   </data>
   <data name="No restore preview yet." xml:space="preserve">
     <value>尚未生成恢复预览。</value>
@@ -5583,7 +5583,7 @@ SToken：不在界面显示。</value>
     <value>打开通知中心</value>
   </data>
   <data name="Open selected chat" xml:space="preserve">
-    <value>打开选中</value>
+    <value>打开选中的对话</value>
   </data>
   <data name="Open the UIAF specification in a browser" xml:space="preserve">
     <value>请在浏览器中打开 UIAF 标准</value>
@@ -5754,7 +5754,7 @@ SToken：不在界面显示。</value>
     <value>物理抗性</value>
   </data>
   <data name="Pin or unpin" xml:space="preserve">
-    <value>设置</value>
+    <value>置顶或取消置顶</value>
   </data>
   <data name="Pin sidebar" xml:space="preserve">
     <value>固定侧边栏</value>
@@ -5872,7 +5872,7 @@ SToken：不在界面显示。</value>
 {0}</value>
   </data>
   <data name="Previous responses are kept. Select another model before sending from an affected chat." xml:space="preserve">
-    <value>取消</value>
+    <value>已有回复会保留。继续使用受影响的对话前，请先选择其他模型。</value>
   </data>
   <data name="Previous season" xml:space="preserve">
     <value>前一期</value>
@@ -6226,7 +6226,7 @@ SToken：不在界面显示。</value>
     <value>重命名档案</value>
   </data>
   <data name="Rename chat" xml:space="preserve">
-    <value>标题</value>
+    <value>重命名对话</value>
   </data>
   <data name="Renamed the archive to '{0}'." xml:space="preserve">
     <value>已重命名档案为“{0}”。</value>
@@ -6253,7 +6253,7 @@ SToken：不在界面显示。</value>
     <value>Replace 范围未加入</value>
   </data>
   <data name="Replace selected data" xml:space="preserve">
-    <value>Scoped Replace：替换明确选择的范围</value>
+    <value>范围替换，移除所选范围中仅本机存在的记录</value>
   </data>
   <data name="Replace {0} manual records?" xml:space="preserve">
     <value>替换 {0} 项手动记录？</value>
@@ -6371,7 +6371,7 @@ SToken：不在界面显示。</value>
     <value>当前恢复点：{0:yyyy-MM-dd HH:mm:ss zzz}；</value>
   </data>
   <data name="Restore points are stored on this device. Switching the active database back to a restore point is not available in this version." xml:space="preserve">
-    <value>恢复点不是公开 Archive，不会跨端。当前版本尚未开放主库回切。</value>
+    <value>恢复点只保存在本机。当前版本暂不支持将数据库切换回恢复点。</value>
   </data>
   <data name="Restore preview and impact" xml:space="preserve">
     <value>恢复预览与影响</value>
@@ -6395,7 +6395,7 @@ SToken：不在界面显示。</value>
     <value>恢复账号 {0}。</value>
   </data>
   <data name="Restoring all selected data in a single transaction…" xml:space="preserve">
-    <value>正在执行单一跨领域原子恢复；提交期间禁止其他操作。</value>
+    <value>正在一次性恢复全部所选数据，提交期间请勿进行其他操作。</value>
   </data>
   <data name="Restoring confirmed records" xml:space="preserve">
     <value>正在重新引入已确认记录</value>
@@ -6479,7 +6479,7 @@ SToken：不在界面显示。</value>
     <value>回退与凭据边界</value>
   </data>
   <data name="Run Ollama on CPU only" xml:space="preserve">
-    <value>此模型支持图片输入</value>
+    <value>Ollama 仅使用 CPU</value>
   </data>
   <data name="Run notification action" xml:space="preserve">
     <value>执行通知操作</value>
@@ -6647,7 +6647,7 @@ SToken：不在界面显示。</value>
     <value>这是破坏性 Scoped Replace：上述范围内目标独有的事实将被移除；范围外数据保留。</value>
   </data>
   <data name="Scoped replacement" xml:space="preserve">
-    <value>Merge（补充／合并）</value>
+    <value>范围替换</value>
   </data>
   <data name="Search achievement name, series, description or ID" xml:space="preserve">
     <value>搜索成就名称、系列、描述或 ID</value>
@@ -6743,7 +6743,7 @@ SToken：不在界面显示。</value>
     <value>请先选择分类数据集。</value>
   </data>
   <data name="Select a category to replace" xml:space="preserve">
-    <value>选择 Replace 领域</value>
+    <value>选择要替换的数据类别</value>
   </data>
   <data name="Select a character" xml:space="preserve">
     <value>选择角色</value>
@@ -6761,7 +6761,7 @@ SToken：不在界面显示。</value>
     <value>需要手动选择目标档案</value>
   </data>
   <data name="Select a full Furina archive" xml:space="preserve">
-    <value>选择 Furina 完整逻辑 Archive</value>
+    <value>选择 FurinaChronicle 完整备份</value>
   </data>
   <data name="Select a gacha record first." xml:space="preserve">
     <value>请先选择一条抽卡记录。</value>
@@ -6872,7 +6872,7 @@ SToken：不在界面显示。</value>
     <value>选择一个档案查看或修改其撤销限额。</value>
   </data>
   <data name="Select an archive, account, or category to replace." xml:space="preserve">
-    <value>Replace 必须明确选择档案、账号或领域范围。</value>
+    <value>请明确选择要替换的档案、账号或数据类别。</value>
   </data>
   <data name="Select an available provider and model." xml:space="preserve">
     <value>请选择有效供应商和模型。</value>
@@ -6896,7 +6896,7 @@ SToken：不在界面显示。</value>
     <value>选择一项操作查看修订。</value>
   </data>
   <data name="Select and verify a full archive first." xml:space="preserve">
-    <value>请先选择并校验完整逻辑 Archive。</value>
+    <value>请先选择并校验完整备份。</value>
   </data>
   <data name="Select archive" xml:space="preserve">
     <value>选择档案</value>
@@ -6926,7 +6926,7 @@ SToken：不在界面显示。</value>
     <value>选择供应商与模型</value>
   </data>
   <data name="Select replacement scope" xml:space="preserve">
-    <value>选择 Replace 范围</value>
+    <value>选择替换范围</value>
   </data>
   <data name="Select source account" xml:space="preserve">
     <value>选择来源账号</value>
@@ -7001,7 +7001,7 @@ SToken：不在界面显示。</value>
     <value>正在选择 Portable 文件</value>
   </data>
   <data name="Selecting a full archive…" xml:space="preserve">
-    <value>正在选择完整逻辑 Archive。</value>
+    <value>正在选择完整备份…</value>
   </data>
   <data name="Selecting an import destination" xml:space="preserve">
     <value>正在选择导入目标</value>
@@ -7022,7 +7022,7 @@ SToken：不在界面显示。</value>
     <value>发送验证码</value>
   </data>
   <data name="Send with UIDs" xml:space="preserve">
-    <value>改用编号</value>
+    <value>同意携带 UID 并发送</value>
   </data>
   <data name="Server" xml:space="preserve">
     <value>服务器</value>
@@ -7205,10 +7205,10 @@ SToken：不在界面显示。</value>
     <value>距上个五星 {0} · 距上个四星 {1}</value>
   </data>
   <data name="Single account" xml:space="preserve">
-    <value>单一领域</value>
+    <value>单个账号</value>
   </data>
   <data name="Single domain" xml:space="preserve">
-    <value>单个账号</value>
+    <value>单一领域</value>
   </data>
   <data name="Size: {0}. " xml:space="preserve">
     <value>大小：{0}；</value>
@@ -7687,7 +7687,7 @@ SToken：不在界面显示。</value>
     <value>已永久删除档案及其本地数据。</value>
   </data>
   <data name="The archive catalog is missing." xml:space="preserve">
-    <value>Archive catalog 不存在。</value>
+    <value>备份缺少档案目录。</value>
   </data>
   <data name="The archive changed or an account with the same UID has an unresolved identity. Review the Archives and Accounts page and try again." xml:space="preserve">
     <value>目标档案已变化或同 UID 的账号身份未解析，请在「档案与账号」中核对后重试。</value>
@@ -8446,7 +8446,7 @@ SToken：不在界面显示。</value>
     <value>只清除本机图标缓存文件；不会删除抽卡事实、档案、账号或元数据。</value>
   </data>
   <data name="This confirmation applies to the current preview and versions. Preview again if the destination changes." xml:space="preserve">
-    <value>确认只适用于当前预览和当前 marker/version；目标变化后必须重新预览。</value>
+    <value>本次确认仅适用于当前预览和数据版本。目标数据有变化时，请重新生成预览。</value>
   </data>
   <data name="This confirmation applies to the selected file, the plan, and the current destination. Create a new preview if the destination changes." xml:space="preserve">
     <value>确认只适用于当前包指纹、计划指纹与当前目标状态；目标变化后必须重新预览。</value>
@@ -8503,7 +8503,7 @@ SToken：不在界面显示。</value>
     <value>本轮允许查询已附加的本地档案证据/统计，最多 {0} 次；结果发送给上述服务。</value>
   </data>
   <data name="This model accepts images" xml:space="preserve">
-    <value>关闭兼容服务思考（仅支持 thinking 参数的服务）</value>
+    <value>此模型支持图片输入</value>
   </data>
   <data name="This operation affects multiple archives ({0}). Undo applies to all of them. " xml:space="preserve">
     <value>此操作同时涉及多个档案（{0}）；撤销会整体作用于这些档案，</value>
@@ -8620,7 +8620,7 @@ SToken：不在界面显示。</value>
     <value>时间按官方札记显示</value>
   </data>
   <data name="Title" xml:space="preserve">
-    <value>重命名对话</value>
+    <value>标题</value>
   </data>
   <data name="To restore the database to its earlier state, close both apps and use the pre-adoption backup in Backups. " xml:space="preserve">
     <value>如果需要恢复接管前的状态，请关闭两个宿主，并使用 Backups 中的接管前备份。</value>
@@ -8812,7 +8812,7 @@ SToken：不在界面显示。</value>
     <value>撤销抽卡变更</value>
   </data>
   <data name="Undo history" xml:space="preserve">
-    <value>历史（撤销保留）</value>
+    <value>撤销记录</value>
   </data>
   <data name="Undo history cleared" xml:space="preserve">
     <value>撤销材料已清理</value>
@@ -9052,7 +9052,7 @@ SToken：不在界面显示。</value>
     <value>不是完整应用备份。</value>
   </data>
   <data name="Use anonymous IDs" xml:space="preserve">
-    <value>同意携带 UID 并发送</value>
+    <value>改用匿名编号</value>
   </data>
   <data name="Use existing data in place" xml:space="preserve">
     <value>使用现有数据（同一数据库）</value>
@@ -9061,7 +9061,7 @@ SToken：不在界面显示。</value>
     <value>改用导入值…</value>
   </data>
   <data name="Use reference IDs instead" xml:space="preserve">
-    <value>改用编号</value>
+    <value>改用匿名编号</value>
   </data>
   <data name="Use the existing database" xml:space="preserve">
     <value>接管并使用同一数据库</value>
@@ -9136,7 +9136,7 @@ SToken：不在界面显示。</value>
     <value>胜利次数：{0}</value>
   </data>
   <data name="View data and evidence" xml:space="preserve">
-    <value>置顶/取消置顶</value>
+    <value>查看资料与证据</value>
   </data>
   <data name="View license" xml:space="preserve">
     <value>查看许可</value>
@@ -9378,7 +9378,7 @@ SToken：不在界面显示。</value>
     <value>跳过 {0} 条。</value>
   </data>
   <data name="staged size {0} bytes." xml:space="preserve">
-    <value>staging {0} 字节。</value>
+    <value>临时文件 {0} 字节。</value>
   </data>
   <data name="the UID does not identify a server" xml:space="preserve">
     <value>无法从 UID 推断区服</value>
@@ -9405,7 +9405,7 @@ SToken：不在界面显示。</value>
     <value>该次观察范围</value>
   </data>
   <data name="undo {0} bytes, " xml:space="preserve">
-    <value>Undo {0} 字节；</value>
+    <value>撤销数据 {0} 字节，</value>
   </data>
   <data name="updated {0}, " xml:space="preserve">
     <value>更新 {0} 条、</value>
@@ -9535,7 +9535,7 @@ SToken：不在界面显示。</value>
     <value>冲突 {0}，重引入 {1}。</value>
   </data>
   <data name="{0} current records, " xml:space="preserve">
-    <value>{0} 条当前事实、</value>
+    <value>{0} 条当前记录、</value>
   </data>
   <data name="{0} current records, and " xml:space="preserve">
     <value>{0} 条当前事实、</value>

@@ -50,7 +50,30 @@ public sealed class AppLanguageTests
     {
         var chinese = CultureInfo.GetCultureInfo("zh-Hans");
         Assert.Equal("合并", AppLanguage.Text("Merge", chinese));
+        Assert.Equal("单个账号", AppLanguage.Text("Single account", chinese));
+        Assert.Equal("单一领域", AppLanguage.Text("Single domain", chinese));
         Assert.NotEqual(AppLanguage.Text("Scoped Replace", chinese), AppLanguage.Text("Merge", chinese));
+        Assert.Contains("替换", AppLanguage.Text("Scoped replacement", chinese));
+        Assert.DoesNotContain("合并", AppLanguage.Text("Scoped replacement", chinese));
+    }
+
+    [Theory]
+    [InlineData("\nThis message includes archive UIDs and requires your consent.", "包含档案中的 UID")]
+    [InlineData("\nThis request includes UIDs for the entire archive. Explicit consent is required.", "整个档案内的 UID")]
+    [InlineData("\nGame data is sent without UIDs.", "不包含 UID")]
+    [InlineData("\nThis request excludes UIDs from game data.", "不包含 UID")]
+    [InlineData("Send with UIDs", "携带 UID 并发送")]
+    [InlineData("Agree to include UIDs and send", "携带 UID 并发送")]
+    [InlineData("Use anonymous IDs", "改用匿名编号")]
+    [InlineData("Use reference IDs instead", "改用匿名编号")]
+    [InlineData("Delete chat", "删除对话")]
+    [InlineData("Delete this chat and its attachment copies? Original files and archive data are kept.", "附件副本")]
+    [InlineData("This model accepts images", "图片输入")]
+    [InlineData("Run Ollama on CPU only", "CPU")]
+    [InlineData("Disable thinking for services with a thinking parameter", "关闭思考")]
+    public void ChineseChatLabelsDescribeTheAssociatedAction(string key, string expected)
+    {
+        Assert.Contains(expected, AppLanguage.Text(key, CultureInfo.GetCultureInfo(AppLanguage.SimplifiedChinese)));
     }
 
     [Fact]
