@@ -3,7 +3,6 @@
 
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.App.ViewModels;
-using FurinaChronicle.Presentation.Chronicle;
 
 namespace FurinaChronicle.App.UI.Pages;
 
@@ -17,6 +16,9 @@ public partial class ChroniclePage : ContentPage
         this.viewModel = viewModel ??
             throw new ArgumentNullException(nameof(viewModel));
         BindingContext = viewModel;
+#if ANDROID
+        ConfigureTimeline();
+#endif
     }
 
     protected override async void OnAppearing()
@@ -31,6 +33,7 @@ public partial class ChroniclePage : ContentPage
         base.OnDisappearing();
     }
 
+#if !ANDROID
     private void OnToggleFiltersClicked(object? sender, EventArgs e)
     {
         AdvancedFilters.IsVisible = !AdvancedFilters.IsVisible;
@@ -48,13 +51,18 @@ public partial class ChroniclePage : ContentPage
             AdvancedFilters.MaximumHeightRequest = Math.Min(230, height * 0.45);
         }
     }
+#endif
 
     private async void OnEntrySelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is CollectionView list && e.CurrentSelection.FirstOrDefault() is ChronicleEntryDisplay entry)
+        if (sender is CollectionView list && e.CurrentSelection.FirstOrDefault() is ChronicleTimelineRow { Entry: var entry })
         {
             list.SelectedItem = null;
+#if ANDROID
+            await ShowEventAsync(entry);
+#else
             await DisplayAlertAsync(entry.Title, entry.DetailsText, AppLanguage.Text("Close"));
+#endif
         }
     }
 }

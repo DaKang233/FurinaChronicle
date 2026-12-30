@@ -174,85 +174,61 @@ public sealed class ChronicleWorkspaceState
 
     public Task SetTimelineAsync(
         ChronicleTimeline value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.Timeline == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { Timeline = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { Timeline = value }, cancellationToken);
 
     public Task SetGranularityAsync(
         ChronicleGranularity value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.Granularity == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { Granularity = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { Granularity = value }, cancellationToken);
 
     public Task SetTimeRangeAsync(
         ChronicleTimeRangePreset value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.TimeRange == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { TimeRange = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { TimeRange = value }, cancellationToken);
 
     public Task SetDomainAsync(
         ChronicleDomain? value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.Domain == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { Domain = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { Domain = value }, cancellationToken);
 
     public Task SetRankAsync(
         int? value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.Rank == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { Rank = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { Rank = value }, cancellationToken);
 
     public Task SetIncludeStateChangesAsync(
         bool value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.IncludeStateChanges == value)
-        {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { IncludeStateChanges = value, SelectedEntryId = null });
-        return ReloadAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { IncludeStateChanges = value }, cancellationToken);
 
     public Task SetIncludeUndatedAsync(
         bool value,
-        CancellationToken cancellationToken = default)
-    {
-        if (Snapshot.IncludeUndated == value)
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with { IncludeUndated = value }, cancellationToken);
+
+    public Task ApplyFiltersAsync(
+        ChronicleGranularity granularity,
+        ChronicleTimeRangePreset timeRange,
+        ChronicleDomain? domain,
+        int? rank,
+        bool includeStateChanges,
+        bool includeUndated,
+        CancellationToken cancellationToken = default) =>
+        ChangeFiltersAsync(Snapshot with
         {
-            return Task.CompletedTask;
-        }
-        Set(Snapshot with { IncludeUndated = value, SelectedEntryId = null });
+            Granularity = granularity,
+            TimeRange = timeRange,
+            Domain = domain,
+            Rank = rank,
+            IncludeStateChanges = includeStateChanges,
+            IncludeUndated = includeUndated,
+        }, cancellationToken);
+
+    private Task ChangeFiltersAsync(ChronicleWorkspaceSnapshot next, CancellationToken cancellationToken)
+    {
+        if (next == Snapshot) return Task.CompletedTask;
+        Set(next with { SelectedEntryId = null });
         return ReloadAsync(cancellationToken);
     }
 

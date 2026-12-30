@@ -11298,4 +11298,25 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Review the archive and account selection." xml:space="preserve">
     <value>Review the archive and account selection.</value>
   </data>
+  <data name="Main" xml:space="preserve">
+    <value>Main</value>
+  </data>
+  <data name="Filters ({0})" xml:space="preserve">
+    <value>Filters ({0})</value>
+  </data>
+  <data name="Include state changes" xml:space="preserve">
+    <value>Include state changes</value>
+  </data>
+  <data name="Include undated entries" xml:space="preserve">
+    <value>Include undated entries</value>
+  </data>
+  <data name="Loaded 1 timeline entry." xml:space="preserve">
+    <value>Loaded 1 timeline entry.</value>
+  </data>
+  <data name="1 pull since the previous 5-star, including this pull" xml:space="preserve">
+    <value>1 pull since the previous 5-star, including this pull</value>
+  </data>
+  <data name="1 pull from the first local record" xml:space="preserve">
+    <value>1 pull from the first local record</value>
+  </data>
 </root>

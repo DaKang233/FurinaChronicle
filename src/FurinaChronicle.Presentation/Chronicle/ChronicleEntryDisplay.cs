@@ -120,10 +120,12 @@ public sealed record ChronicleEntryDisplay
     {
         if (entry.ExactPity is int exact)
         {
+            if (exact == 1) return AppLanguage.Text("1 pull since the previous 5-star, including this pull");
             return AppLanguage.Format($"Pity: {exact} pulls since the previous 5-star, including this pull");
         }
         if (entry.LocalRecordedPulls is int local)
         {
+            if (local == 1) return AppLanguage.Text("1 pull from the first local record");
             return AppLanguage.Format($"Local interval: {local} pulls from the first record");
         }
         return null;

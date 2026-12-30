@@ -11,6 +11,7 @@ using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.Chronicle;
 using FurinaChronicle.Infrastructure.Metadata;
+using FurinaChronicle.Presentation.Chronicle;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
@@ -343,13 +344,53 @@ public sealed class ChronicleWorkspaceStateTests
     }
 
     [Fact]
+    public async Task ApplyFilters_ReloadsOnceAndPreservesTimelineAndAccount()
+    {
+        await using var context = SqliteRepositoryTestContext.Create();
+        (_, GameAccount account) = await Parents(context);
+        await CommitGachaAsync(context, account.Id, "1", Time);
+        var service = new TrackingChronicleService(Service(context));
+        var state = new ChronicleWorkspaceState(service, new GetPlayerArchives(context.Archives),
+            new GetGameAccounts(context.Archives, context.Accounts));
+        await state.EnterAsync();
+        await state.SetTimelineAsync(ChronicleTimeline.Character);
+        var original = state.Snapshot.Entries.Select(item => item.EntryId).ToArray();
+        Assert.NotEmpty(original);
+        int before = service.Calls;
+
+        Task FilterAsync() => state.ApplyFiltersAsync(ChronicleGranularity.Detailed,
+            ChronicleTimeRangePreset.Last30Days, ChronicleDomain.Gacha, 4,
+            includeStateChanges: true, includeUndated: false);
+        await FilterAsync();
+        await FilterAsync();
+
+        Assert.Equal(before + 1, service.Calls);
+        ChronicleQuery query = Assert.IsType<ChronicleQuery>(service.LastQuery);
+        Assert.Equal(new ChronicleScope(ChronicleScopeKind.Account, account.Id), query.Scope);
+        Assert.Equal(new ChronicleProfileRequest(ChronicleTimeline.Character,
+            ChronicleGranularity.Detailed, IncludeStateChanges: true), query.Profile);
+        Assert.NotNull(query.Filter.From);
+        Assert.Equal(ChronicleDomain.Gacha, Assert.Single(query.Filter.Domains!));
+        Assert.Equal(4, Assert.Single(query.Filter.Ranks!));
+        Assert.False(query.Filter.IncludeUndated);
+        Assert.Empty(state.Snapshot.Entries);
+
+        await state.ApplyFiltersAsync(ChronicleGranularity.Default, ChronicleTimeRangePreset.All,
+            null, null, includeStateChanges: false, includeUndated: true);
+        Assert.Equal(before + 2, service.Calls);
+        Assert.Equal(original, state.Snapshot.Entries.Select(item => item.EntryId));
+        Assert.Equal(ChronicleTimeline.Character, state.Snapshot.Timeline);
+        Assert.Equal(account.Id, state.Snapshot.SelectedAccountId);
+    }
+
+    [Fact]
     public async Task Cancel_StopsInFlightQueryWithoutThrowing()
     {
         await using SqliteRepositoryTestContext context =
             SqliteRepositoryTestContext.Create();
         (_, GameAccount account) = await Parents(context);
         await CommitGachaAsync(context, account.Id, "1", Time, rank: 5);
-        var slow = new FirstQuerySlowChronicleService(Service(context));
+        var slow = new TrackingChronicleService(Service(context), pauseFirstQuery: true);
         var state = new ChronicleWorkspaceState(
             slow,
             new GetPlayerArchives(context.Archives),
@@ -477,10 +518,13 @@ public sealed class ChronicleWorkspaceStateTests
             throw new NotSupportedException();
     }
 
-    private sealed class FirstQuerySlowChronicleService(
-        IChronicleQueryService inner) : IChronicleQueryService
+    private sealed class TrackingChronicleService(
+        IChronicleQueryService inner, bool pauseFirstQuery = false) : IChronicleQueryService
     {
         private int calls;
+
+        public int Calls => calls;
+        public ChronicleQuery? LastQuery { get; private set; }
 
         public TaskCompletionSource FirstQueryStarted { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -489,7 +533,8 @@ public sealed class ChronicleWorkspaceStateTests
             ChronicleQuery query,
             CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Increment(ref calls) == 1)
+            LastQuery = query;
+            if (Interlocked.Increment(ref calls) == 1 && pauseFirstQuery)
             {
                 FirstQueryStarted.TrySetResult();
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);

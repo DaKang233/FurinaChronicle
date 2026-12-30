@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.ChroniclePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:ChroniclePageViewModel"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Chronicle'}">
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="2,0,12,0">
+            <Label Text="{lang:Translate English='Chronicle'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Refresh'}"
+                    Command="{Binding ReloadCommand}" AutomationId="ChronicleReloadButton" />
+            <Button Grid.Column="2" Style="{StaticResource MobileQuiet}" Text="{Binding FiltersTitle}"
+                    Clicked="OnToggleFiltersClicked" AutomationId="ChronicleToggleFilters" />
+        </Grid>
+    </Shell.TitleView>
+
+    <CollectionView AutomationId="ChronicleEntryList"
+                    ItemsSource="{Binding Entries}" SelectionMode="Single" SelectionChanged="OnEntrySelected"
+                    ItemSizingStrategy="MeasureAllItems" MaximumWidthRequest="760">
+        <CollectionView.Header>
+            <VerticalStackLayout Padding="15,10,15,0" Spacing="10">
+                <Grid x:Name="ScopeLayout" ColumnDefinitions="*,0" RowDefinitions="Auto,Auto" RowSpacing="10"
+                      SizeChanged="OnScopeSizeChanged">
+                    <Border Style="{StaticResource MobileCard}" Padding="13,0">
+                        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
+                            <controls:MobilePicker Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Archives'}"
+                                    AutomationId="ChronicleArchivePicker" ItemsSource="{Binding ArchiveNames}"
+                                    SelectedIndex="{Binding SelectedArchiveIndex, Mode=TwoWay}" />
+                            <controls:MobilePicker Grid.Column="1" Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Account scope'}"
+                                    AutomationId="ChronicleAccountPicker" ItemsSource="{Binding AccountNames}"
+                                    SelectedIndex="{Binding SelectedAccountIndex, Mode=TwoWay}" />
+                        </Grid>
+                    </Border>
+                    <Grid x:Name="TimelineChoice" Grid.Row="1" VerticalOptions="Center">
+                        <controls:MobileSegments x:Name="TimelineTabs" AutomationId="ChronicleTimelinePicker" />
+                        <Border x:Name="CompactTimeline" Style="{StaticResource MobileCard}" Padding="13,0" IsVisible="False">
+                            <controls:MobilePicker Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Timeline'}"
+                                    ItemsSource="{Binding TimelineNames}" SelectedIndex="{Binding SelectedTimelineIndex, Mode=TwoWay}"
+                                    AutomationId="ChronicleTimelineDropdown" />
+                        </Border>
+                    </Grid>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="3,0" IsVisible="{Binding ShowStatus}">
+                    <Label Text="{Binding StatusMessage}" Style="{StaticResource MobileNote}"
+                           VerticalTextAlignment="Center" AutomationId="ChronicleStatus" />
+                    <ActivityIndicator Grid.Column="1" IsVisible="{Binding IsBusy}" IsRunning="{Binding IsBusy}"
+                                       HeightRequest="20" WidthRequest="20" Color="{AppThemeBinding Light=#5840B7, Dark=#CAB9FF}" />
+                </Grid>
+                <Border Style="{StaticResource MobileCard}" IsVisible="{Binding HasEmptyMessage}">
+                    <VerticalStackLayout Spacing="10">
+                        <Image Source="nav_chronicle.png" WidthRequest="52" HeightRequest="52" />
+                        <Label Text="{Binding EmptyMessage}" Style="{StaticResource MobileCaption}"
+                               HorizontalTextAlignment="Center" AutomationId="ChronicleEmpty" />
+                        <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Clear filters'}"
+                                IsVisible="{Binding HasFilters}" Clicked="OnClearFiltersClicked" AutomationId="ChronicleClearFilters" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="viewModels:ChronicleTimelineRow">
+                <VerticalStackLayout Padding="15,0,15,10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="3,10,3,9" IsVisible="{Binding StartsMonth}">
+                        <Label Text="{Binding Entry.MonthHeading}" Style="{StaticResource MobileTitle}"
+                               TextColor="{AppThemeBinding Light=#5036B4, Dark=#CEBDFF}" SemanticProperties.HeadingLevel="Level2" />
+                        <BoxView Grid.Column="1" Style="{StaticResource MobileLine}" VerticalOptions="Center"
+                                 Color="{AppThemeBinding Light=#DDD9EC, Dark=#484259}" />
+                    </Grid>
+                    <pages:ChronicleEntryCard BindingContext="{Binding Entry}" />
+                </VerticalStackLayout>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+        <CollectionView.Footer>
+            <VerticalStackLayout Padding="15,0,15,16" Spacing="10">
+                <Border Style="{StaticResource MobileCard}" IsVisible="{Binding HasStaleMessage}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding StaleMessage}" Style="{StaticResource MobileTitle}" AutomationId="ChronicleStaleMessage" />
+                        <Button Text="{lang:Translate English='Reload'}" Style="{StaticResource MobileTonal}"
+                                Command="{Binding ReloadCommand}" AutomationId="ChronicleStaleReloadButton" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="{Binding ErrorMessage}" Style="{StaticResource MobileError}"
+                       IsVisible="{Binding HasError}" AutomationId="ChronicleError" />
+                <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Load more'}"
+                        IsVisible="{Binding CanLoadMore}" Command="{Binding LoadMoreCommand}" AutomationId="ChronicleLoadMoreButton" />
+                <ActivityIndicator IsVisible="{Binding IsAppending}" IsRunning="{Binding IsAppending}"
+                                   SemanticProperties.Description="{lang:Translate English='Loading earlier entries…'}" />
+            </VerticalStackLayout>
+        </CollectionView.Footer>
+    </CollectionView>
+</ContentPage>

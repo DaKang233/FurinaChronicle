@@ -14,6 +14,8 @@ using FurinaChronicle.Services.Chronicle;
 
 namespace FurinaChronicle.App.ViewModels;
 
+public sealed record ChronicleTimelineRow(ChronicleEntryDisplay Entry, bool StartsMonth);
+
 public partial class ChroniclePageViewModel : ObservableObject
 {
     private readonly ChronicleWorkspaceState state;
@@ -45,7 +47,7 @@ public partial class ChroniclePageViewModel : ObservableObject
     [ObservableProperty]
     public partial string[] AccountNames { get; set; } = [];
 
-    public ObservableCollection<ChronicleEntryDisplay> Entries { get; } = [];
+    public ObservableCollection<ChronicleTimelineRow> Entries { get; } = [];
 
     public IReadOnlyList<string> TimelineNames { get; }
 
@@ -199,7 +201,11 @@ public partial class ChroniclePageViewModel : ObservableObject
             SelectedAccountIndex = IndexOf(accounts, snapshot.SelectedAccountId ?? Guid.Empty);
 
             if (snapshot.Entries.Count < Entries.Count) Entries.Clear();
-            foreach (ChronicleEntryDisplay item in snapshot.Entries.Skip(Entries.Count)) Entries.Add(item);
+            foreach (ChronicleEntryDisplay item in snapshot.Entries.Skip(Entries.Count))
+            {
+                bool startsMonth = Entries.Count == 0 || Entries[^1].Entry.MonthKey != item.MonthKey;
+                Entries.Add(new ChronicleTimelineRow(item, startsMonth));
+            }
             StatusMessage = snapshot.Status;
             ErrorMessage = snapshot.Error;
             StaleMessage = snapshot.StaleMessage;

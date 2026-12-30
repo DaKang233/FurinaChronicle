@@ -9,7 +9,6 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
-    xmlns:chronicle="clr-namespace:FurinaChronicle.Presentation.Chronicle;assembly=FurinaChronicle.Presentation"
     xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:ChroniclePageViewModel"
@@ -155,8 +154,8 @@
             SelectionMode="Single"
             SelectionChanged="OnEntrySelected">
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="chronicle:ChronicleEntryDisplay">
-                    <pages:ChronicleEntryCard />
+                <DataTemplate x:DataType="viewModels:ChronicleTimelineRow">
+                    <pages:ChronicleEntryCard BindingContext="{Binding Entry}" />
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>

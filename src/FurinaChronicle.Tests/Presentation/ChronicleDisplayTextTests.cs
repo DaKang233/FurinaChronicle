@@ -19,6 +19,17 @@ public sealed class ChronicleDisplayTextTests
     private static readonly Guid AccountId = ChronicleTestEntries.AccountId;
 
     [Fact]
+    public void SingleEntryAndPullCountsKeepTheIntervalBasis()
+    {
+        Assert.Equal("Loaded 1 timeline entry.", ChronicleStatusText.DescribeLoadState(ChronicleLoadState.Loaded, 1));
+        Assert.Equal("Loaded 2 timeline entries.", ChronicleStatusText.DescribeLoadState(ChronicleLoadState.Loaded, 2));
+        var first = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(localRecordedPulls: 1));
+        var next = ChronicleEntryDisplay.FromEntry(ChronicleTestEntries.Create(exactPity: 1));
+        Assert.Equal("1 pull from the first local record", first.PityText);
+        Assert.Equal("1 pull since the previous 5-star, including this pull", next.PityText);
+    }
+
+    [Fact]
     public void ContributorOutputs_AllTitleMilestoneAndEvidenceKeysAreMapped()
     {
         IReadOnlyList<ChronicleEntry> entries = ContributorEntries();

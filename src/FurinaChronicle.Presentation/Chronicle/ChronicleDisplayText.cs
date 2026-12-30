@@ -329,6 +329,7 @@ public static class ChronicleStatusText
             ChronicleLoadState.Idle => AppLanguage.Text("Timeline has not loaded yet."),
             ChronicleLoadState.LoadingFirstPage => AppLanguage.Text("Loading timeline…"),
             ChronicleLoadState.LoadingMore => AppLanguage.Text("Loading earlier entries…"),
+            ChronicleLoadState.Loaded when loadedCount == 1 => AppLanguage.Text("Loaded 1 timeline entry."),
             ChronicleLoadState.Loaded => AppLanguage.Format($"Loaded {loadedCount} timeline entries."),
             ChronicleLoadState.Empty => AppLanguage.Text("No timeline entries match the current selection."),
             ChronicleLoadState.Error => AppLanguage.Text("Couldn't load the timeline."),

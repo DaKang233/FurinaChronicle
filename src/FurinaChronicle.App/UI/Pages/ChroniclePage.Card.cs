@@ -21,6 +21,42 @@ public sealed class ChronicleEntryCard : ContentView
         Content = BindingContext is ChronicleEntryDisplay entry ? Build(entry) : null;
     }
 
+#if ANDROID
+    private static View Build(ChronicleEntryDisplay entry)
+    {
+        var card = entry.Card;
+        var header = new Grid
+        {
+            ColumnDefinitions = { new(new GridLength(NodeSize)), new(GridLength.Star), new(GridLength.Auto) },
+            ColumnSpacing = 10,
+        };
+        var description = new VerticalStackLayout { Spacing = 3, VerticalOptions = LayoutOptions.Center };
+        description.Add(Text(entry.Title, 16, bold: true));
+        description.Add(Text(card.Subtitle, 12, subdued: true));
+        description.Add(Text(entry.AccountText, 12, subdued: true));
+        header.Add(NodeIcon(card));
+        header.Add(description, 1);
+        var arrow = Text("›", 23, subdued: true);
+        AutomationProperties.SetIsInAccessibleTree(arrow, false);
+        header.Add(arrow, 2);
+
+        var body = new VerticalStackLayout { Spacing = 10 };
+        body.Add(header);
+        if (entry.PityText is { Length: > 0 } pity)
+        {
+            Label interval = Text(pity, 13, bold: true);
+            interval.SetAppThemeColor(Label.TextColorProperty, Color.FromArgb("#5036B4"), Color.FromArgb("#CEBDFF"));
+            body.Add(interval);
+        }
+        AddStatistics(body, card);
+        return new Border
+        {
+            Style = (Style)Application.Current!.Resources["MobileCard"],
+            Padding = 13,
+            Content = body,
+        };
+    }
+#else
     private static View Build(ChronicleEntryDisplay entry)
     {
         ChronicleCard card = entry.Card;
@@ -30,28 +66,7 @@ public sealed class ChronicleEntryCard : ContentView
         body.Add(Text(entry.AccountText, 12, subdued: true));
         if (entry.PityText is { Length: > 0 } pity) body.Add(Text(pity, 12));
 
-        var stats = new VerticalStackLayout { Spacing = 6 };
-        foreach (ChronicleMetric metric in card.Metrics) stats.Add(Metric(metric, card.Mode));
-        if (card.Appearances.Count > 0)
-        {
-            stats.Add(Text(AppLanguage.Text("Appearances"), 13));
-            stats.Add(Appearances(card.Appearances));
-        }
-
-        var rankings = new VerticalStackLayout { Spacing = 5 };
-        foreach (ChronicleMetric metric in card.Rankings) rankings.Add(Metric(metric, card.Mode));
-        if (stats.Count > 0 && rankings.Count > 0)
-            body.Add(AdaptivePair(Panel(stats), Panel(rankings)));
-        else if (stats.Count > 0 || rankings.Count > 0)
-            body.Add(Panel(stats.Count > 0 ? stats : rankings));
-
-        foreach (ChronicleMetricGroup group in card.Groups)
-        {
-            var rows = new VerticalStackLayout { Spacing = 6 };
-            rows.Add(Metric(new(group.Title, group.Value ?? ""), card.Mode, heading: true));
-            foreach (ChronicleMetric row in group.Rows) rows.Add(Metric(row, card.Mode));
-            body.Add(Panel(rows));
-        }
+        AddStatistics(body, card);
 
         var grid = new Grid
         {
@@ -80,6 +95,33 @@ public sealed class ChronicleEntryCard : ContentView
         };
         border.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb(light), Color.FromArgb(dark));
         return border;
+    }
+#endif
+
+    private static void AddStatistics(VerticalStackLayout body, ChronicleCard card)
+    {
+        var stats = new VerticalStackLayout { Spacing = 6 };
+        foreach (ChronicleMetric metric in card.Metrics) stats.Add(Metric(metric, card.Mode));
+        if (card.Appearances.Count > 0)
+        {
+            stats.Add(Text(AppLanguage.Text("Appearances"), 13));
+            stats.Add(Appearances(card.Appearances));
+        }
+
+        var rankings = new VerticalStackLayout { Spacing = 5 };
+        foreach (ChronicleMetric metric in card.Rankings) rankings.Add(Metric(metric, card.Mode));
+        if (stats.Count > 0 && rankings.Count > 0)
+            body.Add(AdaptivePair(Panel(stats, card.Mode), Panel(rankings, card.Mode)));
+        else if (stats.Count > 0 || rankings.Count > 0)
+            body.Add(Panel(stats.Count > 0 ? stats : rankings, card.Mode));
+
+        foreach (ChronicleMetricGroup group in card.Groups)
+        {
+            var rows = new VerticalStackLayout { Spacing = 6 };
+            rows.Add(Metric(new(group.Title, group.Value ?? ""), card.Mode, heading: true));
+            foreach (ChronicleMetric row in group.Rows) rows.Add(Metric(row, card.Mode));
+            body.Add(Panel(rows, card.Mode));
+        }
     }
 
     private static View NodeIcon(ChronicleCard card)
@@ -193,7 +235,7 @@ public sealed class ChronicleEntryCard : ContentView
         return grid;
     }
 
-    private static Border Panel(View content)
+    private static Border Panel(View content, ChallengeMode? mode)
     {
         var panel = new Border
         {
@@ -202,7 +244,19 @@ public sealed class ChronicleEntryCard : ContentView
             StrokeShape = new RoundRectangle { CornerRadius = 9 },
             Content = content,
         };
+#if ANDROID
+        (string light, string dark) = mode switch
+        {
+            ChallengeMode.SpiralAbyss => ("#EFF3FF", "#2D3550"),
+            ChallengeMode.ImaginariumTheater => ("#FBF1EA", "#432F30"),
+            ChallengeMode.StygianOnslaught => ("#F5EEFC", "#402F49"),
+            _ => ("#F5F5FB", "#302C3D"),
+        };
+        panel.Padding = new Thickness(11, 9);
+        panel.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb(light), Color.FromArgb(dark));
+#else
         panel.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#A6FFFFFF"), Color.FromArgb("#18FFFFFF"));
+#endif
         return panel;
     }
 
@@ -215,12 +269,21 @@ public sealed class ChronicleEntryCard : ContentView
         Aspect = Aspect.AspectFit,
     };
 
-    private static Label Text(string text, double size, bool bold = false, bool subdued = false) => new()
+    private static Label Text(string text, double size, bool bold = false, bool subdued = false)
     {
-        Text = text,
-        FontSize = size,
-        FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None,
-        Opacity = subdued ? 0.76 : 1,
-        VerticalOptions = LayoutOptions.Center,
-    };
+        var label = new Label
+        {
+            Text = text,
+            FontSize = size,
+            FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None,
+            VerticalOptions = LayoutOptions.Center,
+        };
+#if ANDROID
+        label.SetAppThemeColor(Label.TextColorProperty,
+            Color.FromArgb(subdued ? "#635F74" : "#211F38"), Color.FromArgb(subdued ? "#C4C0D2" : "#F7F5FF"));
+#else
+        label.Opacity = subdued ? 0.76 : 1;
+#endif
+        return label;
+    }
 }

@@ -11141,7 +11141,7 @@ SToken：不在界面显示。</value>
     <value>选择备份文件后可预览变更，确认恢复后才会写入。</value>
   </data>
   <data name="Story" xml:space="preserve">
-    <value>游戏历程</value>
+    <value>历程</value>
   </data>
   <data name="Roster" xml:space="preserve">
     <value>角色与武器</value>
@@ -11298,5 +11298,26 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Review the archive and account selection." xml:space="preserve">
     <value>请重新确认档案和账号。</value>
+  </data>
+  <data name="Main" xml:space="preserve">
+    <value>综合</value>
+  </data>
+  <data name="Filters ({0})" xml:space="preserve">
+    <value>筛选 ({0})</value>
+  </data>
+  <data name="Include state changes" xml:space="preserve">
+    <value>显示状态变化</value>
+  </data>
+  <data name="Include undated entries" xml:space="preserve">
+    <value>显示未注明时间的记录</value>
+  </data>
+  <data name="Loaded 1 timeline entry." xml:space="preserve">
+    <value>已载入 1 条历程。</value>
+  </data>
+  <data name="1 pull since the previous 5-star, including this pull" xml:space="preserve">
+    <value>保底：距上一个五星 1 抽（含本次五星）</value>
+  </data>
+  <data name="1 pull from the first local record" xml:space="preserve">
+    <value>本地间隔 1 抽（首段从首条记录起算）</value>
   </data>
 </root>
