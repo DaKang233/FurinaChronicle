@@ -11049,6 +11049,15 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Back to operations" xml:space="preserve">
     <value>Back to operations</value>
   </data>
+  <data name="Collect" xml:space="preserve">
+    <value>Collect</value>
+  </data>
+  <data name="Snapshots" xml:space="preserve">
+    <value>Snapshots</value>
+  </data>
+  <data name="Character options" xml:space="preserve">
+    <value>Character options</value>
+  </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>Browse your records in chronological order.</value>
   </data>
@@ -11072,6 +11081,9 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
+  </data>
+  <data name="Roster" xml:space="preserve">
+    <value>Roster</value>
   </data>
   <data name="One account needs identity review. Open Archives to review it." xml:space="preserve">
     <value>One account needs identity review. Open Archives to review it.</value>

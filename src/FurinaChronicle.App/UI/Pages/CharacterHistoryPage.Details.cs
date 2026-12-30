@@ -24,10 +24,16 @@ public partial class CharacterHistoryPage
             observation = null;
         ObservationDetailLabel.IsVisible = observation is null;
         HistoryList.IsVisible = observation is null;
+#if ANDROID
+        ProfileContent.IsVisible = ProfilePicker.IsVisible = observation is not null;
+#else
         ProfileScroll.IsVisible = ProfilePicker.IsVisible = observation is not null;
+#endif
         if (ReferenceEquals(profileObservation, observation)) return;
 
+#if !ANDROID
         CloseCharacterSheet();
+#endif
         string? previous = SelectedProfile()?.TypeId;
         profileObservation = observation;
         var language = observation is null ? null : GameText.RecordLanguage(observation.Provenance);
@@ -77,13 +83,17 @@ public partial class CharacterHistoryPage
         var detail = enriched ?? CharacterDetailPresentation.DisplayDetail(entry, metadata, language);
         var properties = CharacterDetailPresentation.DisplayProperties(observation);
 
-        ProfileContent.Add(ProfileHeader(entry, detail, detail?.Name ??
-            CharacterDetailPresentation.DisplayName(entry, metadata, language)));
-
+        var header = ProfileHeader(entry, detail, detail?.Name ??
+            CharacterDetailPresentation.DisplayName(entry, metadata, language));
+#if ANDROID
+        ProfileContent.Add(ProfileCard(header));
+#else
+        ProfileContent.Add(header);
         var copy = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6 };
         copy.Add(ProfileButton(AppLanguage.Text("Copy character"), () => CopyProfileAsync(CharacterDetailPresentation.Export(observation, entry))));
         copy.Add(ProfileButton(AppLanguage.Text("Copy full snapshot"), () => CopyProfileAsync(CharacterDetailPresentation.Export(observation))), 1, 0);
         ProfileContent.Add(copy);
+#endif
         if (detail is null)
         {
             ProfileContent.Add(ProfileLabel(AppLanguage.Text("This snapshot contains a character summary.")));
@@ -131,7 +141,7 @@ public partial class CharacterHistoryPage
         }
         foreach (var artifact in (detail.Artifacts ?? []).OrderBy(item => item.Slot))
             ProfileContent.Add(ArtifactCard(artifact, properties));
-        _ = ProfileScroll.ScrollToAsync(0, 0, false);
+        if (enriched is null) _ = ProfileScroll.ScrollToAsync(0, 0, false);
     }
 
     private static Grid ProfileHeader(InventoryStateEntry entry, CharacterDetail? detail, string displayName)
@@ -139,9 +149,15 @@ public partial class CharacterHistoryPage
         int? rank = detail?.Rarity ?? detail?.Roster?.Rarity;
         var header = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 10 };
         var avatar = ProfileItemIcon(CharacterDetailPresentation.First(detail?.Icon, detail?.Roster?.Icon), rank);
+#if ANDROID
+        avatar.IconSource ??= "nav_avatar.png";
+#endif
         avatar.VerticalOptions = LayoutOptions.Center;
         header.Add(avatar);
 
+#if ANDROID
+        return MobileProfileHeader(header, displayName, entry, detail, rank);
+#else
         var text = new VerticalStackLayout { Spacing = 4, VerticalOptions = LayoutOptions.Center };
         var name = new Grid
         {
@@ -162,6 +178,7 @@ public partial class CharacterHistoryPage
         text.Add(progress);
         header.Add(text, 1, 0);
         return header;
+#endif
     }
 
     private async Task CopyProfileAsync(string value)
@@ -226,6 +243,14 @@ public partial class CharacterHistoryPage
                     row.Add(number, 1, 0);
                     values.Add(row);
                 }
+#if ANDROID
+                var tabs = new UI.Controls.MobileSegments();
+                tabs.Configure(index =>
+                {
+                    intro.IsVisible = index == 0;
+                    values.IsVisible = index == 1;
+                }, AppLanguage.Text("Description"), AppLanguage.Text("Detailed attributes"));
+#else
                 var tabs = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
                 tabs.Add(ProfileButton(AppLanguage.Text("Description"), () =>
                 {
@@ -239,6 +264,7 @@ public partial class CharacterHistoryPage
                     values.IsVisible = true;
                     return Task.CompletedTask;
                 }), 1, 0);
+#endif
                 panel.Children.Insert(panel.Children.IndexOf(intro), tabs);
                 panel.Add(values);
             }
@@ -268,6 +294,9 @@ public partial class CharacterHistoryPage
 
     private async Task ShowCharacterSheetAsync(string title, View content)
     {
+#if ANDROID
+        await UI.Controls.MobileSheet.ShowAsync(this, title, content, closeAutomationId: "CloseCharacterSheet");
+#else
         CharacterSheetTitle.Text = title;
         CharacterSheetContent.Clear();
         CharacterSheetContent.Add(content);
@@ -275,8 +304,10 @@ public partial class CharacterHistoryPage
         CharacterOverlay.IsVisible = true;
         await CharacterSheetScroll.ScrollToAsync(0, 0, false);
         await CharacterSheet.TranslateToAsync(0, 0, 180, Easing.CubicOut);
+#endif
     }
 
+#if !ANDROID
     private void OnCloseCharacterSheet(object? sender, EventArgs args) => CloseCharacterSheet();
 
     private void CloseCharacterSheet()
@@ -292,6 +323,7 @@ public partial class CharacterHistoryPage
         CloseCharacterSheet();
         return true;
     }
+#endif
 
     private static Grid ProfileStats(IEnumerable<CharacterStatView> stats)
     {
@@ -393,9 +425,13 @@ public partial class CharacterHistoryPage
 
     private static Border ProfileCard(View content)
     {
+#if ANDROID
+        return new Border { Content = content, Style = (Style)Application.Current!.Resources["MobileCard"] };
+#else
         var card = new Border { Content = content, Padding = 10, StrokeShape = new RoundRectangle { CornerRadius = 9 } };
         card.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F5F5F8"), Color.FromArgb("#262831"));
         return card;
+#endif
     }
 
     private static FlexLayout ProfileWrap() => new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
@@ -424,6 +460,9 @@ public partial class CharacterHistoryPage
     private static Button ProfileButton(string text, Func<Task> action)
     {
         var button = new Button { Text = text };
+#if ANDROID
+        button.Style = (Style)Application.Current!.Resources["MobileTonal"];
+#endif
         button.Clicked += async (_, _) => await action();
         return button;
     }

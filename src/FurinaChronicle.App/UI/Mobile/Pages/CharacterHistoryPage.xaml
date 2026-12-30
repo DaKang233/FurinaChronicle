@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.CharacterHistoryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Characters and weapons'}">
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2" Padding="0,0,8,0">
+            <Label Text="{lang:Translate English='Roster'}" Style="{StaticResource MobileHeading}"
+                   LineBreakMode="TailTruncation" MaxLines="1" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Clicked="OnRefreshClicked" AutomationId="RefreshCharacterCollection"
+                    Text="{lang:Translate English='Collect'}" />
+            <Button Grid.Column="2" Style="{StaticResource MobileQuiet}" Clicked="OnMoreClicked" AutomationId="CharacterOptions"
+                    FontSize="23" WidthRequest="48" Text="•••" FontAutoScalingEnabled="False"
+                    SemanticProperties.Description="{lang:Translate English='More actions'}" />
+        </Grid>
+    </Shell.TitleView>
+
+    <ScrollView x:Name="ProfileScroll">
+        <VerticalStackLayout Spacing="12" Padding="16,8,16,28" MaximumWidthRequest="720">
+            <VerticalStackLayout x:Name="Filters" Spacing="8">
+                <Border Style="{StaticResource MobileCard}" Padding="12,0">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <controls:MobilePicker x:Name="ArchivePicker" AutomationId="CharacterArchivePicker" Style="{StaticResource MobileSelector}"
+                                Title="{lang:Translate English='Archives'}" SelectedIndexChanged="OnArchiveChanged" />
+                        <controls:MobilePicker x:Name="AccountPicker" AutomationId="CharacterAccountPicker" Grid.Column="1" Style="{StaticResource MobileSelector}"
+                                Title="{lang:Translate English='Account'}" SelectedIndexChanged="OnAccountChanged" />
+                    </Grid>
+                </Border>
+                <controls:MobileSegments x:Name="KindPicker" AutomationId="CharacterKindPicker" />
+                <Border x:Name="SnapshotPanel" Style="{StaticResource MobileCard}" Padding="12,0">
+                    <VerticalStackLayout>
+                        <controls:MobilePicker x:Name="ObservationPicker" AutomationId="CharacterObservationPicker" Style="{StaticResource MobileSelector}"
+                                Title="{lang:Translate English='Observations'}" SelectedIndexChanged="OnObservationChanged" />
+                        <BoxView Style="{StaticResource MobileLine}" IsVisible="{Binding Source={x:Reference ProfilePicker}, Path=IsVisible}" />
+                        <controls:MobilePicker x:Name="ProfilePicker" AutomationId="CharacterProfilePicker" Style="{StaticResource MobileSelector}" IsVisible="False"
+                                Title="{lang:Translate English='Select a character'}" SelectedIndexChanged="OnProfileChanged" />
+                    </VerticalStackLayout>
+                </Border>
+                <ActivityIndicator x:Name="Loading" IsVisible="False" Color="{AppThemeBinding Light=#5840B7, Dark=#CAB9FF}"
+                                   SemanticProperties.Description="{lang:Translate English='Loading…'}" />
+                <controls:MobileStatus x:Name="StatusLabel" AutomationId="CharacterCollectionStatus" />
+            </VerticalStackLayout>
+            <Grid x:Name="Paging" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
+                <Button x:Name="PreviousButton" Text="{lang:Translate English='Previous'}"
+                        Clicked="OnPreviousClicked" Style="{StaticResource MobileTonal}" />
+                <Label x:Name="PageLabel" Grid.Column="1" HorizontalTextAlignment="Center"
+                       VerticalTextAlignment="Center" Style="{StaticResource MobileCaption}" />
+                <Button x:Name="NextButton" Grid.Column="2" Text="{lang:Translate English='Next page'}"
+                        Clicked="OnNextClicked" Style="{StaticResource MobileTonal}" />
+            </Grid>
+            <Border x:Name="HistoryList" AutomationId="CharacterObservationList" Style="{StaticResource MobileCard}">
+                <VerticalStackLayout Spacing="8">
+                    <Image Source="nav_weapon.png" HeightRequest="54" />
+                    <Label x:Name="ObservationDetailLabel" AutomationId="CharacterObservationDetail" Style="{StaticResource MobileNote}" HorizontalTextAlignment="Center" />
+                    <Label x:Name="EmptyHint" Text="{lang:Translate English='This account has no saved character or weapon observations.'}"
+                           HorizontalTextAlignment="Center" Style="{StaticResource MobileCaption}" />
+                </VerticalStackLayout>
+            </Border>
+            <VerticalStackLayout x:Name="ProfileContent" Spacing="12" />
+            <Label x:Name="EvidenceLabel" Style="{StaticResource MobileCaption}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -61,8 +61,13 @@ public partial class CharacterHistoryPage : ContentPage
 
         ArchivePicker.ItemDisplayBinding = new Binding(nameof(PlayerArchive.Name));
         AccountPicker.ItemDisplayBinding = new Binding(nameof(GameAccount.Uid));
+#if ANDROID
+        KindPicker.Configure(_ => { if (IsLoaded) OnKindChanged(this, EventArgs.Empty); },
+            AppLanguage.Text("All"), AppLanguage.Text("Character"), AppLanguage.Text("Weapon"));
+#else
         KindPicker.ItemsSource = new[] { AppLanguage.Text("All observations"), AppLanguage.Text("Character"), AppLanguage.Text("Weapon") };
         KindPicker.SelectedIndex = 0;
+#endif
         UpdatePaging();
     }
 
@@ -85,7 +90,9 @@ public partial class CharacterHistoryPage : ContentPage
     {
         if (!presentingModal) operation?.Cancel();
         profileMetadataRequest?.Cancel();
+#if !ANDROID
         CloseCharacterSheet();
+#endif
         base.OnDisappearing();
     }
 
@@ -247,6 +254,10 @@ public partial class CharacterHistoryPage : ContentPage
             : 0;
         CharacterObservationCard card = loadedCards[index];
         ObservationDetailLabel.Text = $"{card.Evidence}\n{card.Detail}";
+#if ANDROID
+        EvidenceLabel.IsVisible = loadedObservations[index].Kind == InventoryItemKind.Character;
+        EvidenceLabel.Text = card.Evidence;
+#endif
         RenderProfilePicker(loadedObservations[index]);
     }
 
@@ -327,13 +338,17 @@ public partial class CharacterHistoryPage : ContentPage
             .Select(DescribeObservationChoice)
             .ToList();
         ObservationPicker.SelectedIndex = page.Items.Count > 0 ? 0 : -1;
+#if !ANDROID
         HistoryList.ItemsSource = cards;
+#endif
         RenderObservationDetail();
     }
 
     private void ClearHistory()
     {
+#if !ANDROID
         HistoryList.ItemsSource = Array.Empty<CharacterObservationCard>();
+#endif
         loadedObservations = Array.Empty<ItemStateObservation>();
         loadedCards = Array.Empty<CharacterObservationCard>();
         ObservationPicker.ItemsSource = null;
@@ -374,6 +389,11 @@ public partial class CharacterHistoryPage : ContentPage
         using var cancellation = new CancellationTokenSource();
         operation = cancellation;
         Filters.IsEnabled = Paging.IsEnabled = false;
+#if ANDROID
+        Loading.IsVisible = Loading.IsRunning = true;
+        EmptyHint.IsVisible = false;
+        HistoryList.IsVisible = false;
+#endif
         StatusLabel.Text = string.Empty;
         try
         {
@@ -396,6 +416,14 @@ public partial class CharacterHistoryPage : ContentPage
 
     private void UpdatePaging()
     {
+#if ANDROID
+        Paging.IsVisible = total > PageSize;
+        SnapshotPanel.IsVisible = total > 0;
+        Loading.IsVisible = Loading.IsRunning = operation is not null;
+        EmptyHint.IsVisible = operation is null && total == 0;
+        HistoryList.IsVisible = operation is null && profileObservation is null;
+        EvidenceLabel.IsVisible = total > 0 && profileObservation is not null;
+#endif
         PreviousButton.IsEnabled = offset > 0;
         NextButton.IsEnabled = offset + PageSize < total;
         PageLabel.Text = total == 0 ? AppLanguage.Text("No observations") :

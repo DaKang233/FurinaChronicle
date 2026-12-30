@@ -11050,6 +11050,15 @@ SToken：不在界面显示。</value>
   <data name="Back to operations" xml:space="preserve">
     <value>返回操作列表</value>
   </data>
+  <data name="Collect" xml:space="preserve">
+    <value>采集</value>
+  </data>
+  <data name="Snapshots" xml:space="preserve">
+    <value>历史快照</value>
+  </data>
+  <data name="Character options" xml:space="preserve">
+    <value>角色与武器操作</value>
+  </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>按时间回顾各类游戏记录</value>
   </data>
@@ -11073,6 +11082,9 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
+  </data>
+  <data name="Roster" xml:space="preserve">
+    <value>角色与武器</value>
   </data>
   <data name="One account needs identity review. Open Archives to review it." xml:space="preserve">
     <value>有 1 个账号待确认身份，可前往档案查看。</value>
