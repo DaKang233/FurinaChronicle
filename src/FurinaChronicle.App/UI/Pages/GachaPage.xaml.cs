@@ -5,7 +5,6 @@ using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Exporting;
 using FurinaChronicle.App.UI.Gacha;
 using FurinaChronicle.App.ViewModels;
-using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Presentation.Localization;
@@ -13,24 +12,13 @@ using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 using FurinaChronicle.Services.Gacha.Portable;
 using FurinaChronicle.Services.Gacha.Refreshing;
-using System.ComponentModel;
 
 namespace FurinaChronicle.App.UI.Pages;
 
 public partial class GachaPage : ContentPage
 {
-    private const double MinimumAnalysisViewportHeight = 360;
-    private const double MaximumAnalysisViewportHeight = 900;
-    private const double AnalysisViewportHeightRatio = 0.65;
-    // The detail table needs the record list to stay usable, so the analysis
-    // host grows (and the outer page scrolls) while 明细表格 is the active tab.
-    private const double DetailViewportHeightRatio = 0.88;
-    private const double MinimumDetailViewportHeight = 480;
-
-    private bool? loadedArchiveScope;
     private bool portableOperationRunning;
     private Task pageRestoreTask = Task.CompletedTask;
-    private double lastPageHeight;
     private readonly PassportCollection passportCollection;
 
     private GachaPageViewModel ViewModel =>
@@ -43,177 +31,17 @@ public partial class GachaPage : ContentPage
     {
         this.passportCollection = passportCollection;
         InitializeComponent();
-        SystemPicker.ItemsSource = new[]
-        {
-            AppLanguage.Text("Genshin Impact · Wish"),
-            AppLanguage.Text("Genshin Impact · Ode"),
-        };
         BindingContext = viewModel;
-        viewModel.Analysis.PropertyChanged += OnAnalysisPropertyChanged;
-        LoadScopePage(viewModel.Analysis.IsArchiveMode);
-        if (Shell.GetTitleView(this) is UI.Controls.PassportAvatarButton avatar)
-        {
-            avatar.BindingContext = userPageViewModel;
-        }
+        Avatar.BindingContext = userPageViewModel;
+        Workspace.Content = OperatingSystem.IsAndroid()
+            ? new MobileGachaView(viewModel, OnDataActionsClicked)
+            : new DesktopGachaView(viewModel, OnDataActionsClicked);
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        LoadScopePage(ViewModel.Analysis.IsArchiveMode);
-        // Tracked so a user action that resumes after a modal closes can wait
-        // for the page reload instead of racing it.
         pageRestoreTask = ViewModel.InitializeAsync();
-    }
-
-    protected override void OnSizeAllocated(double width, double height)
-    {
-        base.OnSizeAllocated(width, height);
-        if (height <= 0)
-        {
-            return;
-        }
-
-        lastPageHeight = height;
-        ApplyAnalysisViewportHeight();
-    }
-
-    private void ApplyAnalysisViewportHeight()
-    {
-        if (lastPageHeight <= 0)
-        {
-            return;
-        }
-
-        bool detailMode = ViewModel.Analysis.IsDetailsVisible;
-        double ratio = detailMode
-            ? DetailViewportHeightRatio
-            : AnalysisViewportHeightRatio;
-        double minimum = detailMode
-            ? MinimumDetailViewportHeight
-            : MinimumAnalysisViewportHeight;
-        // Never request more than the page itself plus its scrolling margin;
-        // the outer ScrollView owns whatever surrounds the analysis host.
-        double maximum = Math.Max(
-            minimum,
-            Math.Min(
-                MaximumAnalysisViewportHeight,
-                lastPageHeight));
-        double viewportHeight = Math.Clamp(
-            lastPageHeight * ratio,
-            Math.Min(minimum, maximum),
-            maximum);
-        if (Math.Abs(GachaScopePageHost.HeightRequest - viewportHeight) >= 1)
-        {
-            // The fixed viewport keeps nested CollectionView controls bounded
-            // while the outer ScrollView handles the whole page.
-            GachaScopePageHost.HeightRequest = viewportHeight;
-        }
-    }
-
-    private void OnAnalysisPropertyChanged(
-        object? sender,
-        PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(GachaAnalysisViewModel.IsArchiveMode))
-        {
-            LoadScopePage(ViewModel.Analysis.IsArchiveMode);
-        }
-
-        if (e.PropertyName == nameof(GachaAnalysisViewModel.IsDetailsVisible))
-        {
-            ApplyAnalysisViewportHeight();
-            if (ViewModel.Analysis.IsDetailsVisible)
-            {
-                _ = BringAnalysisHostIntoViewAsync();
-            }
-        }
-    }
-
-    private async Task BringAnalysisHostIntoViewAsync()
-    {
-        try
-        {
-            // The record table is the primary content of its section. Bringing
-            // the analysis host to the top of the page keeps the record list
-            // and the record actions reachable on narrow screens (D3).
-            await Task.Yield();
-            await MainThread.InvokeOnMainThreadAsync(() =>
-                PageScroll.ScrollToAsync(
-                    GachaScopePageHost,
-                    ScrollToPosition.Start,
-                    animated: true));
-        }
-        catch (Exception)
-        {
-            // Scrolling is best effort and must never break navigation.
-        }
-    }
-
-    private void LoadScopePage(bool archiveMode)
-    {
-        if (loadedArchiveScope == archiveMode &&
-            GachaScopePageHost.Content is not null)
-        {
-            return;
-        }
-
-        ReleaseScopePage();
-        ContentView page = archiveMode
-            ? new ArchiveGachaView()
-            : new AccountGachaView();
-        page.BindingContext = ViewModel.Analysis;
-        GachaScopePageHost.Content = page;
-        loadedArchiveScope = archiveMode;
-    }
-
-    private void ReleaseScopePage()
-    {
-        if (GachaScopePageHost.Content is not ContentView oldPage)
-        {
-            return;
-        }
-
-        oldPage.BindingContext = null;
-        GachaScopePageHost.Content = null;
-        loadedArchiveScope = null;
-    }
-
-    private async void OnArchiveSelectionChanged(
-        object? sender,
-        EventArgs e)
-    {
-        if (sender is not Picker picker)
-        {
-            return;
-        }
-
-        await ViewModel.SelectArchiveAsync(
-            picker.SelectedItem as PlayerArchive);
-    }
-
-    private async void OnSystemSelectionChanged(object? sender, EventArgs e)
-    {
-        if (BindingContext is not GachaPageViewModel model ||
-            sender is not Picker picker || picker.SelectedIndex is not (0 or 1) ||
-            picker.SelectedIndex == model.Analysis.SystemIndex) return;
-
-        await model.SelectSystemAsync(picker.SelectedIndex == 1 ? GachaSystem.Ode : GachaSystem.Prayer);
-        if (picker.SelectedIndex != model.Analysis.SystemIndex)
-            picker.SelectedIndex = model.Analysis.SystemIndex;
-    }
-
-    private async void OnAccountSelectionChanged(
-        object? sender,
-        EventArgs e)
-    {
-        if (sender is not Picker picker)
-        {
-            return;
-        }
-
-        await ViewModel.SelectAccountAsync(
-            picker.SelectedItem as GameAccount);
     }
 
     private async Task RefreshFromPassportAsync()
@@ -330,6 +158,8 @@ public partial class GachaPage : ContentPage
                     await Navigation.PopModalAsync(animated: true);
                 }
             }
+            if (!ViewModel.IsRefreshFailed)
+                await ShowActionResultAsync(AppLanguage.Text("Refresh records"), ViewModel.RefreshSummary);
             return;
         }
 
@@ -604,6 +434,7 @@ public partial class GachaPage : ContentPage
     protected override bool OnBackButtonPressed()
     {
         return ViewModel.IsPortableImportRunning ||
+            Workspace.Content is MobileGachaView mobile && mobile.TryGoBack() ||
             base.OnBackButtonPressed();
     }
 
@@ -712,6 +543,7 @@ public partial class GachaPage : ContentPage
                 if (await ConfirmFullImportAsync(AppLanguage.Text("Teyvat Helper data")))
                 {
                     await ViewModel.ImportFromTeyvatHelperAutomaticallyAsync();
+                    await ShowActionResultAsync(AppLanguage.Text("Import"), ViewModel.ImportSummary);
                 }
             }
 
@@ -760,6 +592,7 @@ public partial class GachaPage : ContentPage
                 await ViewModel.ImportFromTeyvatHelperManuallyAsync(
                     uid,
                     gachaUrl);
+                await ShowActionResultAsync(AppLanguage.Text("Import"), ViewModel.ImportSummary);
             }
         }
     }
@@ -847,6 +680,7 @@ public partial class GachaPage : ContentPage
                 stream,
                 file.FileName);
         }
+        await ShowActionResultAsync(AppLanguage.Text("Import"), ViewModel.ImportSummary);
     }
 
     private async Task<bool> ConfirmFullImportAsync(string sourceName, bool? fullImport = null)

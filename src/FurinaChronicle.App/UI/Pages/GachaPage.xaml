@@ -13,155 +13,26 @@
     xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaPageViewModel"
+    SafeAreaEdges="All"
+    Shell.TabBarIsVisible="{OnPlatform Android=False, Default=True}"
     Title="{lang:Translate English='Gacha records'}">
 
-    <ContentPage.Resources>
-        <viewModels:GachaAccountLabelConverter x:Key="AccountLabel" />
-    </ContentPage.Resources>
-
     <Shell.TitleView>
-        <controls:PassportAvatarButton
-            IsVisible="{OnPlatform Android=True, WinUI=False}" />
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="0,0,12,0"
+              IsVisible="{OnPlatform Android=True, Default=False}">
+            <Label Text="{lang:Translate English='Gacha log'}" FontSize="18" FontAttributes="Bold"
+                   VerticalTextAlignment="Center" MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" AutomationId="GachaDataActions" Clicked="OnDataActionsClicked"
+                    InputTransparent="{Binding IsBusy}" FontSize="13"
+                    Text="{lang:Translate English='Actions'}" SemanticProperties.Description="{lang:Translate English='Data actions'}"
+                    BackgroundColor="Transparent"
+                    TextColor="{AppThemeBinding Light=#5036B4, Dark=#CDBDFF}" Padding="6,0" MinimumHeightRequest="48" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
     </Shell.TitleView>
 
     <Grid>
-        <ScrollView
-            x:Name="PageScroll"
-            HorizontalScrollBarVisibility="Never"
-            Orientation="Vertical"
-            VerticalScrollBarVisibility="Always">
-        <Grid Padding="16" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <VerticalStackLayout Spacing="2">
-                            <Label FontAttributes="Bold" FontSize="24" Text="{lang:Translate English='Gacha records'}" />
-                            <Label FontSize="12" Text="{Binding StatusMessage}" />
-                        </VerticalStackLayout>
-                        <Button
-                            Grid.Column="1"
-                            Command="{Binding ReloadArchivesCommand}"
-                            IsEnabled="{Binding IsNotBusy}"
-                            Text="{lang:Translate English='Reload'}" />
-                    </Grid>
-
-                    <Grid
-                        RowDefinitions="Auto,Auto"
-                        ColumnDefinitions="*,*"
-                        ColumnSpacing="10">
-                        <Picker
-                            Title="{lang:Translate English='Select an archive'}"
-                            IsEnabled="{Binding IsNotBusy}"
-                            ItemsSource="{Binding Archives}"
-                            ItemDisplayBinding="{Binding Name}"
-                            SelectedIndexChanged="OnArchiveSelectionChanged"
-                            SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" />
-                        <Grid Grid.Column="1" IsEnabled="{Binding IsNotBusy}">
-                            <Picker
-                                x:Name="SystemPicker"
-                                Title="{lang:Translate English='Gacha system'}"
-                                AutomationId="GachaSystemPicker"
-                                IsEnabled="{Binding Analysis.IsNotBusy}"
-                                SelectedIndex="{Binding Analysis.SystemIndex, Mode=OneWay}"
-                                SelectedIndexChanged="OnSystemSelectionChanged" />
-                        </Grid>
-                        <Picker
-                            Grid.Row="1"
-                            Grid.ColumnSpan="2"
-                            Title="{lang:Translate English='Select a game account in the archive'}"
-                            IsEnabled="{Binding IsNotBusy}"
-                            ItemsSource="{Binding Accounts}"
-                            ItemDisplayBinding="{Binding ., Converter={StaticResource AccountLabel}}"
-                            SelectedIndexChanged="OnAccountSelectionChanged"
-                            SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" />
-                    </Grid>
-
-                    <!-- Failures stay visible after a page reload until the next user action (D1). -->
-                    <Border
-                        BackgroundColor="{AppThemeBinding Light=#FFF1F1, Dark=#3A2020}"
-                        IsVisible="{Binding HasError}"
-                        Padding="10,8"
-                        Stroke="{AppThemeBinding Light=#40B3261E, Dark=#40FFB4AB}"
-                        StrokeShape="RoundRectangle 8">
-                        <Label
-                            FontSize="12"
-                            LineBreakMode="WordWrap"
-                            Text="{Binding ErrorMessage}"
-                            TextColor="{AppThemeBinding Light=#B3261E, Dark=#FFB4AB}" />
-                    </Border>
-                </VerticalStackLayout>
-            </Border>
-
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="20">
-                <Grid RowDefinitions="Auto,2">
-                    <Button
-                        Padding="12,6"
-                        BackgroundColor="Transparent"
-                        Command="{Binding Analysis.ShowAccountScopeCommand}"
-                        IsEnabled="{Binding Analysis.IsNotBusy}"
-                        Text="{lang:Translate English='Account'}"
-                        TextColor="{AppThemeBinding Light=#B69DF8, Dark=#512BD4}" />
-                    <BoxView
-                        Grid.Row="1"
-                        BackgroundColor="{AppThemeBinding Light=#512BD4, Dark=#B69DF8}"
-                        HeightRequest="2"
-                        IsVisible="{Binding Analysis.IsAccountMode}" />
-                </Grid>
-                <Grid Grid.Column="1" RowDefinitions="Auto,2">
-                    <Button
-                        Padding="12,6"
-                        BackgroundColor="Transparent"
-                        Command="{Binding Analysis.ShowArchiveScopeCommand}"
-                        IsEnabled="{Binding Analysis.IsNotBusy}"
-                        Text="{lang:Translate English='Archives'}"
-                        TextColor="{AppThemeBinding Light=#B69DF8, Dark=#512BD4}" />
-                    <BoxView
-                        Grid.Row="1"
-                        BackgroundColor="{AppThemeBinding Light=#512BD4, Dark=#B69DF8}"
-                        HeightRequest="2"
-                        IsVisible="{Binding Analysis.IsArchiveMode}" />
-                </Grid>
-            </Grid>
-
-            <Border Grid.Row="2" Padding="10">
-                <VerticalStackLayout Spacing="6">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Button Text="{lang:Translate English='Data actions'}" AutomationId="GachaDataActions"
-                                IsEnabled="{Binding IsNotBusy}" Clicked="OnDataActionsClicked"
-                                HorizontalOptions="Start" />
-                        <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
-                    </Grid>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
-                        <CheckBox IsChecked="{Binding IsFullImportMode}" IsEnabled="{Binding IsNotBusy}"
-                                  SemanticProperties.Description="{lang:Translate English='Overwrite matching records'}" />
-                        <Label Grid.Column="1" Text="{lang:Translate English='Overwrite matching records'}" VerticalTextAlignment="Center" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
-
-            <ContentView
-                x:Name="GachaScopePageHost"
-                Grid.Row="3"
-                HeightRequest="560"
-                MinimumHeightRequest="360" />
-
-            <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <VerticalStackLayout Spacing="2">
-                    <Label FontSize="11" Text="{Binding Analysis.Summary}" />
-                    <Label FontSize="11" Text="{Binding RefreshSummary}" />
-                    <Label FontSize="11" Text="{Binding ImportSummary}" />
-                    <Label FontSize="11" Text="{Binding ExportSummary}" />
-                    <Label FontSize="11" Text="{Binding PortableSummary}" />
-                    <Label FontSize="11" Text="{Binding ErrorMessage}" TextColor="Red" />
-                    <Label FontSize="11" Text="{Binding Analysis.ErrorMessage}" TextColor="Red" />
-                </VerticalStackLayout>
-                <ActivityIndicator
-                    Grid.Column="1"
-                    IsRunning="{Binding Analysis.IsBusy}"
-                    IsVisible="{Binding Analysis.IsBusy}" />
-            </Grid>
-        </Grid>
-        </ScrollView>
+        <ContentView x:Name="Workspace" />
 
         <Grid
             x:Name="RefreshProgressOverlay"

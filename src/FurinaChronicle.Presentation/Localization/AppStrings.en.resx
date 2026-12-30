@@ -10905,6 +10905,57 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="{0} accounts combined" xml:space="preserve">
     <value>{0} accounts combined</value>
   </data>
+  <data name="Select an account" xml:space="preserve">
+    <value>Select an account</value>
+  </data>
+  <data name="Viewing scope" xml:space="preserve">
+    <value>Viewing scope</value>
+  </data>
+  <data name="Combine accounts in this archive" xml:space="preserve">
+    <value>Combine accounts in this archive</value>
+  </data>
+  <data name="Could not load accounts. Please try again." xml:space="preserve">
+    <value>Could not load accounts. Please try again.</value>
+  </data>
+  <data name="First span" xml:space="preserve">
+    <value>First span</value>
+  </data>
+  <data name="Total pulls" xml:space="preserve">
+    <value>Total pulls</value>
+  </data>
+  <data name="Banner pulls" xml:space="preserve">
+    <value>Banner pulls</value>
+  </data>
+  <data name="More stats" xml:space="preserve">
+    <value>More stats</value>
+  </data>
+  <data name="Actual pulls" xml:space="preserve">
+    <value>Actual pulls</value>
+  </data>
+  <data name="No matching items in this banner yet." xml:space="preserve">
+    <value>No matching items in this banner yet.</value>
+  </data>
+  <data name="Switch accounts or use Data actions to refresh or import records." xml:space="preserve">
+    <value>Switch accounts or use Data actions to refresh or import records.</value>
+  </data>
+  <data name="Featured history" xml:space="preserve">
+    <value>Featured history</value>
+  </data>
+  <data name="Last results" xml:space="preserve">
+    <value>Last results</value>
+  </data>
+  <data name="Gacha log" xml:space="preserve">
+    <value>Gacha log</value>
+  </data>
+  <data name="Grid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Actual pulls shows featured 5-stars only. The count includes every pull since the previous featured 5-star." xml:space="preserve">
+    <value>Actual pulls shows featured 5-stars only. The count includes every pull since the previous featured 5-star.</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>

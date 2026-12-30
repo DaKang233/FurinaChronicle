@@ -22,7 +22,7 @@
                 CardWidth="82"
                 CountText="{Binding Count}"
                 IconSize="64"
-                IconSource="{Binding IconUrl}"
+                IconSource="{Binding Icon}"
                 ItemName="{Binding ItemName}"
                 Margin="4"
                 RankType="{Binding RankType}"
@@ -43,7 +43,7 @@
                         FontSize="16"
                         LineBreakMode="WordWrap"
                         Text="{Binding Title}" />
-                    <Label FontSize="11" Text="{Binding Period}" TextColor="Gray" />
+                    <Label FontSize="11" Text="{Binding Period}" TextColor="{AppThemeBinding Light=#666177, Dark=#C6C1D7}" />
                 </VerticalStackLayout>
                 <Border
                     Grid.Column="1"
@@ -55,40 +55,35 @@
                 </Border>
             </Grid>
 
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
                 <Label FontAttributes="Bold" Text="{Binding Pool}" />
                 <Label
-                    Grid.Column="1"
+                    Grid.Row="{OnPlatform Android=1, Default=0}"
+                    Grid.Column="{OnPlatform Android=0, Default=1}"
+                    Grid.ColumnSpan="{OnPlatform Android=2, Default=1}"
                     FontSize="11"
-                    HorizontalTextAlignment="End"
+                    HorizontalTextAlignment="{OnPlatform Android=Start, Default=End}"
                     Text="{Binding Accounts}" />
             </Grid>
 
-            <ScrollView
-                HorizontalScrollBarVisibility="Default"
-                Orientation="Horizontal">
-                <HorizontalStackLayout
-                    BindableLayout.ItemsSource="{Binding Banners}"
-                    Spacing="10">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="viewModels:GachaHistoryBannerDisplayItem">
-                            <Border Padding="8" WidthRequest="300">
-                                <VerticalStackLayout Spacing="4">
-                                    <Image
-                                        Aspect="AspectFit"
-                                        HeightRequest="150"
-                                        IsVisible="{Binding HasBannerImage}"
-                                        Source="{Binding BannerImage}"
-                                        WidthRequest="284" />
-                                    <Label FontAttributes="Bold" Text="{Binding Name}" />
-                                    <Label FontSize="11" Text="{Binding Type}" />
-                                    <Label FontSize="11" Text="{Binding FeaturedItems}" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </HorizontalStackLayout>
-            </ScrollView>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Banners}" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:GachaHistoryBannerDisplayItem">
+                        <Border Padding="8" StrokeShape="RoundRectangle 12" MaximumWidthRequest="{OnPlatform Android=640, Default=300}">
+                            <VerticalStackLayout Spacing="4">
+                                <Image
+                                    Aspect="AspectFit"
+                                    HeightRequest="150"
+                                    IsVisible="{Binding HasBannerImage}"
+                                    Source="{Binding BannerImage}" />
+                                <Label FontAttributes="Bold" Text="{Binding Name}" />
+                                <Label FontSize="11" Text="{Binding Type}" />
+                                <Label FontSize="11" Text="{Binding FeaturedItems}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
 
             <Label
                 FontSize="12"
@@ -135,7 +130,7 @@
                 FontSize="10"
                 LineBreakMode="WordWrap"
                 Text="{Binding MetadataNote}"
-                TextColor="Gray" />
+                TextColor="{AppThemeBinding Light=#666177, Dark=#C6C1D7}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentView>

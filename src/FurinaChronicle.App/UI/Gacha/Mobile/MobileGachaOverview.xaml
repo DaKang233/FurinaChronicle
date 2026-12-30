@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Gacha.MobileGachaOverview"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
+    xmlns:presentation="clr-namespace:FurinaChronicle.Presentation.Gacha;assembly=FurinaChronicle.Presentation">
+
+    <ContentView.Resources>
+        <Style x:Key="Caption" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#676479, Dark=#BCB9CD}" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Metric" TargetType="Label">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#24213B, Dark=#F3EFFF}" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
+        </Style>
+        <DataTemplate x:Key="ListTemplate" x:DataType="gacha:MobileGachaPrize">
+            <Grid Padding="2,7" ColumnDefinitions="48,*" ColumnSpacing="12">
+                <gacha:GachaItemIconView IconSize="46" CardWidth="46" RankType="{Binding Row.Rarity}"
+                                         IconSource="{Binding Icon}" ItemName="{Binding Row.Name}"
+                                         ShowItemName="False" VerticalOptions="Center" />
+                <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto"
+                      RowSpacing="3" ColumnSpacing="6" VerticalOptions="Center">
+                    <Label FontAttributes="Bold" FontSize="15" Text="{Binding Row.Name}" />
+                    <Label Grid.Column="1" FontAttributes="Bold" FontSize="15" Text="{Binding Value}" />
+                    <AbsoluteLayout Grid.Row="1" Grid.ColumnSpan="2" HeightRequest="6" IsVisible="{Binding HasInterval}"
+                                    InputTransparent="True">
+                        <BoxView AbsoluteLayout.LayoutBounds="0,0,1,1" AbsoluteLayout.LayoutFlags="SizeProportional"
+                                 CornerRadius="3" BackgroundColor="Transparent" Color="{AppThemeBinding Light=#E4E3EF, Dark=#383543}" />
+                        <BoxView AbsoluteLayout.LayoutBounds="{Binding BarBounds}" AbsoluteLayout.LayoutFlags="SizeProportional"
+                                 CornerRadius="3" BackgroundColor="Transparent" Color="{Binding BarColor}" />
+                    </AbsoluteLayout>
+                    <Label Grid.Row="2" Grid.ColumnSpan="2" FontSize="11"
+                           TextColor="{AppThemeBinding Light=#696679, Dark=#B8B5CC}"
+                           Text="{Binding Row.DetailText}" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="GridTemplate" x:DataType="gacha:MobileGachaPrize">
+            <VerticalStackLayout Padding="0,5" Spacing="2" HorizontalOptions="Center" SemanticProperties.Description="{Binding Description}">
+                <VerticalStackLayout.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnGridPrizeTapped" CommandParameter="{Binding .}" />
+                </VerticalStackLayout.GestureRecognizers>
+                <gacha:GachaItemIconView IconSize="48" CardWidth="56" RankType="{Binding Row.Rarity}"
+                                         IconSource="{Binding Icon}" ItemName="{Binding Row.Name}" />
+                <Label FontSize="13" FontAttributes="Bold" HorizontalTextAlignment="Center" Text="{Binding CompactValue}" />
+                <Label FontSize="10" HorizontalTextAlignment="Center" IsVisible="{Binding Row.FromStart}"
+                       Text="{lang:Translate English='First span'}"
+                       TextColor="{AppThemeBinding Light=#675199, Dark=#CABDFF}" />
+            </VerticalStackLayout>
+        </DataTemplate>
+    </ContentView.Resources>
+
+    <Grid>
+        <CollectionView x:Name="Records" AutomationId="GachaPrizes" SelectionMode="None"
+                        ItemTemplate="{StaticResource ListTemplate}" SizeChanged="OnViewportChanged"
+                        VerticalScrollBarVisibility="Never">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical" Span="1" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.Header>
+                <VerticalStackLayout x:Name="OverviewHeader" Padding="0,12,0,0" x:DataType="presentation:GachaOverviewSummary">
+                    <Border StrokeShape="RoundRectangle 20" StrokeThickness="0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.92">
+                                <GradientStop Color="#272555" Offset="0" />
+                                <GradientStop Color="#46368E" Offset="0.56" />
+                                <GradientStop Color="#6552BC" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <GraphicsView InputTransparent="True">
+                                <GraphicsView.Drawable>
+                                    <controls:ConstellationArtwork />
+                                </GraphicsView.Drawable>
+                            </GraphicsView>
+                            <Grid Padding="18,14,18,16" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="1.45*,*,*"
+                                  RowSpacing="3" ColumnSpacing="5">
+                                <Label Grid.ColumnSpan="3" FontSize="12" TextColor="#E5DFFF"
+                                       Text="{Binding Period}" Margin="0,0,0,5" />
+                                <Label Grid.Row="1" Text="{Binding TotalPulls}" FontSize="32"
+                                       FontAttributes="Bold" TextColor="White" AutomationId="GachaTotal" />
+                                <Label Grid.Row="1" Grid.Column="1" Text="{Binding FiveStarCount}" FontSize="27"
+                                       FontAttributes="Bold" TextColor="#FFDC8F" VerticalOptions="End" />
+                                <Label Grid.Row="1" Grid.Column="2" Text="{Binding FourStarCount}" FontSize="27"
+                                       FontAttributes="Bold" TextColor="#ECD9FF" VerticalOptions="End" />
+                                <Label Grid.Row="2" Text="{lang:Translate English='Total pulls'}" FontSize="13" TextColor="White" />
+                                <Label Grid.Row="2" Grid.Column="1" Text="{lang:Translate English='5-star'}" FontSize="13" TextColor="White" />
+                                <Label Grid.Row="2" Grid.Column="2" Text="{lang:Translate English='4-star'}" FontSize="13" TextColor="White" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ScrollView x:Name="PoolScroller" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="0,9,0,5">
+                        <HorizontalStackLayout x:Name="PoolStrip" Spacing="4" />
+                    </ScrollView>
+                    <Border Padding="11,10,11,8" StrokeShape="RoundRectangle 16" StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}">
+                        <VerticalStackLayout x:Name="PoolMetrics" x:DataType="presentation:GachaPoolSummary" Spacing="6">
+                            <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" RowSpacing="1" ColumnSpacing="5">
+                                <Label Style="{StaticResource Metric}" Text="{Binding TotalPulls}" />
+                                <Label Grid.Column="1" Style="{StaticResource Metric}" Text="{Binding Average}" />
+                                <Label Grid.Column="2" Style="{StaticResource Metric}" Text="{Binding ExtraValue}" />
+                                <Label Grid.Row="1" Style="{StaticResource Caption}" Text="{lang:Translate English='Banner pulls'}" />
+                                <Label Grid.Row="1" Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding AverageLabel}" />
+                                <Label Grid.Row="1" Grid.Column="2" Style="{StaticResource Caption}" Text="{Binding ExtraLabel}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Padding="4,0,0,0">
+                                <Label Style="{StaticResource Caption}" x:Name="Since" HorizontalTextAlignment="Start"
+                                       VerticalTextAlignment="Center" />
+                                <Button Grid.Column="1" Text="{lang:Translate English='More stats'}" Clicked="OnStatsClicked"
+                                        AutomationId="GachaStats" MinimumHeightRequest="42" BackgroundColor="Transparent"
+                                        TextColor="{AppThemeBinding Light=#5637B6, Dark=#CDBFFF}" Padding="8,0" FontSize="13" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5" Margin="0,5,0,0">
+                        <Label x:Name="HistoryTitle" FontAttributes="Bold" FontSize="17" VerticalTextAlignment="Center" />
+                        <Grid x:Name="Adjusted" Grid.Column="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="2">
+                            <Label Text="{lang:Translate English='Actual pulls'}" FontSize="12" VerticalTextAlignment="Center" />
+                            <Switch x:Name="TruePulls" Grid.Column="1" Toggled="OnTruePullsToggled"
+                                    AutomationId="GachaTruePulls" SemanticProperties.Description="{lang:Translate English='Show actual pull counts'}" />
+                        </Grid>
+                        <Button Grid.Column="2" x:Name="LayoutToggle" AutomationId="GachaLayout" Clicked="OnLayoutClicked"
+                                BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#5637B6, Dark=#CDBFFF}"
+                                FontSize="13" MinimumHeightRequest="48" Padding="8,0" />
+                    </Grid>
+                    <Label x:Name="NoPrizes" Style="{StaticResource Caption}" Padding="10,24"
+                           Text="{lang:Translate English='No matching items in this banner yet.'}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.Footer>
+                <VerticalStackLayout Spacing="8" Padding="0,10,0,20">
+                    <Button x:Name="More" Clicked="OnLoadMore" AutomationId="GachaMore" CornerRadius="16" />
+                    <Label x:Name="Note" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </CollectionView.Footer>
+        </CollectionView>
+
+        <VerticalStackLayout x:Name="Empty" VerticalOptions="Center" Spacing="10" Padding="14">
+            <Label FontSize="19" FontAttributes="Bold" HorizontalTextAlignment="Center"
+                   Text="{lang:Translate English='No gacha records yet.'}" />
+            <Label HorizontalTextAlignment="Center" FontSize="14"
+                   Text="{lang:Translate English='Switch accounts or use Data actions to refresh or import records.'}"
+                   TextColor="{AppThemeBinding Light=#676479, Dark=#BCB9CD}" />
+            <Button x:Name="EmptyActions" Text="{lang:Translate English='Data actions'}" CornerRadius="18"
+                    HorizontalOptions="Center" Padding="20,4" MinimumHeightRequest="48" Margin="0,6,0,0" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>

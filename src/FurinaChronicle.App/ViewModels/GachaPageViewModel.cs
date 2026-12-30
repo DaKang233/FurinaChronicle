@@ -11,6 +11,7 @@ using FurinaChronicle.App.Exporting;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
+using FurinaChronicle.Services.Abstractions;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha.Abstractions;
 using FurinaChronicle.Services.Gacha.Exporting;
@@ -33,6 +34,7 @@ public partial class GachaPageViewModel(
 	GetGameAccounts getGameAccounts,
 	AddGameAccount addGameAccount,
 	ArchiveSelectionService archiveSelectionService,
+	IArchiveSelectionStore archiveSelectionStore,
 	RefreshGachaRecords refreshGachaRecords,
 	PassportCollection passportCollection,
 	TeyvatHelperUigfImportSource teyvatHelperUigfImportSource,
@@ -54,6 +56,39 @@ public partial class GachaPageViewModel(
 	private readonly SemaphoreSlim operationGate = new(1, 1);
 
 	public GachaAnalysisViewModel Analysis { get; } = analysis;
+
+	internal async Task<(IReadOnlyList<GameAccount> Accounts, Guid? SelectedId)> GetScopeAccountsAsync(Guid archiveId)
+	{
+		var accounts = await getGameAccounts.ExecuteAsync(archiveId);
+		var saved = await archiveSelectionStore.LoadForArchiveAsync(archiveId);
+		return (accounts, saved?.PlayerArchiveId == archiveId ? saved.GameAccountId : null);
+	}
+
+	internal Task ApplyScopeAsync(PlayerArchive archive, Guid? accountId, IReadOnlySet<Guid>? aggregateIds) =>
+		ExecuteBusyAsync(async () =>
+		{
+			if (Analysis.IsBusy || !Archives.Any(item => item.Id == archive.Id)) return;
+			IReadOnlyList<GameAccount> accounts = await getGameAccounts.ExecuteAsync(archive.Id);
+			GameAccount? account = accounts.FirstOrDefault(item => item.Id == accountId);
+			if (account is null && (accountId.HasValue || accounts.Count > 0))
+			{
+				throw new InvalidOperationException(AppLanguage.Text("Select a game account in the archive"));
+			}
+			if (account is null)
+			{
+				await archiveSelectionService.GetForArchiveAsync(archive.Id);
+			}
+			else if (SelectedAccount?.Id != account.Id)
+			{
+				await archiveSelectionService.SelectAsync(account.Id);
+			}
+			SelectedArchive = archive;
+			Accounts.Clear();
+			foreach (GameAccount item in accounts) Accounts.Add(item);
+			SelectedAccount = account;
+			await Analysis.SetContextAsync(archive, accounts, account, aggregateIds is not null, aggregateIds);
+			StatusMessage = Analysis.ScopeDescription;
+		});
 
 	public async Task SelectSystemAsync(GachaSystem system)
 	{
@@ -310,7 +345,7 @@ public partial class GachaPageViewModel(
 	public partial bool IsFullImportMode { get; set; }
 
 	[ObservableProperty]
-	public partial string StatusMessage { get; set; } = "请先选择档案。";
+	public partial string StatusMessage { get; set; } = AppLanguage.Text("No archive selected");
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(PreviousPageCommand))]
 	[NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
@@ -985,7 +1020,7 @@ public partial class GachaPageViewModel(
 			GachaRecords.Clear();
 			ResetPagination();
 			await Analysis.SetContextAsync(null, [], null);
-			StatusMessage = "请先选择档案。";
+			StatusMessage = AppLanguage.Text("No archive selected");
 		}
 	}
 
@@ -1000,7 +1035,7 @@ public partial class GachaPageViewModel(
 		if (SelectedArchive is null)
 		{
 			await Analysis.SetContextAsync(null, [], null);
-			StatusMessage = "请先选择档案。";
+			StatusMessage = AppLanguage.Text("No archive selected");
 			return;
 		}
 
@@ -1102,7 +1137,7 @@ public partial class GachaPageViewModel(
 			Accounts,
 			SelectedAccount);
 
-		if (SelectedAccount is null)
+		if (SelectedAccount is null || OperatingSystem.IsAndroid())
 		{
 			ResetPagination();
 			return;

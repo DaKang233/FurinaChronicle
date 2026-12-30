@@ -334,11 +334,21 @@ public sealed record GachaHistoryBannerDisplayItem(
     public bool HasBannerImage => BannerImage is not null;
 }
 
-public sealed record GachaHistoryItemDisplayItem(
-    string ItemName,
-    ImageSource? IconUrl,
-    string Count,
-    int? RankType);
+public abstract partial class GachaItemArtwork(GachaImageReference image) : ObservableObject
+{
+    public GachaImageReference Image { get; } = image;
+
+    [ObservableProperty]
+    public partial ImageSource? Icon { get; set; }
+}
+
+public sealed class GachaHistoryItemDisplayItem(
+    string name, GachaImageReference image, string count, int? rank) : GachaItemArtwork(image)
+{
+    public string ItemName { get; } = name;
+    public string Count { get; } = count;
+    public int? RankType { get; } = rank;
+}
 
 public sealed record GachaHistoryVersionOption(
     string Key,

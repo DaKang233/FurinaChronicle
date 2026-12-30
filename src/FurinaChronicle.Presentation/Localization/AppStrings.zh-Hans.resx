@@ -10906,6 +10906,57 @@ SToken：不在界面显示。</value>
   <data name="{0} accounts combined" xml:space="preserve">
     <value>汇总 {0} 个账号</value>
   </data>
+  <data name="Select an account" xml:space="preserve">
+    <value>选择游戏账号</value>
+  </data>
+  <data name="Viewing scope" xml:space="preserve">
+    <value>查看范围</value>
+  </data>
+  <data name="Combine accounts in this archive" xml:space="preserve">
+    <value>汇总档案内的账号</value>
+  </data>
+  <data name="Could not load accounts. Please try again." xml:space="preserve">
+    <value>账号加载失败，请重试。</value>
+  </data>
+  <data name="First span" xml:space="preserve">
+    <value>首段</value>
+  </data>
+  <data name="Total pulls" xml:space="preserve">
+    <value>总抽数</value>
+  </data>
+  <data name="Banner pulls" xml:space="preserve">
+    <value>本池抽数</value>
+  </data>
+  <data name="More stats" xml:space="preserve">
+    <value>更多统计</value>
+  </data>
+  <data name="Actual pulls" xml:space="preserve">
+    <value>真实抽数</value>
+  </data>
+  <data name="No matching items in this banner yet." xml:space="preserve">
+    <value>当前卡池暂无符合条件的物品。</value>
+  </data>
+  <data name="Switch accounts or use Data actions to refresh or import records." xml:space="preserve">
+    <value>可切换账号，或从「数据操作」刷新、导入记录。</value>
+  </data>
+  <data name="Featured history" xml:space="preserve">
+    <value>限定五星</value>
+  </data>
+  <data name="Last results" xml:space="preserve">
+    <value>最近操作结果</value>
+  </data>
+  <data name="Gacha log" xml:space="preserve">
+    <value>抽卡记录</value>
+  </data>
+  <data name="Grid" xml:space="preserve">
+    <value>网格</value>
+  </data>
+  <data name="Actual pulls shows featured 5-stars only. The count includes every pull since the previous featured 5-star." xml:space="preserve">
+    <value>开启「真实抽数」后只显示限定五星，计入上次限定五星之后的每一抽。</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>数据操作</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
   </data>

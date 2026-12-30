@@ -50,10 +50,14 @@ public partial class GachaAnalysisViewModel(
         new Dictionary<string, GachaHistoryPeriod>(StringComparer.Ordinal);
     private readonly HashSet<GachaGame> automaticBannerCacheStarted = [];
     private int historySelectionRevision;
+    private CancellationTokenSource? historyArtwork;
 
     public ObservableCollection<GachaAccountFilterItem> AccountFilters { get; } = [];
     [ObservableProperty]
     public partial IReadOnlyList<GachaPoolStatisticsDisplayItem> PoolCards { get; set; } = [];
+    [ObservableProperty]
+    public partial GachaOverviewSummary? Overview { get; private set; }
+    internal GachaPoolGroup? PreferredPool { get; set; }
     public ObservableCollection<GachaRecordAnalysisDisplayItem> DetailRecords { get; } = [];
     public ObservableCollection<GachaHistoryDisplayItem> HistoryItems { get; } = [];
     public ObservableCollection<GachaHistoryVersionOption> HistoryVersions { get; } = [];
@@ -62,6 +66,9 @@ public partial class GachaAnalysisViewModel(
 
     [ObservableProperty]
     public partial IReadOnlyList<GachaItemStatisticsDisplayItem> ItemStatistics { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<GachaItemCard> ItemCards { get; private set; } = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<GachaItemGridDisplayRow> ItemGridRows { get; set; } = [];
@@ -79,6 +86,7 @@ public partial class GachaAnalysisViewModel(
     {
         if (ActiveSystem == system) return;
         ActiveSystem = system;
+        PreferredPool = null;
         ClearResults();
         BannerCacheStatus = null;
         PoolFilters = CreatePoolFilters(system);
@@ -91,6 +99,9 @@ public partial class GachaAnalysisViewModel(
         OnPropertyChanged(nameof(RankFilters));
         SelectedPoolFilter = PoolFilters[0];
         SelectedRankFilter = RankFilters[0];
+        HasStartDate = false;
+        HasEndDate = false;
+        OnPropertyChanged(nameof(DetailFilterSummary));
     }
 
     public IReadOnlyList<PoolFilterOption> PoolFilters { get; private set; } = CreatePoolFilters(GachaSystem.Prayer);
@@ -149,7 +160,10 @@ public partial class GachaAnalysisViewModel(
     public partial string ScopeDescription { get; set; } = AppLanguage.Text("No archive or account selected");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
     public partial string? ErrorMessage { get; set; }
+
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     [ObservableProperty]
     public partial GachaRecordAnalysisDisplayItem? SelectedDetailRecord { get; set; }
@@ -248,6 +262,23 @@ public partial class GachaAnalysisViewModel(
     public string DetailPageSummary =>
         AppLanguage.Format($"Page {DetailPage} of {DetailTotalPages} · {DetailTotalCount} records · {DetailPageSize} per page");
 
+    public string DetailFilterSummary
+    {
+        get
+        {
+            var labels = new List<string>();
+            if (SelectedPoolFilter?.Value is not null) labels.Add(SelectedPoolFilter.Name);
+            if (SelectedRankFilter?.Value is not null) labels.Add(SelectedRankFilter.Name);
+            if (!IsNewestFirst) labels.Add(AppLanguage.Text("Oldest first"));
+            if (labels.Count == 0 && !HasStartDate && !HasEndDate)
+                return $"{SelectedPoolFilter?.Name} · {SelectedRankFilter?.Name}";
+            string summary = string.Join(" · ", labels);
+            if (!HasStartDate && !HasEndDate) return summary;
+            string range = $"{(HasStartDate ? StartDate.ToString("yyyy-MM-dd") : "…")} – {(HasEndDate ? EndDate.ToString("yyyy-MM-dd") : "…")}";
+            return labels.Count == 0 ? range : $"{summary}\n{range}";
+        }
+    }
+
     public bool CanGoToPreviousDetailPage =>
         IsNotBusy && DetailPage > 1;
 
@@ -256,7 +287,7 @@ public partial class GachaAnalysisViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiveStarListMode))]
-    public partial bool IsFiveStarGridMode { get; set; } = true;
+    public partial bool IsFiveStarGridMode { get; set; } = !OperatingSystem.IsAndroid();
 
     public bool IsFiveStarListMode => !IsFiveStarGridMode;
 
@@ -275,27 +306,33 @@ public partial class GachaAnalysisViewModel(
     public async Task SetContextAsync(
         PlayerArchive? selectedArchive,
         IEnumerable<GameAccount> archiveAccounts,
-        GameAccount? currentAccount)
+        GameAccount? currentAccount,
+        bool? archiveMode = null,
+        IReadOnlySet<Guid>? selectedIds = null)
     {
         ArgumentNullException.ThrowIfNull(archiveAccounts);
-        Guid? previousArchiveId = archive?.Id;
+        bool archiveChanged = archive?.Id != selectedArchive?.Id;
+        if (archiveChanged || selectedAccount?.Id != currentAccount?.Id || archiveMode.HasValue)
+            ClearResults();
         archive = selectedArchive;
         accounts = archiveAccounts.ToArray();
         selectedAccount = currentAccount;
-        bool archiveChanged = previousArchiveId != archive?.Id;
 
-        if (archiveChanged ||
-            AccountFilters.Select(item => item.Account.Id)
-                .Order()
-                .SequenceEqual(accounts.Select(item => item.Id).Order()) is false)
+        if (archiveMode.HasValue || archiveChanged || !AccountFilters.Select(item => item.Account).SequenceEqual(accounts))
         {
+            var previous = AccountFilters.ToDictionary(item => item.Account.Id, item => item.IsSelected);
             AccountFilters.Clear();
             foreach (GameAccount account in accounts)
             {
-                AccountFilters.Add(new GachaAccountFilterItem(account));
+                AccountFilters.Add(new GachaAccountFilterItem(account)
+                {
+                    IsSelected = archiveMode.HasValue
+                        ? selectedIds?.Contains(account.Id) ?? true
+                        : archiveChanged || previous.GetValueOrDefault(account.Id, true)
+                });
             }
         }
-
+        if (archiveMode.HasValue) IsArchiveMode = archiveMode.Value;
         await RefreshAsync();
     }
 
@@ -600,14 +637,13 @@ public partial class GachaAnalysisViewModel(
 
             if (CurrentSection != GachaAnalysisSection.Calendar)
                 await displayNames.PrepareAsync(MetadataGame);
-            GachaAnalyticsReport report = await buildGachaAnalytics.ExecuteAsync(
-                new GachaRecordQuery(ids, System: ActiveSystem),
-                GetCurrentComponent(),
-                accounts.ToDictionary(
-                    account => account.Id,
-                    account => account.ServerRegion),
-                CancellationToken.None,
-                calendarOffset: CurrentSection == GachaAnalysisSection.Calendar ? TimeSpan.FromHours(8) : null);
+            var query = new GachaRecordQuery(ids, System: ActiveSystem);
+            var component = GetCurrentComponent(CurrentSection);
+            var regions = accounts.ToDictionary(account => account.Id, account => account.ServerRegion);
+            TimeSpan? offset = CurrentSection == GachaAnalysisSection.Calendar ? TimeSpan.FromHours(8) : null;
+            Task<GachaAnalyticsReport> AnalyzeAsync() =>
+                buildGachaAnalytics.ExecuteAsync(query, component, regions, calendarOffset: offset);
+            var report = await (OperatingSystem.IsAndroid() ? Task.Run(AnalyzeAsync) : AnalyzeAsync());
             await PopulateCurrentSectionAsync(report);
         }
         catch (Exception exception)
@@ -630,6 +666,7 @@ public partial class GachaAnalysisViewModel(
         }
         IsBusy = true;
         ErrorMessage = null;
+        OnPropertyChanged(nameof(DetailFilterSummary));
         try
         {
             IReadOnlyList<Guid> ids = GetScopeAccountIds();
@@ -663,6 +700,7 @@ public partial class GachaAnalysisViewModel(
             query,
             DetailPage,
             DetailPageSize);
+        SelectedDetailRecord = null;
         DetailRecords.Clear();
         // Publish the page counts before asynchronous metadata lookups start adding visible rows.
         DetailPage = page.PageNumber;
@@ -836,9 +874,6 @@ public partial class GachaAnalysisViewModel(
         };
     }
 
-    private GachaAnalyticsComponents GetCurrentComponent() =>
-        GetCurrentComponent(CurrentSection);
-
     private async Task PopulateCurrentSectionAsync(GachaAnalyticsReport report)
     {
         switch (CurrentSection)
@@ -862,8 +897,16 @@ public partial class GachaAnalysisViewModel(
             : AppLanguage.Format($"{report.TotalPulls} pulls in the current selection.");
     }
 
-    private async Task PopulateOverviewAsync(
+    private Task PopulateOverviewAsync(
         IReadOnlyList<GachaPoolStatistics> pools)
+    {
+        if (!OperatingSystem.IsAndroid()) return PopulateDesktopOverviewAsync(pools);
+
+        Overview = new GachaOverviewSummary(pools, IsArchiveMode, displayNames);
+        return Task.CompletedTask;
+    }
+
+    private async Task PopulateDesktopOverviewAsync(IReadOnlyList<GachaPoolStatistics> pools)
     {
         PoolCards = await Task.WhenAll(pools.Select(ToDisplayItemAsync));
     }
@@ -980,6 +1023,7 @@ public partial class GachaAnalysisViewModel(
         GachaHistoryVersionOption? version)
     {
         int revision = Interlocked.Increment(ref historySelectionRevision);
+        CancelHistoryArtwork();
         if (version is null)
         {
             HistoryItems.Clear();
@@ -988,9 +1032,11 @@ public partial class GachaAnalysisViewModel(
         }
 
         string? selectedKey = SelectedHistoryItem?.Key;
-        GachaHistoryDisplayItem[] displayItems = await Task.WhenAll(
-            version.EventPeriods.Select(ToHistoryDisplayItemAsync)
-                .Concat(version.Unmatched.Select(ToUnmatchedHistoryItemAsync)));
+        GachaHistoryDisplayItem[] displayItems =
+        [
+            .. await Task.WhenAll(version.EventPeriods.Select(ToHistoryDisplayItemAsync)),
+            .. version.Unmatched.Select(ToUnmatchedHistoryItem)
+        ];
         if (revision != historySelectionRevision ||
             SelectedHistoryVersion?.Key != version.Key)
         {
@@ -1005,17 +1051,30 @@ public partial class GachaAnalysisViewModel(
         SelectedHistoryItem = displayItems.FirstOrDefault(
                 item => item.Key == selectedKey)
             ?? displayItems.FirstOrDefault();
+        historyArtwork = new();
+        Task icons = LoadIconsAsync(displayItems.SelectMany(item => item.FeaturedItems.Concat(item.ItemIcons)), historyArtwork.Token);
+        if (!OperatingSystem.IsAndroid()) await icons;
         OnPropertyChanged(nameof(HasNewerHistoryVersion));
         OnPropertyChanged(nameof(HasOlderHistoryVersion));
         OnPropertyChanged(nameof(HistoryVersionSummary));
     }
 
-    private async Task<GachaHistoryDisplayItem> ToUnmatchedHistoryItemAsync(GachaHistoryPeriod period)
+    private void CancelHistoryArtwork()
     {
-        var itemIcons = await Task.WhenAll(period.Items.Select(async item => new GachaHistoryItemDisplayItem(
-            displayNames.Resolve(MetadataGame, item.ItemId, item.ItemName),
-            CreateFileImageSource(await GetCachedIconPathAsync(item.ItemId, item.IconUrl)),
-            $"× {item.Count}", item.RankType)));
+        historyArtwork?.Cancel();
+        historyArtwork?.Dispose();
+        historyArtwork = null;
+    }
+
+    private GachaHistoryItemDisplayItem[] CreateHistoryItems(IReadOnlyList<GachaHistoryItem> items, GachaGame game) =>
+        items.Select(item => new GachaHistoryItemDisplayItem(
+            displayNames.Resolve(game, item.ItemId, item.ItemName),
+            new GachaImageReference(item.ItemId, null, item.IconUrl) { Game = game },
+            $"× {item.Count}", item.RankType)).ToArray();
+
+    private GachaHistoryDisplayItem ToUnmatchedHistoryItem(GachaHistoryPeriod period)
+    {
+        var itemIcons = CreateHistoryItems(period.Items, MetadataGame);
         return new($"ode-{period.ScheduleId}", AppLanguage.Text("Unmatched period"), AppLanguage.Format($"Event Ode · Period {period.ScheduleId}"),
             AppLanguage.Format($"Recorded from {period.StartTime:yyyy-MM-dd HH:mm} to {period.EndTime:yyyy-MM-dd HH:mm}"),
             GachaPoolLabels.DisplayName(period.PoolGroup), AppLanguage.Format($"{period.TotalPulls} pulls"), FormatAccounts(period.GameAccountIds),
@@ -1034,13 +1093,7 @@ public partial class GachaAnalysisViewModel(
         GachaHistoryItemDisplayItem[] featuredItems = await BuildFeaturedItemsAsync(
             eventPeriod.Banners.Single(),
             items);
-        GachaHistoryItemDisplayItem[] itemIcons = await Task.WhenAll(
-            items.Select(async item => new GachaHistoryItemDisplayItem(
-                displayNames.Resolve(eventPeriod.Game, item.ItemId, item.ItemName),
-                CreateFileImageSource(
-                    await GetCachedIconPathAsync(item.ItemId, item.IconUrl)),
-                $"× {item.Count}",
-                item.RankType)));
+        GachaHistoryItemDisplayItem[] itemIcons = CreateHistoryItems(items, eventPeriod.Game);
         string metadataNote = history?.MatchQuality switch
         {
             GachaEventMatchQuality.Verified =>
@@ -1124,10 +1177,7 @@ public partial class GachaAnalysisViewModel(
                 .Sum(item => item.Count);
             return new GachaHistoryItemDisplayItem(
                 displayNames.Resolve(game, itemId, itemName),
-                CreateFileImageSource(await GetCachedIconPathAsync(
-                    itemId,
-                    source.ImageUrl ?? metadata?.IconUrl,
-                    game)),
+                new GachaImageReference(itemId, null, source.ImageUrl ?? metadata?.IconUrl) { Game = game },
                 $"× {count}",
                 source.RankType);
         }));
@@ -1196,6 +1246,13 @@ public partial class GachaAnalysisViewModel(
     private async Task PopulateItemsAsync(
         IReadOnlyList<GachaItemStatistics> items)
     {
+        if (OperatingSystem.IsAndroid())
+        {
+            ItemCards = items.Select(item => new GachaItemCard(
+                item, IsArchiveMode, _ => null, MetadataGame, displayNames)).ToArray();
+            return;
+        }
+
         GachaItemStatisticsDisplayItem[] displayItems =
             await Task.WhenAll(items.Select(async item =>
                 new GachaItemStatisticsDisplayItem(
@@ -1373,6 +1430,26 @@ public partial class GachaAnalysisViewModel(
                 $"× {item.Count}")));
     }
 
+    internal Task LoadIconsAsync(IEnumerable<GachaItemArtwork> items, CancellationToken token) =>
+        Task.WhenAll(items.Where(item => item.Icon is null).GroupBy(item => item.Image)
+            .Select(group => LoadIconAsync(group, token)));
+
+    private async Task LoadIconAsync(IGrouping<GachaImageReference, GachaItemArtwork> items, CancellationToken token)
+    {
+        if (items.Key.ResourceKey is not { Length: > 0 } id) return;
+        try
+        {
+            string? path = await iconCache.GetOrRefreshAsync(items.Key.Game, id, items.Key.SourceUrl, token);
+            if (path is null || token.IsCancellationRequested) return;
+            foreach (var item in items) item.Icon = ImageSource.FromFile(path);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            // Artwork is optional. Local names, counts and intervals remain usable offline.
+        }
+    }
+
     private Task<string?> GetCachedIconPathAsync(
         string? itemId,
         string? sourceUrl,
@@ -1410,6 +1487,7 @@ public partial class GachaAnalysisViewModel(
 
     private void ClearResults()
     {
+        Overview = null;
         PoolCards = [];
         DetailRecords.Clear();
         SelectedDetailRecord = null;
@@ -1420,7 +1498,9 @@ public partial class GachaAnalysisViewModel(
         historyPeriodsByEventId =
             new Dictionary<string, GachaHistoryPeriod>(StringComparer.Ordinal);
         Interlocked.Increment(ref historySelectionRevision);
+        CancelHistoryArtwork();
         CalendarDays = [];
+        ItemCards = [];
         ItemStatistics = [];
         ItemGridRows = [];
         DetailPage = 1;

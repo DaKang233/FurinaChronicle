@@ -18,7 +18,9 @@
         <DataTemplate
             x:Key="HistoryPoolItemTemplate"
             x:DataType="viewModels:GachaHistoryDisplayItem">
-            <Border Margin="0,0,0,8" Padding="10,8" MinimumHeightRequest="112">
+            <Border Margin="0,0,0,8" Padding="12,10" MinimumHeightRequest="112"
+                    BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}"
+                    StrokeShape="RoundRectangle 14" StrokeThickness="{OnPlatform Android=0, Default=1}">
                 <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="5">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
                         <Label
@@ -50,7 +52,7 @@
                                     CountText="{Binding Count}"
                                     DetailText=""
                                     IconSize="44"
-                                    IconSource="{Binding IconUrl}"
+                                    IconSource="{Binding Icon}"
                                     ItemName="{Binding ItemName}"
                                     Margin="0,0,5,0"
                                     RankType="{Binding RankType}"
@@ -60,17 +62,18 @@
                     </FlexLayout>
                     <Label
                         Grid.Row="2"
-                        FontSize="10"
-                        LineBreakMode="TailTruncation"
-                        MaxLines="1"
+                        FontSize="11"
+                        LineBreakMode="WordWrap"
+                        MaxLines="{OnPlatform Android=3, Default=1}"
                         Text="{Binding Period}"
-                        TextColor="Gray" />
+                        TextColor="{AppThemeBinding Light=#666177, Dark=#B8B1CC}" />
                     <Button
                         Grid.RowSpan="3"
                         BackgroundColor="Transparent"
                         BorderColor="Transparent"
                         BorderWidth="0"
                         Clicked="OnMobileHistoryItemClicked"
+                        SemanticProperties.Description="{Binding Title}"
                         CommandParameter="{Binding .}"
                         IsVisible="{OnPlatform Android=True, Default=False}"
                         Padding="0"
@@ -81,7 +84,7 @@
     </ContentView.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{OnPlatform Android=False, Default=True}">
             <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Gacha history'}" />
             <ScrollView
                 Grid.Column="1"
@@ -109,6 +112,7 @@
             Grid.Row="1"
             FontSize="11"
             Text="{Binding BannerCacheStatus}"
+            IsVisible="{OnPlatform Android=False, Default=True}"
             TextColor="Gray" />
 
         <!-- Windows keeps FufuLauncher's list-and-detail layout. -->
@@ -165,50 +169,53 @@
         </Grid>
 
         <!-- Android shows the complete list first, then an explicit detail level. -->
-        <Grid x:Name="MobileLayout" Grid.Row="2">
-            <Grid x:Name="MobileListLayout" RowDefinitions="Auto,*,Auto" RowSpacing="8">
-                <VerticalStackLayout Padding="4,2" Spacing="3">
-                    <Label FontAttributes="Bold" FontSize="15" Text="{lang:Translate English='Banner history'}" />
-                    <Label
-                        FontSize="11"
-                        Text="{Binding MobileHistoryHint}"
-                        TextColor="Gray" />
-                </VerticalStackLayout>
+        <Grid x:Name="MobileLayout" Grid.Row="0" Grid.RowSpan="3">
+            <Grid x:Name="MobileListLayout" RowDefinitions="Auto,*" RowSpacing="2">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsEnabled="{Binding IsNotBusy}">
+                    <Button Command="{Binding ShowNewerHistoryVersionCommand}" IsEnabled="{Binding HasNewerHistoryVersion}"
+                            SemanticProperties.Description="{lang:Translate English='Newer versions'}"
+                            WidthRequest="48" MinimumHeightRequest="48" CornerRadius="20" Padding="0" Text="‹" FontSize="24" />
+                    <Picker Grid.Column="1" AutomationId="GachaBannerVersion" Title="{lang:Translate English='Banner history'}"
+                            ItemsSource="{Binding HistoryVersions}" ItemDisplayBinding="{Binding DisplayName}"
+                            SelectedItem="{Binding SelectedHistoryVersion, Mode=OneWay}" SelectedIndexChanged="OnVersionChanged"
+                            HorizontalTextAlignment="Center" />
+                    <Button Grid.Column="2" Command="{Binding ShowOlderHistoryVersionCommand}" IsEnabled="{Binding HasOlderHistoryVersion}"
+                            SemanticProperties.Description="{lang:Translate English='Earlier versions'}"
+                            WidthRequest="48" MinimumHeightRequest="48" CornerRadius="20" Padding="0" Text="›" FontSize="24" />
+                </Grid>
                 <CollectionView
                     Grid.Row="1"
                     ItemTemplate="{StaticResource HistoryPoolItemTemplate}"
                     ItemsSource="{Binding HistoryItems}"
                     SelectionMode="None">
+                    <CollectionView.Header>
+                        <Label FontSize="12" Text="{Binding MobileHistoryHint}" Opacity="0.75" Padding="0,0,0,8" />
+                    </CollectionView.Header>
                     <CollectionView.EmptyView>
                         <Label Padding="12" Text="{lang:Translate English='No limited banners are available for this version.'}" />
                     </CollectionView.EmptyView>
+                    <CollectionView.Footer>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Padding="0,0,0,8">
+                            <ActivityIndicator IsRunning="{Binding IsBannerCacheBusy}" IsVisible="{Binding IsBannerCacheBusy}"
+                                               HeightRequest="16" WidthRequest="16" />
+                            <Label Grid.Column="1" Text="{Binding BannerCacheStatus}" FontSize="11" Opacity="0.75" />
+                        </Grid>
+                    </CollectionView.Footer>
                 </CollectionView>
-                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-                    <Button
-                        Command="{Binding ShowNewerHistoryVersionCommand}"
-                        HorizontalOptions="Start"
-                        IsEnabled="{Binding HasNewerHistoryVersion}"
-                        Text="{lang:Translate English='Newer versions'}" />
-                    <Label
-                        Grid.Column="1"
-                        FontSize="11"
-                        Text="{Binding HistoryVersionSummary}"
-                        VerticalTextAlignment="Center" />
-                    <Button
-                        Grid.Column="2"
-                        Command="{Binding ShowOlderHistoryVersionCommand}"
-                        HorizontalOptions="End"
-                        IsEnabled="{Binding HasOlderHistoryVersion}"
-                        Text="{lang:Translate English='Earlier versions'}" />
-                </Grid>
             </Grid>
 
-            <Grid x:Name="MobileDetailLayout" RowDefinitions="Auto,*" RowSpacing="8">
-                <Button
-                    Clicked="OnMobileBackClicked"
-                    HorizontalOptions="Start"
-                    Text="{lang:Translate English='← Back to banner history'}" />
-                <Border Grid.Row="1">
+            <Grid x:Name="MobileDetailLayout" RowDefinitions="Auto,*" RowSpacing="6">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                    <Button Clicked="OnMobileBackClicked" HorizontalOptions="Start" Padding="9,2"
+                            FontSize="13" MinimumHeightRequest="48" BackgroundColor="Transparent"
+                            TextColor="{AppThemeBinding Light=#5036B4, Dark=#CDBDFF}"
+                            Text="{lang:Translate English='← Back to banner history'}" />
+                    <Label Grid.Column="1" FontSize="12" Text="{lang:Translate English='Icons'}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="2" IsToggled="{Binding IsHistoryIconMode}"
+                            SemanticProperties.Description="{lang:Translate English='Icon view'}" />
+                </Grid>
+                <Border Grid.Row="1" BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}"
+                        StrokeShape="RoundRectangle 16" StrokeThickness="0">
                     <gacha:HistoryPoolDetailView
                         BindingContext="{Binding SelectedHistoryItem}"
                         IsIconMode="{Binding BindingContext.IsHistoryIconMode, Source={x:Reference HistoryRoot}}"

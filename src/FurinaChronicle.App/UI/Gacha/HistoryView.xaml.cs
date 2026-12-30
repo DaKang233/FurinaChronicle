@@ -36,8 +36,24 @@ public partial class HistoryView : ContentView
         MobileDetailLayout.IsVisible = true;
     }
 
+    private async void OnVersionChanged(object? sender, EventArgs e)
+    {
+        if (BindingContext is not GachaAnalysisViewModel model || model.IsBusy ||
+            sender is not Picker { SelectedItem: GachaHistoryVersionOption version } ||
+            model.SelectedHistoryVersion == version || !model.HistoryVersions.Contains(version)) return;
+
+        await model.SelectHistoryVersionCommand.ExecuteAsync(version);
+    }
+
     private void OnMobileBackClicked(object? sender, EventArgs e) =>
         ShowMobileList();
+
+    internal bool TryGoBack()
+    {
+        if (!MobileDetailLayout.IsVisible) return false;
+        ShowMobileList();
+        return true;
+    }
 
     private void ShowMobileList()
     {

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Gacha.MobileGachaItems"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
+    xmlns:vm="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="vm:GachaAnalysisViewModel">
+
+    <ContentView.Resources>
+        <DataTemplate x:Key="ItemGrid" x:DataType="gacha:MobileGachaPrize">
+            <Grid Padding="0,6">
+                <gacha:GachaItemIconView IconSize="60" CardWidth="72" RankType="{Binding Row.Rarity}"
+                                         IconSource="{Binding Icon}" ItemName="{Binding Row.Name}"
+                                         HorizontalOptions="Center" CountText="{Binding Value}" />
+                <Button BackgroundColor="Transparent" SemanticProperties.Description="{Binding Row.Name}"
+                        CommandParameter="{Binding .}" Clicked="OnItemClicked" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="ItemList" x:DataType="gacha:MobileGachaPrize">
+            <Grid Padding="0,6">
+                <Grid ColumnDefinitions="56,*,Auto" ColumnSpacing="10" Padding="0,2,8,2">
+                    <gacha:GachaItemIconView IconSize="50" CardWidth="54" RankType="{Binding Row.Rarity}"
+                                             IconSource="{Binding Icon}" ShowItemName="False" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                        <Label FontAttributes="Bold" Text="{Binding Row.Name}" />
+                        <Label FontSize="12" Opacity="0.75" Text="{Binding Row.Rank}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Text="{Binding Value}" FontSize="16"
+                           VerticalTextAlignment="Center" FontAttributes="Bold" />
+                </Grid>
+                <Button BackgroundColor="Transparent" SemanticProperties.Description="{Binding Row.Name}"
+                        CommandParameter="{Binding .}" Clicked="OnItemClicked" />
+            </Grid>
+        </DataTemplate>
+    </ContentView.Resources>
+    <Grid RowDefinitions="Auto,*" Padding="0,6,0,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsEnabled="{Binding IsNotBusy}">
+            <Picker x:Name="RankPicker" Title="{lang:Translate English='Rarity'}" AutomationId="GachaItemRank"
+                    ItemsSource="{Binding RankFilters}" ItemDisplayBinding="{Binding Name}" SelectedIndexChanged="OnRankChanged" />
+            <Button x:Name="LayoutToggle" Grid.Column="1" AutomationId="GachaItemLayout"
+                    BackgroundColor="Transparent" TextColor="{AppThemeBinding Light=#5637B6, Dark=#CDBFFF}"
+                    MinimumHeightRequest="48" Clicked="OnLayoutClicked" />
+        </Grid>
+        <CollectionView x:Name="Items" Grid.Row="1" SelectionMode="None" ItemTemplate="{StaticResource ItemGrid}"
+                        SizeChanged="OnSizeChanged" Scrolled="OnScrolled" AutomationId="GachaItems">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical" Span="1" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <Label Text="{lang:Translate English='No items match your filters.'}" Padding="16,30" HorizontalTextAlignment="Center" />
+            </CollectionView.EmptyView>
+        </CollectionView>
+    </Grid>
+</ContentView>

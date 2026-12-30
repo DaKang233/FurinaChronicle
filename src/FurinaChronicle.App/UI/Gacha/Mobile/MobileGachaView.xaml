@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Gacha.MobileGachaView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
+    xmlns:vm="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="vm:GachaPageViewModel">
+
+    <ContentView.Resources>
+        <Style x:Key="SystemTab" TargetType="Button">
+            <Setter Property="Padding" Value="7,0" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="MinimumWidthRequest" Value="50" />
+            <Setter Property="MinimumHeightRequest" Value="40" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </ContentView.Resources>
+    <Grid RowDefinitions="Auto,Auto,Auto,*" ColumnDefinitions="1.06*,*" InputTransparent="{Binding IsBusy}">
+        <Grid x:Name="ScopeBar" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Padding="16,1,14,2" ColumnSpacing="10"
+              InputTransparent="{Binding Analysis.IsBusy}">
+            <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="50">
+                <VerticalStackLayout VerticalOptions="Center" Spacing="1">
+                    <Label x:Name="ArchiveName" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation"
+                           TextColor="{AppThemeBinding Light=#666177, Dark=#B8B1CC}" />
+                    <Label x:Name="AccountName" FontAttributes="Bold" FontSize="14"
+                           MaxLines="1" LineBreakMode="MiddleTruncation" />
+                </VerticalStackLayout>
+                <Path Grid.Column="1" Data="M1,2 L6,7 L11,2" VerticalOptions="Center"
+                      StrokeThickness="1.8" Stroke="{AppThemeBinding Light=#5036B4, Dark=#CEBCFF}" />
+                <Button Grid.ColumnSpan="2" AutomationId="GachaScope" x:Name="Scope"
+                        BackgroundColor="Transparent" Clicked="OnScopeClicked" />
+            </Grid>
+            <Border Grid.Column="1" Padding="3" StrokeShape="RoundRectangle 23" AutomationId="GachaSystemPicker"
+                    BackgroundColor="{AppThemeBinding Light=#F0EDF8, Dark=#302C3D}"
+                    StrokeThickness="0" VerticalOptions="Center">
+                <Grid ColumnDefinitions="Auto,Auto">
+                    <Button x:Name="Prayer" AutomationId="GachaPrayer" Style="{StaticResource SystemTab}"
+                            Clicked="OnPrayer" Text="{lang:Translate English='Wish'}" />
+                    <Button x:Name="Ode" Grid.Column="1" AutomationId="GachaOde" Style="{StaticResource SystemTab}"
+                            Clicked="OnOde" Text="{lang:Translate English='Ode'}" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <gacha:GachaAnalysisTabs x:Name="Tabs" Grid.Row="1" Grid.ColumnSpan="2" BindingContext="{Binding Analysis}" Margin="10,0" />
+
+        <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2">
+            <Label IsVisible="{Binding IsFullImportMode}" Text="{lang:Translate English='Overwrite matching records'}"
+                   FontSize="12" BackgroundColor="{AppThemeBinding Light=#FFF4D6, Dark=#453414}"
+                   TextColor="{AppThemeBinding Light=#724702, Dark=#FFDD9D}" HorizontalTextAlignment="Center" Padding="8,4" />
+            <Label IsVisible="{Binding HasError}" Text="{Binding ErrorMessage}" Padding="14,6"
+                   TextColor="{AppThemeBinding Light=#B3261E, Dark=#FFB4AB}" FontSize="13" />
+            <Label IsVisible="{Binding Analysis.HasError}" Text="{Binding Analysis.ErrorMessage}" Padding="14,6"
+                   TextColor="{AppThemeBinding Light=#B3261E, Dark=#FFB4AB}" FontSize="13" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="3" Grid.ColumnSpan="2" BackgroundColor="{AppThemeBinding Light=#F7F7FC, Dark=#16151D}">
+            <ContentView x:Name="Section" Margin="14,0" MaximumWidthRequest="760" />
+            <Grid x:Name="BusyPanel" IsVisible="False" BackgroundColor="{AppThemeBinding Light=#F7F7FC, Dark=#16151D}">
+                <ActivityIndicator IsRunning="{Binding IsVisible, Source={x:Reference BusyPanel}}" VerticalOptions="Center" />
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentView>
