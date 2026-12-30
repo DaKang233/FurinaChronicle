@@ -747,9 +747,8 @@ public partial class GachaPage : ContentPage
             var optionsPage = new UigfExportOptionsPage(
                 ViewModel.Accounts.ToArray(),
                 lockedAccountId);
-            await Navigation.PushModalAsync(GachaExportLayout.Modal(optionsPage));
             UigfExportDialogResult? selection =
-                await optionsPage.WaitForResultAsync();
+                await GachaExportLayout.ShowAsync(this, optionsPage, optionsPage.WaitForResultAsync());
             if (selection is null)
             {
                 return;
@@ -795,9 +794,8 @@ public partial class GachaPage : ContentPage
             var optionsPage = new TableExportOptionsPage(
                 ViewModel.Accounts.ToArray(),
                 lockedAccountId);
-            await Navigation.PushModalAsync(GachaExportLayout.Modal(optionsPage));
             TableExportDialogResult? selection =
-                await optionsPage.WaitForResultAsync();
+                await GachaExportLayout.ShowAsync(this, optionsPage, optionsPage.WaitForResultAsync());
             if (selection is null)
             {
                 return;

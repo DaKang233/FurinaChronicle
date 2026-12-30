@@ -9,16 +9,35 @@ namespace FurinaChronicle.App.Exporting;
 
 internal static class GachaExportLayout
 {
-    internal static NavigationPage Modal(ContentPage options)
+    internal static async Task<T?> ShowAsync<T>(Page owner, ContentPage options, Task<T?> selection) where T : class
     {
         var modal = new NavigationPage(options);
-        if (OperatingSystem.IsAndroid())
+        if (!OperatingSystem.IsAndroid() || owner.Window is not { } window)
         {
-            options.SetDynamicResource(VisualElement.StyleProperty, "MobilePage");
-            modal.SetAppThemeColor(NavigationPage.BarTextColorProperty, Color.FromArgb("#211F38"), Color.FromArgb("#F7F5FF"));
-            modal.SetAppThemeColor(NavigationPage.BarBackgroundColorProperty, Colors.White, Color.FromArgb("#211F2C"));
+            await owner.Navigation.PushModalAsync(modal);
+            return await selection;
         }
-        return modal;
+
+        options.SetDynamicResource(VisualElement.StyleProperty, "MobilePage");
+        modal.SetAppThemeColor(NavigationPage.BarTextColorProperty, Color.FromArgb("#211F38"), Color.FromArgb("#F7F5FF"));
+        modal.SetAppThemeColor(NavigationPage.BarBackgroundColorProperty, Colors.White, Color.FromArgb("#211F2C"));
+
+        using var lifetime = new CancellationTokenSource();
+        void OnDestroying(object? sender, EventArgs args) => lifetime.Cancel();
+        window.Destroying += OnDestroying;
+        try
+        {
+            await owner.Navigation.PushModalAsync(modal);
+            return await selection.WaitAsync(lifetime.Token);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            window.Destroying -= OnDestroying;
+        }
     }
 
     internal static Picker Selector(string title, System.Collections.IList items)
