@@ -10962,6 +10962,18 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Actions" xml:space="preserve">
     <value>Actions</value>
   </data>
+  <data name="Yearly pulls" xml:space="preserve">
+    <value>Yearly pulls</value>
+  </data>
+  <data name="Days with pulls" xml:space="preserve">
+    <value>Days with pulls</value>
+  </data>
+  <data name="Previous day" xml:space="preserve">
+    <value>Previous day</value>
+  </data>
+  <data name="Next day" xml:space="preserve">
+    <value>Next day</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>

@@ -11,21 +11,66 @@
     xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:GachaAnalysisViewModel">
-    <VerticalStackLayout Spacing="10" Padding="0,8">
-        <Label FontAttributes="Bold" FontSize="20" Text="{lang:Translate English='Gacha calendar'}" />
-        <HorizontalStackLayout Spacing="8">
-            <Button x:Name="PreviousYear" Text="{lang:Translate English='Previous year'}" Clicked="OnPreviousYear" IsEnabled="{Binding IsNotBusy}" />
-            <Picker x:Name="YearPicker" Title="{lang:Translate English='Year'}" WidthRequest="110"
+    <ContentView.Resources>
+        <Style x:Key="Step" TargetType="Button">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="WidthRequest" Value="48" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="CornerRadius" Value="20" />
+        </Style>
+        <Style x:Key="DayStep" TargetType="Button" BasedOn="{StaticResource Step}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F0EDF8, Dark=#382F50}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5036B4, Dark=#CEBCFF}" />
+        </Style>
+    </ContentView.Resources>
+    <VerticalStackLayout Spacing="12" Padding="0,6,0,16">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" IsEnabled="{Binding IsNotBusy}">
+            <Button x:Name="PreviousYear" Text="‹" Clicked="OnPreviousYear" Style="{StaticResource Step}"
+                    SemanticProperties.Description="{lang:Translate English='Previous year'}" />
+            <Picker x:Name="YearPicker" Grid.Column="1" Title="{lang:Translate English='Year'}" HorizontalTextAlignment="Center"
                     SelectedIndexChanged="OnYearChanged" IsEnabled="{Binding IsNotBusy}" />
-            <Button x:Name="NextYear" Text="{lang:Translate English='Next year'}" Clicked="OnNextYear" IsEnabled="{Binding IsNotBusy}" />
-        </HorizontalStackLayout>
-        <Label x:Name="YearSummary" FontSize="12" />
-        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Always">
-            <Grid x:Name="HeatmapGrid" ColumnSpacing="3" RowSpacing="3" Padding="0,4"
-                  HorizontalOptions="Start" AutomationId="GachaCalendarHeatmap" />
-        </ScrollView>
-        <HorizontalStackLayout x:Name="Legend" Spacing="4" />
-        <Label FontSize="11" Text="{lang:Translate English='Each column covers Monday through Sunday. Select a day to see local pull records in UTC+08:00.'}" />
-        <Label x:Name="SelectedDay" FontSize="13" />
+            <Button x:Name="NextYear" Grid.Column="2" Text="›" Clicked="OnNextYear" Style="{StaticResource Step}"
+                    SemanticProperties.Description="{lang:Translate English='Next year'}" />
+        </Grid>
+        <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" Padding="14,12"
+                BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}">
+            <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" RowSpacing="2" ColumnSpacing="8">
+                <Label x:Name="YearPulls" HorizontalTextAlignment="Center" FontSize="24" FontAttributes="Bold" />
+                <Label Grid.Row="1" Text="{lang:Translate English='Yearly pulls'}" FontSize="13" Opacity="0.8"
+                       HorizontalTextAlignment="Center" />
+                <BoxView Grid.Column="1" Grid.RowSpan="2" WidthRequest="1" Margin="0,6"
+                         Color="{AppThemeBinding Light=#EBE8F1, Dark=#3F3B53}" />
+                <Label Grid.Column="2" x:Name="ActiveDays" HorizontalTextAlignment="Center" FontSize="24" FontAttributes="Bold" />
+                <Label Grid.Row="1" Grid.Column="2" Text="{lang:Translate English='Days with pulls'}" FontSize="13" Opacity="0.8"
+                       HorizontalTextAlignment="Center" />
+            </Grid>
+        </Border>
+        <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" Padding="12,14"
+                BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Grid x:Name="Weekdays" RowDefinitions="18,18,18,18,18,18,18" RowSpacing="3" Padding="0,4"
+                          VerticalOptions="Start" />
+                    <ScrollView x:Name="Weeks" Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Always">
+                        <Grid x:Name="HeatmapGrid" ColumnSpacing="3" RowSpacing="3" Padding="0,4,0,10"
+                              RowDefinitions="18,18,18,18,18,18,18,Auto" HorizontalOptions="Start"
+                              AutomationId="GachaCalendarHeatmap" />
+                    </ScrollView>
+                </Grid>
+                <HorizontalStackLayout x:Name="Legend" Spacing="5" HorizontalOptions="End" />
+                <Grid x:Name="DaySelection" IsVisible="False" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <Button x:Name="PreviousDay" Text="‹" Style="{StaticResource DayStep}" Clicked="OnPreviousDay"
+                            SemanticProperties.Description="{lang:Translate English='Previous day'}" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                        <Label x:Name="SelectedDay" FontSize="14" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                        <Label x:Name="SelectedRanks" FontSize="13" HorizontalTextAlignment="Center" Opacity="0.8" />
+                    </VerticalStackLayout>
+                    <Button x:Name="NextDay" Grid.Column="2" Text="›" Style="{StaticResource DayStep}" Clicked="OnNextDay"
+                            SemanticProperties.Description="{lang:Translate English='Next day'}" />
+                </Grid>
+                <Label FontSize="12" Opacity="0.75" Text="{lang:Translate English='Each column covers Monday through Sunday. Select a day to see local pull records in UTC+08:00.'}" />
+            </VerticalStackLayout>
+        </Border>
     </VerticalStackLayout>
 </ContentView>

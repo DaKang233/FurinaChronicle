@@ -3820,7 +3820,7 @@ SToken：不在界面显示。</value>
     <value>四星物品</value>
   </data>
   <data name="Fri" xml:space="preserve">
-    <value>四</value>
+    <value>五</value>
   </data>
   <data name="Friendship unknown" xml:space="preserve">
     <value>好感度未知</value>
@@ -6491,7 +6491,7 @@ SToken：不在界面显示。</value>
     <value>时之沙</value>
   </data>
   <data name="Sat" xml:space="preserve">
-    <value>三</value>
+    <value>六</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>保存</value>
@@ -7481,7 +7481,7 @@ SToken：不在界面显示。</value>
     <value>后续刷新 · {0}</value>
   </data>
   <data name="Sun" xml:space="preserve">
-    <value>二</value>
+    <value>日</value>
   </data>
   <data name="Superseded by archive replacement" xml:space="preserve">
     <value>已由档案替换取代</value>
@@ -8590,7 +8590,7 @@ SToken：不在界面显示。</value>
     <value>三星物品</value>
   </data>
   <data name="Thu" xml:space="preserve">
-    <value>五</value>
+    <value>四</value>
   </data>
   <data name="Time" xml:space="preserve">
     <value>时间</value>
@@ -8716,7 +8716,7 @@ SToken：不在界面显示。</value>
     <value>{0} 秒后重试</value>
   </data>
   <data name="Tue" xml:space="preserve">
-    <value>六</value>
+    <value>二</value>
   </data>
   <data name="Type" xml:space="preserve">
     <value>类型</value>
@@ -9208,7 +9208,7 @@ SToken：不在界面显示。</value>
     <value>网页缓存刷新仅在 Windows 上可用。未写入任何数据。</value>
   </data>
   <data name="Wed" xml:space="preserve">
-    <value>日</value>
+    <value>三</value>
   </data>
   <data name="Week precision" xml:space="preserve">
     <value>精确到周</value>
@@ -10962,6 +10962,18 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Actions" xml:space="preserve">
     <value>数据操作</value>
+  </data>
+  <data name="Yearly pulls" xml:space="preserve">
+    <value>年度抽数</value>
+  </data>
+  <data name="Days with pulls" xml:space="preserve">
+    <value>抽卡天数</value>
+  </data>
+  <data name="Previous day" xml:space="preserve">
+    <value>前一天</value>
+  </data>
+  <data name="Next day" xml:space="preserve">
+    <value>后一天</value>
   </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>

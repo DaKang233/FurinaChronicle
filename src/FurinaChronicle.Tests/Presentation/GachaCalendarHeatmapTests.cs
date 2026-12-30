@@ -1,12 +1,14 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Globalization;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.History;
 using FurinaChronicle.Core.Records;
 using FurinaChronicle.Infrastructure.Gacha.Metadata;
 using FurinaChronicle.Presentation.Gacha;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Archives;
 using FurinaChronicle.Services.Gacha;
 using FurinaChronicle.Services.Gacha.Analytics;
@@ -17,6 +19,14 @@ namespace FurinaChronicle.Tests.Presentation;
 
 public sealed class GachaCalendarHeatmapTests
 {
+    [Fact]
+    public void SimplifiedChineseDayLabelsFollowMondayFirstRows()
+    {
+        string[] weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        var language = CultureInfo.GetCultureInfo("zh-Hans");
+        Assert.Equal("一二三四五六日", string.Concat(weekdays.Select(day => AppLanguage.Text(day, language))));
+    }
+
     [Theory]
     [InlineData(2026, 365, 53, 3)]
     [InlineData(2024, 366, 53, 0)]

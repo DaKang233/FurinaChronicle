@@ -14,14 +14,22 @@ public partial class CalendarView : ContentView
     private GachaAnalysisViewModel? model;
     private bool loaded;
     private bool changingYear;
+    private bool renderPending;
     private int? year;
-    private DateOnly? selectedDate;
-    private Border? selectedCell;
+    private readonly List<Border> cells = [];
+    private GachaCalendarHeatmap? displayed;
+    private int selectedIndex = -1;
     private Application? application;
 
     public CalendarView()
     {
         InitializeComponent();
+        for (int row = 0; row < GachaCalendarCell.Weekdays.Count; row++)
+            Weekdays.Add(new Label
+            {
+                Text = GachaCalendarCell.Weekdays[row], FontSize = 10,
+                VerticalTextAlignment = TextAlignment.Center, Opacity = 0.8
+            }, 0, row);
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -56,15 +64,36 @@ public partial class CalendarView : ContentView
         model = BindingContext as GachaAnalysisViewModel;
         if (model is not null) model.PropertyChanged += OnModelChanged;
         year = null;
-        Render();
+        ClearSelection();
+        QueueRender();
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(GachaAnalysisViewModel.CalendarDays)) Render();
+        if (e.PropertyName == nameof(GachaAnalysisViewModel.CalendarDays))
+        {
+            year = null;
+            ClearSelection();
+            QueueRender();
+        }
+        else if (e.PropertyName == nameof(GachaAnalysisViewModel.IsBusy) && model is { IsBusy: false })
+        {
+            QueueRender();
+        }
     }
 
-    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => Render();
+    private void QueueRender()
+    {
+        if (renderPending || model is not { IsBusy: false }) return;
+        renderPending = true;
+        Dispatcher.Dispatch(() =>
+        {
+            renderPending = false;
+            if (loaded && model is { IsBusy: false }) Render();
+        });
+    }
+
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => ApplyPalette();
 
     private void OnPreviousYear(object? sender, EventArgs e)
     {
@@ -78,85 +107,123 @@ public partial class CalendarView : ContentView
 
     private void OnYearChanged(object? sender, EventArgs e)
     {
-        if (changingYear || YearPicker.SelectedItem is not int value) return;
+        if (changingYear || YearPicker.SelectedItem is not int value || year == value) return;
         year = value;
         Render();
     }
 
     private void ClearGrid()
     {
+        ClearSelection();
         HeatmapGrid.Children.Clear();
-        HeatmapGrid.RowDefinitions.Clear();
         HeatmapGrid.ColumnDefinitions.Clear();
-        selectedCell = null;
+        cells.Clear();
+        displayed = null;
     }
 
     private void Render()
     {
-        ClearGrid();
         if (!loaded || model is null) return;
         var days = model.CalendarDays;
         year ??= days.Count == 0 ? DateTime.Today.Year : days.Max(day => day.Date.Year);
-        GachaCalendarHeatmap map = GachaCalendarHeatmap.FromDailyCounts(year.Value, days);
-        bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        Color DayColor(int level) => Color.FromArgb(GachaCalendarHeatmap.ColorHex(level, dark));
+        var map = GachaCalendarHeatmap.FromDailyCounts(year.Value, days);
         changingYear = true;
         YearPicker.ItemsSource = days.Select(day => day.Date.Year).Append(year.Value)
             .Distinct().OrderDescending().ToArray();
         YearPicker.SelectedItem = year.Value;
         changingYear = false;
-        PreviousYear.IsEnabled = !model.IsBusy && year > 1;
-        NextYear.IsEnabled = !model.IsBusy && year < 9998;
-        YearSummary.Text = AppLanguage.Format($"{year} · Pulls: {map.TotalPulls} · Active days: {map.ActiveDays}");
-        SelectedDay.Text = "";
-        HeatmapGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(22)));
+        PreviousYear.IsEnabled = year > 1;
+        NextYear.IsEnabled = year < 9998;
+        YearPulls.Text = map.TotalPulls.ToString();
+        ActiveDays.Text = map.ActiveDays.ToString();
+
+        if (displayed?.Year != map.Year) BuildGrid(map);
+        displayed = map;
+        for (int i = 0; i < map.Days.Count; i++)
+        {
+            var day = map.Days[i];
+            SemanticProperties.SetDescription(cells[i], $"{day.Label} · {day.HighRanks}");
+        }
+        ApplyPalette();
+    }
+
+    private void BuildGrid(GachaCalendarHeatmap map)
+    {
+        ClearGrid();
         for (int week = 0; week < map.Weeks; week++)
             HeatmapGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(18)));
-        for (int row = 0; row < 7; row++)
-            HeatmapGrid.RowDefinitions.Add(new RowDefinition(new GridLength(18)));
-        HeatmapGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        for (int weekday = 0; weekday < 7; weekday += 2)
-            HeatmapGrid.Add(new Label { Text = GachaCalendarCell.Weekdays[weekday], FontSize = 10 }, 0, weekday);
-        foreach (GachaCalendarCell day in map.Days)
+        foreach (var day in map.Days)
         {
             var cell = new Border
             {
                 WidthRequest = 18, HeightRequest = 18, Padding = 0,
-                BackgroundColor = DayColor(day.IntensityLevel),
                 StrokeShape = new RoundRectangle { CornerRadius = 3 }, StrokeThickness = 0,
                 AutomationId = $"GachaCalendarDay{day.Date:yyyyMMdd}",
             };
-            SemanticProperties.SetDescription(cell, $"{day.Label} · {day.HighRanks}");
+            int index = cells.Count;
             var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
-            {
-                if (selectedCell is not null) selectedCell.StrokeThickness = 0;
-                selectedCell = cell;
-                selectedDate = day.Date;
-                cell.Stroke = dark ? Colors.White : Colors.Black;
-                cell.StrokeThickness = 2;
-                SelectedDay.Text = $"{day.Label} · {day.HighRanks}";
-            };
+            tap.Tapped += (_, _) => SelectDay(index);
             cell.GestureRecognizers.Add(tap);
-            HeatmapGrid.Add(cell, day.Week + 1, day.Column);
-            if (selectedDate == day.Date)
-            {
-                selectedCell = cell;
-                cell.Stroke = dark ? Colors.White : Colors.Black;
-                cell.StrokeThickness = 2;
-                SelectedDay.Text = $"{day.Label} · {day.HighRanks}";
-            }
+            cells.Add(cell);
+            HeatmapGrid.Add(cell, day.Week, day.Column);
             if (day.Date.Day != 1) continue;
-            var label = new Label { Text = AppLanguage.Culture.DateTimeFormat.GetAbbreviatedMonthName(day.Date.Month), FontSize = 10, Margin = new Thickness(0, 4, 0, 0) };
-            HeatmapGrid.Add(label, day.Week + 1, 7);
+            var label = new Label
+            {
+                Text = AppLanguage.Culture.DateTimeFormat.GetAbbreviatedMonthName(day.Date.Month),
+                FontSize = 11, Margin = new Thickness(0, 4, 0, 0)
+            };
+            HeatmapGrid.Add(label, day.Week, 7);
             Grid.SetColumnSpan(label, Math.Min(4, map.Weeks - day.Week));
         }
+    }
+
+    private void ClearSelection()
+    {
+        if (selectedIndex >= 0) cells[selectedIndex].StrokeThickness = 0;
+        selectedIndex = -1;
+        DaySelection.IsVisible = false;
+    }
+
+    private void SelectDay(int index)
+    {
+        if (displayed is null || index < 0 || index >= displayed.Days.Count) return;
+        if (selectedIndex >= 0) cells[selectedIndex].StrokeThickness = 0;
+        selectedIndex = index;
+        var day = displayed.Days[index];
+        cells[index].Stroke = application?.RequestedTheme == AppTheme.Dark ? Colors.White : Colors.Black;
+        cells[index].StrokeThickness = 2;
+        SelectedDay.Text = day.Label;
+        SelectedRanks.Text = day.HighRanks;
+        PreviousDay.IsEnabled = index > 0;
+        NextDay.IsEnabled = index + 1 < cells.Count;
+        DaySelection.IsVisible = true;
+    }
+
+    private async void OnPreviousDay(object? sender, EventArgs e) => await StepDayAsync(-1);
+    private async void OnNextDay(object? sender, EventArgs e) => await StepDayAsync(1);
+
+    private async Task StepDayAsync(int step)
+    {
+        if (selectedIndex < 0) return;
+        SelectDay(selectedIndex + step);
+        await Weeks.ScrollToAsync(cells[selectedIndex], ScrollToPosition.MakeVisible, true);
+    }
+
+    private void ApplyPalette()
+    {
+        if (displayed is null) return;
+        bool dark = application?.RequestedTheme == AppTheme.Dark;
+        var palette = Enumerable.Range(0, 6)
+            .Select(level => Color.FromArgb(GachaCalendarHeatmap.ColorHex(level, dark))).ToArray();
+        for (int i = 0; i < cells.Count; i++)
+            cells[i].BackgroundColor = palette[displayed.Days[i].IntensityLevel];
+        if (selectedIndex >= 0) cells[selectedIndex].Stroke = dark ? Colors.White : Colors.Black;
         Legend.Children.Clear();
         Legend.Children.Add(new Label { Text = AppLanguage.Text("Less"), FontSize = 11 });
-        for (int i = 0; i <= 5; i++)
+        foreach (var color in palette)
             Legend.Children.Add(new Border
             {
-                WidthRequest = 12, HeightRequest = 12, BackgroundColor = DayColor(i), StrokeThickness = 0,
+                WidthRequest = 12, HeightRequest = 12, BackgroundColor = color, StrokeThickness = 0,
                 StrokeShape = new RoundRectangle { CornerRadius = 2 }, VerticalOptions = LayoutOptions.Center,
             });
         Legend.Children.Add(new Label { Text = AppLanguage.Text("More"), FontSize = 11 });
