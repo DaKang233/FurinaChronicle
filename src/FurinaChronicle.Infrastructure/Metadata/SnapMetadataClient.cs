@@ -260,7 +260,7 @@ public sealed partial class SnapMetadataClient : IDisposable
     {
         string url = new Uri(options.BaseAddress, relativePath).AbsoluteUri;
         using HttpResponseMessage response = await httpClient.GetAsync(
-            url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
@@ -271,7 +271,7 @@ public sealed partial class SnapMetadataClient : IDisposable
             return null;
         }
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         return bytes.Length > MaxFileBytes ? null : bytes;
     }
 

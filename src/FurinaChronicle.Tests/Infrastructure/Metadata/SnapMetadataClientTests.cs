@@ -6,6 +6,7 @@ using FurinaChronicle.Core.Challenges;
 using FurinaChronicle.Core.Gacha;
 using FurinaChronicle.Core.Gacha.Metadata;
 using FurinaChronicle.Core.Inventory;
+using FurinaChronicle.Core.Metadata;
 using FurinaChronicle.Infrastructure.Metadata;
 using FurinaChronicle.Services.Gacha.Abstractions;
 
@@ -160,6 +161,65 @@ public sealed partial class SnapMetadataClientTests : IDisposable
         Assert.Null(await snap.ResolveWeaponAsync("999999"));
         Assert.Null(await snap.ResolveScheduleAsync(
             ChallengeMode.SpiralAbyss, "1"));
+    }
+
+    [Fact]
+    public async Task MissingMetadataDisposesNetworkResponseOutsideTheUiContext()
+    {
+        var handler = new DeferredHandler();
+        using var http = new HttpClient(handler);
+        using var snap = new SnapMetadataClient(new(cacheDirectory, BaseAddress), http);
+        var ui = new UiContext();
+        var previous = SynchronizationContext.Current;
+        Task<DomainItemMetadata?> pending;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(ui);
+            pending = snap.ResolveAvatarAsync("10000093");
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        var response = new MissingResponse();
+        handler.Result.SetResult(response);
+        Assert.Null(await pending);
+        Assert.True(response.Disposed);
+        Assert.NotSame(ui, response.DisposeContext);
+    }
+
+    private sealed class DeferredHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource<HttpResponseMessage> Result { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Result.Task;
+    }
+
+    private sealed class MissingResponse() : HttpResponseMessage(HttpStatusCode.NotFound)
+    {
+        public bool Disposed { get; private set; }
+        public SynchronizationContext? DisposeContext { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            DisposeContext = SynchronizationContext.Current;
+            base.Dispose(disposing);
+        }
+    }
+
+    private sealed class UiContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback callback, object? state)
+        {
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try { callback(state); }
+            finally { SetSynchronizationContext(previous); }
+        }
     }
 
     private static HttpResponseMessage Json(string content) =>
