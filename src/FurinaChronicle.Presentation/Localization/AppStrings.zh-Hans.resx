@@ -11086,6 +11086,24 @@ SToken：不在界面显示。</value>
   <data name="Entries" xml:space="preserve">
     <value>明细</value>
   </data>
+  <data name="Attach a file or select archive records with +. You can review everything before sending." xml:space="preserve">
+    <value>点按「+」添加文件或选择档案记录。发送前可以预览将要提交的内容。</value>
+  </data>
+  <data name="Jump to latest message" xml:space="preserve">
+    <value>跳到最新消息</value>
+  </data>
+  <data name="Add attachment" xml:space="preserve">
+    <value>添加附件</value>
+  </data>
+  <data name="Write a message" xml:space="preserve">
+    <value>输入消息</value>
+  </data>
+  <data name="What would you like to explore?" xml:space="preserve">
+    <value>想了解哪段旅程？</value>
+  </data>
+  <data name="Archive data attached" xml:space="preserve">
+    <value>已附加档案数据</value>
+  </data>
   <data name="Provider &amp; model" xml:space="preserve">
     <value>服务与模型</value>
   </data>
@@ -11259,5 +11277,26 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Existing archives keep their settings by default. New archives use the backup’s undo limit." xml:space="preserve">
     <value>默认保留已有档案的设置。新建档案沿用备份中的撤销次数。</value>
+  </data>
+  <data name="User message" xml:space="preserve">
+    <value>用户消息</value>
+  </data>
+  <data name="Assistant response" xml:space="preserve">
+    <value>助手回答</value>
+  </data>
+  <data name="Current message" xml:space="preserve">
+    <value>本次消息</value>
+  </data>
+  <data name="Message text" xml:space="preserve">
+    <value>消息正文</value>
+  </data>
+  <data name="Raw JSON" xml:space="preserve">
+    <value>原始 JSON</value>
+  </data>
+  <data name="Single accounts always use an anonymous ID." xml:space="preserve">
+    <value>单个账号只使用匿名编号，不发送 UID。</value>
+  </data>
+  <data name="Review the archive and account selection." xml:space="preserve">
+    <value>请重新确认档案和账号。</value>
   </data>
 </root>

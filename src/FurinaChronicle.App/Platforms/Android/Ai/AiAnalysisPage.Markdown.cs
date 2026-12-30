@@ -16,6 +16,29 @@ public sealed partial class AiAnalysisPage
     private long revealAtRevision;
     private MarkdownUpdateQueue? watchedUpdates;
 
+    private bool richTranscriptRequested;
+
+    private async Task PrepareRichTranscriptAsync()
+    {
+        richTranscriptRequested = true;
+        try
+        {
+            // Initialize the bundled fonts, styles and Markdown pipeline off the UI thread.
+            await Task.Run(static () =>
+            {
+                _ = MarkdownWebDocument.PollingHtml;
+                _ = MarkdownHtml.Render(string.Empty);
+            });
+            if (entered && richTranscriptRequested && state.Session.Turns.Count > 0)
+                OpenRichTranscript();
+        }
+        catch (Exception)
+        {
+            // The native transcript stays available if the rich renderer cannot start.
+            CloseRichTranscript();
+        }
+    }
+
     private void OpenRichTranscript()
     {
         if (richTranscript is not null)

@@ -71,7 +71,8 @@ public sealed class AiWorkspaceState(IPlayerArchiveRepository archives, IGameAcc
         var scope = new AiAnalysisScope(archive, SelectedAccountId, from, to, datasets, AllowArchiveUids: allowArchiveUids);
         int current = generation;
         await using var copyLease = copies is null ? null : await copies.ProtectCopiesAsync(token);
-        var context = await builder.ExecuteAsync(scope, session.Settings.ContextCharacters, token);
+        int budget = session.Settings.ContextCharacters;
+        var context = await Task.Run(() => builder.ExecuteAsync(scope, budget, token), token);
         token.ThrowIfCancellationRequested();
         if (current != generation) return;
         bool fresh = session.Turns.Count == 0 && session.Context is null;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using System.Text;
 using System.Text.RegularExpressions;
 using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Ai;
@@ -19,6 +20,36 @@ public static partial class AiConversationText
         return file.IsImage && !file.PrivacyReviewed
             ? AppLanguage.Format($"{size} · Review image privacy")
             : size;
+    }
+
+    public static string ReviewMessages(AiSendDraft draft)
+    {
+        var text = new StringBuilder();
+
+        void Append(AiMessage message, string heading)
+        {
+            if (text.Length > 0) text.AppendLine().AppendLine();
+            text.AppendLine(heading).Append(message.Content);
+            foreach (var image in message.Images ?? [])
+            {
+                int padding = image.Base64.EndsWith("==", StringComparison.Ordinal) ? 2 : image.Base64.EndsWith('=') ? 1 : 0;
+                text.AppendLine().Append(image.MediaType).Append(" · ").Append(image.Base64.Length / 4 * 3 - padding)
+                    .Append(" B · SHA-256 ").Append(image.Sha256);
+            }
+        }
+
+        Append(draft.Messages[^1], AppLanguage.Text("Current message"));
+        foreach (var message in draft.Messages.SkipLast(1))
+        {
+            Append(message, message.Role switch
+            {
+                "system" => AppLanguage.Text("System prompt"),
+                "user" => AppLanguage.Text("User message"),
+                "assistant" => AppLanguage.Text("Assistant response"),
+                _ => message.Role
+            });
+        }
+        return text.ToString();
     }
 
     public static string Status(string status)

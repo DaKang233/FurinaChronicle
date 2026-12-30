@@ -90,6 +90,9 @@ public sealed class AiLocalChatTests
         for(int i=0;i<15;i++)await s.GenerateAsync(s.CreateDraft("问题 "+i),true);
         Assert.Equal(15,s.Turns.Count);var draft=s.CreateDraft("继续");Assert.True(draft.OmittedTurns>0);Assert.Equal(15,s.Turns.Count);
         Assert.True(draft.Messages.Count>3);Assert.Contains("omitted_old_turns",draft.Preview);
+        string review = AiConversationText.ReviewMessages(draft);
+        Assert.All(draft.Messages, message => Assert.Contains(message.Content, review));
+        Assert.DoesNotContain("问题 0", review);
     }
     [Fact]
     public async Task ArchiveUidNeedsConsentAgainAfterReopeningAndCanBecomeAnonymousWithoutChangingEvidence()
@@ -100,6 +103,9 @@ public sealed class AiLocalChatTests
         await Assert.ThrowsAsync<AiAnalysisException>(()=>reopened.GenerateAsync(reopened.CreateDraft("继续"),true));
         int calls=client.Calls;await reopened.UseAnonymousContextAsync();var draft=reopened.CreateDraft("继续 100000001");
         Assert.False(draft.IncludesUids);Assert.DoesNotContain("100000001",draft.Preview);Assert.Single(reopened.Turns);
+        string review = AiConversationText.ReviewMessages(draft);
+        Assert.DoesNotContain("100000001", review);
+        Assert.Contains("E001", review);
         Assert.Equal("E001",reopened.Context!.Evidence[0].Fact.Reference);
         await reopened.GenerateAsync(draft,true);Assert.Equal(calls+1,client.Calls);
     }
@@ -162,6 +168,9 @@ public sealed class AiLocalChatTests
         s.AddAttachment(image);Assert.Throws<AiAnalysisException>(()=>s.CreateDraft("分析图片"));
         await s.SaveSettingsAsync(s.Settings with{SupportsImages=true});Assert.Throws<AiAnalysisException>(()=>s.CreateDraft("分析图片"));
         s.ReviewImages(true);var draft=s.CreateDraft("分析图片");Assert.Single(draft.Messages[^1].Images!);Assert.DoesNotContain("AQID",draft.Preview);Assert.Contains("synthetic-hash",draft.Preview);
+        string review = AiConversationText.ReviewMessages(draft);
+        Assert.DoesNotContain("AQID", review);
+        Assert.Contains("image/png · 3 B · SHA-256 synthetic-hash", review);
         await s.GenerateAsync(draft,true);Assert.Single(client.Last!.Messages[^1].Images!);
     }
     [Fact]

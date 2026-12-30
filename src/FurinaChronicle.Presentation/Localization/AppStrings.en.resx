@@ -11085,6 +11085,24 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Entries" xml:space="preserve">
     <value>Entries</value>
   </data>
+  <data name="Attach a file or select archive records with +. You can review everything before sending." xml:space="preserve">
+    <value>Attach a file or select archive records with +. You can review everything before sending.</value>
+  </data>
+  <data name="Jump to latest message" xml:space="preserve">
+    <value>Jump to latest message</value>
+  </data>
+  <data name="Add attachment" xml:space="preserve">
+    <value>Add attachment</value>
+  </data>
+  <data name="Write a message" xml:space="preserve">
+    <value>Write a message</value>
+  </data>
+  <data name="What would you like to explore?" xml:space="preserve">
+    <value>What would you like to explore?</value>
+  </data>
+  <data name="Archive data attached" xml:space="preserve">
+    <value>Archive data attached</value>
+  </data>
   <data name="Provider &amp; model" xml:space="preserve">
     <value>Provider &amp; model</value>
   </data>
@@ -11258,5 +11276,26 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Existing archives keep their settings by default. New archives use the backup’s undo limit." xml:space="preserve">
     <value>Existing archives keep their settings by default. New archives use the backup’s undo limit.</value>
+  </data>
+  <data name="User message" xml:space="preserve">
+    <value>User message</value>
+  </data>
+  <data name="Assistant response" xml:space="preserve">
+    <value>Assistant response</value>
+  </data>
+  <data name="Current message" xml:space="preserve">
+    <value>Current message</value>
+  </data>
+  <data name="Message text" xml:space="preserve">
+    <value>Message text</value>
+  </data>
+  <data name="Raw JSON" xml:space="preserve">
+    <value>Raw JSON</value>
+  </data>
+  <data name="Single accounts always use an anonymous ID." xml:space="preserve">
+    <value>Single accounts always use an anonymous ID.</value>
+  </data>
+  <data name="Review the archive and account selection." xml:space="preserve">
+    <value>Review the archive and account selection.</value>
   </data>
 </root>
