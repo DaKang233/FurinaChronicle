@@ -25,18 +25,8 @@ public sealed class TableExportOptionsPage : ContentPage
 
         var accountLayout = GachaExportLayout.Accounts(accounts, lockedAccountId, accountChecks);
 
-        languagePicker = new Picker
-        {
-            Title = AppLanguage.Text("Spreadsheet language"),
-            ItemsSource = ExportLanguageOption.All,
-            SelectedIndex = 0
-        };
-        formatPicker = new Picker
-        {
-            Title = AppLanguage.Text("Spreadsheet format"),
-            ItemsSource = TableFormatOption.All,
-            SelectedIndex = 0
-        };
+        languagePicker = GachaExportLayout.Selector(AppLanguage.Text("Spreadsheet language"), ExportLanguageOption.All);
+        formatPicker = GachaExportLayout.Selector(AppLanguage.Text("Spreadsheet format"), TableFormatOption.All);
 
         var cancelButton = new Button { Text = AppLanguage.Text("Cancel") };
         cancelButton.Clicked += async (_, _) =>
@@ -62,13 +52,9 @@ public sealed class TableExportOptionsPage : ContentPage
                 {
                     Text = AppLanguage.Text("Records are grouped by account.")
                 },
-                new Border
-                {
-                    Padding = 12,
-                    Content = accountLayout
-                },
-                languagePicker,
-                formatPicker,
+                accountLayout,
+                GachaExportLayout.Field(languagePicker),
+                GachaExportLayout.Field(formatPicker),
                 new Label
                 {
                     FontSize = 12,

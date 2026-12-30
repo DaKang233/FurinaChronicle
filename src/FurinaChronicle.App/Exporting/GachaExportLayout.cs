@@ -1,6 +1,7 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.UI.Controls;
 using FurinaChronicle.Core.Archives;
 using FurinaChronicle.Presentation.Management;
 
@@ -8,7 +9,41 @@ namespace FurinaChronicle.App.Exporting;
 
 internal static class GachaExportLayout
 {
-    internal static VerticalStackLayout Accounts(
+    internal static NavigationPage Modal(ContentPage options)
+    {
+        var modal = new NavigationPage(options);
+        if (OperatingSystem.IsAndroid())
+        {
+            options.SetDynamicResource(VisualElement.StyleProperty, "MobilePage");
+            modal.SetAppThemeColor(NavigationPage.BarTextColorProperty, Color.FromArgb("#211F38"), Color.FromArgb("#F7F5FF"));
+            modal.SetAppThemeColor(NavigationPage.BarBackgroundColorProperty, Colors.White, Color.FromArgb("#211F2C"));
+        }
+        return modal;
+    }
+
+    internal static Picker Selector(string title, System.Collections.IList items)
+    {
+        Picker picker = OperatingSystem.IsAndroid() ? new MobilePicker() : new Picker();
+        picker.Title = title;
+        picker.ItemsSource = items;
+        picker.SelectedIndex = 0;
+        if (OperatingSystem.IsAndroid()) picker.SetDynamicResource(VisualElement.StyleProperty, "MobileSelector");
+        return picker;
+    }
+
+    internal static View Field(Picker picker)
+    {
+        if (!OperatingSystem.IsAndroid()) return picker;
+
+        var title = new Label { Text = picker.Title };
+        title.SetDynamicResource(VisualElement.StyleProperty, "MobileTitle");
+        var card = new Border { Content = new VerticalStackLayout { Children = { title, picker } } };
+        card.SetDynamicResource(VisualElement.StyleProperty, "MobileCard");
+        card.Padding = new Thickness(16, 12, 16, 4);
+        return card;
+    }
+
+    internal static Border Accounts(
         IReadOnlyList<GameAccount> accounts, Guid? lockedAccountId, Dictionary<Guid, CheckBox> checks)
     {
         var layout = new VerticalStackLayout { Spacing = 4 };
@@ -30,13 +65,27 @@ internal static class GachaExportLayout
             string text = OperatingSystem.IsAndroid() ? ManagementTexts.AccountLabel(account) : account.DisplayName ?? account.Uid;
             layout.Add(Option(text, check));
         }
-        return layout;
+        var card = new Border { Content = layout };
+        if (OperatingSystem.IsAndroid()) card.SetDynamicResource(VisualElement.StyleProperty, "MobileCard");
+        else card.Padding = 12;
+        return card;
     }
 
     internal static Grid Option(string text, CheckBox check)
     {
         var row = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 6 };
-        row.Add(new Label { Text = text, VerticalTextAlignment = TextAlignment.Center });
+        var label = new Label { Text = text, VerticalTextAlignment = TextAlignment.Center };
+        if (OperatingSystem.IsAndroid())
+        {
+            check.MinimumWidthRequest = check.MinimumHeightRequest = 48;
+            var toggle = new TapGestureRecognizer();
+            toggle.Tapped += (_, _) =>
+            {
+                if (check.IsEnabled) check.IsChecked = !check.IsChecked;
+            };
+            label.GestureRecognizers.Add(toggle);
+        }
+        row.Add(label);
         SemanticProperties.SetDescription(check, text);
         row.Add(check, 1);
         return row;
@@ -55,11 +104,8 @@ internal static class GachaExportLayout
             Grid.SetColumnSpan(reset, 2);
             foreach (Button button in presets.Children.Cast<Button>())
             {
-                button.LineBreakMode = LineBreakMode.WordWrap;
+                button.SetDynamicResource(VisualElement.StyleProperty, "MobileTonal");
                 button.Padding = new Thickness(6, 8);
-                button.MinimumHeightRequest = 48;
-                button.SetAppThemeColor(VisualElement.BackgroundColorProperty, Color.FromArgb("#EFECFC"), Color.FromArgb("#37314C"));
-                button.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#422996"), Color.FromArgb("#E3DAFF"));
             }
         }
         else
@@ -82,10 +128,11 @@ internal static class GachaExportLayout
             return scroll;
         }
 
-        cancel.BackgroundColor = Colors.Transparent;
-        cancel.SetAppThemeColor(Button.TextColorProperty, Color.FromArgb("#5036B4"), Color.FromArgb("#CDBDFF"));
-        cancel.MinimumHeightRequest = export.MinimumHeightRequest = 48;
-        actions.Padding = new Thickness(20, 6, 20, 12);
+        options.Padding = 16;
+        options.MaximumWidthRequest = actions.MaximumWidthRequest = 620;
+        cancel.SetDynamicResource(VisualElement.StyleProperty, "MobileQuiet");
+        export.SetDynamicResource(VisualElement.StyleProperty, "MobileButton");
+        actions.Padding = new Thickness(16, 6, 16, 12);
         var page = new Grid { RowDefinitions = { new(GridLength.Star), new(GridLength.Auto) } };
         page.Add(scroll);
         page.Add(actions, 0, 1);

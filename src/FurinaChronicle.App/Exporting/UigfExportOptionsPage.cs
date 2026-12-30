@@ -30,12 +30,7 @@ public sealed class UigfExportOptionsPage : ContentPage
         ArgumentNullException.ThrowIfNull(accounts);
         Title = AppLanguage.Text("Export UIGF 4.2");
 
-        languagePicker = new Picker
-        {
-            Title = AppLanguage.Text("Export language"),
-            ItemsSource = ExportLanguageOption.All,
-            SelectedIndex = 0
-        };
+        languagePicker = GachaExportLayout.Selector(AppLanguage.Text("Export language"), ExportLanguageOption.All);
 
         advancedOptions = new VerticalStackLayout
         {
@@ -64,6 +59,7 @@ public sealed class UigfExportOptionsPage : ContentPage
         {
             Text = AppLanguage.Text("Show advanced fields")
         };
+        if (OperatingSystem.IsAndroid()) advancedButton.SetDynamicResource(StyleProperty, "MobileTonal");
         advancedButton.Clicked += (_, _) =>
         {
             advancedOptions.IsVisible = !advancedOptions.IsVisible;
@@ -121,12 +117,8 @@ public sealed class UigfExportOptionsPage : ContentPage
                 {
                     Text = AppLanguage.Text("Select one or more accounts when exporting an archive. An account export uses the current account.")
                 },
-                new Border
-                {
-                    Padding = 12,
-                    Content = accountLayout
-                },
-                languagePicker,
+                accountLayout,
+                GachaExportLayout.Field(languagePicker),
                 advancedButton,
                 advancedOptions,
                 GachaExportLayout.Presets(compatibleButton, minimalButton, resetButton)
