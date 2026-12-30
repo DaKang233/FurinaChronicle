@@ -5,6 +5,7 @@ using FurinaChronicle.Presentation.Localization;
 using System.Text;
 using FurinaChronicle.App.Collection;
 using FurinaChronicle.App.Exporting;
+using FurinaChronicle.App.UI.Controls;
 using FurinaChronicle.Core.Passport;
 using FurinaChronicle.Core.TravelersDiary;
 using FurinaChronicle.Presentation.History;
@@ -36,6 +37,7 @@ public partial class TravelersDiaryPage : ContentPage
         ArchivePicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         AccountPicker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
         CurrencyPicker.ItemsSource = new[] { AppLanguage.Text("All"), AppLanguage.Text("Primogems"), AppLanguage.Text("Mora") };
+        Tabs.Configure(ChooseSection, AppLanguage.Text("Sources"), AppLanguage.Text("Entries"), AppLanguage.Text("Calendar"));
         ShowSection();
     }
 
@@ -145,6 +147,7 @@ public partial class TravelersDiaryPage : ContentPage
         using var request = new CancellationTokenSource();
         operation = request;
         Selectors.IsEnabled = DiaryContent.IsEnabled = Paging.IsEnabled = false;
+        CollectButton.IsEnabled = ExportButton.IsEnabled = false;
         Busy.IsVisible = Busy.IsRunning = true;
         StatusLabel.Text = pending;
         ErrorLabel.IsVisible = false;
@@ -169,6 +172,8 @@ public partial class TravelersDiaryPage : ContentPage
             operation = null;
             Busy.IsRunning = Busy.IsVisible = CancelButton.IsVisible = false;
             Selectors.IsEnabled = DiaryContent.IsEnabled = Paging.IsEnabled = true;
+            CollectButton.IsEnabled = state.Snapshot.SelectedArchiveId is not null;
+            ExportButton.IsEnabled = DiaryContent.IsVisible;
         }
         if (reloadRequested)
         {
@@ -188,8 +193,7 @@ public partial class TravelersDiaryPage : ContentPage
             StatusLabel.Text = message is not null && message != snapshot.Error ? message : snapshot.Status;
             ErrorLabel.Text = snapshot.Error;
             ErrorLabel.IsVisible = !string.IsNullOrWhiteSpace(snapshot.Error);
-            CollectButton.IsEnabled = snapshot.SelectedArchiveId is not null;
-            ExportButton.IsEnabled = DiaryContent.IsVisible = snapshot.Current is not null;
+            DiaryContent.IsVisible = snapshot.Current is not null;
             MonthPicker.ItemsSource = snapshot.Months.Select(m => AppLanguage.Format($"{m / 100}-{m % 100:00}")).ToArray();
             MonthPicker.SelectedIndex = snapshot.SelectedMonth is int selected
                 ? snapshot.Months.ToList().IndexOf(selected) : -1;
@@ -249,26 +253,25 @@ public partial class TravelersDiaryPage : ContentPage
         empty.IsVisible = sources.Count == 0;
     }
 
-    private void OnSourcesClicked(object? sender, EventArgs e)
+    private void OnTotalsSized(object? sender, EventArgs e)
     {
-        section = Section.Sources;
-        state.ClearCalendarDay();
-        ShowSection();
-        RenderEntries();
+        if (Totals.Width <= 0) return;
+        bool stack = Totals.Width < 322 * MobileActionGrid.MobileFontScale;
+        Grid.SetColumnSpan(GemCard, stack ? 2 : 1);
+        Grid.SetColumnSpan(MoraCard, stack ? 2 : 1);
+        Grid.SetColumn(MoraCard, stack ? 0 : 1);
+        Grid.SetRow(MoraCard, stack ? 1 : 0);
+        Totals.RowSpacing = stack ? 10 : 0;
     }
 
-    private async void OnDetailsClicked(object? sender, EventArgs e)
+    private async void ChooseSection(int choice)
     {
-        section = Section.Details;
+        if (section == (Section)choice) return;
+        section = (Section)choice;
+        if (section == Section.Sources) state.ClearCalendarDay();
         ShowSection();
-        await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, true);
-    }
-
-    private async void OnCalendarClicked(object? sender, EventArgs e)
-    {
-        section = Section.Calendar;
-        ShowSection();
-        await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, true);
+        if (section == Section.Sources) RenderEntries();
+        else await PageScroll.ScrollToAsync(Tabs, ScrollToPosition.Start, true);
     }
 
     private async void OnCalendarDayRequested(object? sender, DiaryCalendarDay day)
@@ -290,7 +293,7 @@ public partial class TravelersDiaryPage : ContentPage
         var snapshot = state.Snapshot;
         Distribution.IsVisible = section == Section.Sources;
         Details.IsVisible = section == Section.Details;
-        Paging.IsVisible = Details.IsVisible && snapshot.Current is not null;
+        Paging.IsVisible = Details.IsVisible && (snapshot.HasPrevious || snapshot.HasNext);
         EntryFilters.IsVisible = section != Section.Calendar;
         DayFilter.IsVisible = Details.IsVisible && snapshot.SelectedDay is not null;
         GemDistribution.IsVisible = snapshot.Currency != DiaryCurrency.Mora;
@@ -302,17 +305,7 @@ public partial class TravelersDiaryPage : ContentPage
             GemCalendar.Show(year.Primogems, year.Weeks, month.Month, snapshot.SelectedDay);
             MoraCalendar.Show(year.Mora, year.Weeks, month.Month, snapshot.SelectedDay);
         }
-        Highlight(SourcesButton, Distribution.IsVisible);
-        Highlight(DetailsButton, Details.IsVisible);
-        Highlight(CalendarButton, CalendarSection.IsVisible);
-    }
-
-    private static void Highlight(Button button, bool selected)
-    {
-        Color primary = Color.FromArgb("#512BD4");
-        Color dark = Color.FromArgb("#AC99EA");
-        button.SetAppThemeColor(BackgroundColorProperty, selected ? primary : Colors.Transparent, selected ? dark : Colors.Transparent);
-        button.SetAppThemeColor(Button.TextColorProperty, selected ? Colors.White : primary, selected ? Colors.Black : dark);
+        Tabs.Choose((int)section, notify: false);
     }
 
     private void OnCurrencyChanged(object? sender, EventArgs e)
@@ -362,6 +355,7 @@ public partial class TravelersDiaryPage : ContentPage
             row.Action, row.Time.ToString("MM-dd HH:mm:ss"),
             $"+{row.Amount:N0} {(row.Currency == DiaryCurrency.Primogems ? AppLanguage.Text("Primogems") : AppLanguage.Text("Mora"))}")).ToArray());
         NoEntries.IsVisible = snapshot.Entries.Count == 0;
+        Paging.IsVisible = Details.IsVisible && (snapshot.HasPrevious || snapshot.HasNext);
         PageText.Text = snapshot.PageText;
         PreviousPage.IsEnabled = snapshot.HasPrevious;
         NextPage.IsEnabled = snapshot.HasNext;

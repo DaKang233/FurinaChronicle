@@ -11079,6 +11079,12 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>Browse your records in chronological order.</value>
   </data>
+  <data name="Sources" xml:space="preserve">
+    <value>Sources</value>
+  </data>
+  <data name="Entries" xml:space="preserve">
+    <value>Entries</value>
+  </data>
   <data name="Mainland China" xml:space="preserve">
     <value>Mainland China</value>
   </data>

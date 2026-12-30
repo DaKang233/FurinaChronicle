@@ -9,7 +9,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
-    SafeAreaEdges="All"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    Style="{StaticResource MobilePage}" Shell.TabBarIsVisible="False"
     Title="{lang:Translate English='Traveler’s Diary'}">
     <ContentPage.Resources>
         <Style x:Key="Caption" TargetType="Label">
@@ -21,7 +22,7 @@
             <Setter Property="FontAttributes" Value="Bold" />
         </Style>
         <DataTemplate x:Key="SourceTemplate" x:DataType="pages:DiarySourceRow">
-            <Grid ColumnDefinitions="*,Auto,54" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="3">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="3">
                 <Label Text="{Binding Name}" />
                 <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold" />
                 <Label Grid.Column="2" Text="{Binding Percentage}" HorizontalTextAlignment="End" />
@@ -31,24 +32,24 @@
         </DataTemplate>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="*,Auto" Padding="16,8,16,12" RowSpacing="8">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="CollectButton" Text="{lang:Translate English='Collect'}" AutomationId="DiaryCollect"
+                     Clicked="OnCollectClicked" IsEnabled="False" />
+        <ToolbarItem x:Name="ExportButton" Text="{lang:Translate English='Export this month'}" Order="Secondary"
+                     AutomationId="DiaryExport" Clicked="OnExportClicked" IsEnabled="False" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="*,Auto" MaximumWidthRequest="800" Padding="16,8,16,12" RowSpacing="8">
         <ScrollView x:Name="PageScroll">
             <VerticalStackLayout Spacing="12">
-                <VerticalStackLayout x:Name="Selectors" Spacing="8">
+                <Border x:Name="Selectors" Style="{StaticResource MobileCard}" Padding="12,0">
                     <Grid ColumnDefinitions="2*,3*" ColumnSpacing="10">
-                        <Picker x:Name="ArchivePicker" Title="{lang:Translate English='Archives'}" AutomationId="DiaryArchivePicker"
-                                SelectedIndexChanged="OnArchiveChanged" />
-                        <Picker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Game account'}" AutomationId="DiaryAccountPicker"
-                                SelectedIndexChanged="OnAccountChanged" />
+                        <controls:MobilePicker x:Name="ArchivePicker" Title="{lang:Translate English='Archives'}" AutomationId="DiaryArchivePicker"
+                                Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnArchiveChanged" />
+                        <controls:MobilePicker x:Name="AccountPicker" Grid.Column="1" Title="{lang:Translate English='Game account'}" AutomationId="DiaryAccountPicker"
+                                Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnAccountChanged" />
                     </Grid>
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <Button x:Name="CollectButton" Text="{lang:Translate English='Collect diary'}" AutomationId="DiaryCollect"
-                                Clicked="OnCollectClicked" />
-                        <Button x:Name="ExportButton" Grid.Column="1" Text="{lang:Translate English='Export this month'}" AutomationId="DiaryExport"
-                                Clicked="OnExportClicked" />
-                    </Grid>
-                </VerticalStackLayout>
-
+                </Border>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                     <ActivityIndicator x:Name="Busy" WidthRequest="22" IsVisible="False" />
                     <Label x:Name="StatusLabel" Grid.Column="1" VerticalTextAlignment="Center"
@@ -61,17 +62,17 @@
 
                 <VerticalStackLayout x:Name="DiaryContent" Spacing="14" IsVisible="False">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <Picker x:Name="MonthPicker" FontSize="18" FontAttributes="Bold" Title="{lang:Translate English='Month'}"
+                        <controls:MobilePicker x:Name="MonthPicker" FontSize="18" FontAttributes="Bold" Title="{lang:Translate English='Month'}"
                                 SelectedIndexChanged="OnMonthChanged" AutomationId="DiaryMonthPicker" />
                         <Label x:Name="Timestamp" Grid.Column="1" HorizontalTextAlignment="End" VerticalTextAlignment="Center"
                                Style="{StaticResource Caption}" />
                     </Grid>
 
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="12"
+                    <Grid x:Name="Totals" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" SizeChanged="OnTotalsSized">
+                        <Border x:Name="GemCard" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="12"
                                 BackgroundColor="{AppThemeBinding Light=#E8F0FC, Dark=#172D49}">
                             <VerticalStackLayout Spacing="5">
-                                <Grid ColumnDefinitions="28,*" ColumnSpacing="4" HeightRequest="28">
+                                <Grid ColumnDefinitions="28,*" ColumnSpacing="4" MinimumHeightRequest="28">
                                     <Image Source="item_primogem.png" WidthRequest="28" HeightRequest="28" />
                                     <Label Grid.Column="1" Text="{lang:Translate English='Primogems earned'}" FontAttributes="Bold" VerticalTextAlignment="Center"
                                            TextColor="{AppThemeBinding Light=#23559C, Dark=#A1C7FF}" />
@@ -81,10 +82,10 @@
                                 <Label x:Name="DailyPrimogems" FontSize="13" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border Grid.Column="1" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="12"
+                        <Border x:Name="MoraCard" Grid.Column="1" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="12"
                                 BackgroundColor="{AppThemeBinding Light=#FFF1D6, Dark=#423117}">
                             <VerticalStackLayout Spacing="5">
-                                <Grid ColumnDefinitions="28,*" ColumnSpacing="4" HeightRequest="28">
+                                <Grid ColumnDefinitions="28,*" ColumnSpacing="4" MinimumHeightRequest="28">
                                     <Image Source="item_mora.png" WidthRequest="20" HeightRequest="20" />
                                     <Label Grid.Column="1" Text="{lang:Translate English='Mora earned'}" FontAttributes="Bold" VerticalTextAlignment="Center"
                                            TextColor="{AppThemeBinding Light=#895400, Dark=#FFD27F}" />
@@ -96,25 +97,19 @@
                         </Border>
                     </Grid>
 
-                    <Grid x:Name="Tabs" ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                        <Button x:Name="SourcesButton" Text="{lang:Translate English='Source breakdown'}" Padding="4,8" AutomationId="DiarySources"
-                                Clicked="OnSourcesClicked" />
-                        <Button x:Name="DetailsButton" Grid.Column="1" Text="{lang:Translate English='Transactions'}" Padding="4,8" AutomationId="DiaryDetails"
-                                Clicked="OnDetailsClicked" />
-                        <Button x:Name="CalendarButton" Grid.Column="2" Text="{lang:Translate English='Income calendar'}" Padding="4,8" AutomationId="DiaryCalendar"
-                                Clicked="OnCalendarClicked" />
-                    </Grid>
+                    <controls:MobileSegments x:Name="Tabs" />
+
                     <Grid x:Name="EntryFilters" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Label Text="{lang:Translate English='Currency'}" VerticalTextAlignment="Center" />
-                        <Picker x:Name="CurrencyPicker" Grid.Column="1" Title="{lang:Translate English='Currency'}"
+                        <controls:MobilePicker x:Name="CurrencyPicker" Grid.Column="1" Title="{lang:Translate English='Currency'}"
                                 SelectedIndexChanged="OnCurrencyChanged" AutomationId="DiaryCurrencyPicker" />
-                        <Button x:Name="DayFilter" Grid.Column="2" IsVisible="False" Padding="8,4"
+                        <Button x:Name="DayFilter" Grid.Column="2" IsVisible="False" Style="{StaticResource MobileTonal}"
                                 AutomationId="DiaryClearDay" Clicked="OnClearDayClicked" />
                     </Grid>
 
                     <VerticalStackLayout x:Name="CalendarSection" Spacing="12" IsVisible="False">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <Picker x:Name="YearPicker" Title="{lang:Translate English='Year'}" FontSize="18" FontAttributes="Bold"
+                            <controls:MobilePicker x:Name="YearPicker" Title="{lang:Translate English='Year'}" FontSize="18" FontAttributes="Bold"
                                     AutomationId="DiaryYearPicker" SelectedIndexChanged="OnYearChanged" />
                             <Label x:Name="Coverage" Grid.Column="1" VerticalTextAlignment="Center"
                                    HorizontalTextAlignment="End" Style="{StaticResource Caption}" />
@@ -129,26 +124,30 @@
                     </VerticalStackLayout>
 
                     <VerticalStackLayout x:Name="Distribution" Spacing="14">
-                        <VerticalStackLayout x:Name="GemDistribution" Spacing="8">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Label Text="{lang:Translate English='Primogem sources'}" Style="{StaticResource Heading}" />
-                                <Label x:Name="PrimogemsSourceHeading" Grid.Column="1" Text="{lang:Translate English='Official monthly summary'}" Style="{StaticResource Caption}"
-                                       HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
-                            </Grid>
-                            <VerticalStackLayout x:Name="PrimogemSources" Spacing="8" AutomationId="DiaryPrimogemSources"
-                                                 BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
-                            <Label x:Name="NoPrimogemSources" Text="{lang:Translate English='No Primogem sources this month.'}" />
-                        </VerticalStackLayout>
-                        <VerticalStackLayout x:Name="MoraDistribution" Spacing="8">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Label Text="{lang:Translate English='Mora sources'}" Style="{StaticResource Heading}" />
-                                <Label Grid.Column="1" Text="{lang:Translate English='Calculated from saved monthly entries'}" Style="{StaticResource Caption}"
-                                       HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
-                            </Grid>
-                            <VerticalStackLayout x:Name="MoraSources" Spacing="8" AutomationId="DiaryMoraSources"
-                                                 BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
-                            <Label x:Name="NoMoraSources" Text="{lang:Translate English='No Mora sources this month.'}" />
-                        </VerticalStackLayout>
+                        <Border x:Name="GemDistribution" Style="{StaticResource MobileCard}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <Label Text="{lang:Translate English='Primogem sources'}" Style="{StaticResource Heading}" />
+                                    <Label x:Name="PrimogemsSourceHeading" Grid.Column="1" Text="{lang:Translate English='Official monthly summary'}" Style="{StaticResource Caption}"
+                                           HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
+                                </Grid>
+                                <VerticalStackLayout x:Name="PrimogemSources" Spacing="8" AutomationId="DiaryPrimogemSources"
+                                                     BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
+                                <Label x:Name="NoPrimogemSources" Text="{lang:Translate English='No Primogem sources this month.'}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border x:Name="MoraDistribution" Style="{StaticResource MobileCard}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <Label Text="{lang:Translate English='Mora sources'}" Style="{StaticResource Heading}" />
+                                    <Label Grid.Column="1" Text="{lang:Translate English='Calculated from saved monthly entries'}" Style="{StaticResource Caption}"
+                                           HorizontalTextAlignment="End" VerticalTextAlignment="Center" />
+                                </Grid>
+                                <VerticalStackLayout x:Name="MoraSources" Spacing="8" AutomationId="DiaryMoraSources"
+                                                     BindableLayout.ItemTemplate="{StaticResource SourceTemplate}" />
+                                <Label x:Name="NoMoraSources" Text="{lang:Translate English='No Mora sources this month.'}" />
+                            </VerticalStackLayout>
+                        </Border>
                     </VerticalStackLayout>
 
                     <VerticalStackLayout x:Name="Details" Spacing="8" IsVisible="False">
@@ -159,8 +158,8 @@
                         <VerticalStackLayout x:Name="Entries" Spacing="12" AutomationId="DiaryEntries">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="pages:DiaryEntryRow">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="2">
-                                        <Label Text="{Binding Action}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="2" Padding="2,8">
+                                        <Label Text="{Binding Action}" Style="{StaticResource MobileTitle}" />
                                         <Label Grid.Row="1" Text="{Binding Time}" Style="{StaticResource Caption}" />
                                         <Label Grid.Column="1" Grid.RowSpan="2" Text="{Binding Amount}"
                                                FontAttributes="Bold" VerticalTextAlignment="Center" />
@@ -174,10 +173,10 @@
         </ScrollView>
 
         <Grid x:Name="Paging" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
-            <Button x:Name="PreviousPage" Text="{lang:Translate English='Previous'}" Clicked="OnPreviousClicked" AutomationId="DiaryPrevious" />
+            <Button x:Name="PreviousPage" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Previous'}" Clicked="OnPreviousClicked" AutomationId="DiaryPrevious" />
             <Label x:Name="PageText" Grid.Column="1" VerticalTextAlignment="Center" HorizontalTextAlignment="Center"
                    AutomationId="DiaryPageText" />
-            <Button x:Name="NextPage" Grid.Column="2" Text="{lang:Translate English='Next'}" Clicked="OnNextClicked" AutomationId="DiaryNext" />
+            <Button x:Name="NextPage" Style="{StaticResource MobileTonal}" Grid.Column="2" Text="{lang:Translate English='Next'}" Clicked="OnNextClicked" AutomationId="DiaryNext" />
         </Grid>
     </Grid>
 </ContentPage>

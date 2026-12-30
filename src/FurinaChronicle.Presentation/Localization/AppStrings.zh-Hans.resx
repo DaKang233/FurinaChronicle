@@ -11080,6 +11080,12 @@ SToken：不在界面显示。</value>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>按时间回顾各类游戏记录</value>
   </data>
+  <data name="Sources" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Entries" xml:space="preserve">
+    <value>明细</value>
+  </data>
   <data name="Mainland China" xml:space="preserve">
     <value>中国大陆</value>
   </data>
