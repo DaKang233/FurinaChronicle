@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:gacha="clr-namespace:FurinaChronicle.App.UI.Gacha"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Settings'}">
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="15,12,15,26" MaximumWidthRequest="760" Spacing="12">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{lang:Translate English='Appearance'}" Style="{StaticResource MobileHeading}" />
+                        <Grid ColumnDefinitions="*,1.35*" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                            <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Theme'}" />
+                            <controls:MobilePicker x:Name="ThemePicker" Grid.Column="1" Style="{StaticResource MobileSelector}"
+                                    Title="{lang:Translate English='Theme'}" SelectedIndexChanged="OnThemeChanged" AutomationId="SettingsThemePicker" />
+                            <Label Grid.Row="1" Style="{StaticResource MobileTitle}" Text="{lang:Translate English='App language'}" />
+                            <controls:MobilePicker x:Name="LanguagePicker" Grid.Row="1" Grid.Column="1" Style="{StaticResource MobileSelector}"
+                                    Title="{lang:Translate English='App language'}" SelectedIndexChanged="OnLanguageChanged" AutomationId="AppLanguagePicker" />
+                        </Grid>
+                        <Label Text="{lang:Translate English='Language changes take effect after restart.'}" Style="{StaticResource MobileNote}" />
+                        <BoxView Style="{StaticResource MobileLine}" Margin="0,5" />
+                        <Grid ColumnDefinitions="*,66" ColumnSpacing="8">
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="{lang:Translate English='Gacha item background'}" Style="{StaticResource MobileTitle}" />
+                                <controls:MobilePicker x:Name="ItemBackgroundPicker" Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnItemBackgroundChanged"
+                                        Title="{lang:Translate English='Select an item background'}" AutomationId="GachaItemBackgroundStyle" />
+                            </VerticalStackLayout>
+                            <gacha:GachaItemIconView Grid.Column="1" RankType="5" IconSize="58" CardWidth="64" ShowItemName="False"
+                                                    ItemName="{lang:Translate English='Five-star background preview'}" VerticalOptions="Center" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource MobileCard}" Padding="0,3">
+                    <VerticalStackLayout>
+                        <controls:MobileActionRow x:Name="AiSettingsButton" Title="{lang:Translate English='AI settings'}"
+                                                  Icon="mobile_chat.png" Detail="{lang:Translate English='Manage providers, models, API keys, and model parameters.'}"
+                                                  Clicked="OnOpenAiSettingsClicked" AutomationId="AiSettingsEntry" />
+                        <BoxView Style="{StaticResource MobileLine}" Margin="14,0" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="14,12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{lang:Translate English='Always choose the collection account'}" Style="{StaticResource MobileTitle}" />
+                                <Label Text="{lang:Translate English='Ask for a passport and character before each signed-in collection.'}" Style="{StaticResource MobileNote}" />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" x:Name="AskPassportSwitch" Toggled="OnAskPassportToggled" AutomationId="SettingsAlwaysAskPassport"
+                                    VerticalOptions="Center" SemanticProperties.Description="{lang:Translate English='Always choose the collection account'}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource MobileLine}" Margin="14,0" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="14,12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{lang:Translate English='Developer mode'}" Style="{StaticResource MobileTitle}" />
+                                <Label Text="{lang:Translate English='Show talents without a level in Character details on this device.'}" Style="{StaticResource MobileNote}" />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" x:Name="DeveloperModeSwitch" Toggled="OnDeveloperModeToggled" AutomationId="SettingsDeveloperMode"
+                                    VerticalOptions="Center" SemanticProperties.Description="{lang:Translate English='Developer mode'}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <controls:MobileDisclosure Title="{lang:Translate English='Data and storage'}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Local data folder'}" />
+                        <Label x:Name="DataRootLabel" AutomationId="SettingsDataRoot" Style="{StaticResource MobileNote}" LineBreakMode="CharacterWrap" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{lang:Translate English='Database'}" Style="{StaticResource MobileTitle}" />
+                            <Label Grid.Column="1" x:Name="DatabaseSizeLabel" AutomationId="SettingsDatabaseSize" />
+                        </Grid>
+                        <Label x:Name="DatabaseLabel" AutomationId="SettingsDatabase" Style="{StaticResource MobileNote}" LineBreakMode="CharacterWrap" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{lang:Translate English='Icon cache'}" Style="{StaticResource MobileTitle}" />
+                            <Label Grid.Column="1" x:Name="CacheSizeLabel" AutomationId="SettingsCacheSize" />
+                        </Grid>
+                        <Label x:Name="CacheLabel" AutomationId="SettingsCache" Style="{StaticResource MobileNote}" LineBreakMode="CharacterWrap" />
+                        <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Clear icon cache'}" AutomationId="SettingsClearIconCache" Clicked="OnClearIconCacheClicked" />
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Diagnostics contain the app version, phase, commit, file sizes, and security notes. They exclude personal records, credentials, and full user paths. Cached icons can be downloaded again.'}" />
+                        <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Export local diagnostics'}" AutomationId="SettingsExportDiagnostics" Clicked="OnExportDiagnosticsClicked" />
+                    </VerticalStackLayout>
+                </controls:MobileDisclosure>
+                <controls:MobileDisclosure Title="{lang:Translate English='Undo history'}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='This limit also applies in Operation history. Zero disables undo for future operations. Revision history is kept.'}" />
+                        <controls:MobilePicker x:Name="ArchivePicker" Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Select an archive'}"
+                                SelectedIndexChanged="OnHistoryArchiveChanged" ItemDisplayBinding="{Binding Name}" AutomationId="SettingsArchivePicker" />
+                        <Grid ColumnDefinitions="*,2*" ColumnSpacing="10">
+                            <Entry x:Name="UndoLimitEntry" Keyboard="Numeric" Placeholder="0–1000" MaxLength="4" AutomationId="SettingsUndoLimit" />
+                            <Button Grid.Column="1" Clicked="OnSaveUndoLimitClicked" Style="{StaticResource MobileButton}"
+                                    Text="{lang:Translate English='Save undo limit'}" AutomationId="SettingsUndoLimitSave" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </controls:MobileDisclosure>
+                <controls:MobileDisclosure Title="{lang:Translate English='About'}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="VersionLabel" Style="{StaticResource MobileTitle}" AutomationId="ApplicationVersion" />
+                        <Label x:Name="VersionDiagnosticLabel" Style="{StaticResource MobileNote}" AutomationId="ApplicationVersionDiagnostics" />
+                        <Button Text="{lang:Translate English='View license'}" Clicked="OnToggleLicenseClicked" AutomationId="SettingsLicenseToggle" Style="{StaticResource MobileTonal}" />
+                        <Label x:Name="LicenseLabel" Style="{StaticResource MobileNote}" AutomationId="SettingsLicenseText" IsVisible="False" />
+                        <Button Text="{lang:Translate English='View third-party notices'}" Clicked="OnToggleThirdPartyClicked" AutomationId="SettingsThirdPartyToggle" Style="{StaticResource MobileTonal}" />
+                        <Label x:Name="ThirdPartyLabel" Style="{StaticResource MobileNote}" AutomationId="SettingsThirdPartyText" IsVisible="False" />
+                    </VerticalStackLayout>
+                </controls:MobileDisclosure>
+                <Border x:Name="ValidationToolsSection" Style="{StaticResource MobileCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Development and isolated validation'}" />
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='UI-0 and UI-1 previews use isolated test data.'}" />
+                        <Button AutomationId="SettingsOpenUi0" Clicked="OnOpenUi0PreviewClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Open UI-0 interaction preview'}" />
+                        <Button AutomationId="SettingsOpenUi1" Clicked="OnOpenUi1PreviewClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Open UI-1 read-only gacha preview'}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Padding="15,4,15,10">
+            <ActivityIndicator x:Name="BusyIndicator" IsVisible="False" HeightRequest="20" />
+            <VerticalStackLayout Grid.Column="1">
+                <Label x:Name="StatusLabel" Style="{StaticResource MobileNote}" AutomationId="SettingsStatus" />
+                <Label x:Name="ErrorLabel" IsVisible="False" Style="{StaticResource MobileError}" AutomationId="SettingsError" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

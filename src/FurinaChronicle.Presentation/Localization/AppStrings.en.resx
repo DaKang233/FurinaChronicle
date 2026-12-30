@@ -11019,6 +11019,15 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="There are no accounts in this archive." xml:space="preserve">
     <value>There are no accounts in this archive.</value>
   </data>
+  <data name="Language changes take effect after restart." xml:space="preserve">
+    <value>Language changes take effect after restart.</value>
+  </data>
+  <data name="Mainland China · QR code, SMS or cookie" xml:space="preserve">
+    <value>Mainland China · QR code, SMS or cookie</value>
+  </data>
+  <data name="Global servers · Email or account" xml:space="preserve">
+    <value>Global servers · Email or account</value>
+  </data>
   <data name="Export all archives" xml:space="preserve">
     <value>Export all archives</value>
   </data>
@@ -11042,6 +11051,12 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>Browse your records in chronological order.</value>
+  </data>
+  <data name="Mainland China" xml:space="preserve">
+    <value>Mainland China</value>
+  </data>
+  <data name="Phone number" xml:space="preserve">
+    <value>Phone number</value>
   </data>
   <data name="Full backup (.fca)" xml:space="preserve">
     <value>Full backup (.fca)</value>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.QrLoginPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Miyoushe QR code sign-in'}">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,32" MaximumWidthRequest="560" Spacing="16">
+            <Border Style="{StaticResource MobileCard}">
+                <VerticalStackLayout Spacing="14">
+                    <Label Style="{StaticResource MobileHeading}" HorizontalTextAlignment="Center"
+                           Text="{lang:Translate English='Scan with the Miyoushe app'}" />
+                    <Border BackgroundColor="White" StrokeThickness="0" Padding="10" MaximumWidthRequest="300">
+                        <Image x:Name="QrImage" HeightRequest="260" Aspect="AspectFit" />
+                    </Border>
+                    <ActivityIndicator x:Name="BusyIndicator" IsRunning="True" />
+                    <Label x:Name="StatusLabel" HorizontalTextAlignment="Center" Style="{StaticResource MobileNote}"
+                           Text="{lang:Translate English='Creating QR code…'}" />
+                </VerticalStackLayout>
+            </Border>
+            <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Generate a new QR code'}" Clicked="OnReloadClicked" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

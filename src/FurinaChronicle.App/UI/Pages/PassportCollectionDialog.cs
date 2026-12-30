@@ -82,6 +82,11 @@ internal sealed class PassportCollectionDialog : ContentPage
         Title = AppLanguage.Text("Select a game account");
         SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All;
         var cancel = new Button { Text = AppLanguage.Text("Cancel"), AutomationId = "CollectionCancel" };
+#if ANDROID
+        SetDynamicResource(StyleProperty, "MobileModal");
+        confirm.SetDynamicResource(StyleProperty, "MobileButton");
+        cancel.SetDynamicResource(StyleProperty, "MobileTonal");
+#endif
         cancel.Clicked += async (_, _) => await CloseAsync(null);
         confirm.Clicked += async (_, _) => await CloseAsync(choice);
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitionCollection(new(GridLength.Star), new(GridLength.Star)), ColumnSpacing = 8 };
@@ -108,6 +113,10 @@ internal sealed class PassportCollectionDialog : ContentPage
             Padding = 20, RowSpacing = 8,
             RowDefinitions = new RowDefinitionCollection(new(GridLength.Star), new(GridLength.Auto)),
         };
+#if ANDROID
+        layout.Padding = new Thickness(16, 12);
+        layout.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#F5F5FB"), Color.FromArgb("#16151D"));
+#endif
         layout.Add(body);
         layout.Add(buttons, 0, 1);
         Content = layout;
@@ -251,13 +260,21 @@ internal sealed class PassportCollectionDialog : ContentPage
         button.Clicked += async (_, _) => await select();
         Grid.SetColumnSpan(button, 3);
         grid.Children.Add(button);
+#if ANDROID
+        var card = new Border { Content = grid, Padding = 3 };
+        card.SetDynamicResource(StyleProperty, "MobileCard");
+        if (selected)
+            card.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb("#E8E2FF"), Color.FromArgb("#40365F"));
+        return card;
+#else
         return new Border { Content = grid, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) } };
+#endif
     }
 
     private static Border CreatePortrait(Uri? portrait)
     {
         View avatar = PassportAvatar.IsTrusted(portrait) ? new Image { Source = ImageSource.FromUri(portrait), Aspect = Aspect.AspectFill }
-            : new Label { Text = "👤", FontSize = 18, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
+            : new Image { Source = "mobile_profile.png", Margin = 8 };
         return new Border
         {
             WidthRequest = 40, HeightRequest = 40, VerticalOptions = LayoutOptions.Center,

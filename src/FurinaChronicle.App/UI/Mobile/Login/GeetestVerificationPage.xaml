@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.GeetestVerificationPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    NavigationPage.HasNavigationBar="False" Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Security verification'}">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6" Padding="12,6">
+        <Label x:Name="VerificationPromptLabel" Style="{StaticResource MobileHeading}" />
+        <Grid x:Name="LoadStatus" Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <ActivityIndicator x:Name="LoadingIndicator" VerticalOptions="Center" />
+            <Label Grid.Column="1" VerticalOptions="Center" x:Name="LoadStatusLabel" Style="{StaticResource MobileNote}" />
+        </Grid>
+        <WebView Grid.Row="2" x:Name="VerificationWebView" HandlerChanged="OnWebViewHandlerChanged"
+                 Navigating="OnWebViewNavigating" Navigated="OnWebViewNavigated" />
+        <Grid Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button Clicked="OnBrowserBackClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Back'}"
+                    IsEnabled="{Binding Source={x:Reference VerificationWebView}, Path=CanGoBack}" />
+            <Button Grid.Column="1" Clicked="OnRefreshClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Refresh'}" />
+            <Button Grid.Column="2" Clicked="OnCloseClicked" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Close'}" />
+        </Grid>
+    </Grid>
+</ContentPage>

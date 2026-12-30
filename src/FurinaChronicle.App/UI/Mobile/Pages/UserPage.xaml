@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.UserPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:UserPageViewModel"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Accounts'}">
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto" Padding="0,0,12,0">
+            <Label Style="{StaticResource MobileHeading}" Text="{lang:Translate English='Accounts and sign-in'}" MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" Text="{lang:Translate English='Settings'}" Clicked="OnSettingsClicked" Style="{StaticResource MobileQuiet}" />
+        </Grid>
+    </Shell.TitleView>
+    <ScrollView>
+        <VerticalStackLayout Padding="15,12,15,24" Spacing="12" MaximumWidthRequest="700">
+            <Border Style="{StaticResource MobileHero}">
+                <Grid>
+                    <GraphicsView InputTransparent="True">
+                        <GraphicsView.Drawable>
+                            <controls:ConstellationArtwork />
+                        </GraphicsView.Drawable>
+                    </GraphicsView>
+                    <Grid ColumnDefinitions="58,*" Padding="16,20" ColumnSpacing="14">
+                        <Border WidthRequest="58" HeightRequest="58" StrokeThickness="0" StrokeShape="RoundRectangle 29"
+                                BackgroundColor="#F2EEFF" VerticalOptions="Center">
+                            <Grid>
+                                <Image Source="mobile_profile.png" WidthRequest="28" HeightRequest="28" />
+                                <Image Source="{Binding SelectedAccount.AvatarUrl}" Aspect="AspectFill" IsVisible="{Binding SelectedAccount.HasAvatar, FallbackValue=False}" />
+                            </Grid>
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
+                            <Label Text="{lang:Translate English='HoYoverse accounts'}" FontSize="17" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="{lang:Translate English='No HoYoverse accounts have been saved.'}" Style="{StaticResource MobileMetricLabel}">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding HasSelectedAccount}" Value="True">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <VerticalStackLayout IsVisible="{Binding HasSelectedAccount}">
+                                <Label Text="{Binding SelectedAccount.PickerDisplayName}" Style="{StaticResource MobileMetricLabel}" />
+                                <Label Text="{Binding SelectedAccount.Aid, StringFormat='AID {0}'}" Style="{StaticResource MobileMetricLabel}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource MobileCard}" IsVisible="{Binding HasSelectedAccount}" IsEnabled="{Binding IsNotBusy}">
+                <VerticalStackLayout Spacing="5">
+                    <Label Text="{lang:Translate English='Select a HoYoverse account'}" Style="{StaticResource MobileTitle}" />
+                    <controls:MobilePicker Title="{lang:Translate English='Select a HoYoverse account'}" Style="{StaticResource MobileSelector}"
+                            ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                            SelectedIndexChanged="OnAccountSelectionChanged" ItemDisplayBinding="{Binding PickerDisplayName}" />
+                    <Label Text="{lang:Translate English='Current Genshin Impact character'}" Style="{StaticResource MobileTitle}" />
+                    <controls:MobilePicker Title="{lang:Translate English='Select a character'}" Style="{StaticResource MobileSelector}"
+                            ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole, Mode=TwoWay}"
+                            SelectedIndexChanged="OnRoleSelectionChanged" ItemDisplayBinding="{Binding DisplayName}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource MobileCard}" Padding="0,5" IsEnabled="{Binding IsNotBusy}">
+                <VerticalStackLayout>
+                    <controls:MobileActionRow Title="{lang:Translate English='Sign in to Miyoushe'}" Icon="mobile_profile.png"
+                                              Detail="{lang:Translate English='Mainland China · QR code, SMS or cookie'}"
+                                              Clicked="OnMainlandLoginClicked" AutomationId="SignInMainland" />
+                    <BoxView Style="{StaticResource MobileLine}" Margin="62,0,14,0" />
+                    <controls:MobileActionRow Title="{lang:Translate English='Sign in to HoYoLAB'}" Icon="mobile_profile.png"
+                                              Detail="{lang:Translate English='Global servers · Email or account'}"
+                                              Clicked="OnHoYoLabLoginClicked" AutomationId="SignInOverseas" />
+                </VerticalStackLayout>
+            </Border>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="22" />
+                <Label Grid.Column="1" Text="{Binding StatusMessage}" Style="{StaticResource MobileCaption}" VerticalOptions="Center" />
+                <Button Grid.Column="2" Text="{lang:Translate English='Reload'}" Clicked="OnReloadClicked" Style="{StaticResource MobileQuiet}" IsEnabled="{Binding IsNotBusy}" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" Style="{StaticResource MobileError}" />
+            <Button Text="{lang:Translate English='Delete selected account'}" Clicked="OnDeleteClicked" Style="{StaticResource MobileDanger}"
+                    IsEnabled="{Binding CanDeleteSelectedAccount}" IsVisible="{Binding HasSelectedAccount}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
