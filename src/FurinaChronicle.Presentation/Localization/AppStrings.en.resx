@@ -10878,7 +10878,25 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
     <value>Season overview · Act {0} · Arcana Challenges {1}</value>
   </data>
+  <data name="Story" xml:space="preserve">
+    <value>Story</value>
+  </data>
   <data name="Loading…" xml:space="preserve">
     <value>Loading…</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>Vault</value>
+  </data>
+  <data name="Close the other app using this database and restart FurinaChronicle." xml:space="preserve">
+    <value>Close the other app using this database and restart FurinaChronicle.</value>
+  </data>
+  <data name="Opening your records…" xml:space="preserve">
+    <value>Opening your records…</value>
+  </data>
+  <data name="The public catalog is unavailable. You can still view local records." xml:space="preserve">
+    <value>The public catalog is unavailable. You can still view local records.</value>
+  </data>
+  <data name="Could not download character and weapon data. Check your connection and restart the app." xml:space="preserve">
+    <value>Could not download character and weapon data. Check your connection and restart the app.</value>
   </data>
 </root>

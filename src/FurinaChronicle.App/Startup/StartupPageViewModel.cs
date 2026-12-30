@@ -1,9 +1,10 @@
-﻿// Copyright (c) 2026 DaKang233.
+// Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using FurinaChronicle.App.Startup;
 using FurinaChronicle.Services.Gacha.Metadata;
+using FurinaChronicle.Presentation.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace FurinaChronicle.App.ViewModels;
@@ -14,7 +15,7 @@ public partial class StartupPageViewModel(ApplicationStartupService startupServi
 
     [ObservableProperty]
     public partial string StatusMessage { get; set; }
-        = "正在初始化角色和武器元数据……";
+        = AppLanguage.Text("Preparing local data.");
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
@@ -42,13 +43,13 @@ public partial class StartupPageViewModel(ApplicationStartupService startupServi
         {
             if (!await startupService.InitializeAsync(cancellationToken))
             {
-                StatusMessage = "数据库正在被其他实例使用。";
-                ErrorMessage = "请关闭正在使用此数据库的 WinUI 或 MAUI 宿主，再重新启动本应用。";
+                StatusMessage = AppLanguage.Text("Another instance is using the database.");
+                ErrorMessage = AppLanguage.Text("Close the other app using this database and restart FurinaChronicle.");
                 IsFailed = true;
                 return false;
             }
 
-            StatusMessage = "初始化完成。";
+            StatusMessage = AppLanguage.Text("Opening your records…");
             return true;
         }
         catch (OperationCanceledException) when (
@@ -61,7 +62,7 @@ public partial class StartupPageViewModel(ApplicationStartupService startupServi
             // Saved observations can be read using their own names and identifiers.
             // Operations that require the public catalog still validate it independently.
             logger.LogWarning("Public item metadata is unavailable. Opening local history.");
-            StatusMessage = "公共资料暂不可用，可继续查看本地记录。";
+            StatusMessage = AppLanguage.Text("The public catalog is unavailable. You can still view local records.");
             return true;
         }
         catch (Exception exception)
@@ -70,10 +71,9 @@ public partial class StartupPageViewModel(ApplicationStartupService startupServi
                 exception,
                 "Application metadata initialization failed.");
 
-            StatusMessage = "初始化失败";
+            StatusMessage = AppLanguage.Text("Initialization failed. Try again.");
             ErrorMessage =
-                "无法下载角色和武器数据。请检查网络连接，"
-                + "完全关闭应用后重新启动。";
+                AppLanguage.Text("Could not download character and weapon data. Check your connection and restart the app.");
 
             IsFailed = true;
             return false;

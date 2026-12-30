@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.StartupPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:StartupPageViewModel"
+    Shell.NavBarIsVisible="False" BackgroundColor="#30285C"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Starting…'}">
+
+    <ScrollView BackgroundColor="#30285C">
+        <VerticalStackLayout Spacing="18" Padding="28" MaximumWidthRequest="500" VerticalOptions="Center">
+            <Label Text="FurinaChronicle" FontSize="27" FontAttributes="Bold" TextColor="White" HorizontalTextAlignment="Center" />
+            <ActivityIndicator IsRunning="{Binding IsInitializing}" IsVisible="{Binding IsInitializing}" Color="#FFDA90" />
+            <Label Text="{Binding StatusMessage}" HorizontalTextAlignment="Center" TextColor="#E3DFFF" />
+            <Label IsVisible="{Binding IsFailed}" Text="{Binding ErrorMessage}" TextColor="#FFB4AB" HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

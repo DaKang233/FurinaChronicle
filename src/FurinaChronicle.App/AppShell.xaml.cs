@@ -73,6 +73,10 @@ public partial class AppShell : Shell
         InitializeComponent();
 #if ANDROID && !PHASE8B_VALIDATION
         this.services = services;
+        this.SetAppThemeColor(TabBarBackgroundColorProperty, Colors.White, Color.FromArgb("#211F2C"));
+        this.SetAppThemeColor(TabBarForegroundColorProperty, Color.FromArgb("#5036B4"), Color.FromArgb("#CEBDFF"));
+        this.SetAppThemeColor(TabBarTitleColorProperty, Color.FromArgb("#5036B4"), Color.FromArgb("#CEBDFF"));
+        this.SetAppThemeColor(TabBarUnselectedColorProperty, Color.FromArgb("#716D80"), Color.FromArgb("#BCB6CC"));
 #else
         this.overviewPage = overviewPage;
         this.dataHubPage = dataHubPage;
@@ -233,10 +237,10 @@ public partial class AppShell : Shell
         // History, user/login and settings are reachable from the archive page.
         FlyoutBehavior = FlyoutBehavior.Disabled;
         var tabs = new TabBar { Route = "main" };
-        tabs.Items.Add(CreateTab<OverviewPage>(AppLanguage.Text("Overview"), OverviewRoute));
-        tabs.Items.Add(CreateTab<ChroniclePage>(AppLanguage.Text("Chronicle"), "chronicle"));
-        tabs.Items.Add(CreateTab<AiAnalysisPage>(AppLanguage.Text("AI Chat"), "ai"));
-        tabs.Items.Add(CreateTab<DataHubPage>(AppLanguage.Text("Data"), "data"));
+        tabs.Items.Add(CreateTab<OverviewPage>(AppLanguage.Text("Home"), OverviewRoute, "mobile_overview.png"));
+        tabs.Items.Add(CreateTab<ChroniclePage>(AppLanguage.Text("Story"), "chronicle", "mobile_chronicle.png"));
+        tabs.Items.Add(CreateTab<AiAnalysisPage>(AppLanguage.Text("AI Chat"), "ai", "mobile_chat.png"));
+        tabs.Items.Add(CreateTab<DataHubPage>(AppLanguage.Text("Data"), "data", "mobile_data.png"));
         foreach (ShellSection tab in tabs.Items)
         {
             tab.SetBinding(
@@ -245,7 +249,7 @@ public partial class AppShell : Shell
                 source: archivePageViewModel);
         }
 
-        tabs.Items.Add(CreateTab<ArchivePage>(AppLanguage.Text("Archives"), "archive"));
+        tabs.Items.Add(CreateTab<ArchivePage>(AppLanguage.Text("Vault"), "archive", "mobile_archive.png"));
         Items.Add(tabs);
 #else
         FlyoutBehavior = FlyoutBehavior.Locked;
@@ -267,7 +271,7 @@ public partial class AppShell : Shell
     }
 
 #if ANDROID && !PHASE8B_VALIDATION
-    private ShellContent CreateTab<TPage>(string title, string route) where TPage : Page
+    private ShellContent CreateTab<TPage>(string title, string route, string icon) where TPage : Page
     {
         // Reuse a page after the first visit, including tabs registered as transient with DI.
         TPage? page = null;
@@ -275,6 +279,7 @@ public partial class AppShell : Shell
         {
             Title = title,
             Route = route,
+            Icon = icon,
             ContentTemplate = new DataTemplate(() => page ??= services.GetRequiredService<TPage>())
         };
     }

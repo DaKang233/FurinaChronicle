@@ -10879,7 +10879,25 @@ SToken：不在界面显示。</value>
   <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
     <value>本期总览 · 第 {0} 幕 · 圣牌 {1}</value>
   </data>
+  <data name="Story" xml:space="preserve">
+    <value>游戏历程</value>
+  </data>
   <data name="Loading…" xml:space="preserve">
     <value>加载中…</value>
+  </data>
+  <data name="Vault" xml:space="preserve">
+    <value>档案</value>
+  </data>
+  <data name="Close the other app using this database and restart FurinaChronicle." xml:space="preserve">
+    <value>请先关闭占用此数据库的应用，再重启 FurinaChronicle。</value>
+  </data>
+  <data name="Opening your records…" xml:space="preserve">
+    <value>正在打开记录…</value>
+  </data>
+  <data name="The public catalog is unavailable. You can still view local records." xml:space="preserve">
+    <value>公共资料暂不可用，可继续查看本地记录。</value>
+  </data>
+  <data name="Could not download character and weapon data. Check your connection and restart the app." xml:space="preserve">
+    <value>暂时无法下载角色和武器资料，请检查网络连接并重启应用。</value>
   </data>
 </root>

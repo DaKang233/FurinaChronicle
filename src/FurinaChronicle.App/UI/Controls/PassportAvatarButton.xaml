@@ -8,26 +8,22 @@
     x:Class="FurinaChronicle.App.UI.Controls.PassportAvatarButton"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:UserPageViewModel">
-    <Border
-        HeightRequest="42"
-        WidthRequest="42"
-        Padding="2"
-        StrokeShape="RoundRectangle 21">
-        <Grid>
-            <Label
-                FontSize="22"
-                HorizontalTextAlignment="Center"
-                Text="👤"
-                VerticalTextAlignment="Center" />
-            <Image
-                Aspect="AspectFill"
-                IsVisible="{Binding SelectedAccount.HasAvatar}"
-                Source="{Binding SelectedAccount.AvatarUrl}" />
-            <Grid.GestureRecognizers>
-                <TapGestureRecognizer Tapped="OnTapped" />
-            </Grid.GestureRecognizers>
-        </Grid>
-    </Border>
+    <Grid MinimumHeightRequest="48" MinimumWidthRequest="48" SemanticProperties.Description="{lang:Translate English='Accounts and sign-in'}">
+        <Border HeightRequest="40" WidthRequest="40" Padding="0" StrokeThickness="0"
+                BackgroundColor="#EAE5FC" StrokeShape="RoundRectangle 20" InputTransparent="True">
+            <Grid>
+                <Image Source="mobile_profile.png" HeightRequest="22" WidthRequest="22" />
+                <Image
+                    Aspect="AspectFill"
+                    IsVisible="{Binding SelectedAccount.HasAvatar, FallbackValue=False}"
+                    Source="{Binding SelectedAccount.AvatarUrl}" />
+            </Grid>
+        </Border>
+        <Grid.GestureRecognizers>
+            <TapGestureRecognizer Tapped="OnTapped" />
+        </Grid.GestureRecognizers>
+    </Grid>
 </ContentView>
