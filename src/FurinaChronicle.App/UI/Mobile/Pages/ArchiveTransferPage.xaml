@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.ArchiveTransferPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:ArchiveTransferPageViewModel"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Backup and restore'}">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="RestoreRow" x:DataType="viewModels:RestorePreviewRow">
+            <VerticalStackLayout Spacing="3">
+                <BoxView Style="{StaticResource MobileLine}" Margin="0,0,0,6" />
+                <Label Style="{StaticResource MobileTitle}" Text="{Binding Title}" />
+                <Label Style="{StaticResource MobileCaption}" Text="{Binding Detail}" />
+            </VerticalStackLayout>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="0,0,12,0">
+            <Label Text="{lang:Translate English='Backup and restore'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
+    </Shell.TitleView>
+    <Grid RowDefinitions="Auto,*,Auto" Padding="15,8,15,6" RowSpacing="10" MaximumWidthRequest="760">
+        <controls:MobileSegments x:Name="Mode" IsEnabled="{Binding IsNotBusy}" />
+        <ScrollView x:Name="TransferScroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="12" Padding="0,0,0,12">
+                <VerticalStackLayout Spacing="12" x:Name="ExportSection" IsEnabled="{Binding IsNotBusy}">
+                    <Border Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Style="{StaticResource MobileHeading}" Text="{lang:Translate English='Full backup (.fca)'}" />
+                            <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Back up your records, sources, snapshots, retained revisions and supported settings, including empty archives and accounts.'}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label VerticalOptions="Center" Text="{lang:Translate English='Export all archives. Turn off to export only the selected archive.'}" />
+                                <Switch Grid.Column="1" IsToggled="{Binding ExportAllArchives, Mode=TwoWay}"
+                                        SemanticProperties.Description="{lang:Translate English='Export all archives'}" />
+                            </Grid>
+                            <controls:MobilePicker Title="{lang:Translate English='Select an archive'}" ItemsSource="{Binding Archives}"
+                                    ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" Style="{StaticResource MobileSelector}">
+                                <controls:MobilePicker.Triggers>
+                                    <DataTrigger TargetType="Picker" Binding="{Binding ExportAllArchives}" Value="True">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </controls:MobilePicker.Triggers>
+                            </controls:MobilePicker>
+                            <Button Style="{StaticResource MobileButton}" Text="{lang:Translate English='Save backup'}" Clicked="OnExportArchiveClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <controls:MobileDisclosure Title="{lang:Translate English='Export by category'}">
+                        <VerticalStackLayout Spacing="9">
+                            <controls:MobilePicker Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Select an archive'}" ItemsSource="{Binding Archives}"
+                                    ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" />
+                            <controls:MobilePicker Style="{StaticResource MobileSelector}" Title="{lang:Translate English='Select a category'}" ItemsSource="{Binding DatasetOptions}"
+                                    ItemDisplayBinding="{Binding DisplayName}" SelectedItem="{Binding SelectedDataset, Mode=TwoWay}" />
+                            <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Export Portable category'}" Clicked="OnExportDomainPortableClicked" />
+                            <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Export category as Markdown'}" Clicked="OnExportDomainMarkdownClicked" />
+                            <BoxView Style="{StaticResource MobileLine}" />
+                            <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Gacha records'}" />
+                            <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Gacha Markdown summary'}" Clicked="OnExportGachaSummaryClicked" />
+                            <Button Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Gacha Markdown details'}" Clicked="OnExportGachaDetailsClicked" />
+                            <Button Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Open UIGF and Gacha Portable'}" Clicked="OnOpenGachaExportsClicked" />
+                        </VerticalStackLayout>
+                    </controls:MobileDisclosure>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="RestoreSection" IsVisible="False" Spacing="12">
+                    <Border Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Style="{StaticResource MobileHeading}" Text="{lang:Translate English='Open a backup'}" />
+                            <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Choose a backup to see what will change. Nothing is written until you confirm the restore.'}" />
+                            <Button Style="{StaticResource MobileButton}" Text="{lang:Translate English='Select an .fca file'}" Clicked="OnOpenArchiveClicked" IsEnabled="{Binding IsNotBusy}" />
+                            <Label Style="{StaticResource MobileCaption}" Text="{Binding PackageSummary}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Apply settings from the backup'}" />
+                                    <Label Style="{StaticResource MobileNote}" Text="{lang:Translate English='Existing archives keep their settings by default. New archives use the backup’s undo limit.'}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsEnabled="{Binding CanInteractWithPlan}" IsToggled="{Binding ApplyPortableSettings, Mode=TwoWay}"
+                                        Toggled="OnApplyPortableSettingsToggled" SemanticProperties.Description="{lang:Translate English='Apply settings from the backup'}" />
+                            </Grid>
+                            <Button Clicked="OnRetryPreviewClicked" IsEnabled="{Binding CanInteractWithPlan}" IsVisible="{Binding HasPlan}"
+                                    Text="{lang:Translate English='Regenerate preview'}" Style="{StaticResource MobileTonal}" />
+                            <Button Clicked="OnCancelRestoreClicked" IsEnabled="{Binding IsNotBusy}" Text="{lang:Translate English='Cancel current session'}" Style="{StaticResource MobileQuiet}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border IsVisible="{Binding HasPlan}" Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="9">
+                            <Label Text="{lang:Translate English='Data changes'}" Style="{StaticResource MobileHeading}" />
+                            <Label Text="{Binding MobilePreview.Overview}" Style="{StaticResource MobileCaption}" />
+                            <controls:MobileStatus Text="{Binding MobilePreview.Removals}" Style="{StaticResource MobileError}" />
+                            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding MobilePreview.Datasets}"
+                                                 BindableLayout.ItemTemplate="{StaticResource RestoreRow}" />
+                            <Label Text="{Binding MobilePreview.Resources}" Style="{StaticResource MobileNote}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border IsVisible="{Binding HasPlan}" Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="{lang:Translate English='Archive and account mapping'}" Style="{StaticResource MobileHeading}" />
+                            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding MobilePreview.Mappings}"
+                                                 BindableLayout.ItemTemplate="{StaticResource RestoreRow}">
+                                <BindableLayout.EmptyView>
+                                    <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='The selected scope has no archive or account mappings.'}" />
+                                </BindableLayout.EmptyView>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border IsVisible="{Binding MobilePreview.HasSettings, FallbackValue=False}" Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="{lang:Translate English='Settings changes'}" Style="{StaticResource MobileHeading}" />
+                            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding MobilePreview.Settings}"
+                                                 BindableLayout.ItemTemplate="{StaticResource RestoreRow}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border IsVisible="{Binding HasPlan}" Style="{StaticResource MobileCard}">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="{lang:Translate English='Conflicts, confirmations, and undo limits'}" Style="{StaticResource MobileHeading}" />
+                            <Label Text="{Binding DiagnosticSummary}" Style="{StaticResource MobileCaption}" LineHeight="1.24" />
+                            <Button Clicked="OnApplyRestoreClicked" IsEnabled="{Binding CanConfirm}" Text="{lang:Translate English='Confirm and restore'}" Style="{StaticResource MobileButton}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <controls:MobileDisclosure Title="{lang:Translate English='Local replacement restore points'}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding RecoveryPointSummary}" />
+                            <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Restore points are stored on this device. Switching the active database back to a restore point is not available in this version.'}" />
+                        </VerticalStackLayout>
+                    </controls:MobileDisclosure>
+                </VerticalStackLayout>
+                <controls:MobileDisclosure Title="{lang:Translate English='File formats'}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Version 1.5 includes Prayer and Ode records, achievements, saved Traveler’s Diary summaries and entries, and both full and nine-material bag snapshots. Restoring an older backup keeps local data outside its scope.'}" />
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Portable exports can be imported again and include the selected category. The format is unpublished.'}" />
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='UIGF 4.2 is a community format for gacha records. It contains the fields defined by the format and compatible extensions.'}" />
+                        <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='Markdown is a readable report and cannot be imported as a backup.'}" />
+                    </VerticalStackLayout>
+                </controls:MobileDisclosure>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <ActivityIndicator HeightRequest="22" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <ScrollView Grid.Column="1" MaximumHeightRequest="100">
+                <VerticalStackLayout>
+                    <Label Text="{Binding StatusMessage}" Style="{StaticResource MobileNote}" />
+                    <Label Text="{Binding ErrorMessage}" Style="{StaticResource MobileError}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentPage>

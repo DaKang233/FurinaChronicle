@@ -26,10 +26,20 @@ public partial class ArchiveTransferPage : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
+#if ANDROID
+        Avatar.BindingContext = userPageViewModel;
+        Mode.Configure(index =>
+        {
+            ExportSection.IsVisible = index == 0;
+            RestoreSection.IsVisible = index == 1;
+            if (TransferScroll.IsLoaded) _ = TransferScroll.ScrollToAsync(0, 0, false);
+        }, AppLanguage.Text("Export"), AppLanguage.Text("Restore"));
+#else
         if (Shell.GetTitleView(this) is UI.Controls.PassportAvatarButton avatar)
         {
             avatar.BindingContext = userPageViewModel;
         }
+#endif
     }
 
     protected override async void OnAppearing()

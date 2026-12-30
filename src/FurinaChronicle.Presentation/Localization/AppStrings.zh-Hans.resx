@@ -10987,6 +10987,15 @@ SToken：不在界面显示。</value>
   <data name="There are no accounts in this archive." xml:space="preserve">
     <value>此档案中还没有游戏账号。</value>
   </data>
+  <data name="Export all archives" xml:space="preserve">
+    <value>导出全部档案</value>
+  </data>
+  <data name="Open a backup" xml:space="preserve">
+    <value>选择备份文件</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>恢复</value>
+  </data>
   <data name="Undo limit" xml:space="preserve">
     <value>撤销次数</value>
   </data>
@@ -10999,11 +11008,107 @@ SToken：不在界面显示。</value>
   <data name="Back to operations" xml:space="preserve">
     <value>返回操作列表</value>
   </data>
+  <data name="Full backup (.fca)" xml:space="preserve">
+    <value>完整备份 (.fca)</value>
+  </data>
+  <data name="Back up your records, sources, snapshots, retained revisions and supported settings, including empty archives and accounts." xml:space="preserve">
+    <value>包含记录、来源、快照、保留的修订和支持的设置。空档案和空账号也会一起备份。</value>
+  </data>
+  <data name="Save backup" xml:space="preserve">
+    <value>保存备份</value>
+  </data>
+  <data name="Choose a backup to see what will change. Nothing is written until you confirm the restore." xml:space="preserve">
+    <value>选择备份文件后可预览变更，确认恢复后才会写入。</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
   </data>
   <data name="Loading…" xml:space="preserve">
     <value>加载中…</value>
+  </data>
+  <data name="Added {0}" xml:space="preserve">
+    <value>新增 {0}</value>
+  </data>
+  <data name="Kept {0}" xml:space="preserve">
+    <value>保留 {0}</value>
+  </data>
+  <data name="Replaced {0}" xml:space="preserve">
+    <value>替换 {0}</value>
+  </data>
+  <data name="Removed {0}" xml:space="preserve">
+    <value>移除 {0}</value>
+  </data>
+  <data name="Conflicts {0}" xml:space="preserve">
+    <value>冲突 {0}</value>
+  </data>
+  <data name="Reintroduced {0}" xml:space="preserve">
+    <value>重新引入 {0}</value>
+  </data>
+  <data name="No changes" xml:space="preserve">
+    <value>无变化</value>
+  </data>
+  <data name="Archive · {0}" xml:space="preserve">
+    <value>档案 · {0}</value>
+  </data>
+  <data name="Account · {0}" xml:space="preserve">
+    <value>账号 · {0}</value>
+  </data>
+  <data name="Needs confirmation" xml:space="preserve">
+    <value>需要确认</value>
+  </data>
+  <data name="Replace is never an ordinary Undo candidate." xml:space="preserve">
+    <value>替换恢复不支持普通撤销。</value>
+  </data>
+  <data name="Parent objects would be created or remain unresolved." xml:space="preserve">
+    <value>恢复会新建档案或账号，或保留身份未确定的账号。</value>
+  </data>
+  <data name="At least one source identity is mapped as an alias." xml:space="preserve">
+    <value>至少一个来源身份以别名关联到目标账号。</value>
+  </data>
+  <data name="The source contains retained Revision history." xml:space="preserve">
+    <value>备份包含保留的历史修订。</value>
+  </data>
+  <data name="Traveler's Diary changes have no ordinary Undo material." xml:space="preserve">
+    <value>旅行者札记变更没有可供普通撤销使用的数据。</value>
+  </data>
+  <data name="Achievement changes have no ordinary Undo material." xml:space="preserve">
+    <value>成就变更没有可供普通撤销使用的数据。</value>
+  </data>
+  <data name="Bag snapshots have no ordinary Undo material." xml:space="preserve">
+    <value>背包快照没有可供普通撤销使用的数据。</value>
+  </data>
+  <data name="The plan contains fact conflicts." xml:space="preserve">
+    <value>部分记录存在冲突。</value>
+  </data>
+  <data name="The plan would explicitly reintroduce a Tombstone fact." xml:space="preserve">
+    <value>本次恢复将重新引入本地已永久删除的记录。</value>
+  </data>
+  <data name="The plan would change portable settings." xml:space="preserve">
+    <value>本次恢复将更改可移植设置。</value>
+  </data>
+  <data name="The source has unsupported optional datasets." xml:space="preserve">
+    <value>备份含有当前版本不支持的可选数据集。</value>
+  </data>
+  <data name="The Archive contains unsupported optional datasets; restoration is partial." xml:space="preserve">
+    <value>备份含有不支持的可选数据集，只能恢复部分内容。</value>
+  </data>
+  <data name="A similar target Archive name exists and the explicit mapping must be confirmed." xml:space="preserve">
+    <value>目标设备存在同名或近似名称的档案，请确认档案对应关系。</value>
+  </data>
+  <data name="An Unresolved account mapping must be confirmed explicitly." xml:space="preserve">
+    <value>请确认身份未确定的账号与目标账号的对应关系。</value>
+  </data>
+  <data name="A locally and irreversibly deleted fact would be reintroduced." xml:space="preserve">
+    <value>本次恢复将重新引入在本地已永久删除的记录。</value>
+  </data>
+  <data name="Existing target portable settings would change." xml:space="preserve">
+    <value>本机已有的可移植设置将被更改。</value>
+  </data>
+  <data name="This restore plan is not eligible for ordinary Undo." xml:space="preserve">
+    <value>本次恢复不支持普通撤销。</value>
+  </data>
+  <data name="The selected target scope will be replaced exactly and target-only data will be removed." xml:space="preserve">
+    <value>选中范围内的数据将完全替换为备份内容，仅在目标设备上存在的数据会被移除。</value>
   </data>
   <data name="Vault" xml:space="preserve">
     <value>档案</value>
@@ -11019,5 +11124,29 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Could not download character and weapon data. Check your connection and restart the app." xml:space="preserve">
     <value>暂时无法下载角色和武器资料，请检查网络连接并重启应用。</value>
+  </data>
+  <data name="Require unique archive names" xml:space="preserve">
+    <value>档案名不能重复</value>
+  </data>
+  <data name="Settings changes" xml:space="preserve">
+    <value>设置变化</value>
+  </data>
+  <data name="Use backup value {0} for this new archive" xml:space="preserve">
+    <value>新建档案，使用备份值 {0}</value>
+  </data>
+  <data name="Change local value {0} to {1}" xml:space="preserve">
+    <value>将本机值 {0} 改为 {1}</value>
+  </data>
+  <data name="Keep local value {0} · Backup value {1}" xml:space="preserve">
+    <value>保留本机值 {0} · 备份值 {1}</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Existing archives keep their settings by default. New archives use the backup’s undo limit." xml:space="preserve">
+    <value>默认保留已有档案的设置。新建档案沿用备份中的撤销次数。</value>
   </data>
 </root>

@@ -54,6 +54,34 @@ public static class ArchiveDomainPresentation
         _ => ArchiveDiaryPresentation.DescribeConflict(conflict),
     };
 
+    public static string DescribeSettingChange(ArchiveRestoreSettingDifference difference)
+    {
+        static string DisplayValue(string? value) => bool.TryParse(value, out bool enabled)
+            ? AppLanguage.Text(enabled ? "Enabled" : "Disabled")
+            : value ?? AppLanguage.Text("None");
+
+        string source = DisplayValue(difference.SourceValue);
+        if (difference.TargetValue is null && difference.WillApply && difference.SourceArchiveReference.HasValue)
+            return AppLanguage.Format($"Use backup value {source} for this new archive");
+
+        string local = DisplayValue(difference.TargetValue);
+        return difference.WillApply
+            ? AppLanguage.Format($"Change local value {local} to {source}")
+            : AppLanguage.Format($"Keep local value {local} · Backup value {source}");
+    }
+
+    public static string DescribeDatasetChanges(ArchiveRestoreDatasetPreview dataset)
+    {
+        var changes = new List<string>(6);
+        if (dataset.AddCount != 0) changes.Add(AppLanguage.Format($"Added {dataset.AddCount}"));
+        if (dataset.SkipCount != 0) changes.Add(AppLanguage.Format($"Kept {dataset.SkipCount}"));
+        if (dataset.ReplaceCount != 0) changes.Add(AppLanguage.Format($"Replaced {dataset.ReplaceCount}"));
+        if (dataset.RemoveCount != 0) changes.Add(AppLanguage.Format($"Removed {dataset.RemoveCount}"));
+        if (dataset.ConflictCount != 0) changes.Add(AppLanguage.Format($"Conflicts {dataset.ConflictCount}"));
+        if (dataset.TombstoneCount != 0) changes.Add(AppLanguage.Format($"Reintroduced {dataset.TombstoneCount}"));
+        return changes.Count == 0 ? AppLanguage.Text("No changes") : string.Join(" · ", changes);
+    }
+
     public static string DescribeRemovals(ArchiveRestorePlan plan)
     {
         if (plan.Mode != ArchiveRestoreMode.Replace) return "";

@@ -627,12 +627,19 @@ public partial class ArchiveTransferPageViewModel(
     private void UpdatePlanPresentation(ArchiveRestorePlan plan)
     {
         string domainRemovals = ArchiveDomainPresentation.DescribeRemovals(plan);
-        PlanSummary =
+        string overview =
             AppLanguage.Format($"Mode: {(plan.Mode == ArchiveRestoreMode.Merge ? AppLanguage.Text("Merge") : AppLanguage.Text("Scoped replacement"))}. ") +
             AppLanguage.Format($"Archives created {plan.Preview.ArchiveCreateCount}, reused {plan.Preview.ArchiveReuseCount}. ") +
             AppLanguage.Format($"Accounts created {plan.Preview.AccountCreateCount}, reused {plan.Preview.AccountReuseCount}, removed {plan.Preview.AccountRemoveCount}. ") +
-            AppLanguage.Format($"Conflicts {plan.Preview.ConflictCount}, deletion markers {plan.Preview.TombstoneCount}.") +
-            Environment.NewLine +
+            AppLanguage.Format($"Conflicts {plan.Preview.ConflictCount}, deletion markers {plan.Preview.TombstoneCount}.");
+        string storage =
+            AppLanguage.Format($"Estimated database growth {plan.Resources.EstimatedAdditionalDatabaseBytes} bytes, ") +
+            AppLanguage.Format($"undo {plan.Resources.EstimatedUndoBytes} bytes, ") +
+            AppLanguage.Format($"restore point {plan.Resources.EstimatedRecoveryPointBytes} bytes.");
+#if ANDROID
+        UpdateMobilePreview(plan, overview, domainRemovals, storage);
+#else
+        PlanSummary = overview + Environment.NewLine +
             string.Join(
                 Environment.NewLine,
                 plan.Preview.Datasets.Select(item =>
@@ -640,10 +647,7 @@ public partial class ArchiveTransferPageViewModel(
                     AppLanguage.Format($"replaced {item.ReplaceCount}, removed {item.RemoveCount}, ") +
                     AppLanguage.Format($"conflicts {item.ConflictCount}, restored {item.TombstoneCount}."))) +
             (domainRemovals.Length == 0 ? "" : Environment.NewLine + domainRemovals) +
-            Environment.NewLine +
-            AppLanguage.Format($"Estimated database growth {plan.Resources.EstimatedAdditionalDatabaseBytes} bytes, ") +
-            AppLanguage.Format($"undo {plan.Resources.EstimatedUndoBytes} bytes, ") +
-            AppLanguage.Format($"restore point {plan.Resources.EstimatedRecoveryPointBytes} bytes.");
+            Environment.NewLine + storage;
 
         MappingSummary = string.Join(
             Environment.NewLine,
@@ -656,15 +660,22 @@ public partial class ArchiveTransferPageViewModel(
             MappingSummary = AppLanguage.Text("The selected scope has no archive or account mappings.");
         }
 
+#endif
         var diagnostics = new List<string>();
         diagnostics.AddRange(plan.Conflicts.Select(item =>
             ArchiveDomainPresentation.DescribeConflict(item) is { } domainMessage
                 ? AppLanguage.Format($"[Conflict] {domainMessage}")
                 : AppLanguage.Format($"[Conflict/{item.Code}] {item.Message}")));
+#if ANDROID
+        AddNoticeGroup(diagnostics, AppLanguage.Text("Needs confirmation"),
+            plan.Confirmations.Where(item => !item.Satisfied).Select(item => item.Message));
+        AddNoticeGroup(diagnostics, AppLanguage.Text("Cannot undo"), plan.Undo.IneligibleReasons);
+#else
         diagnostics.AddRange(plan.Confirmations.Where(item => !item.Satisfied)
             .Select(item => AppLanguage.Format($"[Awaiting confirmation/{item.Kind}] {item.Message}")));
         diagnostics.AddRange(plan.Undo.IneligibleReasons.Select(item =>
             AppLanguage.Format($"[Cannot undo] {item}")));
+#endif
         DiagnosticSummary = diagnostics.Count == 0
             ? AppLanguage.Text("No blocking conflicts or confirmations.")
             : string.Join(Environment.NewLine, diagnostics);

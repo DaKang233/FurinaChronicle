@@ -10986,6 +10986,15 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="There are no accounts in this archive." xml:space="preserve">
     <value>There are no accounts in this archive.</value>
   </data>
+  <data name="Export all archives" xml:space="preserve">
+    <value>Export all archives</value>
+  </data>
+  <data name="Open a backup" xml:space="preserve">
+    <value>Open a backup</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
   <data name="Undo limit" xml:space="preserve">
     <value>Undo limit</value>
   </data>
@@ -10998,11 +11007,107 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Back to operations" xml:space="preserve">
     <value>Back to operations</value>
   </data>
+  <data name="Full backup (.fca)" xml:space="preserve">
+    <value>Full backup (.fca)</value>
+  </data>
+  <data name="Back up your records, sources, snapshots, retained revisions and supported settings, including empty archives and accounts." xml:space="preserve">
+    <value>Back up your records, sources, snapshots, retained revisions and supported settings, including empty archives and accounts.</value>
+  </data>
+  <data name="Save backup" xml:space="preserve">
+    <value>Save backup</value>
+  </data>
+  <data name="Choose a backup to see what will change. Nothing is written until you confirm the restore." xml:space="preserve">
+    <value>Choose a backup to see what will change. Nothing is written until you confirm the restore.</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>
   <data name="Loading…" xml:space="preserve">
     <value>Loading…</value>
+  </data>
+  <data name="Added {0}" xml:space="preserve">
+    <value>Added {0}</value>
+  </data>
+  <data name="Kept {0}" xml:space="preserve">
+    <value>Kept {0}</value>
+  </data>
+  <data name="Replaced {0}" xml:space="preserve">
+    <value>Replaced {0}</value>
+  </data>
+  <data name="Removed {0}" xml:space="preserve">
+    <value>Removed {0}</value>
+  </data>
+  <data name="Conflicts {0}" xml:space="preserve">
+    <value>Conflicts {0}</value>
+  </data>
+  <data name="Reintroduced {0}" xml:space="preserve">
+    <value>Reintroduced {0}</value>
+  </data>
+  <data name="No changes" xml:space="preserve">
+    <value>No changes</value>
+  </data>
+  <data name="Archive · {0}" xml:space="preserve">
+    <value>Archive · {0}</value>
+  </data>
+  <data name="Account · {0}" xml:space="preserve">
+    <value>Account · {0}</value>
+  </data>
+  <data name="Needs confirmation" xml:space="preserve">
+    <value>Needs confirmation</value>
+  </data>
+  <data name="Replace is never an ordinary Undo candidate." xml:space="preserve">
+    <value>Replace is never an ordinary Undo candidate.</value>
+  </data>
+  <data name="Parent objects would be created or remain unresolved." xml:space="preserve">
+    <value>Parent objects would be created or remain unresolved.</value>
+  </data>
+  <data name="At least one source identity is mapped as an alias." xml:space="preserve">
+    <value>At least one source identity is mapped as an alias.</value>
+  </data>
+  <data name="The source contains retained Revision history." xml:space="preserve">
+    <value>The source contains retained Revision history.</value>
+  </data>
+  <data name="Traveler's Diary changes have no ordinary Undo material." xml:space="preserve">
+    <value>Traveler's Diary changes have no ordinary Undo material.</value>
+  </data>
+  <data name="Achievement changes have no ordinary Undo material." xml:space="preserve">
+    <value>Achievement changes have no ordinary Undo material.</value>
+  </data>
+  <data name="Bag snapshots have no ordinary Undo material." xml:space="preserve">
+    <value>Bag snapshots have no ordinary Undo material.</value>
+  </data>
+  <data name="The plan contains fact conflicts." xml:space="preserve">
+    <value>The plan contains fact conflicts.</value>
+  </data>
+  <data name="The plan would explicitly reintroduce a Tombstone fact." xml:space="preserve">
+    <value>The plan would explicitly reintroduce a Tombstone fact.</value>
+  </data>
+  <data name="The plan would change portable settings." xml:space="preserve">
+    <value>The plan would change portable settings.</value>
+  </data>
+  <data name="The source has unsupported optional datasets." xml:space="preserve">
+    <value>The source has unsupported optional datasets.</value>
+  </data>
+  <data name="The Archive contains unsupported optional datasets; restoration is partial." xml:space="preserve">
+    <value>The Archive contains unsupported optional datasets; restoration is partial.</value>
+  </data>
+  <data name="A similar target Archive name exists and the explicit mapping must be confirmed." xml:space="preserve">
+    <value>A similar target Archive name exists and the explicit mapping must be confirmed.</value>
+  </data>
+  <data name="An Unresolved account mapping must be confirmed explicitly." xml:space="preserve">
+    <value>An Unresolved account mapping must be confirmed explicitly.</value>
+  </data>
+  <data name="A locally and irreversibly deleted fact would be reintroduced." xml:space="preserve">
+    <value>A locally and irreversibly deleted fact would be reintroduced.</value>
+  </data>
+  <data name="Existing target portable settings would change." xml:space="preserve">
+    <value>Existing target portable settings would change.</value>
+  </data>
+  <data name="This restore plan is not eligible for ordinary Undo." xml:space="preserve">
+    <value>This restore plan is not eligible for ordinary Undo.</value>
+  </data>
+  <data name="The selected target scope will be replaced exactly and target-only data will be removed." xml:space="preserve">
+    <value>The selected target scope will be replaced exactly and target-only data will be removed.</value>
   </data>
   <data name="Vault" xml:space="preserve">
     <value>Vault</value>
@@ -11018,5 +11123,29 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Could not download character and weapon data. Check your connection and restart the app." xml:space="preserve">
     <value>Could not download character and weapon data. Check your connection and restart the app.</value>
+  </data>
+  <data name="Require unique archive names" xml:space="preserve">
+    <value>Require unique archive names</value>
+  </data>
+  <data name="Settings changes" xml:space="preserve">
+    <value>Settings changes</value>
+  </data>
+  <data name="Use backup value {0} for this new archive" xml:space="preserve">
+    <value>Use backup value {0} for this new archive</value>
+  </data>
+  <data name="Change local value {0} to {1}" xml:space="preserve">
+    <value>Change local value {0} to {1}</value>
+  </data>
+  <data name="Keep local value {0} · Backup value {1}" xml:space="preserve">
+    <value>Keep local value {0} · Backup value {1}</value>
+  </data>
+  <data name="Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="Existing archives keep their settings by default. New archives use the backup’s undo limit." xml:space="preserve">
+    <value>Existing archives keep their settings by default. New archives use the backup’s undo limit.</value>
   </data>
 </root>
