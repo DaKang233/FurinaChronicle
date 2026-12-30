@@ -23,15 +23,22 @@ public partial class ArchiveHistoryPage : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
+#if ANDROID
+        Avatar.BindingContext = userPageViewModel;
+#else
         if (Shell.GetTitleView(this) is UI.Controls.PassportAvatarButton avatar)
         {
             avatar.BindingContext = userPageViewModel;
         }
+#endif
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+#if ANDROID
+        ShowOperations();
+#endif
         await ViewModel.InitializeAsync();
     }
 

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.ArchiveHistoryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:ArchiveHistoryPageViewModel"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Archive change history'}">
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="0,0,12,0">
+            <Label Text="{lang:Translate English='Operation history'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Refresh'}" Clicked="OnRefreshHistory" IsEnabled="{Binding IsNotBusy}" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
+    </Shell.TitleView>
+    <Grid RowDefinitions="Auto,*" Padding="14,6,14,0" MaximumWidthRequest="760">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Label Text="{Binding ErrorMessage}" Style="{StaticResource MobileError}" />
+            <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HeightRequest="20" />
+        </Grid>
+        <CollectionView Grid.Row="1" x:Name="Operations" SelectionMode="None" ItemsSource="{Binding OperationHistory}" IsEnabled="{Binding IsNotBusy}">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="8" Padding="0,0,0,10">
+                    <Border Style="{StaticResource MobileCard}" Padding="14,9,14,12">
+                        <VerticalStackLayout Spacing="7">
+                            <controls:MobilePicker Style="{StaticResource MobileSelector}" ItemsSource="{Binding Archives}" ItemDisplayBinding="{Binding Name}"
+                                    SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" SelectedIndexChanged="OnArchiveSelectionChanged"
+                                    Title="{lang:Translate English='Select an archive'}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="{lang:Translate English='Undo limit'}" Style="{StaticResource MobileTonal}" Clicked="OnManageUndoLimit" />
+                                <Button Grid.Column="1" Text="{lang:Translate English='Undo latest'}" Style="{StaticResource MobileTonal}"
+                                        SemanticProperties.Description="{lang:Translate English='Undo the latest eligible operation'}" Clicked="OnUndoLatestClicked" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="{Binding StatusMessage}" Style="{StaticResource MobileNote}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:GachaOperationHistoryDisplayItem">
+                    <Border Style="{StaticResource MobileCard}" Padding="0" Margin="0,0,0,9">
+                        <Grid>
+                            <VerticalStackLayout Padding="14" Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding Operation}" Style="{StaticResource MobileTitle}" />
+                                    <Label Grid.Column="1" Text="{Binding Affected}" Style="{StaticResource MobileCaption}" VerticalOptions="Center" />
+                                </Grid>
+                                <Label Text="{Binding CommittedAt}" Style="{StaticResource MobileNote}" />
+                                <Label Text="{Binding Summary}" FontSize="14" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <Label Text="{Binding UndoState}" Style="{StaticResource MobileCaption}" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{lang:Translate English='Revisions'}" FontSize="13" TextColor="{AppThemeBinding Light=#5637B6, Dark=#CDBFFF}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                            <Button Style="{StaticResource MobileHitArea}" Clicked="OnOpenRevisions" CommandParameter="{Binding .}"
+                                    SemanticProperties.Description="{Binding Summary}" SemanticProperties.Hint="{lang:Translate English='View revisions for the selected operation'}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid Grid.Row="1" x:Name="RevisionPanel" RowDefinitions="Auto,*" IsVisible="False">
+            <Button HorizontalOptions="Start" Text="{lang:Translate English='Back to operations'}" Style="{StaticResource MobileQuiet}" Clicked="OnReturnToList" />
+            <CollectionView Grid.Row="1" ItemsSource="{Binding SelectedOperationRevisions}" SelectionMode="None">
+                <CollectionView.Header>
+                    <VerticalStackLayout Spacing="6" Padding="4,4,4,14">
+                        <Label Text="{Binding SelectedOperation.Operation}" Style="{StaticResource MobileHeading}" />
+                        <Label Text="{Binding SelectedOperation.Summary}" FontSize="14" />
+                        <Label Text="{Binding RevisionStatus}" Style="{StaticResource MobileCaption}" />
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:GachaRevisionDisplayItem">
+                        <Border Style="{StaticResource MobileCard}" Margin="0,0,0,9">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Change}" Style="{StaticResource MobileTitle}" />
+                                <Label Text="{Binding Record}" Style="{StaticResource MobileNote}" />
+                                <Label Text="{Binding CreatedAt}" Style="{StaticResource MobileNote}" />
+                                <Label Text="{lang:Translate English='Before'}" Style="{StaticResource MobileTitle}" />
+                                <Label Text="{Binding Before}" />
+                                <Label Text="{lang:Translate English='After'}" Style="{StaticResource MobileTitle}" />
+                                <Label Text="{Binding After}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+    </Grid>
+</ContentPage>

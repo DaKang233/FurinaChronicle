@@ -10987,6 +10987,18 @@ SToken：不在界面显示。</value>
   <data name="There are no accounts in this archive." xml:space="preserve">
     <value>此档案中还没有游戏账号。</value>
   </data>
+  <data name="Undo limit" xml:space="preserve">
+    <value>撤销次数</value>
+  </data>
+  <data name="Undo latest" xml:space="preserve">
+    <value>撤销最近操作</value>
+  </data>
+  <data name="Revisions" xml:space="preserve">
+    <value>修订详情</value>
+  </data>
+  <data name="Back to operations" xml:space="preserve">
+    <value>返回操作列表</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
   </data>

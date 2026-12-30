@@ -10986,6 +10986,18 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="There are no accounts in this archive." xml:space="preserve">
     <value>There are no accounts in this archive.</value>
   </data>
+  <data name="Undo limit" xml:space="preserve">
+    <value>Undo limit</value>
+  </data>
+  <data name="Undo latest" xml:space="preserve">
+    <value>Undo latest</value>
+  </data>
+  <data name="Revisions" xml:space="preserve">
+    <value>Revisions</value>
+  </data>
+  <data name="Back to operations" xml:space="preserve">
+    <value>Back to operations</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>
