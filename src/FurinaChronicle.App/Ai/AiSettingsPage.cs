@@ -14,8 +14,13 @@ public sealed class AiSettingsPage : ContentPage
     {
         Title = AppLanguage.Text("AI settings");
         AutomationId = "AiSettingsPage";
-        Shell.SetNavBarIsVisible(this, false);
         editor = new AiSettingsView(state);
+#if ANDROID
+        Shell.SetTabBarIsVisible(this, false);
+        Style = (Style)Application.Current!.Resources["MobilePage"];
+        Content = editor;
+#else
+        Shell.SetNavBarIsVisible(this, false);
         var back = new Button { Text = AppLanguage.Text("Back to Settings"), AutomationId = "AiSettingsBack" };
         back.Clicked += async (_, _) => await Navigation.PopAsync();
         var header = new HorizontalStackLayout { Spacing = 12 };
@@ -25,6 +30,7 @@ public sealed class AiSettingsPage : ContentPage
         root.Add(header);
         var scroll = new ScrollView { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Always };
         Grid.SetRow(scroll, 1); root.Add(scroll); Content = root;
+#endif
     }
     protected override async void OnAppearing()
     {

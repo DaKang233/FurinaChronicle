@@ -11085,11 +11085,29 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Entries" xml:space="preserve">
     <value>Entries</value>
   </data>
+  <data name="Provider &amp; model" xml:space="preserve">
+    <value>Provider &amp; model</value>
+  </data>
+  <data name="Context character limit" xml:space="preserve">
+    <value>Context character limit</value>
+  </data>
+  <data name="Output token limit" xml:space="preserve">
+    <value>Output token limit</value>
+  </data>
+  <data name="Model parameters" xml:space="preserve">
+    <value>Model parameters</value>
+  </data>
+  <data name="Local tools" xml:space="preserve">
+    <value>Local tools</value>
+  </data>
   <data name="Mainland China" xml:space="preserve">
     <value>Mainland China</value>
   </data>
   <data name="Phone number" xml:space="preserve">
     <value>Phone number</value>
+  </data>
+  <data name="Remove keys or profiles" xml:space="preserve">
+    <value>Remove keys or profiles</value>
   </data>
   <data name="Full backup (.fca)" xml:space="preserve">
     <value>Full backup (.fca)</value>

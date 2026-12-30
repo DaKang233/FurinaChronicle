@@ -5,13 +5,13 @@ using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Presentation.Ai;
 using FurinaChronicle.Services.Ai;
 namespace FurinaChronicle.App.Ai;
-public sealed class AiSettingsView : ContentView
+public sealed partial class AiSettingsView : ContentView
 {
     private readonly AiSettingsState state;
     private bool filling;
-    private readonly Picker providers=new(){Title=AppLanguage.Text("Provider"),ItemDisplayBinding=new Binding("Label"),AutomationId="AiProviderProfiles"},profiles=new(){Title=AppLanguage.Text("Saved models"),ItemDisplayBinding=new Binding("Label"),AutomationId="AiModelProfiles"};
+    private readonly Picker providers=new UI.Controls.MobilePicker(){Title=AppLanguage.Text("Provider"),ItemDisplayBinding=new Binding("Label"),AutomationId="AiProviderProfiles"},profiles=new UI.Controls.MobilePicker(){Title=AppLanguage.Text("Saved models"),ItemDisplayBinding=new Binding("Label"),AutomationId="AiModelProfiles"};
     private readonly Entry name=new(){Placeholder=AppLanguage.Text("Provider name"),AutomationId="AiProviderName"},alias=new(){Placeholder=AppLanguage.Text("Model display name (optional)"),AutomationId="AiModelName"};
-    private readonly Picker protocol=new(){Title=AppLanguage.Text("API type"),AutomationId="AiProtocol",ItemDisplayBinding=new Binding("Label")};
+    private readonly Picker protocol=new UI.Controls.MobilePicker(){Title=AppLanguage.Text("API type"),AutomationId="AiProtocol",ItemDisplayBinding=new Binding("Label")};
     private readonly Entry userName=new(){Placeholder=AppLanguage.Text("User display name (local messages only)"),AutomationId="AiUserDisplayName"};
     private readonly Editor systemPrompt=new(){Placeholder=AppLanguage.Text("System prompt"),HeightRequest=140,AutomationId="AiSystemPrompt"};
     private readonly CheckBox allowTools=new();
@@ -23,23 +23,50 @@ public sealed class AiSettingsView : ContentView
     private readonly Label status=new();
     public AiSettingsView(AiSettingsState state)
     {
-        this.state=state;var body=new VerticalStackLayout{Spacing=8};Content=body;
+        this.state = state;
+        allowTools.AutomationId = "AiAllowLocalTools";
+#if ANDROID
+        Content = BuildMobileSettings();
+#else
+        var body=new VerticalStackLayout{Spacing=8};Content=body;
         body.Add(new Label{Text=AppLanguage.Text("Chat defaults"),FontSize=20,FontAttributes=FontAttributes.Bold});
-        body.Add(userName);body.Add(systemPrompt);allowTools.AutomationId="AiAllowLocalTools";body.Add(Check(allowTools,AppLanguage.Text("Allow read-only lookups in attached local archives")));
+        body.Add(userName);body.Add(systemPrompt);body.Add(Check(allowTools,AppLanguage.Text("Allow read-only lookups in attached local archives")));
         body.Add(new Label{Text=AppLanguage.Text("Set the tool-call limit per message from 0 to 500. Zero disables tools. Lookups use the attached evidence and statistics only and send results to the selected service.")});body.Add(maxTools);
-        body.Add(Command(AppLanguage.Text("Save chat defaults"),async()=>{await state.SavePreferencesAsync(new(userName.Text?.Trim()??"",systemPrompt.Text??"",allowTools.IsChecked,Number(maxTools.Text)));FillPreferences();status.Text=AppLanguage.Text("Chat defaults saved.");},"AiSaveChatPreferences"));
+        body.Add(Command(AppLanguage.Text("Save chat defaults"),SaveChatDefaultsAsync,"AiSaveChatPreferences"));
         body.Add(new Label{Text=AppLanguage.Text("AI providers and models"),FontSize=20,FontAttributes=FontAttributes.Bold});
         body.Add(new Label{Text=AppLanguage.Text("Save changes before switching profiles. The saved model becomes the default for new chats. Existing chats keep their models. Changing the address or protocol requires a new key.")});
         body.Add(providers);body.Add(Row(Command(AppLanguage.Text("Add provider"),()=>{state.NewProvider();Fill();return Task.CompletedTask;},"AiAddProvider"),Command(AppLanguage.Text("Delete provider"),DeleteProviderAsync,"AiDeleteProvider")));
         foreach(var v in new View[]{name,protocol,address,key,profiles})body.Add(v);
         body.Add(Row(Command(AppLanguage.Text("Add model"),()=>{state.NewModel();Fill();return Task.CompletedTask;},"AiAddModel"),Command(AppLanguage.Text("Delete model"),DeleteModelAsync,"AiDeleteModel")));
         foreach(var v in new View[]{alias,model,new Label{Text=AppLanguage.Text("Context character limit / output token limit")},budget,output,Check(images,AppLanguage.Text("This model accepts images")),thinkingRow=Check(thinking,AppLanguage.Text("Disable thinking for services with a thinking parameter")),ollamaLabel,context,cpuRow=Check(cpu,AppLanguage.Text("Run Ollama on CPU only"))})body.Add(v);
-        body.Add(Command(AppLanguage.Text("Save AI settings"),async()=>{await state.SaveProfileAsync(name.Text??"",alias.Text??"",Inputs(),string.IsNullOrWhiteSpace(key.Text)?null:key.Text);Fill();status.Text=AppLanguage.Text("Saved as the default model for new chats.");},"AiSaveSettings"));
-        body.Add(Command(AppLanguage.Text("Get model list"),DiscoverAsync,"AiDiscoverModels"));body.Add(Command(AppLanguage.Text("Remove provider key"),async()=>{await state.ClearKeyAsync(Inputs());key.Text="";status.Text=AppLanguage.Text("Removed the key for the provider’s current address.");},"AiClearKey"));body.Add(status);
+        body.Add(Command(AppLanguage.Text("Save AI settings"),SaveProfileAsync,"AiSaveSettings"));
+        body.Add(Command(AppLanguage.Text("Get model list"),DiscoverAsync,"AiDiscoverModels"));body.Add(Command(AppLanguage.Text("Remove provider key"),ClearProviderKeyAsync,"AiClearKey"));body.Add(status);
+#endif
         protocol.SelectedIndexChanged+=(_,_)=>UpdateProtocolFields();
         providers.SelectedIndexChanged+=(_,_)=>{if(!filling&&providers.SelectedItem is AiProviderProfile p){state.EditProvider(p.Id);Fill();}};
         profiles.SelectedIndexChanged+=(_,_)=>{if(!filling&&profiles.SelectedItem is AiModelProfile m){state.EditModel(m.Id);Fill();}};
     }
+    private async Task SaveChatDefaultsAsync()
+    {
+        await state.SavePreferencesAsync(new(userName.Text?.Trim()??"",systemPrompt.Text??"",allowTools.IsChecked,Number(maxTools.Text)));
+        FillPreferences();
+        status.Text=AppLanguage.Text("Chat defaults saved.");
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        await state.SaveProfileAsync(name.Text??"",alias.Text??"",Inputs(),string.IsNullOrWhiteSpace(key.Text)?null:key.Text);
+        Fill();
+        status.Text=AppLanguage.Text("Saved as the default model for new chats.");
+    }
+
+    private async Task ClearProviderKeyAsync()
+    {
+        await state.ClearKeyAsync(Inputs());
+        key.Text="";
+        status.Text=AppLanguage.Text("Removed the key for the provider’s current address.");
+    }
+
     private Page Host
     {
         get
