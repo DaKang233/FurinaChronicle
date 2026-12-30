@@ -10974,6 +10974,18 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Next day" xml:space="preserve">
     <value>Next day</value>
   </data>
+  <data name="Manage archive" xml:space="preserve">
+    <value>Manage archive</value>
+  </data>
+  <data name="Game accounts" xml:space="preserve">
+    <value>Game accounts</value>
+  </data>
+  <data name="Accounts in this archive: {0}" xml:space="preserve">
+    <value>Accounts in this archive: {0}</value>
+  </data>
+  <data name="There are no accounts in this archive." xml:space="preserve">
+    <value>There are no accounts in this archive.</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>

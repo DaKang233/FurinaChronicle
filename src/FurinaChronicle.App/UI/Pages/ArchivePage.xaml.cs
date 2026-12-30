@@ -18,6 +18,10 @@ public partial class ArchivePage : ContentPage
     {
         InitializeComponent();
         BindingContext = viewModel;
+#if ANDROID
+        Avatar.BindingContext = userPageViewModel;
+        Avatar.SetBinding(IsEnabledProperty, static (ArchivePageViewModel model) => model.IsNotBusy, source: viewModel);
+#else
         if (Shell.GetTitleView(this) is UI.Controls.PassportAvatarButton avatar)
         {
             avatar.BindingContext = userPageViewModel;
@@ -26,6 +30,7 @@ public partial class ArchivePage : ContentPage
                 static (ArchivePageViewModel model) => model.IsNotBusy,
                 source: viewModel);
         }
+#endif
     }
 
     protected override async void OnAppearing()
@@ -91,20 +96,38 @@ public partial class ArchivePage : ContentPage
         }
     }
 
-    private async void OnCreateArchiveClicked(object? sender, EventArgs e)
+    private static async Task<string?> PromptForArchiveAsync(
+        ContentPage owner, string title, string hint, string action, int maxLength, Keyboard keyboard,
+        string? placeholder = null, string initialValue = "")
     {
-        string? name = await DisplayPromptAsync(
+#if ANDROID
+        var entry = new Entry
+        {
+            Text = initialValue, Placeholder = placeholder, MaxLength = maxLength,
+            Keyboard = keyboard, ClearButtonVisibility = ClearButtonVisibility.WhileEditing
+        };
+        var body = new VerticalStackLayout { Spacing = 8, Children = { new Label { Text = hint }, entry } };
+        var choice = await UI.Controls.MobileSheet.ShowAsync(owner, title, body, [action]);
+        return choice == action ? entry.Text ?? string.Empty : null;
+#else
+        return await owner.DisplayPromptAsync(title, hint, action, AppLanguage.Text("Cancel"),
+            placeholder, maxLength, keyboard, initialValue);
+#endif
+    }
+
+    internal static Task<string?> RequestNewArchiveNameAsync(ContentPage owner) =>
+        PromptForArchiveAsync(owner,
             AppLanguage.Text("Create archive"),
             AppLanguage.Text("Enter an archive name."),
             AppLanguage.Text("Create"),
-            AppLanguage.Text("Cancel"),
             placeholder: AppLanguage.Text("For example, My Genshin archive"),
             maxLength: 50,
             keyboard: Keyboard.Text);
-        if (name is not null)
-        {
+
+    private async void OnCreateArchiveClicked(object? sender, EventArgs e)
+    {
+        if (await RequestNewArchiveNameAsync(this) is { } name)
             await ViewModel.CreateArchiveAsync(name);
-        }
     }
 
     private async void OnRenameArchiveClicked(object? sender, EventArgs e)
@@ -115,11 +138,10 @@ public partial class ArchivePage : ContentPage
             return;
         }
 
-        string? name = await DisplayPromptAsync(
+        string? name = await PromptForArchiveAsync(this,
             AppLanguage.Text("Rename archive"),
             AppLanguage.Text("Enter a new archive name."),
             AppLanguage.Text("Rename"),
-            AppLanguage.Text("Cancel"),
             initialValue: ViewModel.SelectedArchive.Name,
             maxLength: 50,
             keyboard: Keyboard.Text);
@@ -163,11 +185,13 @@ public partial class ArchivePage : ContentPage
             return;
         }
 
-        string? displayName = await DisplayPromptAsync(
+        string? displayName = await PromptForArchiveAsync(this,
             AppLanguage.Text("Edit game account"),
             AppLanguage.Text("Enter an account note. Leave blank to display the UID alone."),
             selected.RoleIdentity is null ? AppLanguage.Text("Next") : AppLanguage.Text("Save"),
-            AppLanguage.Text("Cancel"),
+#if ANDROID
+            initialValue: selected.DisplayName ?? string.Empty,
+#endif
             maxLength: 50,
             keyboard: Keyboard.Text);
         if (displayName is null || ViewModel.SelectedAccount?.Id != selected.Id)
@@ -181,11 +205,10 @@ public partial class ArchivePage : ContentPage
             return;
         }
 
-        string? uid = await DisplayPromptAsync(
+        string? uid = await PromptForArchiveAsync(this,
             AppLanguage.Text("Edit game account"),
             AppLanguage.Text("Enter a UID or leave it blank to keep the current one."),
             AppLanguage.Text("Save"),
-            AppLanguage.Text("Cancel"),
             placeholder: selected.Uid,
             maxLength: 10,
             keyboard: Keyboard.Numeric);

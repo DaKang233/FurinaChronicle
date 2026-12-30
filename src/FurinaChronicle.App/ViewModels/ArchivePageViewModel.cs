@@ -43,7 +43,10 @@ public partial class ArchivePageViewModel(
     public bool IsNotBusy => !IsBusy;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasArchive))]
     public partial PlayerArchive? SelectedArchive { get; set; }
+
+    public bool HasArchive => SelectedArchive is not null;
 
     [ObservableProperty]
     public partial GameAccount? SelectedAccount { get; set; }

@@ -10975,6 +10975,18 @@ SToken：不在界面显示。</value>
   <data name="Next day" xml:space="preserve">
     <value>后一天</value>
   </data>
+  <data name="Manage archive" xml:space="preserve">
+    <value>管理档案</value>
+  </data>
+  <data name="Game accounts" xml:space="preserve">
+    <value>游戏账号</value>
+  </data>
+  <data name="Accounts in this archive: {0}" xml:space="preserve">
+    <value>此档案中的账号数为 {0}</value>
+  </data>
+  <data name="There are no accounts in this archive." xml:space="preserve">
+    <value>此档案中还没有游戏账号。</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
   </data>

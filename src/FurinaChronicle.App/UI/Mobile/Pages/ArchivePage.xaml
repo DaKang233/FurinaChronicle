@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.ArchivePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:DataType="viewModels:ArchivePageViewModel"
+    xmlns:archive="clr-namespace:FurinaChronicle.Core.Archives;assembly=FurinaChronicle.Core"
+    xmlns:pages="clr-namespace:FurinaChronicle.App.UI.Pages"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Archives and accounts'}">
+
+    <ContentPage.Resources>
+        <pages:AccountIdentityConverter x:Key="AccountIdentity" />
+    </ContentPage.Resources>
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="2,0,12,0">
+            <Label Text="{lang:Translate English='Archives'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Command="{Binding ReloadCommand}" Text="{lang:Translate English='Refresh'}" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
+    </Shell.TitleView>
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="15,10,15,20" Spacing="12" MaximumWidthRequest="760" IsEnabled="{Binding IsNotBusy}">
+                <Border Style="{StaticResource MobileCard}" Padding="14,9,14,14">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Style="{StaticResource MobileHeading}" Text="{lang:Translate English='Local archives'}" />
+                            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Create archive'}"
+                                    AutomationId="ArchiveCreate" Clicked="OnCreateArchiveClicked" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasArchive}">
+                            <controls:MobilePicker Title="{lang:Translate English='Select an archive'}" Style="{StaticResource MobileSelector}"
+                                    ItemsSource="{Binding Archives}" ItemDisplayBinding="{Binding Name}" AutomationId="ArchivePicker"
+                                    SelectedItem="{Binding SelectedArchive, Mode=TwoWay}" SelectedIndexChanged="OnArchiveSelectionChanged" />
+                            <Button Grid.Column="1" Style="{StaticResource MobileTonal}" Text="•••" Clicked="OnArchiveOptions"
+                                    AutomationId="ArchiveOptions" SemanticProperties.Description="{lang:Translate English='Manage archive'}"
+                                    IsEnabled="{Binding HasArchive}" />
+                        </Grid>
+                        <Label Style="{StaticResource MobileNote}" Text="{lang:Translate English='Each page keeps its own archive and account selection.'}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource MobileCard}" Padding="14,8,14,12" IsVisible="{Binding HasArchive}">
+                    <VerticalStackLayout Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="{lang:Translate English='Game accounts'}" Style="{StaticResource MobileHeading}" />
+                            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Add account'}"
+                                    AutomationId="ArchiveAddAccount" Clicked="OnAddGameAccount" />
+                        </Grid>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Accounts}" Spacing="4">
+                            <BindableLayout.EmptyView>
+                                <Label Text="{lang:Translate English='There are no accounts in this archive.'}" Style="{StaticResource MobileCaption}" Padding="0,8" />
+                            </BindableLayout.EmptyView>
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="archive:GameAccount">
+                                    <Grid MinimumHeightRequest="58" ColumnDefinitions="38,*,Auto" ColumnSpacing="10">
+                                        <Border HeightRequest="36" WidthRequest="36" StrokeThickness="0" StrokeShape="RoundRectangle 13"
+                                                BackgroundColor="#EEEAFF" VerticalOptions="Center">
+                                            <Image Source="mobile_profile.png" WidthRequest="20" HeightRequest="20" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2" Padding="0,5">
+                                            <Label Style="{StaticResource MobileTitle}" Text="{Binding DisplayName, TargetNullValue={lang:Translate English='Game account'}}" />
+                                            <Label Style="{StaticResource MobileNote}" Text="{Binding ., Converter={StaticResource AccountIdentity}}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="2" Text="•••" Style="{StaticResource MobileCaption}" VerticalOptions="Center" />
+                                        <Button Grid.ColumnSpan="3" Style="{StaticResource MobileHitArea}" Clicked="OnAccountOptions"
+                                                SemanticProperties.Description="{Binding ., Converter={StaticResource AccountIdentity}}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource MobileCard}" Padding="0,3">
+                    <VerticalStackLayout>
+                        <controls:MobileActionRow Icon="mobile_backup.png" Title="{lang:Translate English='Backup and restore'}"
+                                                  Clicked="OnOpenBackupRestoreClicked" AutomationId="OpenBackupRestore" />
+                        <BoxView Style="{StaticResource MobileLine}" Margin="64,0,10,0" />
+                        <controls:MobileActionRow Icon="mobile_history.png" Title="{lang:Translate English='Operation history'}"
+                                                  Clicked="OnOpenArchiveHistoryClicked" AutomationId="OpenArchiveHistory" />
+                        <BoxView Style="{StaticResource MobileLine}" Margin="64,0,10,0" />
+                        <controls:MobileActionRow Icon="mobile_profile.png" Title="{lang:Translate English='Accounts and sign-in'}"
+                                                  Clicked="OnOpenUserPageClicked" AutomationId="OpenUserPage" />
+                        <BoxView Style="{StaticResource MobileLine}" Margin="64,0,10,0" />
+                        <controls:MobileActionRow Icon="mobile_settings.png" Title="{lang:Translate English='Settings'}"
+                                                  Clicked="OnOpenSettingsClicked" AutomationId="OpenSettings" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" Padding="16,5,16,9" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="{Binding DisplayedStatusMessage}" Style="{StaticResource MobileNote}" />
+                <Label Text="{Binding DeletionProgressDetail}" Style="{StaticResource MobileCaption}" IsVisible="{Binding IsDeletionInProgress}" />
+                <ProgressBar IsVisible="{Binding HasDeterminateDeletionProgress}" Progress="{Binding DeletionProgressValue}" />
+                <Label Text="{Binding ErrorMessage}" Style="{StaticResource MobileError}" />
+            </VerticalStackLayout>
+            <ActivityIndicator Grid.Column="1" HeightRequest="24" IsRunning="{Binding ShowBusyIndicator}" IsVisible="{Binding ShowBusyIndicator}" />
+        </Grid>
+    </Grid>
+</ContentPage>
