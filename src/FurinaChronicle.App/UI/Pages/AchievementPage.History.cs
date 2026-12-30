@@ -3,7 +3,6 @@
 
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Presentation.Localization;
-using Microsoft.Maui.Controls.Shapes;
 
 namespace FurinaChronicle.App.UI.Pages;
 
@@ -69,7 +68,8 @@ public partial class AchievementPage
         {
             Title = AppLanguage.Text("Local correction history");
             SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All;
-            var content = new VerticalStackLayout { Padding = 20, Spacing = 10 };
+            SetDynamicResource(StyleProperty, "MobileModal");
+            var content = new VerticalStackLayout { Padding = 16, Spacing = 14, MaximumWidthRequest = 640 };
             content.Add(new Label
             {
                 Text = AppLanguage.Format($"Correction history · {row.Name}"),
@@ -105,8 +105,11 @@ public partial class AchievementPage
                 closing = true;
                 await Navigation.PopModalAsync();
             };
+            close.SetDynamicResource(StyleProperty, "MobileTonal");
             content.Add(close);
-            Content = new ScrollView { Content = content };
+            var scroll = new ScrollView { Content = content };
+            scroll.SetDynamicResource(StyleProperty, "MobileModalBody");
+            Content = scroll;
         }
 
         private static Border EntryCard(AchievementHistoryEntry entry, int index)
@@ -137,13 +140,9 @@ public partial class AchievementPage
             stack.Add(Divider());
             stack.Add(StateSection(AppLanguage.Text("After"), entry.AfterStatusText, entry.AfterProgressText,
                 entry.AfterTimeText, entry.AfterSourceText, id + "After"));
-            return new Border
-            {
-                Padding = 12,
-                StrokeShape = new RoundRectangle { CornerRadius = 12 },
-                AutomationId = id,
-                Content = stack
-            };
+            var card = new Border { AutomationId = id, Content = stack };
+            card.SetDynamicResource(StyleProperty, "MobileCard");
+            return card;
         }
 
         private static VerticalStackLayout StateSection(string heading, string status, string progress,

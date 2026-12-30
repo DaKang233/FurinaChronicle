@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.AchievementPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Achievements'}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="ImportButton" Text="{lang:Translate English='Import UIAF'}" IsEnabled="False"
+                     Clicked="OnImportClicked" AutomationId="AchievementImport" />
+        <ToolbarItem x:Name="ExportButton" Text="{lang:Translate English='Export'}" IsEnabled="False"
+                     Order="Secondary" Clicked="OnExportClicked" AutomationId="AchievementExport" />
+        <ToolbarItem Text="{lang:Translate English='UIAF specification ↗'}" Order="Secondary"
+                     Clicked="OnStandardClicked" AutomationId="AchievementStandard" />
+    </ContentPage.ToolbarItems>
+
+    <CollectionView x:Name="Records" AutomationId="AchievementRecords" MaximumWidthRequest="760" SelectionMode="None">
+        <CollectionView.Header>
+            <VerticalStackLayout x:Name="SelectorPanel" Spacing="10" Padding="16,8,16,10">
+                <Border Style="{StaticResource MobileCard}" Padding="12,0">
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
+                        <controls:MobilePicker x:Name="ArchivePicker" AutomationId="AchievementArchivePicker" Style="{StaticResource MobileSelector}"
+                                Title="{lang:Translate English='Archives'}" SelectedIndexChanged="OnArchiveChanged" />
+                        <controls:MobilePicker x:Name="AccountPicker" AutomationId="AchievementAccountPicker" Grid.Column="1" Style="{StaticResource MobileSelector}"
+                                Title="{lang:Translate English='Account'}" SelectedIndexChanged="OnAccountChanged" />
+                    </Grid>
+                </Border>
+                <VerticalStackLayout x:Name="Overview" IsVisible="False" Spacing="8">
+                    <Border Style="{StaticResource MobileHero}">
+                        <Grid Padding="16" ColumnDefinitions="46,*" ColumnSpacing="12">
+                            <Image x:Name="GroupIcon" AutomationId="AchievementGroupIcon" Source="nav_achievement.png" WidthRequest="46" HeightRequest="46" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="10">
+                                <Label x:Name="Summary" TextColor="White" FontSize="14" FontAttributes="Bold" AutomationId="AchievementSummary" />
+                                <ProgressBar x:Name="GroupProgress" HeightRequest="6" BackgroundColor="#58509A" ProgressColor="#FFDA89" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                    <ActivityIndicator x:Name="Busy" WidthRequest="20" HeightRequest="20" IsVisible="False" />
+                    <controls:MobileStatus x:Name="StatusLabel" Grid.Column="1" AutomationId="AchievementStatus" />
+                    <Button x:Name="RetryButton" Grid.Column="2" Text="{lang:Translate English='Retry'}" IsVisible="False"
+                            Clicked="OnRetryClicked" AutomationId="AchievementRetry" Style="{StaticResource MobileQuiet}" />
+                </Grid>
+                <VerticalStackLayout x:Name="Filters" IsVisible="False" Spacing="10">
+                    <Border Style="{StaticResource MobileCard}" Padding="10,0">
+                        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="10" RowDefinitions="Auto,Auto">
+                            <SearchBar x:Name="Search" Grid.ColumnSpan="2" Placeholder="{lang:Translate English='Name, description or ID'}"
+                                       FontSize="14" TextChanged="OnSearchChanged" AutomationId="AchievementSearch" />
+                            <controls:MobilePicker Grid.Row="1" x:Name="GroupPicker" Title="{lang:Translate English='Achievement series'}"
+                                    Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementGroup" />
+                            <controls:MobilePicker Grid.Row="1" Grid.Column="1" x:Name="StatusPicker" Title="{lang:Translate English='Completion status'}"
+                                    Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnFilterChanged" AutomationId="AchievementStatusFilter" />
+                        </Grid>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="{lang:Translate English='Achievements'}" Style="{StaticResource MobileHeading}" />
+                        <Label Grid.Column="1" x:Name="ResultCount" Style="{StaticResource MobileCaption}"
+                               VerticalOptions="Center" AutomationId="AchievementCount" />
+                    </Grid>
+                    <Label x:Name="EmptyMessage" Style="{StaticResource MobileNote}" IsVisible="False" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="history:AchievementRow">
+                <Border Margin="16,0,16,10" Style="{StaticResource MobileCard}">
+                    <Grid>
+                        <VerticalStackLayout Spacing="7" InputTransparent="True">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+                                <Label Text="{Binding Name}" Style="{StaticResource MobileTitle}" />
+                                <Image Grid.Column="1" Source="item_primogem.png" WidthRequest="22" HeightRequest="22" />
+                                <Label Grid.Column="2" Text="{Binding RewardText}" VerticalTextAlignment="Center" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#8A5702, Dark=#FFD27F}" />
+                            </Grid>
+                            <Label Text="{Binding Description}" Style="{StaticResource MobileNote}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                <Label Text="{Binding StatusText}" Style="{StaticResource MobileCaption}" FontAttributes="Bold">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsCompleted}" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=#087360, Dark=#75E3CA}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Grid.Column="1" Text="{Binding ProgressText}" Style="{StaticResource MobileCaption}" />
+                                <Label Grid.Column="2" Text="›" FontSize="18" Style="{StaticResource MobileCaption}" />
+                            </Grid>
+                            <Label Text="{Binding TimeText}" IsVisible="{Binding IsCompleted}" Style="{StaticResource MobileCaption}" />
+                        </VerticalStackLayout>
+                        <Button Style="{StaticResource MobileHitArea}" Clicked="OnRecordClicked"
+                                SemanticProperties.Description="{Binding Name}" AutomationId="AchievementDetails" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+    </CollectionView>
+</ContentPage>

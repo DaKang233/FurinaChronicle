@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using FurinaChronicle.Presentation.Localization;
+using FurinaChronicle.App.UI.Controls;
 using FurinaChronicle.Presentation.History;
 using FurinaChronicle.Services.Achievements;
 
@@ -36,7 +37,7 @@ public partial class AchievementPage
         {
             Title = AppLanguage.Text("Edit achievement");
             SafeAreaEdges = Microsoft.Maui.SafeAreaEdges.All;
-            var status = new Picker
+            var status = new MobilePicker
             {
                 AutomationId = "AchievementEditStatus",
                 ItemsSource = AchievementOptions.EditLabels,
@@ -89,28 +90,39 @@ public partial class AchievementPage
 
             string original = string.Join(" · ", new[] { row.StatusText, row.ProgressText, row.TimeText, row.SourceText }
                 .Where(text => !string.IsNullOrWhiteSpace(text)));
-            Content = new ScrollView
-            {
-                Content = new VerticalStackLayout
-                {
-                    Padding = 20, Spacing = 10,
-                    Children =
-                    {
-                        new Label { Text = Title, FontSize = 24, FontAttributes = FontAttributes.Bold },
-                        new Label { Text = state.EditTarget, AutomationId = "AchievementEditTarget" },
-                        new Label { Text = $"{row.Name} · ID {row.Id}", FontSize = 18, FontAttributes = FontAttributes.Bold },
-                        new Label { Text = row.Description, FontSize = 13, Opacity = 0.8 },
-                        new Border
-                        {
-                            Padding = 12,
-                            Content = new Label { Text = AppLanguage.Format($"Previous record\n{original}"), AutomationId = "AchievementEditOriginal" }
-                        },
-                        new Label { Text = AppLanguage.Text("Completion status") }, status,
-                        new Label { Text = AppLanguage.Text("Current progress") }, current,
-                        timeHint, completedAt, message, save, cancel
-                    }
-                }
-            };
+            SetDynamicResource(StyleProperty, "MobileModal");
+            var body = new VerticalStackLayout { Padding = 16, Spacing = 14, MaximumWidthRequest = 620 };
+            body.Add(new Label { Text = Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
+            body.Add(new Label { Text = state.EditTarget, AutomationId = "AchievementEditTarget" });
+            var summary = new VerticalStackLayout { Spacing = 8 };
+            summary.Add(new Label { Text = $"{row.Name} · ID {row.Id}", FontSize = 18, FontAttributes = FontAttributes.Bold });
+            summary.Add(new Label { Text = row.Description, FontSize = 14 });
+            summary.Add(new Label { Text = AppLanguage.Format($"Previous record\n{original}"), AutomationId = "AchievementEditOriginal" });
+            body.Add(EditorCard(summary));
+            var form = new VerticalStackLayout { Spacing = 7 };
+            form.Add(new Label { Text = AppLanguage.Text("Completion status"), FontAttributes = FontAttributes.Bold });
+            form.Add(status);
+            form.Add(new Label { Text = AppLanguage.Text("Current progress"), FontAttributes = FontAttributes.Bold });
+            form.Add(current);
+            form.Add(timeHint);
+            form.Add(completedAt);
+            body.Add(EditorCard(form));
+            message.SetDynamicResource(StyleProperty, "MobileError");
+            save.SetDynamicResource(StyleProperty, "MobileButton");
+            cancel.SetDynamicResource(StyleProperty, "MobileQuiet");
+            body.Add(message);
+            body.Add(save);
+            body.Add(cancel);
+            var scroll = new ScrollView { Content = body };
+            scroll.SetDynamicResource(StyleProperty, "MobileModalBody");
+            Content = scroll;
+        }
+
+        private static Border EditorCard(View content)
+        {
+            var card = new Border { Content = content };
+            card.SetDynamicResource(StyleProperty, "MobileCard");
+            return card;
         }
 
         private async Task FinishAsync(AchievementPlan? plan)

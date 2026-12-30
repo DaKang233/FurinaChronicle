@@ -11073,6 +11073,9 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Validate current season" xml:space="preserve">
     <value>Validate current season</value>
   </data>
+  <data name="Name, description or ID" xml:space="preserve">
+    <value>Name, description or ID</value>
+  </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>Browse your records in chronological order.</value>
   </data>

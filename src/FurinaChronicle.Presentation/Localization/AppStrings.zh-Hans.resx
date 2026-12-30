@@ -11074,6 +11074,9 @@ SToken：不在界面显示。</value>
   <data name="Validate current season" xml:space="preserve">
     <value>隔离验证本期</value>
   </data>
+  <data name="Name, description or ID" xml:space="preserve">
+    <value>名称、描述或 ID</value>
+  </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>按时间回顾各类游戏记录</value>
   </data>
