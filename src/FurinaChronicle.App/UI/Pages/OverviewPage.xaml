@@ -12,228 +12,144 @@
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
     xmlns:viewModels="clr-namespace:FurinaChronicle.App.ViewModels"
     x:DataType="viewModels:OverviewPageViewModel"
-    x:Name="OverviewPageRoot"
-    SafeAreaEdges="All"
+    Style="{StaticResource MobilePage}"
     Title="{lang:Translate English='Overview'}">
 
     <Shell.TitleView>
-        <controls:PassportAvatarButton
-            IsVisible="{OnPlatform Android=True, WinUI=False}" />
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="2,0,12,0">
+            <Label Text="{lang:Translate English='Overview'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Text="{lang:Translate English='Refresh'}" Command="{Binding ReloadCommand}" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
     </Shell.TitleView>
 
-    <ScrollView VerticalScrollBarVisibility="Always">
-        <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <VerticalStackLayout Spacing="2">
-                    <Label FontAttributes="Bold" FontSize="26" Text="{lang:Translate English='Overview'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='Overview of your local archives, accounts, and records.'}" />
-                </VerticalStackLayout>
-                <Button
-                    Grid.Column="1"
-                    Command="{Binding ReloadCommand}"
-                    IsEnabled="{Binding IsNotBusy}"
-                    MinimumHeightRequest="44"
-                    Text="{lang:Translate English='Refresh'}"
-                    AutomationId="OverviewReload" />
-            </Grid>
-
-            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                <Border Padding="12">
-                    <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Archives'}" />
-                        <Label
-                            FontAttributes="Bold"
-                            FontSize="22"
-                            Text="{Binding ArchiveCount}"
-                            AutomationId="OverviewArchiveCount" />
-                    </VerticalStackLayout>
-                </Border>
-                <Border Grid.Column="1" Padding="12">
-                    <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Account copies'}" />
-                        <Label
-                            FontAttributes="Bold"
-                            FontSize="22"
-                            Text="{Binding AccountCount}"
-                            AutomationId="OverviewAccountCount" />
-                    </VerticalStackLayout>
-                </Border>
-                <Border Grid.Column="2" Padding="12">
-                    <VerticalStackLayout Spacing="2">
-                        <Label FontSize="11" Opacity="0.72" Text="{lang:Translate English='Gacha records'}" />
-                        <Label
-                            FontAttributes="Bold"
-                            FontSize="22"
-                            Text="{Binding TotalGachaRecords}"
-                            AutomationId="OverviewRecordCount" />
-                    </VerticalStackLayout>
-                </Border>
-            </Grid>
-
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <ActivityIndicator
-                    IsRunning="{Binding IsBusy}"
-                    IsVisible="{Binding IsBusy}"
-                    VerticalOptions="Center" />
-                <Label
-                    Grid.Column="1"
-                    FontSize="12"
-                    LineBreakMode="WordWrap"
-                    Text="{Binding StatusMessage}"
-                    VerticalTextAlignment="Center"
-                    AutomationId="OverviewStatus" />
-            </Grid>
-
-            <Label
-                FontSize="12"
-                IsVisible="{Binding HasError}"
-                LineBreakMode="WordWrap"
-                Text="{Binding ErrorMessage}"
-                TextColor="{AppThemeBinding Light=#B3261E, Dark=#FFB4AB}"
-                AutomationId="OverviewError" />
-
-            <Border
-                BackgroundColor="{AppThemeBinding Light=#FEF3C7, Dark=#4A3410}"
-                IsVisible="{Binding HasIdentityPending}"
-                Padding="12"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 10">
-                <Label
-                    FontSize="12"
-                    LineBreakMode="WordWrap"
-                    Text="{Binding IdentityPendingNote}"
-                    AutomationId="OverviewIdentityPending" />
+    <ScrollView>
+        <VerticalStackLayout Padding="15,12,15,24" MaximumWidthRequest="760" Spacing="12">
+            <Border Style="{StaticResource MobileHero}">
+                <Grid>
+                    <GraphicsView InputTransparent="True">
+                        <GraphicsView.Drawable>
+                            <controls:ConstellationArtwork />
+                        </GraphicsView.Drawable>
+                    </GraphicsView>
+                    <Grid Padding="18,16,18,19" ColumnDefinitions="*,1.15*,1.35*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="7">
+                        <Label Grid.ColumnSpan="3" Text="FurinaChronicle" Margin="0,0,0,16"
+                               FontAttributes="Bold" FontSize="16" TextColor="#EBE8FF" />
+                        <Label Grid.Row="1" Text="{Binding ArchiveCount}" Style="{StaticResource MobileMetric}" />
+                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding AccountCount}" Style="{StaticResource MobileMetric}" />
+                        <Label Grid.Row="1" Grid.Column="2" Text="{Binding TotalGachaRecords}" Style="{StaticResource MobileMetric}" TextColor="#FFDD96" />
+                        <Label Grid.Row="2" Style="{StaticResource MobileMetricLabel}" Text="{lang:Translate English='Archives'}" />
+                        <Label Grid.Row="2" Grid.Column="1" Style="{StaticResource MobileMetricLabel}" Text="{lang:Translate English='Account copies'}" />
+                        <Label Grid.Row="2" Grid.Column="2" Style="{StaticResource MobileMetricLabel}" Text="{lang:Translate English='Gacha records'}" />
+                    </Grid>
+                </Grid>
             </Border>
-
-            <Border
-                BackgroundColor="{AppThemeBinding Light=#EDF2F8, Dark=#28313D}"
-                IsVisible="{Binding IsEmpty}"
-                Padding="16"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 12">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" Text="{lang:Translate English='No local archives yet'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Text="{lang:Translate English='Create an archive from Archives or import a UIGF or Furina dataset from Gacha records → Data actions.'}" />
-                    <HorizontalStackLayout Spacing="8">
-                        <Button Clicked="OnOpenArchiveClicked" MinimumHeightRequest="44"
-                                Text="{lang:Translate English='Open archives'}" AutomationId="OverviewEmptyOpenArchive" />
-                        <Button Clicked="OnContinueGachaClicked" MinimumHeightRequest="44"
-                                Text="{lang:Translate English='Open gacha records'}" AutomationId="OverviewEmptyOpenGacha" />
-                    </HorizontalStackLayout>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding IsBusy}">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" HeightRequest="20" />
+                <Label Grid.Column="1" Text="{Binding StatusMessage}" Style="{StaticResource MobileCaption}" />
+            </Grid>
+            <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" Style="{StaticResource MobileError}" />
+            <Label Text="{Binding IdentityPendingNote}" IsVisible="{Binding HasIdentityPending}" Style="{StaticResource MobileCaption}" />
+            <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsEmpty}">
+                <VerticalStackLayout Spacing="9">
+                    <Label Text="{lang:Translate English='No local archives yet'}" Style="{StaticResource MobileHeading}" />
+                    <Label Text="{lang:Translate English='Create a local archive or import your gacha history to get started.'}" Style="{StaticResource MobileCaption}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="{lang:Translate English='Create archive'}" Style="{StaticResource MobileButton}" Clicked="OnCreateArchiveClicked" />
+                        <Button Grid.Column="1" Text="{lang:Translate English='Gacha log'}" Style="{StaticResource MobileTonal}" Clicked="OnContinueGachaClicked" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
+            <Border Style="{StaticResource MobileCard}" Padding="6,13">
+                <controls:MobileActionGrid ColumnDefinitions="*,*,*,*" ColumnSpacing="3" RowSpacing="14">
+                    <Grid Grid.Column="0" RowDefinitions="Auto,Auto" RowSpacing="6">
+                        <Border BackgroundColor="#E5E5FF" HeightRequest="46" WidthRequest="46" Padding="5"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                            <Image Source="item_primogem.png" />
+                        </Border>
+                        <Label Grid.Row="1" Text="{lang:Translate English='Gacha log'}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Button Grid.RowSpan="2" Style="{StaticResource MobileHitArea}" Clicked="OnContinueGachaClicked"
+                                SemanticProperties.Description="{lang:Translate English='Gacha log'}" />
+                    </Grid>
+                    <Grid Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="6">
+                        <Border BackgroundColor="#FBEDCD" HeightRequest="46" WidthRequest="46" Padding="5"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                            <Image Source="nav_avatar.png" />
+                        </Border>
+                        <Label Grid.Row="1" Text="{lang:Translate English='Characters'}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Button Grid.RowSpan="2" Style="{StaticResource MobileHitArea}" Clicked="OnOpenCharactersClicked"
+                                SemanticProperties.Description="{lang:Translate English='Characters'}" />
+                    </Grid>
+                    <Grid Grid.Column="2" RowDefinitions="Auto,Auto" RowSpacing="6">
+                        <Border BackgroundColor="#DEF0FF" HeightRequest="46" WidthRequest="46" Padding="5"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                            <Image Source="nav_spiralabyss.png" />
+                        </Border>
+                        <Label Grid.Row="1" Text="{lang:Translate English='Challenges'}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Button Grid.RowSpan="2" Style="{StaticResource MobileHitArea}" Clicked="OnOpenChallengesClicked"
+                                SemanticProperties.Description="{lang:Translate English='Challenges'}" />
+                    </Grid>
+                    <Grid Grid.Column="3" RowDefinitions="Auto,Auto" RowSpacing="6">
+                        <Border BackgroundColor="#DAF2EC" HeightRequest="46" WidthRequest="46" Padding="5"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                            <Image Source="nav_diary.png" />
+                        </Border>
+                        <Label Grid.Row="1" Text="{lang:Translate English='Diary'}" FontSize="12" HorizontalTextAlignment="Center" />
+                        <Button Grid.RowSpan="2" Style="{StaticResource MobileHitArea}" Clicked="OnOpenDiaryClicked"
+                                SemanticProperties.Description="{lang:Translate English='Diary'}" />
+                    </Grid>
+                </controls:MobileActionGrid>
+            </Border>
 
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Recent activity'}" />
-                    <Label
-                        FontSize="12"
-                        IsVisible="{Binding HasNoRecentActivities}"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{Binding RecentActivityEmptyText}"
-                        AutomationId="OverviewRecentEmpty" />
-                    <VerticalStackLayout
-                        BindableLayout.ItemsSource="{Binding RecentActivities}"
-                        Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasArchives}">
+                <Label Text="{lang:Translate English='Recent pulls'}" Style="{StaticResource MobileHeading}" />
+                <Button Grid.Column="1" Text="{lang:Translate English='Chronicle'}" Clicked="OnOpenChronicleClicked" Style="{StaticResource MobileQuiet}" />
+            </Grid>
+            <Border Style="{StaticResource MobileCard}" Padding="14,6" Margin="0,-10,0,0" IsVisible="{Binding HasArchives}">
+                <VerticalStackLayout>
+                    <Label Text="{Binding RecentActivityEmptyText}" IsVisible="{Binding HasNoRecentActivities}" Padding="0,10" Style="{StaticResource MobileCaption}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding RecentActivities}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:OverviewActivityCard">
-                                <Border Padding="10" StrokeShape="RoundRectangle 8">
-                                    <VerticalStackLayout Spacing="2">
-                                        <Label FontAttributes="Bold" FontSize="14" Text="{Binding ItemName}" />
-                                        <Label FontSize="11" Opacity="0.8" Text="{Binding Context}" />
-                                        <Label FontSize="11" Opacity="0.66" Text="{Binding Time}" />
-                                    </VerticalStackLayout>
-                                </Border>
+                                <Grid ColumnDefinitions="6,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="3" Padding="0,11">
+                                    <Border Grid.RowSpan="2" StrokeThickness="0" StrokeShape="RoundRectangle 3" BackgroundColor="{Binding RarityColor}" />
+                                    <Label Grid.Column="1" Text="{Binding ItemName}" Style="{StaticResource MobileTitle}" />
+                                    <Label Grid.Column="2" Text="{Binding Time}" Style="{StaticResource MobileNote}" VerticalOptions="Center" />
+                                    <Label Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Context}" Style="{StaticResource MobileNote}" />
+                                </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
-
-            <Border Padding="14">
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasArchives}">
+                <Label Text="{lang:Translate English='Local archives'}" Style="{StaticResource MobileHeading}" />
+                <Button Grid.Column="1" Text="{lang:Translate English='Manage'}" Clicked="OnOpenArchiveClicked" Style="{StaticResource MobileQuiet}" />
+            </Grid>
+            <VerticalStackLayout IsVisible="{Binding HasArchives}" BindableLayout.ItemsSource="{Binding Archives}" Spacing="8" Margin="0,-10,0,0">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:OverviewArchiveCard">
+                        <Border Style="{StaticResource MobileCard}">
+                            <Grid ColumnDefinitions="38,*" ColumnSpacing="10">
+                                <Image Source="mobile_folder.png" HeightRequest="23" WidthRequest="23" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                    <Label Text="{Binding Name}" Style="{StaticResource MobileTitle}" />
+                                    <Label Text="{Binding Summary}" Style="{StaticResource MobileCaption}" />
+                                    <Label Text="{Binding LastActivity}" Style="{StaticResource MobileNote}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button Text="{lang:Translate English='Browse all data'}" Clicked="OnOpenDataHubClicked" Style="{StaticResource MobileTonal}" />
+            <Border x:Name="ValidationToolsSection" Style="{StaticResource MobileCard}" IsVisible="False">
                 <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Archives and records'}" />
-                    <Label
-                        FontSize="12"
-                        IsVisible="{Binding IsEmpty}"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='No archives yet.'}" />
-                    <VerticalStackLayout
-                        BindableLayout.ItemsSource="{Binding Archives}"
-                        Spacing="8">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="viewModels:OverviewArchiveCard">
-                                <Border Padding="10" StrokeShape="RoundRectangle 8">
-                                    <VerticalStackLayout Spacing="2">
-                                        <Label FontAttributes="Bold" Text="{Binding Name}" />
-                                        <Label FontSize="11" Opacity="0.8" Text="{Binding Summary}" />
-                                        <Label FontSize="11" Opacity="0.66" Text="{Binding LastActivity}" />
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Categories'}" />
-                    <VerticalStackLayout
-                        BindableLayout.ItemsSource="{Binding CoverageNotes}"
-                        Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Label
-                                    FontSize="12"
-                                    LineBreakMode="WordWrap"
-                                    Text="{Binding .}" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Open'}" />
-                    <Button Clicked="OnContinueGachaClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Open gacha records'}" AutomationId="OverviewOpenGacha" />
-                    <Button Clicked="OnOpenChronicleClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Chronicle'}" AutomationId="OverviewOpenChronicle" />
-                    <Button Clicked="OnOpenDataHubClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Data'}" AutomationId="OverviewOpenData" />
-                    <Button Clicked="OnOpenArchiveClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Archives, backups, and settings'}" AutomationId="OverviewOpenArchive" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border
-                x:Name="ValidationToolsSection"
-                BackgroundColor="{AppThemeBinding Light=#EDF2F8, Dark=#28313D}"
-                IsVisible="False"
-                Padding="14"
-                StrokeThickness="0"
-                StrokeShape="RoundRectangle 12">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Development and isolated validation'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='UI-0 and UI-1 previews use isolated test data.'}" />
-                    <Button Clicked="OnOpenUi0PreviewClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Open UI-0 interaction preview'}" AutomationId="OverviewOpenUi0" />
-                    <Button Clicked="OnOpenUi1PreviewClicked" MinimumHeightRequest="44"
-                            Text="{lang:Translate English='Open UI-1 read-only gacha preview'}" AutomationId="OverviewOpenUi1" />
+                    <Label Style="{StaticResource MobileTitle}" Text="{lang:Translate English='Development and isolated validation'}" />
+                    <Label Style="{StaticResource MobileCaption}" Text="{lang:Translate English='UI-0 and UI-1 previews use isolated test data.'}" />
+                    <Button Clicked="OnOpenUi0PreviewClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Open UI-0 interaction preview'}" />
+                    <Button Clicked="OnOpenUi1PreviewClicked" Style="{StaticResource MobileTonal}" Text="{lang:Translate English='Open UI-1 read-only gacha preview'}" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

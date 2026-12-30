@@ -10,134 +10,60 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
     xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
-    SafeAreaEdges="All"
+    Style="{StaticResource MobilePage}"
     Title="{lang:Translate English='Data'}">
 
     <Shell.TitleView>
-        <controls:PassportAvatarButton
-            IsVisible="{OnPlatform Android=True, WinUI=False}" />
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Padding="2,0,12,0">
+            <Label Text="{lang:Translate English='Data'}" Style="{StaticResource MobileHeading}"
+                   MaxLines="1" LineBreakMode="TailTruncation" />
+            <controls:PassportAvatarButton x:Name="Avatar" Grid.Column="2" VerticalOptions="Center" />
+        </Grid>
     </Shell.TitleView>
 
-    <ScrollView VerticalScrollBarVisibility="Always">
-        <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
-            <VerticalStackLayout Spacing="2">
-                <Label FontAttributes="Bold" FontSize="26" Text="{lang:Translate English='Data'}" />
-                <Label
-                    FontSize="12"
-                    LineBreakMode="WordWrap"
-                    Opacity="0.72"
-                    Text="{lang:Translate English='Each page keeps its own archive and account selection.'}" />
-            </VerticalStackLayout>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Gacha records'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='Review local pulls, statistics, and changes. Use Data actions to refresh, import UIGF or Portable files, or export records.'}" />
-                    <Button
-                        Clicked="OnOpenGachaClicked"
-                        HorizontalOptions="Start"
-                        MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open gacha records'}"
-                        AutomationId="DataOpenGacha" />
-                </VerticalStackLayout>
+    <ScrollView>
+        <VerticalStackLayout Spacing="12" Padding="15,12,15,24" MaximumWidthRequest="760">
+            <controls:MobileActionGrid ColumnDefinitions="*,*" RowSpacing="11" ColumnSpacing="11">
+                <controls:MobileActionRow Grid.Row="0" Grid.Column="0" Clicked="OnOpenGachaClicked"
+                                         Title="{lang:Translate English='Gacha log'}" Detail="{lang:Translate English='Pulls &amp; statistics'}"
+                                         Icon="item_primogem.png" Tint="#E5E8FF" />
+                <controls:MobileActionRow Grid.Row="0" Grid.Column="1" Clicked="OnOpenCharacterWeaponClicked"
+                                         Title="{lang:Translate English='Characters and weapons'}" Detail="{lang:Translate English='Builds &amp; changes'}"
+                                         Icon="nav_avatar.png" Tint="#FFF0D2" />
+                <controls:MobileActionRow Grid.Row="1" Grid.Column="0" Clicked="OnOpenChallengeClicked"
+                                         Title="{lang:Translate English='Recurring challenges'}" Detail="{lang:Translate English='Seasons &amp; teams'}"
+                                         Icon="nav_spiralabyss.png" Tint="#DFF0FF" />
+                <controls:MobileActionRow Grid.Row="1" Grid.Column="1" Clicked="OnOpenAchievementsClicked"
+                                         Title="{lang:Translate English='Achievements'}" Detail="{lang:Translate English='Progress &amp; rewards'}"
+                                         Icon="nav_achievement.png" Tint="#FFE8DC" />
+                <controls:MobileActionRow Grid.Row="2" Grid.Column="0" Clicked="OnOpenBagClicked"
+                                         Title="{lang:Translate English='Bag history'}" Detail="{lang:Translate English='Items &amp; changes'}"
+                                         Icon="nav_inventory.png" Tint="#EDE5FD" />
+                <controls:MobileActionRow Grid.Row="2" Grid.Column="1" Clicked="OnOpenTravelersDiaryClicked"
+                                         Title="{lang:Translate English='Traveler’s Diary'}" Detail="{lang:Translate English='Primogems &amp; Mora'}"
+                                         Icon="nav_diary.png" Tint="#DFF5F3" />
+            </controls:MobileActionGrid>
+            <Border Style="{StaticResource MobileHero}">
+                <Grid>
+                    <GraphicsView InputTransparent="True">
+                        <GraphicsView.Drawable>
+                            <controls:ConstellationArtwork />
+                        </GraphicsView.Drawable>
+                    </GraphicsView>
+                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="12" Padding="15,16" InputTransparent="True">
+                        <Image Source="nav_chronicle.png" WidthRequest="44" HeightRequest="44" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                            <Label Text="{lang:Translate English='Chronicle'}" FontSize="17" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="{lang:Translate English='Browse your records in chronological order.'}" Style="{StaticResource MobileMetricLabel}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="›" VerticalOptions="Center" TextColor="White" FontSize="24" />
+                    </Grid>
+                    <Button Style="{StaticResource MobileHitArea}" Clicked="OnOpenChronicleClicked"
+                            SemanticProperties.Description="{lang:Translate English='Open Chronicle'}" />
+                </Grid>
             </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Characters and weapons'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='Review, collect, and export character and weapon observations and acquisition history.'}" />
-                    <Button
-                        Clicked="OnOpenCharacterWeaponClicked"
-                        HorizontalOptions="Start"
-                        MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open characters and weapons'}"
-                        AutomationId="DataOpenCharacterWeapon" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Recurring challenges'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='Review saved seasons, progress, and sources for Spiral Abyss and other challenge modes.'}" />
-                    <Button
-                        Clicked="OnOpenChallengeClicked"
-                        HorizontalOptions="Start"
-                        MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open challenges'}"
-                        AutomationId="DataOpenChallenge" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Achievements'}" />
-                    <Label FontSize="12" LineBreakMode="WordWrap" Opacity="0.72"
-                        Text="{lang:Translate English='View progress, Primogem rewards, and completion dates by series. Import UIAF from a file or the clipboard, or export UIAF or Markdown.'}" />
-                    <Button Clicked="OnOpenAchievementsClicked" HorizontalOptions="Start"
-                        MinimumHeightRequest="44" Text="{lang:Translate English='Open achievements'}" AutomationId="DataOpenAchievements" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Bag history'}" />
-                    <Label Text="{lang:Translate English='Compare weapons, artifacts, materials and other items offline. Import snapshots from a Windows backup (.fca).'}" />
-                    <Button Clicked="OnOpenBagClicked" HorizontalOptions="Start" MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open bag history'}" AutomationId="DataOpenBag" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Traveler’s Diary'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='View monthly Primogem and Mora totals, Primogem sources, and individual entries offline after collecting them.'}" />
-                    <Button
-                        Clicked="OnOpenTravelersDiaryClicked"
-                        HorizontalOptions="Start"
-                        MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open Traveler’s Diary'}"
-                        AutomationId="DataOpenTravelersDiary" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Border Padding="14">
-                <VerticalStackLayout Spacing="8">
-                    <Label FontAttributes="Bold" FontSize="18" Text="{lang:Translate English='Timeline'}" />
-                    <Label
-                        FontSize="12"
-                        LineBreakMode="WordWrap"
-                        Opacity="0.72"
-                        Text="{lang:Translate English='See events from these categories in a single timeline.'}" />
-                    <Button
-                        Clicked="OnOpenChronicleClicked"
-                        HorizontalOptions="Start"
-                        MinimumHeightRequest="44"
-                        Text="{lang:Translate English='Open Chronicle'}"
-                        AutomationId="DataOpenChronicle" />
-                </VerticalStackLayout>
-            </Border>
-
-            <Label
-                FontSize="11"
-                Opacity="0.66"
-                LineBreakMode="WordWrap"
-                Text="{lang:Translate English='Manage accounts, backups, settings, and operation history from Archives.'}" />
+            <Label Style="{StaticResource MobileNote}" HorizontalTextAlignment="Center"
+                   Text="{lang:Translate English='Each page keeps its own archive and account selection.'}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

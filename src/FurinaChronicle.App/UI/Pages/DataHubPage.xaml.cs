@@ -1,6 +1,8 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
+using FurinaChronicle.App.ViewModels;
+
 namespace FurinaChronicle.App.UI.Pages;
 
 // "数据" center destination. It only routes to the existing domain pages; it owns no
@@ -9,9 +11,10 @@ public partial class DataHubPage : ContentPage
 {
     private bool navigationRunning;
 
-    public DataHubPage()
+    public DataHubPage(UserPageViewModel userPageViewModel)
     {
         InitializeComponent();
+        Avatar.BindingContext = userPageViewModel;
     }
 
     private async void OnOpenGachaClicked(object? sender, EventArgs e)

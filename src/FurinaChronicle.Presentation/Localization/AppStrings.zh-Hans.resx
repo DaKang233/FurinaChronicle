@@ -10975,6 +10975,39 @@ SToken：不在界面显示。</value>
   <data name="Next day" xml:space="preserve">
     <value>后一天</value>
   </data>
+  <data name="Create a local archive or import your gacha history to get started." xml:space="preserve">
+    <value>创建本地档案，或从抽卡记录导入已有数据。</value>
+  </data>
+  <data name="Diary" xml:space="preserve">
+    <value>札记</value>
+  </data>
+  <data name="Recent pulls" xml:space="preserve">
+    <value>最近抽卡</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>管理</value>
+  </data>
+  <data name="Browse all data" xml:space="preserve">
+    <value>查看全部数据</value>
+  </data>
+  <data name="Pulls &amp; statistics" xml:space="preserve">
+    <value>卡池与抽数统计</value>
+  </data>
+  <data name="Builds &amp; changes" xml:space="preserve">
+    <value>养成与变化</value>
+  </data>
+  <data name="Seasons &amp; teams" xml:space="preserve">
+    <value>各期战绩与阵容</value>
+  </data>
+  <data name="Progress &amp; rewards" xml:space="preserve">
+    <value>进度与奖励</value>
+  </data>
+  <data name="Items &amp; changes" xml:space="preserve">
+    <value>物品与数量变化</value>
+  </data>
+  <data name="Primogems &amp; Mora" xml:space="preserve">
+    <value>原石与摩拉</value>
+  </data>
   <data name="Manage archive" xml:space="preserve">
     <value>管理档案</value>
   </data>
@@ -11008,6 +11041,9 @@ SToken：不在界面显示。</value>
   <data name="Back to operations" xml:space="preserve">
     <value>返回操作列表</value>
   </data>
+  <data name="Browse your records in chronological order." xml:space="preserve">
+    <value>按时间回顾各类游戏记录</value>
+  </data>
   <data name="Full backup (.fca)" xml:space="preserve">
     <value>完整备份 (.fca)</value>
   </data>
@@ -11022,6 +11058,9 @@ SToken：不在界面显示。</value>
   </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
+  </data>
+  <data name="One account needs identity review. Open Archives to review it." xml:space="preserve">
+    <value>有 1 个账号待确认身份，可前往档案查看。</value>
   </data>
   <data name="Loading…" xml:space="preserve">
     <value>加载中…</value>

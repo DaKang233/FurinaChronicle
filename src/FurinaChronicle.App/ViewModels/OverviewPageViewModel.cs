@@ -28,7 +28,17 @@ public sealed record OverviewArchiveCard(
 public sealed record OverviewActivityCard(
     string ItemName,
     string Context,
-    string Time);
+    string Time,
+    int? Rarity)
+{
+    public Color RarityColor => Color.FromArgb(Rarity switch
+    {
+        5 => "#DB9739",
+        4 => "#9973D5",
+        3 => "#5B9BC9",
+        _ => "#918EA4"
+    });
+}
 
 public partial class OverviewPageViewModel(
     GetPlayerArchives getPlayerArchives,
@@ -161,7 +171,7 @@ public partial class OverviewPageViewModel(
                                         (record.RankType is int rank
                                             ? AppLanguage.Format($"{rank} stars")
                                             : AppLanguage.Text("Unknown rarity")),
-                                    record.Time.ToString("yyyy-MM-dd HH:mm")),
+                                    record.Time.ToString("yyyy-MM-dd HH:mm"), record.RankType),
                                 record.Time)));
                     }
                 }
@@ -186,9 +196,12 @@ public partial class OverviewPageViewModel(
             ArchiveCount = archives.Count;
             AccountCount = accountCount;
             TotalGachaRecords = totalRecords;
-            IdentityPendingNote = unresolved.Count == 0
-                ? null
-                : AppLanguage.Format($"{unresolved.Count} accounts need identity review. Open Archives to review them.");
+            IdentityPendingNote = unresolved.Count switch
+            {
+                0 => null,
+                1 => AppLanguage.Text("One account needs identity review. Open Archives to review it."),
+                _ => AppLanguage.Format($"{unresolved.Count} accounts need identity review. Open Archives to review them.")
+            };
             RecentActivityEmptyText = archives.Count == 0
                 ? AppLanguage.Text("Create or import an archive to see recent activity.")
                 : AppLanguage.Text("The archives contain no gacha records to show.");

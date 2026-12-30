@@ -10974,6 +10974,39 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Next day" xml:space="preserve">
     <value>Next day</value>
   </data>
+  <data name="Create a local archive or import your gacha history to get started." xml:space="preserve">
+    <value>Create a local archive or import your gacha history to get started.</value>
+  </data>
+  <data name="Diary" xml:space="preserve">
+    <value>Diary</value>
+  </data>
+  <data name="Recent pulls" xml:space="preserve">
+    <value>Recent pulls</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Browse all data" xml:space="preserve">
+    <value>Browse all data</value>
+  </data>
+  <data name="Pulls &amp; statistics" xml:space="preserve">
+    <value>Pulls &amp; statistics</value>
+  </data>
+  <data name="Builds &amp; changes" xml:space="preserve">
+    <value>Builds &amp; changes</value>
+  </data>
+  <data name="Seasons &amp; teams" xml:space="preserve">
+    <value>Seasons &amp; teams</value>
+  </data>
+  <data name="Progress &amp; rewards" xml:space="preserve">
+    <value>Progress &amp; rewards</value>
+  </data>
+  <data name="Items &amp; changes" xml:space="preserve">
+    <value>Items &amp; changes</value>
+  </data>
+  <data name="Primogems &amp; Mora" xml:space="preserve">
+    <value>Primogems &amp; Mora</value>
+  </data>
   <data name="Manage archive" xml:space="preserve">
     <value>Manage archive</value>
   </data>
@@ -11007,6 +11040,9 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Back to operations" xml:space="preserve">
     <value>Back to operations</value>
   </data>
+  <data name="Browse your records in chronological order." xml:space="preserve">
+    <value>Browse your records in chronological order.</value>
+  </data>
   <data name="Full backup (.fca)" xml:space="preserve">
     <value>Full backup (.fca)</value>
   </data>
@@ -11021,6 +11057,9 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
+  </data>
+  <data name="One account needs identity review. Open Archives to review it." xml:space="preserve">
+    <value>One account needs identity review. Open Archives to review it.</value>
   </data>
   <data name="Loading…" xml:space="preserve">
     <value>Loading…</value>
