@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentPage
+    x:Class="FurinaChronicle.App.UI.Pages.ChallengeHistoryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:controls="clr-namespace:FurinaChronicle.App.UI.Controls"
+    xmlns:history="clr-namespace:FurinaChronicle.Presentation.History;assembly=FurinaChronicle.Presentation"
+    Shell.TabBarIsVisible="False"
+    Style="{StaticResource MobilePage}"
+    Title="{lang:Translate English='Challenge history'}">
+
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2" Padding="0,0,8,0">
+            <Label Text="{lang:Translate English='Challenges'}" Style="{StaticResource MobileHeading}"
+                   LineBreakMode="TailTruncation" MaxLines="1" />
+            <Button Grid.Column="1" Style="{StaticResource MobileQuiet}" Clicked="OnRefreshClicked" AutomationId="RefreshChallengeCollection"
+                    Text="{lang:Translate English='Collect'}" />
+            <Button Grid.Column="2" Style="{StaticResource MobileQuiet}" Clicked="OnMoreClicked" AutomationId="ChallengeOptions"
+                    FontSize="23" WidthRequest="48" Text="•••" FontAutoScalingEnabled="False"
+                    SemanticProperties.Description="{lang:Translate English='More actions'}" />
+        </Grid>
+    </Shell.TitleView>
+
+    <CollectionView x:Name="HistoryList" AutomationId="ChallengeObservationList" SelectionMode="None" MaximumWidthRequest="760">
+        <CollectionView.Header>
+            <VerticalStackLayout Padding="16,8,16,12" Spacing="10">
+                <VerticalStackLayout x:Name="Filters" Spacing="8">
+                    <Border Style="{StaticResource MobileCard}" Padding="12,0">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <controls:MobilePicker x:Name="ArchivePicker" AutomationId="ChallengeArchivePicker" Style="{StaticResource MobileSelector}"
+                                    Title="{lang:Translate English='Archives'}" SelectedIndexChanged="OnArchiveChanged" />
+                            <controls:MobilePicker x:Name="AccountPicker" AutomationId="ChallengeAccountPicker" Grid.Column="1" Style="{StaticResource MobileSelector}"
+                                    Title="{lang:Translate English='Account'}" SelectedIndexChanged="OnAccountChanged" />
+                        </Grid>
+                    </Border>
+                    <controls:MobileSegments x:Name="ModePicker" AutomationId="ChallengeModePicker" />
+                    <Border x:Name="SnapshotPanel" Style="{StaticResource MobileCard}" Padding="12,0">
+                        <controls:MobilePicker x:Name="ObservationPicker" AutomationId="ChallengeObservationPicker" Title="{lang:Translate English='Observations (newest first)'}"
+                                Style="{StaticResource MobileSelector}" SelectedIndexChanged="OnObservationChanged" />
+                    </Border>
+                    <ActivityIndicator x:Name="Loading" IsVisible="False" Color="{AppThemeBinding Light=#5840B7, Dark=#CAB9FF}"
+                                       SemanticProperties.Description="{lang:Translate English='Loading…'}" />
+                    <controls:MobileStatus x:Name="StatusLabel" AutomationId="ChallengeCollectionStatus" />
+                </VerticalStackLayout>
+                <Grid x:Name="Paging" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="False">
+                    <Button x:Name="PreviousButton" Text="{lang:Translate English='Previous'}"
+                            Clicked="OnPreviousClicked" Style="{StaticResource MobileTonal}" />
+                    <Label x:Name="PageLabel" Grid.Column="1" HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center" Style="{StaticResource MobileCaption}" />
+                    <Button x:Name="NextButton" Grid.Column="2" Text="{lang:Translate English='Next page'}"
+                            Clicked="OnNextClicked" Style="{StaticResource MobileTonal}" />
+                </Grid>
+                <Border x:Name="Summary" AutomationId="ChallengeObservationDetail" Style="{StaticResource MobileHero}" IsVisible="False">
+                    <Grid>
+                        <GraphicsView InputTransparent="True">
+                            <GraphicsView.Drawable><controls:ConstellationArtwork /></GraphicsView.Drawable>
+                        </GraphicsView>
+                        <VerticalStackLayout Padding="16" Spacing="6">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Image x:Name="ModeIcon" WidthRequest="44" HeightRequest="44" />
+                                <Label x:Name="ResultTitle" Grid.Column="1" Style="{StaticResource MobileHeading}" TextColor="White" />
+                            </Grid>
+                            <Label x:Name="Period" TextColor="#FFDB93" FontSize="13" />
+                            <Label x:Name="Evidence" TextColor="#DDD8FC" FontSize="12" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+                <Border x:Name="EmptyHint" Style="{StaticResource MobileCard}">
+                    <Label Text="{lang:Translate English='No complete season is available for this mode. Try collecting data again.'}"
+                           HorizontalTextAlignment="Center" Style="{StaticResource MobileCaption}" />
+                </Border>
+            </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="history:ChallengeDetailSection">
+                <controls:MobileChallengeCard Margin="16,0,16,12" Style="{StaticResource MobileCard}" />
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+    </CollectionView>
+</ContentPage>

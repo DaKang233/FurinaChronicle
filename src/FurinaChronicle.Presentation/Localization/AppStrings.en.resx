@@ -11052,11 +11052,26 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Collect" xml:space="preserve">
     <value>Collect</value>
   </data>
+  <data name="Abyss" xml:space="preserve">
+    <value>Abyss</value>
+  </data>
+  <data name="Theater" xml:space="preserve">
+    <value>Theater</value>
+  </data>
+  <data name="Onslaught" xml:space="preserve">
+    <value>Onslaught</value>
+  </data>
   <data name="Snapshots" xml:space="preserve">
     <value>Snapshots</value>
   </data>
   <data name="Character options" xml:space="preserve">
     <value>Character options</value>
+  </data>
+  <data name="Validate previous season" xml:space="preserve">
+    <value>Validate previous season</value>
+  </data>
+  <data name="Validate current season" xml:space="preserve">
+    <value>Validate current season</value>
   </data>
   <data name="Browse your records in chronological order." xml:space="preserve">
     <value>Browse your records in chronological order.</value>
@@ -11090,6 +11105,9 @@ All records for the selected accounts will be exported. The export uses availabl
   </data>
   <data name="Loading…" xml:space="preserve">
     <value>Loading…</value>
+  </data>
+  <data name="Fetch live results for testing without saving them to this archive." xml:space="preserve">
+    <value>Fetch live results for testing without saving them to this archive.</value>
   </data>
   <data name="Added {0}" xml:space="preserve">
     <value>Added {0}</value>

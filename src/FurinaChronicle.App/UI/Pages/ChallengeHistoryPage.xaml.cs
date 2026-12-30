@@ -61,6 +61,10 @@ public partial class ChallengeHistoryPage : ContentPage
         this.businessAbyss = businessAbyss;
         this.businessModes = businessModes;
 
+#if ANDROID
+        ModePicker.Configure(_ => { if (IsLoaded) OnModeChanged(this, EventArgs.Empty); },
+            AppLanguage.Text("Abyss"), AppLanguage.Text("Theater"), AppLanguage.Text("Onslaught"));
+#else
         ModePicker.ItemsSource = new[]
         {
             AppLanguage.Text("Spiral Abyss"),
@@ -68,10 +72,13 @@ public partial class ChallengeHistoryPage : ContentPage
             AppLanguage.Text("Stygian Onslaught"),
         };
         ModePicker.SelectedIndex = 0;
+#endif
         ArchivePicker.ItemDisplayBinding = new Binding(nameof(PlayerArchive.Name));
         AccountPicker.ItemDisplayBinding = new Binding(nameof(GameAccount.Uid));
+#if !ANDROID
         PeriodPicker.ItemsSource = new[] { AppLanguage.Text("Current season"), AppLanguage.Text("Previous season") };
         PeriodPicker.SelectedIndex = 0;
+#endif
         UpdatePaging();
     }
 
@@ -136,8 +143,12 @@ public partial class ChallengeHistoryPage : ContentPage
                 return;
             }
 
+#if ANDROID
+            var period = validatePreviousSeason ? SpiralAbyssPeriod.Previous : SpiralAbyssPeriod.Current;
+#else
             var period = PeriodPicker.SelectedIndex == 1
                 ? SpiralAbyssPeriod.Previous : SpiralAbyssPeriod.Current;
+#endif
             StatusLabel.Text = AppLanguage.Text("Checking challenge results in a test database…");
             SpiralAbyssValidationResult result = await validation.ExecuteAsync(target, passport, period, ct, PresentVerificationAsync);
             if (result.First.Commit?.Status != ChangeExecutionStatus.Applied)
@@ -162,7 +173,9 @@ public partial class ChallengeHistoryPage : ContentPage
 
     private async void OnModeChanged(object? sender, EventArgs e)
     {
+#if !ANDROID
         PeriodPicker.IsEnabled = SelectedMode() == ChallengeMode.SpiralAbyss;
+#endif
         await RunAsync(ct => LoadHistoryAsync(0, ct));
     }
 
@@ -309,6 +322,9 @@ public partial class ChallengeHistoryPage : ContentPage
     private void ClearHistory()
     {
         detailRequest?.Cancel();
+#if ANDROID
+        Summary.IsVisible = false;
+#endif
         HistoryList.ItemsSource = Array.Empty<ChallengeDetailSection>();
         loadedObservations = Array.Empty<ChallengeObservation>();
         ObservationPicker.ItemsSource = null;
@@ -378,6 +394,9 @@ public partial class ChallengeHistoryPage : ContentPage
     private async Task RenderObservationDetailAsync(CancellationToken cancellationToken)
     {
         detailRequest?.Cancel();
+#if ANDROID
+        Summary.IsVisible = false;
+#endif
         HistoryList.ItemsSource = Array.Empty<ChallengeDetailSection>();
         int index = ObservationPicker.SelectedIndex;
         if (index < 0 || index >= loadedObservations.Count) return;
@@ -391,6 +410,10 @@ public partial class ChallengeHistoryPage : ContentPage
                 observation, metadata, string.Empty, request.Token);
             request.Token.ThrowIfCancellationRequested();
             // The summary must scroll and refresh with the same snapshot as its details.
+#if ANDROID
+            SetSummary(view.Title, view.PeriodText, view.Evidence);
+            HistoryList.ItemsSource = view.DetailSections;
+#else
             ChallengeDetailSection[] sections =
             [
                 new(view.Title, [view.Evidence, view.PeriodText], []),
@@ -398,6 +421,7 @@ public partial class ChallengeHistoryPage : ContentPage
             ];
             HistoryList.ItemsSource = sections;
             HistoryList.ScrollTo(0, animate: false);
+#endif
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -429,6 +453,10 @@ public partial class ChallengeHistoryPage : ContentPage
         using var cancellation = new CancellationTokenSource();
         operation = cancellation;
         Filters.IsEnabled = Paging.IsEnabled = false;
+#if ANDROID
+        Loading.IsVisible = Loading.IsRunning = true;
+        EmptyHint.IsVisible = false;
+#endif
         StatusLabel.Text = string.Empty;
         try
         {
@@ -451,6 +479,13 @@ public partial class ChallengeHistoryPage : ContentPage
 
     private void UpdatePaging()
     {
+#if ANDROID
+        Paging.IsVisible = total > PageSize;
+        Loading.IsVisible = Loading.IsRunning = operation is not null;
+        EmptyHint.IsVisible = operation is null && total == 0;
+
+        SnapshotPanel.IsVisible = total > 0;
+#endif
         PreviousButton.IsEnabled = offset > 0;
         NextButton.IsEnabled = offset + PageSize < total;
         PageLabel.Text = total == 0 ? AppLanguage.Text("No observations") :
