@@ -62,10 +62,16 @@
 				  Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128"
+						  Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
+		<MauiSplashScreen Include="Resources\Splash\mobile_splash.svg" Color="#30285C" BaseSize="128,128"
+						  Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Include="Resources\Images\Navigation\TravelersDiary.png" Link="Resources\Images\nav_diary.png" />
+		<MauiImage Include="Resources\Images\Item\UI_ItemIcon_105005.png" Link="Resources\Images\nav_inventory.png" />
+		<MauiImage Include="Resources\Images\Item\UI_ItemIcon_231.png" Link="Resources\Images\nav_chronicle.png" />
 		<MauiImage Include="Resources\Images\ItemRarity\*.png" />
 		<MauiImage Include="Resources\Images\ChallengeDifficulty\*.png" />
 		<MauiImage Include="Resources\Images\Item\UI_ItemIcon_201.png" Link="Resources\Images\item_primogem.png" />
@@ -153,9 +159,19 @@
 	  <MauiXaml Update="UI\Pages\ArchivePage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
-	  <MauiXaml Update="UI\Pages\StartupPage.xaml">
+	  <MauiXaml Update="UI\Pages\StartupPage.xaml;UI\Pages\CharacterHistoryPage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	</ItemGroup>
+
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<!-- Android layouts override the matching page and share its existing code-behind. -->
+		<MobileLayout Include="UI\Mobile\**\*.xaml" />
+		<MauiXaml Remove="@(MobileLayout->'UI\%(RecursiveDir)%(Filename)%(Extension)')" />
+	</ItemGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
+		<MauiXaml Remove="UI\Mobile\**\*.xaml" />
+		<Compile Remove="UI\Mobile\**\*.cs" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(Phase8BValidationMode)' != 'true'">

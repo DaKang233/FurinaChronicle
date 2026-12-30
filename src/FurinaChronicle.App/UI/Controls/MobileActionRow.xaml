@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Controls.MobileActionRow"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    <Border x:Name="Card" Padding="0" StrokeThickness="0">
+        <Grid MinimumHeightRequest="58">
+            <Grid x:Name="Body" Padding="12,9,16,9" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12"
+                  RowDefinitions="Auto,Auto" InputTransparent="True">
+                <Border x:Name="Badge" StrokeThickness="0" StrokeShape="RoundRectangle 14" BackgroundColor="#EBE7FF"
+                        HeightRequest="40" WidthRequest="40" Padding="8" VerticalOptions="Center">
+                    <Image x:Name="Symbol" />
+                </Border>
+                <VerticalStackLayout x:Name="TitleBlock" Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label x:Name="Heading" Style="{StaticResource MobileTitle}" />
+                    <Label x:Name="Caption" Style="{StaticResource MobileNote}" IsVisible="False" />
+                </VerticalStackLayout>
+                <Path Grid.Column="2" Data="M1 1 L6 6 L1 11" StrokeThickness="1.6"
+                      Stroke="{AppThemeBinding Light=#817993, Dark=#B6AECD}" VerticalOptions="Center" />
+            </Grid>
+            <Button x:Name="Target" Clicked="OnClicked" Style="{StaticResource MobileHitArea}" />
+        </Grid>
+    </Border>
+</ContentView>

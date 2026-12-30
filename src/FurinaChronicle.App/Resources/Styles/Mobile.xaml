@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Style x:Key="MobilePage" TargetType="ContentPage" ApplyToDerivedTypes="True">
+        <Setter Property="SafeAreaEdges" Value="All" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F5F5FB, Dark=#16151D}" />
+    </Style>
+    <Style x:Key="MobileModal" TargetType="ContentPage" ApplyToDerivedTypes="True" BasedOn="{StaticResource MobilePage}">
+        <Setter Property="BackgroundColor" Value="#30285C" />
+    </Style>
+    <Style x:Key="MobileModalBody" TargetType="ScrollView">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F5F5FB, Dark=#16151D}" />
+    </Style>
+    <Style x:Key="MobileCard" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#262432}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 18" />
+        <Setter Property="Padding" Value="16,14" />
+    </Style>
+    <Style x:Key="MobileHero" TargetType="Border" BasedOn="{StaticResource MobileCard}">
+        <Setter Property="StrokeShape" Value="RoundRectangle 22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background">
+            <Setter.Value>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.95">
+                    <GradientStop Color="#262550" Offset="0" />
+                    <GradientStop Color="#443888" Offset="0.58" />
+                    <GradientStop Color="#6A56BA" Offset="1" />
+                </LinearGradientBrush>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="MobileHeading" TargetType="Label">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="VerticalOptions" Value="Center" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#211F38, Dark=#F7F5FF}" />
+    </Style>
+    <Style x:Key="MobileTitle" TargetType="Label" BasedOn="{StaticResource MobileHeading}">
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style x:Key="MobileCaption" TargetType="Label">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#635F74, Dark=#C4C0D2}" />
+    </Style>
+    <Style x:Key="MobileNote" TargetType="Label" BasedOn="{StaticResource MobileCaption}">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style x:Key="MobileError" TargetType="Label" ApplyToDerivedTypes="True" BasedOn="{StaticResource MobileCaption}">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#A52839, Dark=#FFB4AB}" />
+    </Style>
+    <Style x:Key="MobileMetric" TargetType="Label">
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="White" />
+    </Style>
+    <Style x:Key="MobileMetricLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextColor" Value="#E9E5FF" />
+    </Style>
+    <Style x:Key="MobileButton" TargetType="Button">
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="LineBreakMode" Value="WordWrap" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinimumWidthRequest" Value="48" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#5840B7, Dark=#CAB9FF}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark=#291852}" />
+        <Style.Triggers>
+            <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="MobileTonal" TargetType="Button" BasedOn="{StaticResource MobileButton}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EEE9FF, Dark=#40355E}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#45269B, Dark=#E6DCFF}" />
+    </Style>
+    <Style x:Key="MobileQuiet" TargetType="Button" BasedOn="{StaticResource MobileButton}">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#4D32AC, Dark=#D1C1FF}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="7,3" />
+    </Style>
+    <Style x:Key="MobileDanger" TargetType="Button" BasedOn="{StaticResource MobileTonal}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FCE9E9, Dark=#4A2528}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#A31D26, Dark=#FFB4AB}" />
+    </Style>
+    <Style x:Key="MobileHitArea" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="LineBreakMode" Value="WordWrap" />
+    </Style>
+    <Style x:Key="MobileSelector" TargetType="Picker" ApplyToDerivedTypes="True">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#28213B, Dark=#F7F5FF}" />
+        <Setter Property="TitleColor" Value="{AppThemeBinding Light=#635F74, Dark=#C4C0D2}" />
+    </Style>
+    <Style x:Key="MobileLine" TargetType="BoxView">
+        <Setter Property="HeightRequest" Value="1" />
+        <Setter Property="Color" Value="{AppThemeBinding Light=#EFEDF5, Dark=#3D384C}" />
+    </Style>
+</ResourceDictionary>
