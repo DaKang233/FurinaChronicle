@@ -16,8 +16,6 @@ public partial class BagHistoryPage : ContentPage
     private bool active;
     private bool rendering;
     private bool exporting;
-    private bool? wide;
-    private bool compact;
     private BagCategory category;
 
     public BagHistoryPage(BagHistoryState state)
@@ -30,16 +28,6 @@ public partial class BagHistoryPage : ContentPage
         foreach (Picker picker in new[] { ArchivePicker, AccountPicker })
         {
             picker.ItemDisplayBinding = Binding.Create(static (HistoryChoice choice) => choice.Label);
-#if ANDROID
-            picker.HandlerChanged += (sender, _) =>
-            {
-                if (sender is not Picker { Handler.PlatformView: Android.Widget.TextView input }) return;
-                input.SetSingleLine(false);
-                input.SetMaxLines(compact ? 1 : 3);
-                input.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
-                input.SetHorizontallyScrolling(false);
-            };
-#endif
         }
     }
 
@@ -77,43 +65,9 @@ public partial class BagHistoryPage : ContentPage
             await ReadAsync(token => state.SelectAccountAsync(choice.Id, token));
     }
 
-    protected override void OnSizeAllocated(double width, double height)
-    {
-        base.OnSizeAllocated(width, height);
-        if (width <= 0 || height <= 0 || Browser is null) return;
-        bool shortScreen = height < 440 && width >= 540;
-        bool side = shortScreen || width >= 740;
-        if (wide == side && compact == shortScreen) return;
-        compact = shortScreen;
-        Body.ColumnDefinitions[0].Width = new GridLength(side ? 190 : 0);
-        Grid.SetColumnSpan(Selectors, compact ? 1 : 2);
-        Grid.SetColumnSpan(StatusPanel, compact ? 1 : 2);
-        Grid.SetColumnSpan(SourceLabel, compact ? 1 : 2);
-        Grid.SetColumnSpan(ArchivePicker, compact ? 2 : 1);
-        Grid.SetColumnSpan(AccountPicker, compact ? 2 : 1);
-        Grid.SetColumn(AccountPicker, compact ? 0 : 1);
-        Grid.SetRow(AccountPicker, compact ? 1 : 0);
-#if ANDROID
-        foreach (Picker picker in new[] { ArchivePicker, AccountPicker })
-            if (picker.Handler?.PlatformView is Android.Widget.TextView input) input.SetMaxLines(compact ? 1 : 3);
-#endif
-        Grid.SetColumn(History, side ? 0 : 1);
-        Grid.SetRowSpan(History, side ? 2 : 1);
-        int firstRow = compact ? 0 : side ? 3 : 4;
-        Grid.SetRow(Browser, firstRow);
-        Grid.SetRowSpan(Browser, 5 - firstRow);
-        SnapshotHeading.IsVisible = side && !compact;
-        if (wide != side)
-        {
-            wide = side;
-            Snapshots.HeightRequest = side ? -1 : 68;
-            Snapshots.ItemsLayout = new LinearItemsLayout(side ? ItemsLayoutOrientation.Vertical : ItemsLayoutOrientation.Horizontal);
-        }
-    }
-
     private void OnCardsSized(object? sender, EventArgs args)
     {
-        if (Cards.Width > 0) CardLayout.Span = Math.Clamp((int)((Cards.Width + 6) / 112), 1, 12);
+        if (Cards.Width > 0) CardLayout.Span = Math.Clamp((int)((Cards.Width + 8) / 99), 1, 12);
     }
 
     private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -208,8 +162,8 @@ public partial class BagHistoryPage : ContentPage
             {
                 var button = new Button
                 {
-                    Text = tab.Label, FontSize = 13, Padding = new Thickness(10, 3), HeightRequest = 36,
-                    MinimumHeightRequest = 36, CornerRadius = 10, CommandParameter = tab.Category,
+                    Text = tab.Label, FontSize = 13, Padding = new Thickness(14, 5),
+                    MinimumHeightRequest = 48, CornerRadius = 18, CommandParameter = tab.Category,
                     AutomationId = "BagTab" + tab.Category,
                 };
                 button.Clicked += OnTab;
@@ -248,7 +202,7 @@ public partial class BagHistoryPage : ContentPage
         {
             bool selected = button.CommandParameter is BagCategory tab && tab == category;
             button.SetAppThemeColor(BackgroundColorProperty,
-                Color.FromArgb(selected ? "#235B89" : "#EDF0F5"), Color.FromArgb(selected ? "#225B84" : "#31333B"));
+                Color.FromArgb(selected ? "#5840B7" : "#EAE7F5"), Color.FromArgb(selected ? "#5840B7" : "#302C3D"));
             button.SetAppThemeColor(Button.TextColorProperty,
                 selected ? Colors.White : Color.FromArgb("#2E3A46"), Colors.White);
         }
@@ -277,42 +231,16 @@ public partial class BagHistoryPage : ContentPage
         if (!CanSelect || args.Parameter is not BagItemCard item || !state.Rows.Contains(item)) return;
         try
         {
-            var details = state.Details(item);
-            DetailBackground.Source = item.Background;
-            DetailIcon.Source = BagIconConverter.Image(item);
-            DetailPlaceholder.Text = item.Placeholder;
-            DetailName.Text = item.Name;
-            DetailId.Text = item.DetailId;
-            DetailType.Text = details.Subtitle;
-            Details.Children.Clear();
-            Details.Children.Add(new Label { Text = details.Period, FontSize = 12, Opacity = .8 });
-            if (details.Comparing) AddLine(state.DifferenceHeader + " · " + item.Change, Text("Earlier"), Text("Later"), true);
-            foreach (var line in details.Lines) AddLine(line.Label, line.Earlier, line.Value, line.Accent || line.Changed);
-            foreach (var paragraph in new[] { details.Effects, details.Description, details.Note, details.Identifiers })
-                if (paragraph.Length != 0) Details.Children.Add(new Label { Text = paragraph, FontSize = 13 });
+            var panel = new BagItemDetailsView(item, state.Details(item), state.DifferenceHeader);
+#if ANDROID
+            await UI.Controls.MobileSheet.ShowAsync(this, Text("Item details"), panel, closeAutomationId: "BagCloseDetails");
+#else
+            DetailScroll.Content = panel;
             Body.IsEnabled = false;
             Overlay.IsVisible = true;
             ReloadButton.IsEnabled = ExportButton.IsEnabled = false;
             await DetailScroll.ScrollToAsync(0, 0, false);
-
-            void AddLine(string name, string before, string value, bool strong)
-            {
-                var line = new Grid { ColumnSpacing = 6 };
-                line.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                line.Children.Add(new Label { Text = name, FontSize = 13 });
-                if (details.Comparing)
-                {
-                    line.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(.8, GridUnitType.Star)));
-                    line.Add(new Label { Text = before, FontSize = 13, Opacity = .8, HorizontalTextAlignment = TextAlignment.End }, 1);
-                }
-                line.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(.8, GridUnitType.Star)));
-                line.Add(new Label
-                {
-                    Text = value, FontSize = 13, HorizontalTextAlignment = TextAlignment.End,
-                    FontAttributes = strong ? FontAttributes.Bold : FontAttributes.None,
-                }, line.ColumnDefinitions.Count - 1);
-                Details.Children.Add(line);
-            }
+#endif
         }
         catch (Exception)
         {
@@ -327,8 +255,7 @@ public partial class BagHistoryPage : ContentPage
     {
         if (!Overlay.IsVisible) return;
         Overlay.IsVisible = false;
-        DetailIcon.Source = null;
-        Details.Children.Clear();
+        DetailScroll.Content = null;
         Body.IsEnabled = true;
         SetBusy(false);
     }

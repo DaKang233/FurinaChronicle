@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Pages.BagItemDetailsView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    AutomationId="BagItemDetails">
+    <VerticalStackLayout Spacing="10" Padding="0,0,8,0">
+        <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
+            <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="76" VerticalOptions="Center">
+                <Grid>
+                    <Image x:Name="DetailBackground" Aspect="AspectFill" />
+                    <Label x:Name="DetailPlaceholder" FontSize="28" TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" />
+                    <Image x:Name="DetailIcon" Aspect="AspectFit" />
+                </Grid>
+            </Border>
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                <Label x:Name="DetailName" FontSize="19" FontAttributes="Bold" MaxLines="3" LineBreakMode="TailTruncation" />
+                <Label x:Name="DetailType" FontSize="13" />
+                <Label x:Name="DetailId" Style="{StaticResource MobileCaption}" />
+            </VerticalStackLayout>
+        </Grid>
+        <VerticalStackLayout x:Name="Details" Spacing="9" />
+    </VerticalStackLayout>
+</ContentView>
