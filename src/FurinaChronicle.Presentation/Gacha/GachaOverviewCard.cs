@@ -51,7 +51,7 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
                     Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString(), ode.TopRank, GachaGame.GenshinBeyond)).ToArray()
                 : ode.History.Select(item => Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.Interval), null,
                     ode.TopRank, GachaGame.GenshinBeyond) with
-                    { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Interval, IntervalMaximum = OdePoolStatistics.TopLimit }).ToArray();
+                    { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Interval, IntervalMaximum = OdePoolStatistics.TopLimit, FromStart = item.FromStart }).ToArray();
             limitedHistory = [];
             return;
         }
@@ -70,16 +70,17 @@ public sealed class GachaOverviewCard : INotifyPropertyChanged
                 Row(item.ItemName, item.ItemId, item.IconUrl, "", item.Count.ToString())).ToArray()
             : statistics.FiveStarHistory.Select(item =>
                 Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.Pulls), null)
-                    with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Pulls, IntervalMaximum = ordinaryScale }).ToArray();
+                    with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.Pulls, IntervalMaximum = ordinaryScale, FromStart = item.FromStart }).ToArray();
         limitedHistory = !CanShowTruePulls ? [] : statistics.LimitedFiveStarHistory.Select(item =>
             Row(item.ItemName, item.ItemId, item.IconUrl, Pulls(item.PullsSincePreviousLimitedFiveStar), null)
-                with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.PullsSincePreviousLimitedFiveStar, IntervalMaximum = 180 }).ToArray();
+                with { DetailText = Detail(item.Time, item.FromStart), IntervalPulls = item.PullsSincePreviousLimitedFiveStar, IntervalMaximum = 180, FromStart = item.FromStart }).ToArray();
     }
 
     public string Title { get; }
     public string Statistics { get; }
     public bool IsArchiveMode { get; }
     public bool CanShowTruePulls { get; }
+    public bool IsShowingTruePulls => truePulls;
     public bool CanChangeLayout => !IsArchiveMode;
     public bool IsListMode => listMode;
     public bool IsGridMode => !listMode;

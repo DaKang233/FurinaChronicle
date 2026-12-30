@@ -10878,6 +10878,33 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
     <value>Season overview · Act {0} · Arcana Challenges {1}</value>
   </data>
+  <data name="{0} average" xml:space="preserve">
+    <value>{0} average</value>
+  </data>
+  <data name="Featured avg." xml:space="preserve">
+    <value>Featured avg.</value>
+  </data>
+  <data name="{0} count" xml:space="preserve">
+    <value>{0} count</value>
+  </data>
+  <data name="Since last {0}" xml:space="preserve">
+    <value>Since last {0}</value>
+  </data>
+  <data name="Standard banner" xml:space="preserve">
+    <value>Standard banner</value>
+  </data>
+  <data name="Beginner" xml:space="preserve">
+    <value>Beginner</value>
+  </data>
+  <data name="Chronicled" xml:space="preserve">
+    <value>Chronicled</value>
+  </data>
+  <data name="Event banner" xml:space="preserve">
+    <value>Event banner</value>
+  </data>
+  <data name="{0} accounts combined" xml:space="preserve">
+    <value>{0} accounts combined</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>Story</value>
   </data>

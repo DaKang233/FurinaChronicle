@@ -10879,6 +10879,33 @@ SToken：不在界面显示。</value>
   <data name="Season overview · Act {0} · Arcana Challenges {1}" xml:space="preserve">
     <value>本期总览 · 第 {0} 幕 · 圣牌 {1}</value>
   </data>
+  <data name="{0} average" xml:space="preserve">
+    <value>{0}平均</value>
+  </data>
+  <data name="Featured avg." xml:space="preserve">
+    <value>限定平均</value>
+  </data>
+  <data name="{0} count" xml:space="preserve">
+    <value>{0}数量</value>
+  </data>
+  <data name="Since last {0}" xml:space="preserve">
+    <value>距上次{0}</value>
+  </data>
+  <data name="Standard banner" xml:space="preserve">
+    <value>常驻</value>
+  </data>
+  <data name="Beginner" xml:space="preserve">
+    <value>新手</value>
+  </data>
+  <data name="Chronicled" xml:space="preserve">
+    <value>集录</value>
+  </data>
+  <data name="Event banner" xml:space="preserve">
+    <value>活动</value>
+  </data>
+  <data name="{0} accounts combined" xml:space="preserve">
+    <value>汇总 {0} 个账号</value>
+  </data>
   <data name="Story" xml:space="preserve">
     <value>游戏历程</value>
   </data>
