@@ -1,9 +1,11 @@
 // Copyright (c) 2026 DaKang233.
 // SPDX-License-Identifier: MIT
 
-using FurinaChronicle.Presentation.Localization;
+using FurinaChronicle.App.UI.Controls;
 using FurinaChronicle.App.ViewModels;
 using FurinaChronicle.Core.Gacha;
+using FurinaChronicle.Presentation;
+using FurinaChronicle.Presentation.Localization;
 using FurinaChronicle.Services.Gacha.History;
 using FurinaChronicle.Services.History;
 
@@ -18,7 +20,37 @@ public partial class DetailView : ContentView
 
     public DetailView()
     {
-        InitializeComponent();
+        if (OperatingSystem.IsAndroid())
+            Content = new MobileGachaDetails(OnRecordClicked);
+        else
+            InitializeComponent();
+    }
+
+    private async void OnRecordClicked(object? sender, EventArgs e)
+    {
+        if (actionRunning || ViewModel.IsBusy ||
+            sender is not Button { CommandParameter: GachaRecordAnalysisDisplayItem selected }) return;
+
+        string correct = AppLanguage.Text("Correct");
+        string delete = AppLanguage.Text("Delete (undo available)");
+        string purge = AppLanguage.Text("Delete permanently");
+        GachaRecord record = selected.Record;
+        var info = new VerticalStackLayout { Spacing = 6 };
+        info.Add(new Label { Text = $"{selected.Rank} · {selected.Pool}" });
+        info.Add(new Label { Text = $"{selected.Account}\n{selected.Time}" });
+        info.Add(new Label
+        {
+            FontSize = 13,
+            Text = DataOriginLabels.Format(record.Provenance.Origin, forGacha: true) + "\n" +
+                AppLanguage.Format($"Record ID: {record.SourceRecordId}\nItem ID: {record.ItemId ?? AppLanguage.Text("Unknown")}\nItem type: {selected.ItemType}")
+        });
+        string? action = await MobileSheet.ShowAsync(this, selected.Name, info, [correct, delete, purge], purge);
+        if (action is null || BindingContext is not GachaAnalysisViewModel model ||
+            model.IsBusy || !model.DetailRecords.Any(row => ReferenceEquals(row, selected))) return;
+        model.SelectedDetailRecord = selected;
+        if (action == correct) OnCorrectRecordClicked(sender, e);
+        else if (action == delete) OnDeleteRecordClicked(sender, e);
+        else if (action == purge) OnPurgeRecordClicked(sender, e);
     }
 
     private async void OnCorrectRecordClicked(object? sender, EventArgs e)

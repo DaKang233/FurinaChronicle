@@ -8,7 +8,7 @@ using static FurinaChronicle.Presentation.Localization.AppLanguage;
 
 namespace FurinaChronicle.Presentation;
 
-internal static class DataOriginLabels
+public static class DataOriginLabels
 {
     public static string ManualAchievement => Text("Manual entry");
 

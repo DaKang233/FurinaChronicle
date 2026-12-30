@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 DaKang233.
+  SPDX-License-Identifier: MIT
+-->
+
+<ContentView
+    x:Class="FurinaChronicle.App.UI.Gacha.MobileGachaDetails"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lang="clr-namespace:FurinaChronicle.App.Localization"
+    xmlns:vm="clr-namespace:FurinaChronicle.App.ViewModels"
+    x:Name="DetailRoot"
+    x:DataType="vm:GachaAnalysisViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,*" RowSpacing="4" ColumnSpacing="10">
+        <Grid x:Name="Filters" Grid.ColumnSpan="2" Padding="0,4" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Label Text="{Binding DetailFilterSummary}" VerticalTextAlignment="Center" FontSize="13" />
+            <Button Grid.Column="1" Text="{lang:Translate English='Filters'}" Clicked="OnFiltersClicked"
+                    AutomationId="GachaDetailFilters" IsEnabled="{Binding IsNotBusy}" CornerRadius="18"
+                    Padding="16,2" MinimumHeightRequest="44" />
+        </Grid>
+        <CollectionView x:Name="Entries" Grid.Row="1" Grid.ColumnSpan="2" AutomationId="GachaDetails" SelectionMode="None"
+                        ItemsSource="{Binding DetailRecords}">
+            <CollectionView.EmptyView>
+                <Label Text="{lang:Translate English='No records match the filters.'}" Padding="12,28"
+                       HorizontalTextAlignment="Center" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:GachaRecordAnalysisDisplayItem">
+                    <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" Margin="0,0,0,7"
+                            BackgroundColor="{AppThemeBinding Light=White, Dark=#262432}">
+                        <Grid>
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Padding="13,10"
+                                  ColumnSpacing="8" RowSpacing="3">
+                                <Label FontAttributes="Bold" Text="{Binding Name}" FontSize="16" />
+                                <Border Grid.Column="1" Padding="8,2" StrokeShape="RoundRectangle 9" StrokeThickness="0"
+                                        VerticalOptions="Start" BackgroundColor="{AppThemeBinding Light=#E5EEFC, Dark=#2A3D58}">
+                                    <Border.Triggers>
+                                        <DataTrigger TargetType="Border" Binding="{Binding Record.RankType}" Value="5">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFEDCA, Dark=#664213}" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Border" Binding="{Binding Record.RankType}" Value="4">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EDE2FF, Dark=#48396D}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Label Text="{Binding Rank}" FontSize="12" FontAttributes="Bold" />
+                                </Border>
+                                <Label Grid.Row="1" Text="{Binding Pool}" FontSize="13" Opacity="0.85" />
+                                <Label Grid.Row="1" Grid.Column="1" HorizontalTextAlignment="End" Text="{Binding ItemType}"
+                                       FontSize="12" Opacity="0.8" />
+                                <Label Grid.Row="2" Text="{Binding Time}" FontSize="12" Opacity="0.7" />
+                                <Label Grid.Row="2" Grid.Column="1" Text="•••" HorizontalTextAlignment="End"
+                                       TextColor="{AppThemeBinding Light=#654CC8, Dark=#C9B8FF}" />
+                                <Label Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Account}" FontSize="12" Opacity="0.8"
+                                       IsVisible="{Binding BindingContext.IsArchiveMode, Source={x:Reference DetailRoot}}" />
+                            </Grid>
+                            <Button CommandParameter="{Binding .}" Clicked="OnRowClicked" BackgroundColor="Transparent"
+                                    SemanticProperties.Description="{Binding Name}" SemanticProperties.Hint="{lang:Translate English='View details'}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid x:Name="Pager" Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" Padding="0,3,0,6" ColumnSpacing="6">
+            <Button Command="{Binding PreviousDetailPageCommand}" IsEnabled="{Binding CanGoToPreviousDetailPage}"
+                    Text="‹" FontSize="24" Padding="0" WidthRequest="48" MinimumHeightRequest="48" CornerRadius="20"
+                    SemanticProperties.Description="{lang:Translate English='Previous'}" AutomationId="GachaPrevious" />
+            <Label Grid.Column="1" HorizontalTextAlignment="Center" Text="{Binding DetailPageSummary}" FontSize="12"
+                   VerticalTextAlignment="Center" />
+            <Button Grid.Column="2" Command="{Binding NextDetailPageCommand}" IsEnabled="{Binding CanGoToNextDetailPage}"
+                    Text="›" FontSize="24" Padding="0" WidthRequest="48" MinimumHeightRequest="48" CornerRadius="20"
+                    SemanticProperties.Description="{lang:Translate English='Next'}" AutomationId="GachaNext" />
+        </Grid>
+    </Grid>
+</ContentView>

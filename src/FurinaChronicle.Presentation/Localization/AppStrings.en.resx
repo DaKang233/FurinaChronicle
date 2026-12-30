@@ -10938,6 +10938,12 @@ All records for the selected accounts will be exported. The export uses availabl
   <data name="Switch accounts or use Data actions to refresh or import records." xml:space="preserve">
     <value>Switch accounts or use Data actions to refresh or import records.</value>
   </data>
+  <data name="Clear filters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="The start date must not be after the end date." xml:space="preserve">
+    <value>The start date must not be after the end date.</value>
+  </data>
   <data name="Featured history" xml:space="preserve">
     <value>Featured history</value>
   </data>

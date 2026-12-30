@@ -10939,6 +10939,12 @@ SToken：不在界面显示。</value>
   <data name="Switch accounts or use Data actions to refresh or import records." xml:space="preserve">
     <value>可切换账号，或从「数据操作」刷新、导入记录。</value>
   </data>
+  <data name="Clear filters" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="The start date must not be after the end date." xml:space="preserve">
+    <value>开始日期不能晚于结束日期。</value>
+  </data>
   <data name="Featured history" xml:space="preserve">
     <value>限定五星</value>
   </data>
