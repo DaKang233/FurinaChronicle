@@ -48,33 +48,17 @@ public sealed class UigfExportOptionsPage : ContentPage
                     Text = AppLanguage.Text("Required fields are always exported: uid, timezone, list, gacha_type, item_id, time, id, uigf_gacha_type."),
                     FontSize = 12
                 },
-                CreateOptionRow("info.lang", infoLanguageCheck),
-                CreateOptionRow(AppLanguage.Text("Account lang"), accountLanguageCheck),
-                CreateOptionRow("count", countCheck),
-                CreateOptionRow("name", nameCheck),
-                CreateOptionRow("item_type", itemTypeCheck),
-                CreateOptionRow("rank_type", rankTypeCheck),
-                CreateOptionRow(AppLanguage.Text("Empty hk4e_ugc compatibility section"), ugcCheck)
+                GachaExportLayout.Option("info.lang", infoLanguageCheck),
+                GachaExportLayout.Option(AppLanguage.Text("Account lang"), accountLanguageCheck),
+                GachaExportLayout.Option("count", countCheck),
+                GachaExportLayout.Option("name", nameCheck),
+                GachaExportLayout.Option("item_type", itemTypeCheck),
+                GachaExportLayout.Option("rank_type", rankTypeCheck),
+                GachaExportLayout.Option(AppLanguage.Text("Empty hk4e_ugc compatibility section"), ugcCheck)
             }
         };
 
-        var accountLayout = new VerticalStackLayout { Spacing = 4 };
-        foreach (GameAccount account in accounts)
-        {
-            bool isLocked =
-                lockedAccountId is Guid locked &&
-                account.Id == locked;
-            var check = new CheckBox
-            {
-                IsChecked = lockedAccountId is null || isLocked,
-                IsEnabled = lockedAccountId is null
-            };
-            accountChecks.Add(account.Id, check);
-            accountLayout.Children.Add(
-                CreateOptionRow(
-                    account.DisplayName ?? account.Uid,
-                    check));
-        }
+        var accountLayout = GachaExportLayout.Accounts(accounts, lockedAccountId, accountChecks);
 
         var advancedButton = new Button
         {
@@ -120,67 +104,34 @@ public sealed class UigfExportOptionsPage : ContentPage
         exportButton.Clicked += async (_, _) =>
             await ConfirmAsync();
 
-        Content = new ScrollView
+        Content = GachaExportLayout.Page(new VerticalStackLayout
         {
-            Content = new VerticalStackLayout
+            Padding = 20,
+            Spacing = 12,
+            Children =
             {
-                Padding = 20,
-                Spacing = 12,
-                Children =
+                new Label
                 {
-                    new Label
-                    {
-                        Text = AppLanguage.Text("Export UIGF 4.2"),
-                        FontSize = 24,
-                        FontAttributes = FontAttributes.Bold
-                    },
-                    new Label
-                    {
-                        Text = AppLanguage.Text("Select one or more accounts when exporting an archive. An account export uses the current account.")
-                    },
-                    new Border
-                    {
-                        Padding = 12,
-                        Content = accountLayout
-                    },
-                    languagePicker,
-                    advancedButton,
-                    advancedOptions,
-                    new Grid
-                    {
-                        ColumnDefinitions =
-                        {
-                            new ColumnDefinition(GridLength.Star),
-                            new ColumnDefinition(GridLength.Star),
-                            new ColumnDefinition(GridLength.Star)
-                        },
-                        Children =
-                        {
-                            compatibleButton,
-                            minimalButton,
-                            resetButton
-                        }
-                    },
-                    new Grid
-                    {
-                        ColumnDefinitions =
-                        {
-                            new ColumnDefinition(GridLength.Star),
-                            new ColumnDefinition(GridLength.Star)
-                        },
-                        Children =
-                        {
-                            cancelButton,
-                            exportButton
-                        }
-                    }
-                }
+                    Text = AppLanguage.Text("Export UIGF 4.2"),
+                    IsVisible = !OperatingSystem.IsAndroid(),
+                    FontSize = 24,
+                    FontAttributes = FontAttributes.Bold
+                },
+                new Label
+                {
+                    Text = AppLanguage.Text("Select one or more accounts when exporting an archive. An account export uses the current account.")
+                },
+                new Border
+                {
+                    Padding = 12,
+                    Content = accountLayout
+                },
+                languagePicker,
+                advancedButton,
+                advancedOptions,
+                GachaExportLayout.Presets(compatibleButton, minimalButton, resetButton)
             }
-        };
-
-        Grid.SetColumn(minimalButton, 1);
-        Grid.SetColumn(resetButton, 2);
-        Grid.SetColumn(exportButton, 1);
+        }, cancelButton, exportButton);
         ApplyPreset(UigfV42ExportOptions.Compatible);
     }
 
@@ -244,27 +195,5 @@ public sealed class UigfExportOptionsPage : ContentPage
         isClosing = true;
         await Navigation.PopModalAsync();
         completion.TrySetResult(result);
-    }
-
-    private static Grid CreateOptionRow(
-        string label,
-        CheckBox checkBox)
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            }
-        };
-        grid.Add(
-            new Label
-            {
-                Text = label,
-                VerticalTextAlignment = TextAlignment.Center
-            });
-        grid.Add(checkBox, 1);
-        return grid;
     }
 }

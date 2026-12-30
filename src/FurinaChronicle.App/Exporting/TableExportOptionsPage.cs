@@ -23,23 +23,7 @@ public sealed class TableExportOptionsPage : ContentPage
         ArgumentNullException.ThrowIfNull(accounts);
         Title = AppLanguage.Text("Export spreadsheet");
 
-        var accountLayout = new VerticalStackLayout { Spacing = 4 };
-        foreach (GameAccount account in accounts)
-        {
-            bool isLocked =
-                lockedAccountId is Guid locked &&
-                account.Id == locked;
-            var check = new CheckBox
-            {
-                IsChecked = lockedAccountId is null || isLocked,
-                IsEnabled = lockedAccountId is null
-            };
-            accountChecks.Add(account.Id, check);
-            accountLayout.Children.Add(
-                CreateOptionRow(
-                    account.DisplayName ?? account.Uid,
-                    check));
-        }
+        var accountLayout = GachaExportLayout.Accounts(accounts, lockedAccountId, accountChecks);
 
         languagePicker = new Picker
         {
@@ -61,51 +45,37 @@ public sealed class TableExportOptionsPage : ContentPage
         exportButton.Clicked += async (_, _) =>
             await ConfirmAsync();
 
-        var actions = new Grid
+        Content = GachaExportLayout.Page(new VerticalStackLayout
         {
-            ColumnDefinitions =
+            Padding = 20,
+            Spacing = 12,
+            Children =
             {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            }
-        };
-        actions.Add(cancelButton);
-        actions.Add(exportButton, 1);
-
-        Content = new ScrollView
-        {
-            Content = new VerticalStackLayout
-            {
-                Padding = 20,
-                Spacing = 12,
-                Children =
+                new Label
                 {
-                    new Label
-                    {
-                        Text = AppLanguage.Text("Export gacha spreadsheet"),
-                        FontSize = 24,
-                        FontAttributes = FontAttributes.Bold
-                    },
-                    new Label
-                    {
-                        Text = AppLanguage.Text("Records are grouped by account.")
-                    },
-                    new Border
-                    {
-                        Padding = 12,
-                        Content = accountLayout
-                    },
-                    languagePicker,
-                    formatPicker,
-                    new Label
-                    {
-                        FontSize = 12,
-                        Text = AppLanguage.Text("The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes.")
-                    },
-                    actions
-                }
+                    Text = AppLanguage.Text("Export gacha spreadsheet"),
+                    IsVisible = !OperatingSystem.IsAndroid(),
+                    FontSize = 24,
+                    FontAttributes = FontAttributes.Bold
+                },
+                new Label
+                {
+                    Text = AppLanguage.Text("Records are grouped by account.")
+                },
+                new Border
+                {
+                    Padding = 12,
+                    Content = accountLayout
+                },
+                languagePicker,
+                formatPicker,
+                new Label
+                {
+                    FontSize = 12,
+                    Text = AppLanguage.Text("The spreadsheet uses fixed columns for gacha records, archive and account IDs, source, collection time, and export notes.")
+                },
             }
-        };
+        }, cancelButton, exportButton);
     }
 
     public Task<TableExportDialogResult?> WaitForResultAsync() =>
@@ -152,27 +122,5 @@ public sealed class TableExportOptionsPage : ContentPage
         isClosing = true;
         await Navigation.PopModalAsync();
         completion.TrySetResult(result);
-    }
-
-    private static Grid CreateOptionRow(
-        string label,
-        CheckBox checkBox)
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            }
-        };
-        grid.Add(
-            new Label
-            {
-                Text = label,
-                VerticalTextAlignment = TextAlignment.Center
-            });
-        grid.Add(checkBox, 1);
-        return grid;
     }
 }
